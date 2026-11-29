@@ -1,0 +1,5 @@
+               total        used        free      shared  buff/cache   available
+Mem:            3906        2262         638         602        1823        1643
+Swap:            511         148         363
+1
+540 Hyprland --watchdog-fd 4
