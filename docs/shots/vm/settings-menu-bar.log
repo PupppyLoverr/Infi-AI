@@ -1,0 +1,4 @@
+cupertino-settings: cannot list the displays: The display server does not answer
+renderer: cpu (warming up)
+renderer: cpu (a software rasterizer)
+renderer: fell back to the CPU (process): a software rasterizer

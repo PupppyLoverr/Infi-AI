@@ -8,7 +8,7 @@
     "notch": "inherit",
     "overlays": "inherit"
   },
-  "glass": 35,
+  "glass": 35.0,
   "refractionIntensity": 100,
   "blurIntensity": 100,
   "dark": true,
@@ -16,7 +16,7 @@
   "barStyle": "compact",
   "dockPosition": "bottom",
   "dockAutoHide": false,
-  "dockMagnify": true,
+  "dockMagnify": false,
   "reduceTransparency": false,
   "reduceMotion": false,
   "increasedContrast": false,
@@ -28,9 +28,19 @@
   "nightShift": false,
   "widgets": false,
   "autoArrange": false,
-  "showBorders": false,
   "accent": "blue",
-  "hotCorners": true,
+  "decor": {},
   "dockAutohide": false,
+  "dockScale": 1,
+  "hidden": {
+    "dock": [],
+    "topBar": [
+      "search"
+    ]
+  },
+  "hotCorners": true,
+  "showBorders": false,
+  "skin": "",
+  "surfaces": {},
   "wallpaperPath": ""
 }

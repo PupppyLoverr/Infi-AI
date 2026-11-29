@@ -1,0 +1,19 @@
+== start
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"pid\": 5302, \"display\": \"wayland-2\", \"signature\": \"11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947_1795967370_33074768\"}"}]}}
+
+== launch foot inside
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"desktop\": \"isolated\"}"}]}}
+
+== type inside
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"error\": \"\", \"desktop\": \"isolated\"}"}]}}
+
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"error\": \"\", \"desktop\": \"isolated\"}"}]}}
+
+== click inside
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": false, \"error\": \"wlrctl is not installed; cannot click inside the Agent Desktop\"}"}]}}
+
+== observe inside
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"windows\": [{\"address\": \"0x5587a6a8f1d0\", \"mapped\": true, \"hidden\": false, \"visible\": true, \"acceptsInput\": true, \"at\": [145, 235], \"size\": [990, 330], \"workspace\": {\"address\": \"1\", \"id\": 1, \"type\": \"normal\", \"name\": \"1\"}, \"floating\": true, \"monitor\": 0, \"class\": \"hyprland-donate-screen\", \"title\": \"Hyprland Updated\", \"initialClass\": \"hyprland-donate-screen\", \"initialTitle\": \"Hyprland Updated\", \"pid\": 5315, \"xwayland\": false, \"pinned\": false, \"
+user_cursor_before=640, 400 user_cursor_after=640, 400
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true}"}]}}
+

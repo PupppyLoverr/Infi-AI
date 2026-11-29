@@ -130,3 +130,7 @@ ipc lockMode lyrics
 ipc lockMode queue
 ipc lockSignIn true
 ipc lockSignIn false
+ipc island media
+ipc island close
+ipc control
+ipc control

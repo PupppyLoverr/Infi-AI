@@ -73,9 +73,26 @@ shot 27e-cc-appearance-detail
 shot 27f-cutefish-bar-compact
 ASSERT: ai_consequential_approval_gated=PASS
 shot 27g-notch-priority5-approval
-shot 27h-settings-appearance
-shot 27i-settings-desktop
+shot 27s01-settings-appearance
+shot 27s02-settings-desktop-dock
+shot 27s03-settings-control-panel
+shot 27s04-settings-menu-bar
+shot 27s05-settings-wallpaper
+shot 27s06-settings-displays
+shot 27s07-settings-wifi
+shot 27s08-settings-bluetooth
+shot 27s09-settings-sound
+shot 27s10-settings-battery
+shot 27s11-settings-accessibility
+shot 27s12-settings-lock-screen
+shot 27s13-settings-notifications
+shot 27s14-settings-focus
+shot 27s15-settings-keyboard
+shot 27s16-settings-general
+ASSERT: settings_bridge_dock=PASS
+ASSERT: settings_bridge_session_bus=PASS
 ASSERT: solyra_settings_launch=PASS
+shot 27t-settings-classic
 shot 27j-spotlight-single-terminal
 ASSERT: opencode_installed=PASS (1.19.6)
 ASSERT: opencode_live_customise=PASS (OpenCode free model modified desktop via solyra-control MCP)
@@ -89,3 +106,14 @@ shot 16a-lock-screen-full-art-depth
 shot 16b-lock-screen-live-lyrics
 shot 16c-lock-screen-playing-next
 shot 16d-lock-screen-signin-page
+shot 29a-forest-notch-only
+shot 29b-forest-everywhere
+shot 29c-forest-control-center
+shot 29d-dock-trash-hidden-tinted
+shot 29e-look-reset
+ASSERT: look_critical_refused=PASS
+ASSERT: look_hide_needs_approval=PASS
+ASSERT: look_skin_applied=PASS
+ASSERT: agent_desktop_user_cursor_untouched=PASS
+ASSERT: agent_desktop_started=FAIL
+shot 30a-agent-desktop-window
