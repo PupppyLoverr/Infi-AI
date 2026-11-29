@@ -466,6 +466,28 @@ pkill -x solyra-term 2>/dev/null || true
 pkill -x cupertino-files 2>/dev/null || true
 qs ipc call shell island close 2>/dev/null || true
 
+# §8 Traffic-light title bars on a GTK 4 (libadwaita) app.
+if command -v gnome-text-editor >/dev/null 2>&1; then
+  gnome-text-editor >/tmp/gte.log 2>&1 &
+  GPID=$!
+  shot 31-gtk4-traffic-lights 4
+  kill $GPID 2>/dev/null || true; sleep 0.5
+fi
+
+# §9 Ask browser as the default browser (when the CI host found a Linux build).
+cp /opt/solyra/ask/ask.json /tmp/ask.json 2>/dev/null && up /tmp/ask.json
+if command -v ask >/dev/null 2>&1; then
+  xdg-settings get default-web-browser > /tmp/ask-default.txt 2>&1; up /tmp/ask-default.txt
+  ask https://example.com >/tmp/ask.log 2>&1 &
+  APID=$!
+  shot 32-ask-browser 8
+  kill $APID 2>/dev/null || true; sleep 0.5
+  up /tmp/ask.log
+  assert_log "ask_browser_installed=PASS"
+else
+  assert_log "ask_browser_installed=FAIL (no Linux build found; see ask.json)"
+fi
+
 # ---------------------------------------------------------------- §11-12
 # Live restyling by an agent (no rebuild) and the isolated Agent Desktop.
 mcp() { printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | solyra-control --mcp 2>&1 | head -c 600; echo; }

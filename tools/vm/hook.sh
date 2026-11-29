@@ -50,6 +50,30 @@ if [ -f /opt/solyra/udev/80-uinput-solyra.rules ]; then
 fi
 
 fc-cache /usr/share/fonts/TTF >/dev/null 2>&1 || true
+# Traffic-light window buttons for GTK 3/4 apps (Firefox, libadwaita apps).
+[ -d /opt/solyra/gtk ] && for v in gtk-3.0 gtk-4.0; do install -Dm644 -o solyra -g solyra /opt/solyra/gtk/$v/gtk.css $U/.config/$v/gtk.css; install -Dm644 -o solyra -g solyra /opt/solyra/gtk/$v/settings.ini $U/.config/$v/settings.ini; done
+mkdir -p /etc/dconf/profile && printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+mkdir -p /etc/dconf/db/local.d && printf "[org/gnome/desktop/wm/preferences]\nbutton-layout='close,minimize,maximize:'\n[org/gnome/desktop/interface]\nfont-name='Inter 10'\ncolor-scheme='prefer-dark'\n" > /etc/dconf/db/local.d/00-nexiloop && { command -v dconf >/dev/null && dconf update 2>/dev/null || true; }
+# Ask browser as the default browser, when the CI host found a Linux build.
+if [ -f /opt/solyra/ask/ask.json ]; then
+  f=$(python3 -c "import json;d=json.load(open('/opt/solyra/ask/ask.json'));print((d.get('found') or {}).get('file',''))" 2>/dev/null)
+  k=$(python3 -c "import json;d=json.load(open('/opt/solyra/ask/ask.json'));print((d.get('found') or {}).get('kind',''))" 2>/dev/null)
+  if [ -n "$f" ] && [ -f "/opt/solyra/ask/$f" ]; then
+    mkdir -p /opt/ask
+    case "$k" in
+      appimage) install -Dm755 "/opt/solyra/ask/$f" /opt/ask/Ask.AppImage; printf '#!/bin/sh\nAPPIMAGE_EXTRACT_AND_RUN=1 exec /opt/ask/Ask.AppImage "$@"\n' > /usr/local/bin/ask ;;
+      tarball) tar -xf "/opt/solyra/ask/$f" -C /opt/ask --strip-components=1 2>/dev/null || tar -xf "/opt/solyra/ask/$f" -C /opt/ask; exe=$(find /opt/ask -maxdepth 2 -type f -perm -u+x | head -1); printf '#!/bin/sh\nexec %s "$@"\n' "$exe" > /usr/local/bin/ask ;;
+      deb) (cd /opt/ask && bsdtar -xf "/opt/solyra/ask/$f" && tar -xf data.tar.* 2>/dev/null); exe=$(find /opt/ask/usr/bin /opt/ask/opt -maxdepth 3 -type f -perm -u+x 2>/dev/null | head -1); printf '#!/bin/sh\nexec %s "$@"\n' "$exe" > /usr/local/bin/ask ;;
+    esac
+    if [ -f /usr/local/bin/ask ]; then
+      chmod +x /usr/local/bin/ask
+      printf '[Desktop Entry]\nName=Ask\nComment=Ask web browser\nExec=ask %%u\nIcon=web-browser\nType=Application\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=ask\n' > /usr/share/applications/ask.desktop
+      mkdir -p $U/.config
+      printf '[Default Applications]\ntext/html=ask.desktop\nx-scheme-handler/http=ask.desktop\nx-scheme-handler/https=ask.desktop\n' > $U/.config/mimeapps.list
+      chown solyra:solyra $U/.config/mimeapps.list
+    fi
+  fi
+fi
 [ -d /opt/solyra/skins ] && { mkdir -p /usr/share/solyra/skins; cp -r /opt/solyra/skins/. /usr/share/solyra/skins/; }
 
 # 4. Install lightweight ydotool in the background (never blocks tty1 Hyprland boot!)
@@ -58,7 +82,7 @@ fc-cache /usr/share/fonts/TTF >/dev/null 2>&1 || true
     pacman -Sy --noconfirm --needed ydotool >/dev/null 2>&1 || true
   fi
   # Agent Desktop input (virtual keyboard/pointer inside the nested session).
-  pacman -S --noconfirm --needed wtype wlrctl >/dev/null 2>&1 || true
+  pacman -S --noconfirm --needed wtype wlrctl gnome-text-editor >/dev/null 2>&1 || true
   if command -v ydotoold >/dev/null 2>&1; then
     input_gid=$(getent group input | cut -d: -f3 || echo 0)
     systemd-run --unit=solyra-ydotoold --no-block ydotoold --socket-path=/run/ydotoold.socket --socket-perm=0660 --socket-own="0:${input_gid}" >/dev/null 2>&1 || true

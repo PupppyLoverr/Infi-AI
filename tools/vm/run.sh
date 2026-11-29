@@ -38,6 +38,9 @@ fi
 cp "$repo/iso/airootfs/usr/local/bin/solyra-app" $P/bin/solyra-app
 cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
+# Ask browser (thisisask.com): found and downloaded on the CI host.
+python3 "$repo/tools/vm/fetch-ask.py" "$P/ask" || echo "WARN: Ask browser lookup failed"
+mkdir -p $P/gtk && cp -r "$repo/assets/gtk/." $P/gtk/
 mkdir -p $P/skins && cp -r "$repo/iso/airootfs/usr/share/solyra/skins/." $P/skins/
 settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
 csettings_bin="${CSETTINGS_BIN:-$repo/third-party/cupertino/target/release/cupertino-settings}"

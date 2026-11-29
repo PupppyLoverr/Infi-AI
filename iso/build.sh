@@ -118,6 +118,33 @@ install -Dm644 /dev/stdin "$prof/airootfs/etc/skel/.config/opencode/opencode.jso
 }
 OC
 
+# Ask browser (thisisask.com) as the default browser, when a Linux build is found.
+if python3 "$repo/tools/vm/fetch-ask.py" "$work/ask" >/dev/null 2>&1; then
+  ask_file=$(python3 -c "import json;d=json.load(open('$work/ask/ask.json'));print((d.get('found') or {}).get('file',''))")
+  ask_kind=$(python3 -c "import json;d=json.load(open('$work/ask/ask.json'));print((d.get('found') or {}).get('kind',''))")
+  if [ "$ask_kind" = appimage ] && [ -f "$work/ask/$ask_file" ]; then
+    install -Dm755 "$work/ask/$ask_file" "$prof/airootfs/opt/ask/Ask.AppImage"
+    printf '#!/bin/sh\nAPPIMAGE_EXTRACT_AND_RUN=1 exec /opt/ask/Ask.AppImage "$@"\n' | install -Dm755 /dev/stdin "$prof/airootfs/usr/local/bin/ask"
+    printf '[Desktop Entry]\nName=Ask\nComment=Ask web browser\nExec=ask %%u\nIcon=web-browser\nType=Application\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=ask\n' | install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/ask.desktop"
+    printf '[Default Applications]\ntext/html=ask.desktop\nx-scheme-handler/http=ask.desktop\nx-scheme-handler/https=ask.desktop\n' | install -Dm644 /dev/stdin "$prof/airootfs/etc/xdg/mimeapps.list"
+  fi
+  install -Dm644 "$work/ask/ask.json" "$out/ask.json" 2>/dev/null || true
+fi
+
+# Traffic-light window buttons for GTK 3/4 apps
+for v in gtk-3.0 gtk-4.0; do
+  install -Dm644 "$repo/assets/gtk/$v/gtk.css" "$prof/airootfs/etc/skel/.config/$v/gtk.css"
+  install -Dm644 "$repo/assets/gtk/$v/settings.ini" "$prof/airootfs/etc/skel/.config/$v/settings.ini"
+done
+printf 'user-db:user\nsystem-db:local\n' | install -Dm644 /dev/stdin "$prof/airootfs/etc/dconf/profile/user"
+install -Dm644 /dev/stdin "$prof/airootfs/etc/dconf/db/local.d/00-nexiloop" <<'DC'
+[org/gnome/desktop/wm/preferences]
+button-layout='close,minimize,maximize:'
+[org/gnome/desktop/interface]
+font-name='Inter 10'
+color-scheme='prefer-dark'
+DC
+
 # Geist typography & fontconfig
 mkdir -p "$prof/airootfs/usr/share/fonts/TTF" "$prof/airootfs/etc/fonts/conf.d"
 cp "$repo"/assets/fonts/geist/Geist*.ttf "$prof/airootfs/usr/share/fonts/TTF/"
