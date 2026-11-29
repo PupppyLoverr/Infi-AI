@@ -4,76 +4,76 @@
 
         "0": [
                 {
-                    "address": "0x5624ac799780",
+                    "address": "0x55e2b17c98f0",
                     "x": 0,
                     "y": 0,
                     "w": 1280,
                     "h": 800,
                     "alpha": 1,
                     "namespace": "solyra-wallpaper",
-                    "pid": 626
+                    "pid": 588
                 }
         ],
         "1": [
 ],
         "2": [
                 {
-                    "address": "0x5624af062ec0",
+                    "address": "0x55e2b17e8750",
                     "x": 0,
                     "y": 0,
                     "w": 1280,
                     "h": 32,
                     "alpha": 1,
                     "namespace": "solyra-bar-glass",
-                    "pid": 626
+                    "pid": 588
                 },                {
-                    "address": "0x5624aefa5940",
+                    "address": "0x55e2b2718a50",
                     "x": 410,
                     "y": 724,
                     "w": 460,
                     "h": 76,
                     "alpha": 1,
                     "namespace": "solyra-dock-glass",
-                    "pid": 626
+                    "pid": 588
                 }
         ],
         "3": [
                 {
-                    "address": "0x5624ac60ff30",
+                    "address": "0x55e2b1804640",
                     "x": 0,
                     "y": 0,
                     "w": 1280,
                     "h": 800,
                     "alpha": 1,
                     "namespace": "solyra-corners",
-                    "pid": 626
+                    "pid": 588
                 },                {
-                    "address": "0x5624ac79a600",
+                    "address": "0x55e2b17e14d0",
                     "x": 0,
                     "y": 797,
                     "w": 3,
                     "h": 3,
                     "alpha": 1,
                     "namespace": "solyra-hotcorner",
-                    "pid": 626
+                    "pid": 588
                 },                {
-                    "address": "0x5624ac54ce00",
+                    "address": "0x55e2b17e39b0",
                     "x": 1277,
                     "y": 797,
                     "w": 3,
                     "h": 3,
                     "alpha": 1,
                     "namespace": "solyra-hotcorner",
-                    "pid": 626
+                    "pid": 588
                 },                {
-                    "address": "0x5624affb03d0",
+                    "address": "0x55e2b22bc5c0",
                     "x": 210,
                     "y": 0,
                     "w": 860,
                     "h": 540,
                     "alpha": 1,
                     "namespace": "solyra-island-glass",
-                    "pid": 626
+                    "pid": 588
                 }
         ]
     }
