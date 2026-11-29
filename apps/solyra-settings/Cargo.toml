@@ -12,3 +12,4 @@ zgx-components.workspace = true
 solyra-ui.workspace = true
 solyra-tokens.workspace = true
 solyra-conf.workspace = true
+serde_json = "1"

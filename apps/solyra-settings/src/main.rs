@@ -56,6 +56,100 @@ fn read(path: Option<PathBuf>) -> String {
         .unwrap_or_default()
 }
 
+fn qml_material(raw: &str, allow_system: bool, allow_frosted: bool) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "normal" | "solid" => "normal",
+        "acrylic" | "clear" => "acrylic",
+        "glass" => "glass",
+        "frosted" if allow_frosted => "frosted",
+        "system" if allow_system => "system",
+        _ if allow_system => "system",
+        _ => "glass",
+    }
+}
+
+/// Keep the active Quickshell appearance contract in sync with Settings'
+/// canonical shell.conf. The QML shell watches look.json and applies these
+/// changes live; unknown keys are preserved for forward compatibility.
+fn sync_qml_look(conf: &str) -> std::io::Result<()> {
+    let Some(path) = solyra_conf::config_path("look.json") else {
+        return Ok(());
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut root: serde_json::Map<String, serde_json::Value> =
+        std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+    let put = |map: &mut serde_json::Map<String, serde_json::Value>, key: &str, value| {
+        map.insert(key.to_string(), value);
+    };
+    let look = Look::from_conf(conf);
+    let global = solyra_conf::get(conf, "global_material").unwrap_or("glass");
+    let cc = solyra_conf::get(conf, "control_center_material").unwrap_or("system");
+    put(&mut root, "materialMode", qml_material(global, false, false).into());
+    put(
+        &mut root,
+        "barMaterial",
+        qml_material(
+            solyra_conf::get(conf, "bar_material").unwrap_or("system"),
+            true,
+            false,
+        )
+        .into(),
+    );
+    put(
+        &mut root,
+        "dockMaterial",
+        qml_material(
+            solyra_conf::get(conf, "dock_material").unwrap_or("system"),
+            true,
+            false,
+        )
+        .into(),
+    );
+    put(
+        &mut root,
+        "controlCenterMaterial",
+        qml_material(cc, true, false).into(),
+    );
+    put(
+        &mut root,
+        "notchMaterial",
+        qml_material(
+            solyra_conf::get(conf, "notch_material").unwrap_or("normal"),
+            true,
+            true,
+        )
+        .into(),
+    );
+    put(&mut root, "dark", (solyra_conf::get(conf, "theme") != Some("light")).into());
+    put(&mut root, "topBarVisible", (look.bar.as_str() != "hidden").into());
+    put(&mut root, "hideNotch", (look.notch.as_str() == "off").into());
+    put(&mut root, "widgets", look.desktop_widgets.into());
+    put(&mut root, "dockMagnify", look.dock_magnify.into());
+    put(&mut root, "dockAutohide", look.dock_autohide.into());
+    put(&mut root, "reduceMotion", look.reduced_motion.into());
+    put(&mut root, "showBorders", look.increased_contrast.into());
+    let layout = match look.dock.as_str() {
+        "windows" => "taskbar",
+        "minimal" => "minimal",
+        _ if look.dock_position.as_str() == "left" => "unity",
+        _ => "macos",
+    };
+    put(&mut root, "layoutStyle", layout.into());
+    if let Some(wallpaper) = solyra_conf::get(conf, "wallpaper_file") {
+        put(&mut root, "wallpaperPath", wallpaper.into());
+    }
+    let bytes = serde_json::to_vec_pretty(&root)?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(tmp, path)
+}
+
 /// Write `pairs` into shell.conf and report the result in `status`.
 fn save_conf(pairs: &[(&str, Option<String>)], status: &Signal<String>) {
     let Some(path) = conf_path() else {
@@ -64,9 +158,13 @@ fn save_conf(pairs: &[(&str, Option<String>)], status: &Signal<String>) {
     };
     match solyra_conf::update(&path, pairs) {
         Ok(()) => {
-            let look = solyra_conf::look::Look::from_conf(&read(conf_path()));
+            let conf = read(conf_path());
+            let look = solyra_conf::look::Look::from_conf(&conf);
             let _ = look.write_glass_kdl();
-            status.put(String::new());
+            match sync_qml_look(&conf) {
+                Ok(()) => status.put(String::new()),
+                Err(e) => status.put(format!("Saved, but live appearance sync failed: {e}")),
+            }
         }
         Err(e) => status.put(format!("Could not save {}: {e}", path.display())),
     }
@@ -154,11 +252,23 @@ fn appearance_page(status: Signal<String>) -> View {
         let look = Look::from_conf(&conf);
         let theme_now = solyra_conf::get(&conf, "theme").unwrap_or("dark").to_string();
         let app_glass = solyra_ui::current().glass || look.opaque;
-        static MATERIALS: [(&str, &str); 4] = [
-            ("solid", "Solid"),
-            ("clear", "See-through"),
-            ("glass", "Glass"),
+        static GLOBAL_MATERIALS: [(&str, &str); 3] = [
+            ("normal", "Normal"),
             ("acrylic", "Acrylic"),
+            ("glass", "Liquid Glass"),
+        ];
+        static SURFACE_MATERIALS: [(&str, &str); 4] = [
+            ("system", "Use system style"),
+            ("normal", "Normal"),
+            ("acrylic", "Acrylic"),
+            ("glass", "Liquid Glass"),
+        ];
+        static NOTCH_MATERIALS: [(&str, &str); 5] = [
+            ("system", "Use system style"),
+            ("normal", "Hardware Black"),
+            ("acrylic", "Acrylic"),
+            ("glass", "Liquid Glass"),
+            ("frosted", "Frosted Glass"),
         ];
         static ACCENTS: [(&str, &str); 7] = [
             ("blue", "Blue"),
@@ -175,10 +285,48 @@ fn appearance_page(status: Signal<String>) -> View {
             .child(conf_choice(cx, &status, "theme", "Theme", &[("dark", "Dark"), ("light", "Light")], &theme_now))
             .child(conf_choice(cx, &status, "accent", "Accent colour", &ACCENTS, &look.accent))
             .child(text("Materials").font_bold())
-            .child(caption("What the bar, dock and notch are made of. Glass blurs what is behind; Acrylic also takes the wallpaper's colour and adds a fine grain; See-through stays sharp."))
-            .child(conf_choice(cx, &status, "bar_material", "Menu bar", &MATERIALS, look.bar_material.as_str()))
-            .child(conf_choice(cx, &status, "dock_material", "Dock", &MATERIALS, look.dock_material.as_str()))
-            .child(conf_choice(cx, &status, "notch_material", "Notch", &MATERIALS, look.notch_material.as_str()))
+            .child(caption("Normal is a calm translucent surface with no lensing. Acrylic is wallpaper-tinted frost. Liquid Glass uses Cupertino-style luma compression, refraction and specular edge light."))
+            .child(conf_choice(
+                cx,
+                &status,
+                "global_material",
+                "System surface style",
+                &GLOBAL_MATERIALS,
+                solyra_conf::get(&conf, "global_material").unwrap_or("glass"),
+            ))
+            .child(caption("The menu bar, Dock and Control Center follow the system style unless you override one below. The Notch is independent."))
+            .child(conf_choice(
+                cx,
+                &status,
+                "bar_material",
+                "Menu bar",
+                &SURFACE_MATERIALS,
+                solyra_conf::get(&conf, "bar_material").unwrap_or("system"),
+            ))
+            .child(conf_choice(
+                cx,
+                &status,
+                "dock_material",
+                "Dock",
+                &SURFACE_MATERIALS,
+                solyra_conf::get(&conf, "dock_material").unwrap_or("system"),
+            ))
+            .child(conf_choice(
+                cx,
+                &status,
+                "control_center_material",
+                "Control Center",
+                &SURFACE_MATERIALS,
+                solyra_conf::get(&conf, "control_center_material").unwrap_or("system"),
+            ))
+            .child(conf_choice(
+                cx,
+                &status,
+                "notch_material",
+                "Notch",
+                &NOTCH_MATERIALS,
+                solyra_conf::get(&conf, "notch_material").unwrap_or("normal"),
+            ))
             .child(conf_toggle(cx, &status, "app_glass", "Frosted glass in Solyra apps", app_glass))
             .child(conf_toggle(cx, &status, "opaque", "Solid surfaces everywhere (overrides the materials above)", look.opaque))
             .child(conf_toggle(cx, &status, "reduced_motion", "Reduce motion", look.reduced_motion))

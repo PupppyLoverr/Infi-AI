@@ -32,7 +32,7 @@ ShellRoot {
     // Overlay visibility flags so Notifications never overlap open surfaces.
     readonly property bool spotlightOpen: spot.open
     readonly property bool controlOpen: cc.open
-    readonly property bool modalOpen: spot.open || cc.open || sessionAgent.mode !== "" || appSwitcher.open || screenshotTool.open
+    readonly property bool modalOpen: spot.open || cc.open || settingsWin.open || sessionAgent.mode !== "" || appSwitcher.open || screenshotTool.open
     property bool islandExpanded: false
     signal menuRequested(string name)
 
@@ -229,6 +229,7 @@ ShellRoot {
         ipc.toastRequested("Replied|" + text.trim())
     }
     function control() { cc.open = !cc.open; if (cc.open) centerOpen = false }
+    function openSettings(pane) { cc.open = false; settingsWin.show(pane || "appearance") }
     function lock() { lockSignInOpen = false; lockScreen.lock() }
     function setLockMode(m) {
         if (m === "depth" || m === "lyrics" || m === "queue") lockMode = m
@@ -276,7 +277,7 @@ ShellRoot {
         else if (a === "lock") lock()
         else if (a === "snap") snap()
         else if (a === "arrange") setArrange(!Theme.autoArrange)
-        else if (a === "settings") Quickshell.execDetached(["solyra-settings"])
+        else if (a === "settings") settingsWin.show("appearance")
         else if (a === "new") Quickshell.execDetached(["solyra-term"])
         else if (a === "spotlight") spotlight("")
         else if (a === "logout") sessionAgent.open("logout")
@@ -332,6 +333,7 @@ ShellRoot {
         }
     }
     ControlCenter { id: cc; shell: root }
+    SettingsWindow { id: settingsWin; shell: root }
     Notifications { shell: root }
     NotificationCenter { shell: root }
     Spotlight {
@@ -408,11 +410,26 @@ ShellRoot {
         function switcher(open: bool): void { appSwitcher.show(open) }
         function switcherCycle(delta: int): void { appSwitcher.cycle(delta) }
         function screenshot(open: bool): void { screenshotTool.toggle(open) }
+        function settings(pane: string): void { if (pane === "close") settingsWin.open = false; else settingsWin.show(pane || "appearance") }
         function osd(kind: string, value: real): void { osdOverlay.show(kind, value) }
         function glass(value: int): void { Theme.glass = value; Theme.save() }
         function dark(on: bool): void { Theme.dark = on; Theme.save() }
         function wallpaper(path: string): void { Theme.wallpaperPath = path; Theme.save() }
         function layout(style: string): void { Theme.layoutStyle = style || "macos"; Theme.save() }
+        function material(style: string): void {
+            const value = Theme.validMaterial(style, false)
+            if (value !== "system") { Theme.materialMode = value; Theme.save() }
+        }
+        function surfaceMaterial(surface: string, style: string): void {
+            const value = Theme.validMaterial(style, surface === "notch")
+            if (surface === "bar") Theme.barMaterial = value
+            else if (surface === "dock") Theme.dockMaterial = value
+            else if (surface === "control") Theme.controlCenterMaterial = value
+            else if (surface === "notch") Theme.notchMaterial = value
+            else return
+            Theme.save()
+        }
+        function topBar(on: bool): void { Theme.topBarVisible = on; Theme.save() }
         function widgets(on: bool): void { Theme.widgets = on; Theme.save() }
         function arrange(on: bool): void { root.setArrange(on) }
     }

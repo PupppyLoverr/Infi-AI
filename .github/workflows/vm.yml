@@ -40,8 +40,7 @@ jobs:
           path: |
             apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
-            apps/target/release/solyra-term-classic
-          key: solyra-bins-arch-v2-${{ hashFiles('apps/**', 'third-party/cupertino/**') }}
+          key: solyra-bins-arch-v3-${{ hashFiles('apps/terminal/**', 'third-party/cupertino/**') }}
       - name: Toolchain (only on Rust source changes)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
@@ -65,13 +64,11 @@ jobs:
         run: |
           (cd apps/terminal && LUAU_CXXFLAGS="-DNDEBUG" cargo build --locked --release)
           (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
-          (cd apps && cargo build --locked --release -p solyra-term-classic)
       - name: Test
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |
           (cd apps/terminal && LUAU_CXXFLAGS="-DNDEBUG" cargo test --locked --release)
           (cd third-party/cupertino && cargo test --locked -p cupertino-files)
-          (cd apps && cargo test --locked --release -p solyra-term-classic)
       - name: Build the Arch packages (makepkg, reusing warm binaries)
         run: |
           pacman -S --noconfirm --needed base-devel sudo >/dev/null

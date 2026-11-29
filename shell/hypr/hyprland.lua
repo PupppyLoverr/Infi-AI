@@ -108,9 +108,21 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "s
 -- gets rounded blur and its shadow never turns into a blurred box.
 hl.layer_rule({
     name = "solyra-glass",
-    match = { namespace = "^solyra-(bar|dock|dock-unity|dock-taskbar|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
+    match = { namespace = "^solyra-(glass|notifications|notifcenter|snap|overview|widgets|basket|session-agent|switcher|screenshot|screenshot-thumb|osd)$" },
     blur = true,
     ignore_alpha = 0.08,
+})
+hl.layer_rule({
+    name = "solyra-material-glass",
+    match = { namespace = "^solyra-(bar|dock|dock-unity|dock-taskbar|settings|island)-(glass|acrylic|frosted)$" },
+    blur = true,
+    ignore_alpha = 0.08,
+})
+hl.layer_rule({
+    name = "solyra-cc-glass",
+    match = { namespace = "^solyra-controlcenter-(glass|acrylic|frosted)$" },
+    blur = true,
+    ignore_alpha = 0.14,
 })
 hl.layer_rule({
     name = "solyra-pop",

@@ -83,7 +83,42 @@ class TestSolyraControl(unittest.TestCase):
         lines = [json.loads(x) for x in out.getvalue().strip().splitlines()]
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "solyra-control")
-        self.assertEqual(len(lines[1]["result"]["tools"]), 5)
+        names = {t["name"] for t in lines[1]["result"]["tools"]}
+        self.assertEqual(len(names), 9)
+        self.assertTrue({"appearance_get", "appearance_set", "appearance_undo", "appearance_reset"}.issubset(names))
+
+    def test_appearance_set_validation_undo_and_reset(self):
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home}, clear=False):
+                # Empty undo fails honestly
+                self.assertFalse(self.mod.handle_action("appearance_undo", {})["ok"])
+                # Reject unknown key
+                self.assertFalse(self.mod.handle_action("appearance_set", {"values": {"exec": "rm -rf /"}})["ok"])
+                # Reject invalid material enum
+                self.assertFalse(self.mod.handle_action("appearance_set", {"values": {"materialMode": "neon"}})["ok"])
+                # Reject non-existent wallpaper
+                self.assertFalse(self.mod.handle_action("appearance_set", {"values": {"wallpaperPath": "/nonexistent.png"}})["ok"])
+                # Apply valid transaction
+                res = self.mod.handle_action(
+                    "appearance_set",
+                    {"values": {"materialMode": "acrylic", "notchMaterial": "frosted", "topBarVisible": False, "glass": 42}},
+                )
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["appearance"]["materialMode"], "acrylic")
+                self.assertEqual(res["appearance"]["notchMaterial"], "frosted")
+                self.assertFalse(res["appearance"]["topBarVisible"])
+                # Second transaction then undo restores first transaction
+                res2 = self.mod.handle_action("appearance_set", {"values": {"materialMode": "normal"}})
+                self.assertTrue(res2["ok"])
+                self.assertEqual(res2["appearance"]["materialMode"], "normal")
+                undone = self.mod.handle_action("appearance_undo", {})
+                self.assertTrue(undone["ok"])
+                self.assertEqual(undone["appearance"]["materialMode"], "acrylic")
+                # Reset restores defaults
+                reset = self.mod.handle_action("appearance_reset", {})
+                self.assertTrue(reset["ok"])
+                self.assertEqual(reset["appearance"]["materialMode"], "glass")
+                self.assertEqual(reset["appearance"]["notchMaterial"], "normal")
 
 
 if __name__ == "__main__":

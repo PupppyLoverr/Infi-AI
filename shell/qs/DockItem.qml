@@ -89,19 +89,22 @@ Item {
         NumberAnimation { target: bounce; property: "offset"; to: 0; duration: Theme.ms(220); easing.type: Easing.OutBounce }
     }
 
-    // Luminous running indicator dot (solid = running window, hollow = background tray app)
+    // Cutefish-inspired luminous running indicator (elongated pill when focused, compact dot when open)
     Item {
         visible: it.wins.length > 0 || it.item.kind === "bg"
+        readonly property bool isFocused: it.wins.length > 0 && it.wins.some(w => w.activated)
         anchors.horizontalCenter: it.isUnity ? undefined : parent.horizontalCenter
         anchors.verticalCenter: it.isUnity ? parent.verticalCenter : undefined
         x: it.isUnity ? -5 : 0
         y: it.isUnity ? 0 : ((it.hostCard && it.hostRow) ? (it.hostCard.height - it.hostRow.y - it.y - 5) : (parent.height + 1))
-        width: 4; height: 4
+        width: it.isUnity ? 4 : (isFocused ? 14 : 5)
+        height: it.isUnity ? (isFocused ? 14 : 5) : 3.5
+        Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(160); easing.type: Easing.OutCubic } }
         Rectangle {
             visible: it.item.kind !== "bg"
-            anchors.centerIn: parent
-            width: 4; height: 4; radius: 2
-            color: Qt.rgba(1, 1, 1, 0.6)
+            anchors.fill: parent
+            radius: 2
+            color: parent.isFocused ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.58)
         }
         Rectangle {
             anchors.fill: parent
@@ -359,14 +362,18 @@ Item {
                                 onTapped: {
                                     ctx.visible = false
                                     const a = modelData[1]
-                                    if (a === "open") { if (it.item.entry) it.item.entry.execute(); else Quickshell.execDetached([it.item.id]) }
+                                    if (a === "open") {
+                                        if (it.item.id === "solyra-settings" && it.dock.shell) it.dock.shell.openSettings("appearance")
+                                        else if (it.item.entry) it.item.entry.execute()
+                                        else Quickshell.execDetached([it.item.id])
+                                    }
                                     else if (a === "open_dl") Quickshell.execDetached(["solyra-files", Theme.home + "/Downloads"])
                                     else if (a === "open_trash") Quickshell.execDetached(["xdg-open", "trash:///"])
                                     else if (a === "show") { for (const w of it.wins) w.activate() }
                                     else if (a === "quit") { for (const w of it.wins) w.close() }
                                     else if (a === "stop") stopProc.running = true
                                     else if (a === "toggle_mag") { Theme.dockMagnify = !Theme.dockMagnify; Theme.save() }
-                                    else if (a === "settings") { if (it.dock.shell) it.dock.shell.control() }
+                                    else if (a === "settings") { if (it.dock.shell) it.dock.shell.openSettings("desktop") }
                                 }
                             }
                         }

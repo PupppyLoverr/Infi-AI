@@ -156,6 +156,14 @@ q screenshot false; sleep 0.3
 q layout unity; shot 26a-layout-unity 1.0
 q layout taskbar; shot 26b-layout-taskbar 1.0
 q layout macos; sleep 0.4
+q settings appearance; shot 27a-settings-appearance 1.0
+q settings desktop; shot 27b-settings-desktop 0.8
+q settings close; sleep 0.3
+q material normal; q control; shot 28a-material-normal 1.0
+q material acrylic; shot 28b-material-acrylic 1.0
+q material glass; q control; sleep 0.4
+q surfaceMaterial notch glass; q island tools; shot 28c-notch-glass 1.0
+q surfaceMaterial notch normal; q island close; sleep 0.4
 SOLYRA_TERM_AGENT=1 solyra-term >/tmp/term-agent.log 2>&1 &
 AGENT_PID=$!; sleep 3.5; shot 23b-terminal-agent 0.5
 kill $AGENT_PID 2>/dev/null || true; sleep 0.5

@@ -22,7 +22,38 @@ Singleton {
     property bool dockMagnify: true        // macOS spring-damped Dock wave magnification
     property bool dockAutohide: false      // auto-hide Dock when pointer leaves
     property string layoutStyle: "macos"   // "macos" (default) | "unity" (left dock) | "taskbar" (bottom unified) | "minimal"
+    // Material contract:
+    //   normal  = dense, calm translucent colour with no optical rim
+    //   acrylic = wallpaper-tinted frost with a quiet hairline
+    //   glass   = Golden Gate / Cupertino optical glass with specular lines
+    // Per-surface values can be "system" to follow materialMode. The Notch is
+    // intentionally independent so a black hardware island can coexist with
+    // a glass or acrylic desktop.
+    property string materialMode: "glass"
+    property string barMaterial: "system"
+    property string dockMaterial: "system"
+    property string controlCenterMaterial: "system"
+    property string notchMaterial: "normal"
+    property bool topBarVisible: true
     property string wallpaperPath: ""      // empty = ~/.config/solyra/wallpaper.jpg (fallback .png)
+
+    function validMaterial(value, notch) {
+        const v = String(value || "").toLowerCase()
+        if (v === "solid") return "normal"
+        if (v === "clear") return "acrylic"
+        if (v === "normal" || v === "acrylic" || v === "glass") return v
+        if (notch && v === "frosted") return v
+        return "system"
+    }
+    function materialFor(surface) {
+        let chosen = "system"
+        if (surface === "bar") chosen = validMaterial(barMaterial, false)
+        else if (surface === "dock") chosen = validMaterial(dockMaterial, false)
+        else if (surface === "control") chosen = validMaterial(controlCenterMaterial, false)
+        else if (surface === "notch") chosen = validMaterial(notchMaterial, true)
+        if (chosen === "system") chosen = validMaterial(materialMode, false)
+        return chosen === "system" ? "glass" : chosen
+    }
 
     // Tint alpha over the compositor's blur. Even at "ultra clear" the
     // floor keeps text readable (tested in tools/contrast).
@@ -53,10 +84,10 @@ Singleton {
 
     // Apple's island springs (Droppy uses response 0.24–0.4, damping 0.8):
     // QML SpringAnimation equivalents, or instant under Reduce Motion.
-    readonly property real springOpen: 3.4
-    readonly property real dampOpen: 0.30
-    readonly property real springClose: 5.0
-    readonly property real dampClose: 0.42
+    readonly property real springOpen: 4.6
+    readonly property real dampOpen: 0.40
+    readonly property real springClose: 6.2
+    readonly property real dampClose: 0.54
     function ms(v) { return reduceMotion ? 0 : v }
 
     readonly property string home: Quickshell.env("HOME")
@@ -84,6 +115,12 @@ Singleton {
                 if (j.dockMagnify !== undefined) root.dockMagnify = j.dockMagnify
                 if (j.dockAutohide !== undefined) root.dockAutohide = j.dockAutohide
                 if (j.layoutStyle !== undefined) root.layoutStyle = j.layoutStyle
+                if (j.materialMode !== undefined) root.materialMode = root.validMaterial(j.materialMode, false)
+                if (j.barMaterial !== undefined) root.barMaterial = root.validMaterial(j.barMaterial, false)
+                if (j.dockMaterial !== undefined) root.dockMaterial = root.validMaterial(j.dockMaterial, false)
+                if (j.controlCenterMaterial !== undefined) root.controlCenterMaterial = root.validMaterial(j.controlCenterMaterial, false)
+                if (j.notchMaterial !== undefined) root.notchMaterial = root.validMaterial(j.notchMaterial, true)
+                if (j.topBarVisible !== undefined) root.topBarVisible = !!j.topBarVisible
                 if (j.wallpaperPath !== undefined) root.wallpaperPath = j.wallpaperPath
             } catch (e) {}
         }
@@ -94,7 +131,10 @@ Singleton {
             glass: glass, reduceMotion: reduceMotion, reduceTransparency: reduceTransparency,
             showBorders: showBorders, dark: dark, autoArrange: autoArrange, hideNotch: hideNotch,
             hotCorners: hotCorners, widgets: widgets, nightShift: nightShift,
-            dockMagnify: dockMagnify, dockAutohide: dockAutohide, layoutStyle: layoutStyle, wallpaperPath: wallpaperPath
+            dockMagnify: dockMagnify, dockAutohide: dockAutohide, layoutStyle: layoutStyle,
+            materialMode: materialMode, barMaterial: barMaterial, dockMaterial: dockMaterial,
+            controlCenterMaterial: controlCenterMaterial, notchMaterial: notchMaterial,
+            topBarVisible: topBarVisible, wallpaperPath: wallpaperPath
         }, null, 2))
     }
 }

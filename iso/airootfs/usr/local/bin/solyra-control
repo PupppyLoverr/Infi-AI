@@ -21,6 +21,33 @@ GEOM_XY_RE = re.compile(r"^(\d{1,5})x(\d{1,5})\+(\d{1,5})\+(\d{1,5})$")
 ADDR_RE = re.compile(r"^(0x)?[0-9a-fA-F]{1,16}$")
 CLASS_RE = re.compile(r"^[A-Za-z0-9._:@/-]{1,128}$")
 YDOTOOL_BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
+APPEARANCE_ENUMS = {
+    "materialMode": {"normal", "acrylic", "glass"},
+    "barMaterial": {"system", "normal", "acrylic", "glass"},
+    "dockMaterial": {"system", "normal", "acrylic", "glass"},
+    "controlCenterMaterial": {"system", "normal", "acrylic", "glass"},
+    "notchMaterial": {"system", "normal", "acrylic", "glass", "frosted"},
+    "layoutStyle": {"macos", "unity", "taskbar", "minimal"},
+}
+APPEARANCE_BOOLS = {
+    "topBarVisible",
+    "hideNotch",
+    "widgets",
+    "dockMagnify",
+    "dockAutohide",
+    "reduceMotion",
+    "reduceTransparency",
+    "showBorders",
+    "dark",
+    "hotCorners",
+}
+APPEARANCE_NUMBERS = {"glass": (0, 100)}
+APPEARANCE_KEYS = (
+    set(APPEARANCE_ENUMS)
+    | APPEARANCE_BOOLS
+    | set(APPEARANCE_NUMBERS)
+    | {"wallpaperPath"}
+)
 
 
 def get_socket_path():
@@ -69,8 +96,182 @@ def run_cmd(cmd, timeout=5):
         return 1, "", str(exc)
 
 
+def appearance_path():
+    return os.path.join(os.path.expanduser("~"), ".config", "solyra", "look.json")
+
+
+def appearance_history_path():
+    return os.path.join(os.path.expanduser("~"), ".config", "solyra", "look.history.json")
+
+
+APPEARANCE_DEFAULTS = {
+    "materialMode": "glass",
+    "barMaterial": "system",
+    "dockMaterial": "system",
+    "controlCenterMaterial": "system",
+    "notchMaterial": "normal",
+    "layoutStyle": "macos",
+    "topBarVisible": True,
+    "hideNotch": False,
+    "widgets": False,
+    "dockMagnify": True,
+    "dockAutohide": False,
+    "reduceMotion": False,
+    "reduceTransparency": False,
+    "showBorders": False,
+    "dark": True,
+    "hotCorners": True,
+    "glass": 35,
+    "wallpaperPath": "",
+}
+
+
+def read_appearance():
+    path = appearance_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _atomic_write_json(path, payload):
+    parent = os.path.dirname(path)
+    os.makedirs(parent, mode=0o700, exist_ok=True)
+    os.chmod(parent, 0o700)
+    fd, tmp = tempfile.mkstemp(prefix=".look-", suffix=".json", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def _read_history():
+    try:
+        with open(appearance_history_path(), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _push_history(snapshot):
+    hist = _read_history()
+    hist.append(snapshot)
+    _atomic_write_json(appearance_history_path(), hist[-20:])
+
+
+def validate_appearance_patch(params):
+    patch = params.get("values", params)
+    if not isinstance(patch, dict):
+        raise ValueError("values must be an object")
+    unknown = sorted(set(patch) - APPEARANCE_KEYS)
+    if unknown:
+        raise ValueError(f"unsupported appearance key(s): {', '.join(unknown)}")
+    clean = {}
+    for key, value in patch.items():
+        if key in APPEARANCE_ENUMS:
+            val = str(value).strip().lower()
+            if val not in APPEARANCE_ENUMS[key]:
+                allowed = ", ".join(sorted(APPEARANCE_ENUMS[key]))
+                raise ValueError(f"{key} must be one of: {allowed}")
+            clean[key] = val
+        elif key in APPEARANCE_BOOLS:
+            if not isinstance(value, bool):
+                raise ValueError(f"{key} must be a boolean")
+            clean[key] = value
+        elif key in APPEARANCE_NUMBERS:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{key} must be a number")
+            low, high = APPEARANCE_NUMBERS[key]
+            if not low <= value <= high:
+                raise ValueError(f"{key} must be between {low} and {high}")
+            clean[key] = round(value)
+        elif key == "wallpaperPath":
+            value = str(value or "").strip()
+            if value:
+                value = os.path.realpath(os.path.expanduser(value))
+                if not os.path.isabs(value) or not os.path.isfile(value):
+                    raise ValueError("wallpaperPath must be an existing absolute file")
+                if os.path.splitext(value)[1].lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+                    raise ValueError("wallpaperPath must be PNG, JPEG, or WebP")
+                if hasattr(os, "getuid") and os.stat(value).st_uid != os.getuid():
+                    raise ValueError("wallpaperPath must be owned by the current user")
+            clean[key] = value
+    return clean
+
+
+def write_appearance(patch, record_history=True):
+    previous = read_appearance()
+    if record_history:
+        _push_history(previous)
+    current = dict(previous)
+    current.update(patch)
+    _atomic_write_json(appearance_path(), current)
+    return current
+
+
+def undo_appearance():
+    hist = _read_history()
+    if not hist:
+        return None
+    previous = hist.pop()
+    if not isinstance(previous, dict):
+        return None
+    _atomic_write_json(appearance_history_path(), hist)
+    _atomic_write_json(appearance_path(), previous)
+    return previous
+
+
 def handle_action(method, params):
     params = params or {}
+    if method == "appearance_get":
+        return {
+            "ok": True,
+            "path": appearance_path(),
+            "appearance": read_appearance(),
+            "schema": {
+                "enums": {key: sorted(values) for key, values in APPEARANCE_ENUMS.items()},
+                "booleans": sorted(APPEARANCE_BOOLS),
+                "numbers": {key: list(bounds) for key, bounds in APPEARANCE_NUMBERS.items()},
+                "wallpaperPath": "existing current-user PNG/JPEG/WebP file, or empty string",
+            },
+        }
+
+    if method == "appearance_set":
+        try:
+            patch = validate_appearance_patch(params)
+            appearance = write_appearance(patch, record_history=True)
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "changed": patch, "appearance": appearance}
+
+    if method == "appearance_undo":
+        try:
+            restored = undo_appearance()
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        if restored is None:
+            return {"ok": False, "error": "no appearance history to undo"}
+        return {"ok": True, "appearance": restored}
+
+    if method == "appearance_reset":
+        try:
+            appearance = write_appearance(APPEARANCE_DEFAULTS, record_history=True)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "appearance": appearance}
+
     if method == "desktop_observe":
         _, wins_raw, _ = run_cmd(["hyprctl", "-j", "clients"])
         _, active_raw, _ = run_cmd(["hyprctl", "-j", "activewindow"])
@@ -168,6 +369,55 @@ def handle_action(method, params):
 
 
 MCP_TOOLS = [
+    {
+        "name": "appearance_get",
+        "description": "Inspect Solyra's live appearance, layout, Dock, top bar, wallpaper, widgets, and independent Notch material schema.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "appearance_set",
+        "description": "Safely customize Solyra's live appearance using allowlisted values. Changes are atomically written to look.json and applied by the shell without arbitrary commands.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "values": {
+                    "type": "object",
+                    "properties": {
+                        "materialMode": {"type": "string", "enum": ["normal", "acrylic", "glass"]},
+                        "barMaterial": {"type": "string", "enum": ["system", "normal", "acrylic", "glass"]},
+                        "dockMaterial": {"type": "string", "enum": ["system", "normal", "acrylic", "glass"]},
+                        "controlCenterMaterial": {"type": "string", "enum": ["system", "normal", "acrylic", "glass"]},
+                        "notchMaterial": {"type": "string", "enum": ["system", "normal", "acrylic", "glass", "frosted"]},
+                        "layoutStyle": {"type": "string", "enum": ["macos", "unity", "taskbar", "minimal"]},
+                        "topBarVisible": {"type": "boolean"},
+                        "hideNotch": {"type": "boolean"},
+                        "widgets": {"type": "boolean"},
+                        "dockMagnify": {"type": "boolean"},
+                        "dockAutohide": {"type": "boolean"},
+                        "reduceMotion": {"type": "boolean"},
+                        "reduceTransparency": {"type": "boolean"},
+                        "showBorders": {"type": "boolean"},
+                        "dark": {"type": "boolean"},
+                        "hotCorners": {"type": "boolean"},
+                        "glass": {"type": "number", "minimum": 0, "maximum": 100},
+                        "wallpaperPath": {"type": "string"},
+                    },
+                    "additionalProperties": False,
+                }
+            },
+            "required": ["values"],
+        },
+    },
+    {
+        "name": "appearance_undo",
+        "description": "Roll back the most recent appearance_set or appearance_reset transaction.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "appearance_reset",
+        "description": "Restore Solyra's default appearance (recorded in undo history).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
     {
         "name": "desktop_observe",
         "description": "Inspect open Wayland windows, active window, and monitors.",

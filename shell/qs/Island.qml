@@ -38,7 +38,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "solyra-island"
+    WlrLayershell.namespace: "solyra-island-" + Theme.materialFor("notch")
     WlrLayershell.keyboardFocus: mode === "reply" ? WlrKeyboardFocus.Exclusive
         : ((termField.activeFocus || noteField.activeFocus) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     mask: Region {
@@ -250,6 +250,7 @@ PanelWindow {
     // while the AirPods Connected HUD attaches flush to the top bezel.
     readonly property bool flushNotch: isAirpodsHud
     readonly property bool frostedBottom: mode === "expanded" && tab === "cal" && !Theme.reduceTransparency
+    readonly property string notchMaterial: Theme.materialFor("notch")
 
     readonly property var d: mode === "reply" ? { w: 432, h: 98, r: 24 }
         : isAirpodsHud ? { w: 308, h: 64, r: 22 }
@@ -302,7 +303,7 @@ PanelWindow {
 
     Rectangle {
         id: shape
-        color: win.frostedBottom ? "transparent" : "#000000"
+        color: win.notchMaterial === "normal" && !win.frostedBottom ? "#000000" : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.ms(220) } }
         opacity: Theme.hideNotch && win.mode === "idle" && !hoverIdle.hovered ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.ms(220) } }
@@ -319,6 +320,16 @@ PanelWindow {
         Behavior on width { enabled: !Theme.reduceMotion; SpringAnimation { spring: win.mode === "expanded" ? Theme.springOpen : Theme.springClose; damping: win.mode === "expanded" ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
         Behavior on height { enabled: !Theme.reduceMotion; SpringAnimation { spring: win.mode === "expanded" ? Theme.springOpen : Theme.springClose; damping: win.mode === "expanded" ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
         Behavior on radius { NumberAnimation { duration: Theme.ms(240); easing.type: Easing.OutCubic } }
+
+        Glass {
+            anchors.fill: parent
+            visible: win.notchMaterial !== "normal" && !win.frostedBottom
+            material: win.notchMaterial
+            kind: win.notchMaterial === "frosted" ? "frosted" : "clear"
+            dark: true
+            r: shape.radius
+            shadow: false
+        }
 
         // Droppy signature dark-to-frosted-glass bottom gradient fade (Calendar & File Tray)
         Rectangle {
@@ -338,6 +349,39 @@ PanelWindow {
             anchors { top: parent.top; left: parent.left; right: parent.right }
             height: 18
             color: "#000000"
+        }
+
+        // A restrained moving spectral highlight gives expanded glass/acrylic
+        // Notch surfaces a premium optical shimmer without distracting from
+        // content. Reduce Motion and non-optical Normal mode disable it.
+        Rectangle {
+            id: shimmer
+            visible: win.mode === "expanded"
+                && (win.notchMaterial === "glass" || win.notchMaterial === "acrylic")
+                && !Theme.reduceMotion
+            y: -height * 0.2
+            width: 46
+            height: parent.height * 1.4
+            rotation: 16
+            opacity: win.notchMaterial === "glass" ? 0.24 : 0.12
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.38; color: Qt.rgba(0.50, 0.76, 1.0, 0.06) }
+                GradientStop { position: 0.50; color: Qt.rgba(1.0, 0.84, 0.98, 0.34) }
+                GradientStop { position: 0.62; color: Qt.rgba(0.68, 1.0, 0.90, 0.08) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+            SequentialAnimation on x {
+                running: shimmer.visible
+                loops: Animation.Infinite
+                PauseAnimation { duration: 1600 }
+                NumberAnimation {
+                    from: -80; to: shape.width + 80
+                    duration: 1100; easing.type: Easing.InOutSine
+                }
+                PauseAnimation { duration: 3600 }
+            }
         }
 
         HoverHandler {
@@ -725,6 +769,18 @@ PanelWindow {
                         Pill { text: win.shell && win.shell.recording ? "Stop Recording" : "Record"; on: win.shell && win.shell.recording; onClicked: { win.collapse(); if (win.shell) win.shell.toggleRecording() } }
                         Pill { text: "Notchface"; onClicked: win.tab = "face" }
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
+                        Pill {
+                            text: "Notch: " + (Theme.notchMaterial === "normal" ? "Normal"
+                                : Theme.notchMaterial === "acrylic" ? "Acrylic"
+                                : Theme.notchMaterial === "glass" ? "Glass" : "Frosted")
+                            on: Theme.notchMaterial !== "normal"
+                            onClicked: {
+                                const order = ["normal", "acrylic", "glass", "frosted"]
+                                const next = order[(order.indexOf(Theme.notchMaterial) + 1) % order.length]
+                                Theme.notchMaterial = next
+                                Theme.save()
+                            }
+                        }
                         Pill { text: "Screenshot"; onClicked: Quickshell.execDetached(["sh", "-c", "grim \"$HOME/Pictures/Screenshot-$(date +%F-%H%M%S).png\""]) }
                         Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
                         Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; grim -g \"$g\" - | wl-copy --type image/png && notify-send -a Solyra 'Area copied' 'The capture is on the clipboard.'"]) } }

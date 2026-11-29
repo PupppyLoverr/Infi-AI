@@ -181,7 +181,7 @@ Scope {
         else if (name === "snap") { open = false; shell.snap() }
         else if (name === "recording") { open = false; shell.toggleRecording() }
         else if (name === "darkMode") { Theme.dark = !Theme.dark; Theme.save() }
-        else if (name === "wallpaper") { open = false; Quickshell.execDetached(["solyra-settings"]) }
+        else if (name === "wallpaper") { open = false; if (shell) shell.openSettings("wallpaper") }
     }
     onOpenChanged: {
         if (open) {
@@ -532,7 +532,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "solyra-controlcenter"
+        WlrLayershell.namespace: "solyra-controlcenter-" + Theme.materialFor("control")
         WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         Item {

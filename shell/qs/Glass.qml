@@ -24,6 +24,8 @@ Item {
     property bool dark: Theme.dark
     property bool shadow: true
     property string kind: "clear"
+    // Explicit surface material, or "" to derive it from kind.
+    property string material: ""
     default property alias content: holder.data
 
     readonly property real slider: Theme.glass / 100
@@ -31,20 +33,45 @@ Item {
     readonly property bool isDock: kind === "dock"
     readonly property bool isFrosted: kind === "frosted"
     readonly property bool isSmoke: kind === "smoke"
+    readonly property string surface: isDock ? "dock" : (isModule ? "control" : "system")
+    readonly property string resolvedMaterial: {
+        const explicit = Theme.validMaterial(material, true)
+        return explicit !== "system" ? explicit : Theme.materialFor(surface)
+    }
+    readonly property bool isNormalMaterial: resolvedMaterial === "normal"
+    readonly property bool isAcrylicMaterial: resolvedMaterial === "acrylic"
+    readonly property bool isGlassMaterial: resolvedMaterial === "glass"
+    readonly property bool isFrostedMaterial: resolvedMaterial === "frosted"
 
     // Stage 2: Face fill + luma compression (matches Cupertino's MODULE_WHITE=0.685,
     // MODULE_BLACK=0.107, DOCK_BAR_MAX_LUMA_DARK=0.75, REGULAR_FILL_LIGHT=0.20).
     readonly property color body: {
-        if (Theme.reduceTransparency) return dark ? "#f21c1c1f" : "#f6f6f6f8"
+        if (Theme.reduceTransparency)
+            return dark ? Qt.rgba(0.075, 0.08, 0.095, 0.96) : Qt.rgba(0.94, 0.945, 0.955, 0.96)
+        if (isNormalMaterial)
+            return dark ? Qt.rgba(0.075, 0.08, 0.095, 0.82) : Qt.rgba(0.94, 0.945, 0.955, 0.82)
+        if (isFrostedMaterial)
+            return dark ? Qt.rgba(0.075, 0.085, 0.11, 0.70) : Qt.rgba(0.95, 0.96, 0.98, 0.74)
+        if (isAcrylicMaterial) {
+            if (isDock) return dark ? Qt.rgba(0.12, 0.135, 0.17, 0.58) : Qt.rgba(0.86, 0.89, 0.94, 0.60)
+            if (isModule) return dark ? Qt.rgba(0.085, 0.095, 0.125, 0.56) : Qt.rgba(0.91, 0.93, 0.97, 0.62)
+            return dark ? Qt.rgba(0.09, 0.10, 0.13, 0.58) : Qt.rgba(0.93, 0.94, 0.97, 0.62)
+        }
         if (isSmoke) return Qt.rgba(0.02, 0.02, 0.04, 0.78 + slider * 0.16)
         if (isModule) {
-            // Exact Cupertino Control Panel (Image 1): crystal-clear dark-adaptive glass
-            // letting wallpaper colour shine vividly through every rounded tile.
-            return Qt.rgba(0.10, 0.11, 0.15, 0.18 + slider * 0.06)
+            // Cupertino Control Center's module recipe: a dark luma-compressed
+            // body, not a clear window. The wallpaper remains recognisable
+            // while white symbols keep >=4.5:1 contrast.
+            return dark
+                ? Qt.rgba(0.075, 0.085, 0.115, 0.36 + slider * 0.10)
+                : Qt.rgba(0.94, 0.95, 0.98, 0.48 + slider * 0.10)
         }
         if (isDock) {
-            // Exact xnulinux / macOS 27 Golden Gate Dock: soft frosted translucent glass
-            return Qt.rgba(0.92, 0.94, 0.97, 0.22)
+            // Golden Gate Dock: restrained pale frost, low refraction, a
+            // visible but quiet desktop tint, and no milky white slab.
+            return dark
+                ? Qt.rgba(0.18, 0.20, 0.24, 0.38 + slider * 0.05)
+                : Qt.rgba(0.86, 0.89, 0.93, 0.40 + slider * 0.05)
         }
         if (isFrosted) {
             return dark
@@ -82,7 +109,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: g.r
-        visible: !Theme.reduceTransparency
+        visible: !Theme.reduceTransparency && !g.isNormalMaterial
         gradient: Gradient {
             GradientStop {
                 position: 0.0
@@ -121,7 +148,7 @@ Item {
     Shape {
         id: rimShape
         anchors.fill: parent
-        visible: !Theme.reduceTransparency
+        visible: !Theme.reduceTransparency && g.isGlassMaterial
         preferredRendererType: Shape.CurveRenderer
         readonly property real rimW: g.isModule ? 1.25 : 1.0
         ShapePath {
@@ -165,7 +192,7 @@ Item {
     // left/right vertical arcs, zero along the top/bottom specular lines.
     Shape {
         anchors.fill: parent
-        visible: !Theme.reduceTransparency && g.isModule && g.width > 12 && g.height > 12
+        visible: !Theme.reduceTransparency && g.isGlassMaterial && g.isModule && g.width > 12 && g.height > 12
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0
@@ -186,7 +213,7 @@ Item {
     // Stage 4: Delicate inner refractive counter-rim for physical glass-wall depth.
     Shape {
         anchors.fill: parent
-        visible: !Theme.reduceTransparency && g.width > 8 && g.height > 8
+        visible: !Theme.reduceTransparency && g.isGlassMaterial && g.width > 8 && g.height > 8
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0

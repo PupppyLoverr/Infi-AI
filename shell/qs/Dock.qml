@@ -119,7 +119,7 @@ Scope {
             implicitHeight: activeHover ? 140 : (dockScope.hidden ? 8 : macCard.height + 4)
             exclusiveZone: (Theme.dockAutohide || dockScope.isMinimal) ? 0 : macCard.height + 4
             color: "transparent"
-            WlrLayershell.namespace: "solyra-dock"
+            WlrLayershell.namespace: "solyra-dock-" + Theme.materialFor("dock")
 
             property alias dockCard: macCard
             property alias dockRow: macRow
@@ -177,7 +177,7 @@ Scope {
             implicitWidth: dockScope.hidden ? 8 : unityCard.width + 12
             exclusiveZone: Theme.dockAutohide ? 0 : unityCard.width + 12
             color: "transparent"
-            WlrLayershell.namespace: "solyra-dock-unity"
+            WlrLayershell.namespace: "solyra-dock-unity-" + Theme.materialFor("dock")
 
             Glass {
                 id: unityCard
@@ -226,7 +226,7 @@ Scope {
             implicitHeight: 52
             exclusiveZone: 52
             color: "transparent"
-            WlrLayershell.namespace: "solyra-dock-taskbar"
+            WlrLayershell.namespace: "solyra-dock-taskbar-" + Theme.materialFor("dock")
 
             Glass {
                 id: tbCard

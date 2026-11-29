@@ -20,12 +20,24 @@ PanelWindow {
     property var screenModel
     property var shell
     screen: screenModel
-    visible: Theme.layoutStyle !== "taskbar"
+    visible: Theme.topBarVisible && Theme.layoutStyle !== "taskbar"
     anchors { top: true; left: true; right: true }
     implicitHeight: 28
     exclusiveZone: visible ? 28 : 0
     color: "transparent"
-    WlrLayershell.namespace: "solyra-bar"
+    WlrLayershell.namespace: "solyra-bar-" + Theme.materialFor("bar")
+
+    Rectangle {
+        anchors.fill: parent
+        color: {
+            const m = Theme.materialFor("bar")
+            if (m === "normal") return Theme.dark ? Qt.rgba(0.055, 0.06, 0.075, 0.80) : Qt.rgba(0.95, 0.95, 0.96, 0.80)
+            if (m === "acrylic") return Theme.dark ? Qt.rgba(0.08, 0.09, 0.12, 0.34) : Qt.rgba(0.94, 0.95, 0.98, 0.38)
+            return "transparent"
+        }
+        border.width: Theme.materialFor("bar") === "glass" ? 0 : 1
+        border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.08)
+    }
 
     readonly property var active: ToplevelManager.activeToplevel
     readonly property string appId: active ? (active.appId || "") : ""
