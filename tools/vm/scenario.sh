@@ -521,8 +521,8 @@ up /tmp/ipc.log
 # §19 Every greeting (the rotation shows them all in turn after install).
 for gi in $(seq 0 18); do
   q greet "$gi"
-  shot "$(printf '33g%02d-greeting' "$gi")" 3.7
-  sleep 1.3
+  shot "$(printf '33g%02d-greeting' "$gi")" 1.9
+  sleep 3.1
 done
 cp "$HOME/.local/state/nexiloop/greeting.json" /tmp/greeting-rotation.json 2>/dev/null && up /tmp/greeting-rotation.json
 

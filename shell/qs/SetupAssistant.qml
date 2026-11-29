@@ -116,7 +116,7 @@ PanelWindow {
     }
 
     // ---- look
-    Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, s.pageId === "hello" ? 1 : 0.35); Behavior on color { ColorAnimation { duration: 400 } } }
+    Rectangle { anchors.fill: parent; color: s.pageId === "hello" ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(0.035, 0.04, 0.06, 0.9); Behavior on color { ColorAnimation { duration: 400 } } }
 
     Greeting {
         id: hello
@@ -274,7 +274,7 @@ PanelWindow {
             Column {
                 width: 300; spacing: 6
                 Repeater {
-                    model: ["English (Australia)", "English (US)", "English (UK)", "Français", "Español", "Deutsch", "日本語", "中文 (简体)", "Te reo Māori"]
+                    model: ["English (Australia)", "English (US)", "English (UK)", "Français", "Español", "Deutsch", "Japanese", "Chinese (Simplified)", "Te reo Māori"]
                     Choice { required property string modelData; label: modelData; selected: s.language === modelData; onPicked: s.language = modelData }
                 }
             }
