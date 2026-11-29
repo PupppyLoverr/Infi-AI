@@ -1,5 +1,5 @@
 == start
-{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"pid\": 5838, \"display\": \"wayland-2\", \"signature\": \"11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947_1795985022_688151274\"}"}]}}
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"pid\": 5650, \"display\": \"wayland-2\", \"signature\": \"11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947_1795986859_1757569951\"}"}]}}
 
 == launch foot inside
 {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"desktop\": \"isolated\"}"}]}}
@@ -13,7 +13,7 @@
 {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"error\": \"\", \"desktop\": \"isolated\"}"}]}}
 
 == observe inside
-{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"windows\": [{\"address\": \"0x55aeb0368ca0\", \"mapped\": true, \"hidden\": false, \"visible\": true, \"acceptsInput\": true, \"at\": [12, 12], \"size\": [-24, -24], \"workspace\": {\"address\": \"1\", \"id\": 1, \"type\": \"normal\", \"name\": \"1\"}, \"floating\": false, \"monitor\": 0, \"class\": \"foot\", \"title\": \"solyra@solyra:~\", \"initialClass\": \"foot\", \"initialTitle\": \"foot\", \"pid\": 5873, \"xwayland\": false, \"pinned\": false, \"pinFullscreened\": false, \"fullscreen\": 0, \"ful
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true, \"windows\": [{\"address\": \"0x55c59c7c68b0\", \"mapped\": true, \"hidden\": false, \"visible\": true, \"acceptsInput\": true, \"at\": [12, 12], \"size\": [-24, -24], \"workspace\": {\"address\": \"1\", \"id\": 1, \"type\": \"normal\", \"name\": \"1\"}, \"floating\": false, \"monitor\": 0, \"class\": \"foot\", \"title\": \"solyra@solyra:~\", \"initialClass\": \"foot\", \"initialTitle\": \"foot\", \"pid\": 5687, \"xwayland\": false, \"pinned\": false, \"pinFullscreened\": false, \"fullscreen\": 0, \"ful
 user_cursor_before=640, 400 user_cursor_after=640, 400
 {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"ok\": true}"}]}}
 

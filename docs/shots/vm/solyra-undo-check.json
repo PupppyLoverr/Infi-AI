@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "transactionId": "tx-2b1b014f56",
+  "transactionId": "tx-245ba8bdf0",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Switch top bar to compact style",
@@ -51,12 +51,12 @@
     "surfaces": {},
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-dd8cf471c3",
+  "undoneTransactionId": "tx-15619efdb3",
   "remainingHistory": 1
 }
 {
   "ok": true,
-  "transactionId": "tx-25f1b6d6b4",
+  "transactionId": "tx-934d75cdee",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Set controlCenter to acrylic",
@@ -107,6 +107,6 @@
     "surfaces": {},
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-c9e1de5c79",
+  "undoneTransactionId": "tx-91ace58638",
   "remainingHistory": 0
 }
