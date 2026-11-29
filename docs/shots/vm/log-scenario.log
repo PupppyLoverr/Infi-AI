@@ -102,10 +102,6 @@ shot 17b-web-song-notch
 shot 17e-web-song-notch-lyrics
 shot 17f-web-song-notch-queue
 shot 17d-web-song-control-center
-shot 16a-lock-screen-full-art-depth
-shot 16b-lock-screen-live-lyrics
-shot 16c-lock-screen-playing-next
-shot 16d-lock-screen-signin-page
 shot 31-gtk4-traffic-lights
 ASSERT: ask_browser_installed=FAIL (no Linux build found; see ask.json)
 shot 33g00-greeting
@@ -153,5 +149,10 @@ ASSERT: look_critical_refused=PASS
 ASSERT: look_hide_needs_approval=PASS
 ASSERT: look_skin_applied=PASS
 ASSERT: agent_desktop_user_cursor_untouched=PASS
-ASSERT: agent_desktop_started=FAIL
+ASSERT: agent_desktop_started=PASS
+ASSERT: agent_desktop_click=PASS
 shot 30a-agent-desktop-window
+shot 16a-lock-screen-full-art-depth
+shot 16b-lock-screen-live-lyrics
+shot 16c-lock-screen-playing-next
+shot 16d-lock-screen-signin-page

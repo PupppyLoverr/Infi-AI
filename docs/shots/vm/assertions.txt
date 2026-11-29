@@ -17,4 +17,5 @@ look_critical_refused=PASS
 look_hide_needs_approval=PASS
 look_skin_applied=PASS
 agent_desktop_user_cursor_untouched=PASS
-agent_desktop_started=FAIL
+agent_desktop_started=PASS
+agent_desktop_click=PASS

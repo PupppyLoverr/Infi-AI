@@ -124,12 +124,6 @@ ipc island queue
 ipc island close
 ipc control
 ipc control
-ipc lockMode depth
-ipc lock
-ipc lockMode lyrics
-ipc lockMode queue
-ipc lockSignIn true
-ipc lockSignIn false
 ipc greet 0
 ipc greet 1
 ipc greet 2
@@ -171,3 +165,9 @@ ipc island media
 ipc island close
 ipc control
 ipc control
+ipc lockMode depth
+ipc lock
+ipc lockMode lyrics
+ipc lockMode queue
+ipc lockSignIn true
+ipc lockSignIn false
