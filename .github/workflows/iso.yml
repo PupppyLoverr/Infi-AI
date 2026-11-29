@@ -110,7 +110,7 @@ jobs:
             sleep 0.5
           done
           python3 tools/ci/boot-time.py /tmp/bootframes "$start" | tee out/boot-time.txt
-          for f in 020 060 120 200 240; do [ -f /tmp/bootframes/f$f.ppm ] && convert /tmp/bootframes/f$f.ppm -quality 82 docs/shots/iso/installed-boot-f$f.jpg; done
+          for f in 010 020 030 040 050 060 070 080 090 100 120 200 240; do [ -f /tmp/bootframes/f$f.ppm ] && convert /tmp/bootframes/f$f.ppm -quality 82 docs/shots/iso/installed-boot-f$f.jpg; done
           echo "quit" | socat - UNIX-CONNECT:mon2.sock >/dev/null || true
           cat out/nexiloop-install-time.txt out/boot-time.txt >> out/iso-report.txt
           cp out/iso-report.txt out/install.log docs/shots/iso/
