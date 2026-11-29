@@ -660,7 +660,9 @@ Scope {
         visible: cc.displayed
         anchors { top: true; right: true }
         margins { top: (Theme.barStyle === "compact" ? 34 : 40); right: 10 }
-        implicitWidth: 308
+        // 14 px of room on the left so the tiles' soft shadows are not
+        // clipped into a hairline at the panel edge (consolidation BUG-20).
+        implicitWidth: 322
         implicitHeight: (cc.editing ? 592 : 514) + cc.yOff
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
@@ -670,7 +672,7 @@ Scope {
 
         Item {
             id: panelBody
-            anchors.fill: parent
+            x: 14; y: 0; width: 308; height: parent.height
             focus: cc.open
             onFocusChanged: if (focus) forceActiveFocus()
             Keys.onEscapePressed: cc.handleEscape()
@@ -766,7 +768,7 @@ Scope {
                 controlId: "keyboard"; x: 84; y: 236; width: 64; height: 64; cornerRadius: 32
                 available: cc.keyboardBright >= 0
                 onActivated: if (cc.keyboardBright >= 0) cc.setKeyboardBrightness(cc.keyboardBright > 0 ? 0 : 0.5)
-                RoundFace { anchors.fill: parent; icon: "keyboard"; active: cc.keyboardBright > 0; available: cc.keyboardBright >= 0 }
+                RoundFace { anchors.fill: parent; icon: "keyboard-backlight"; active: cc.keyboardBright > 0; available: cc.keyboardBright >= 0 }
             }
             TileFrame {
                 controlId: "focus"; x: 160; y: 236; width: 140; height: 64
