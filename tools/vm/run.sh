@@ -66,7 +66,7 @@ cat > $P/opencode.json <<'OC'
   }
 }
 OC
-[ -f "$repo/iso/airootfs/usr/share/applications/foot.desktop" ] && cp "$repo/iso/airootfs/usr/share/applications/foot.desktop" $P/share/applications/foot.desktop
+[ -f "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" ] && cp "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" $P/share/applications/foot.desktop
 printf '[Desktop Entry]\nName=Terminal\nComment=Solyra Terminal\nExec=solyra-term\nIcon=utilities-terminal\nType=Application\nStartupWMClass=solyra-term\n' > $P/share/applications/solyra-term.desktop
 cp "$repo/third-party/cupertino/crates/cupertino-files/data/applications/cupertino-files.desktop" $P/share/applications/solyra-files.desktop
 cp -r "$repo/shell/qs" $P/qs; cp -r "$repo/shell/hypr" $P/hypr

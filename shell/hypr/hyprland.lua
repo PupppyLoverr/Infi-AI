@@ -78,11 +78,11 @@ hl.config({
             vibrancy_darkness = 0.08,
             popups = true,
             popups_ignorealpha = 0.08, -- menus and tooltips: blur the card, not its corners
-            -- Cupertino Liquid Glass: crisp edge lensing with high clarity (disabled in Acrylic)
-            variant = 8,
+            -- Cupertino Liquid Glass: crisp edge lensing with high clarity (standard frosted Kawase blur in Acrylic)
+            variant = is_acrylic and 0 or 8,
             acrylic = {
                 refraction = acrylic_refraction,
-                bulb = is_acrylic and 0 or 14,
+                bulb = is_acrylic and 4 or 14,
                 clarity = is_acrylic and 0.62 or 0.80,
                 aberration = 0.0,    -- no chromatic fringe
                 tint = 0x05F4F6FA,

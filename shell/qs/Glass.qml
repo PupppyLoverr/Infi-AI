@@ -91,8 +91,8 @@ Item {
         if (isModule) {
             // Cupertino Control Center glass: vivid refracted backdrop colour with
             // adaptive dark scrim floor guaranteeing >=4.5:1 WCAG AA contrast even
-            // over bright 4K skies while letting orbital highlights breathe through.
-            return Qt.rgba(0.045, 0.052, 0.072, Math.min(0.90, 0.62 + slider * 0.14 + contrastLift))
+            // over pure-white 4K skies while letting orbital highlights breathe through.
+            return Qt.rgba(0.042, 0.048, 0.068, Math.min(0.92, 0.68 + slider * 0.14 + contrastLift))
         }
         if (isDock) {
             return dark

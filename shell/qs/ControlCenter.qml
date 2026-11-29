@@ -427,7 +427,7 @@ Scope {
         property bool available: true
         signal activated()
         default property alias content: body.data
-        opacity: cc.editing ? 0.58 : (available ? 1.0 : 0.72)
+        opacity: cc.editing ? 0.82 : 1.0
         visible: cc.displayed && cc.detail === "" && cc.hasControl(controlId)
             && (cc.extras.indexOf(controlId) < 0 || cc.extraPosition(controlId).x >= 0)
         scale: (tileTap.pressed && tile.tappable && !cc.editing && !Theme.reduceMotion) ? 0.97 : 1.0
@@ -451,7 +451,7 @@ Scope {
             border.width: tile.activeFocus ? 2 : 0
             border.color: Theme.accent
         }
-        Item { id: body; anchors.fill: parent }
+        Item { id: body; anchors.fill: parent; opacity: tile.available ? 1.0 : 0.72 }
         HoverHandler { id: tileHover }
         TapHandler {
             id: tileTap
@@ -1115,7 +1115,8 @@ Scope {
                     width: 96; height: 26; r: 13; kind: "elevated"; dark: Theme.dark; shadow: false
                     Text {
                         anchors.centerIn: parent
-                        text: Theme.appearanceMode.charAt(0).toUpperCase() + Theme.appearanceMode.slice(1) + " ▾"
+                        readonly property string eff: Theme.effectiveAppearance("controlCenter")
+                        text: eff.charAt(0).toUpperCase() + eff.slice(1) + " ▾"
                         color: cc.fgPrimary
                         font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
                     }
