@@ -1,1 +1,3 @@
 iso_mib=1762
+install_ms=22106
+boot_to_desktop_s=not reached in the recorded window
