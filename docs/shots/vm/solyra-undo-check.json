@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "transactionId": "tx-68c37e527d",
+  "transactionId": "tx-c671297eeb",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Switch top bar to compact style",
@@ -15,12 +15,12 @@
       "notch": "inherit",
       "overlays": "inherit"
     },
-    "glass": 35.0,
-    "refractionIntensity": 100,
-    "blurIntensity": 100,
+    "glass": 45,
+    "refractionIntensity": 55,
+    "blurIntensity": 65,
     "dark": true,
     "accentName": "blue",
-    "barStyle": "menubar",
+    "barStyle": "standard",
     "dockPosition": "bottom",
     "dockAutoHide": false,
     "dockMagnify": false,
@@ -33,30 +33,21 @@
     "showDate": true,
     "showSeconds": false,
     "nightShift": false,
-    "widgets": false,
+    "widgets": true,
     "autoArrange": false,
-    "accent": "blue",
-    "decor": {},
-    "dockAutohide": false,
-    "dockScale": 1,
     "hidden": {
       "dock": [],
       "topBar": [
         "search"
       ]
-    },
-    "hotCorners": true,
-    "showBorders": false,
-    "skin": "",
-    "surfaces": {},
-    "wallpaperPath": ""
+    }
   },
-  "undoneTransactionId": "tx-6e532301b5",
+  "undoneTransactionId": "tx-b2d8086f6e",
   "remainingHistory": 1
 }
 {
   "ok": true,
-  "transactionId": "tx-665d93d59e",
+  "transactionId": "tx-a4ddee73c6",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Set controlCenter to acrylic",
@@ -71,12 +62,12 @@
       "notch": "inherit",
       "overlays": "inherit"
     },
-    "glass": 35.0,
-    "refractionIntensity": 100,
-    "blurIntensity": 100,
+    "glass": 45,
+    "refractionIntensity": 55,
+    "blurIntensity": 65,
     "dark": true,
     "accentName": "blue",
-    "barStyle": "menubar",
+    "barStyle": "standard",
     "dockPosition": "bottom",
     "dockAutoHide": false,
     "dockMagnify": false,
@@ -89,24 +80,15 @@
     "showDate": true,
     "showSeconds": false,
     "nightShift": false,
-    "widgets": false,
+    "widgets": true,
     "autoArrange": false,
-    "accent": "blue",
-    "decor": {},
-    "dockAutohide": false,
-    "dockScale": 1,
     "hidden": {
       "dock": [],
       "topBar": [
         "search"
       ]
-    },
-    "hotCorners": true,
-    "showBorders": false,
-    "skin": "",
-    "surfaces": {},
-    "wallpaperPath": ""
+    }
   },
-  "undoneTransactionId": "tx-5410b290d7",
+  "undoneTransactionId": "tx-9e760bb90a",
   "remainingHistory": 0
 }

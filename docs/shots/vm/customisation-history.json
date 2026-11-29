@@ -1,7 +1,7 @@
 [
   {
-    "id": "tx-5410b290d7",
-    "timestamp": "2026-11-29T16:59:06.847686+00:00",
+    "id": "tx-9e760bb90a",
+    "timestamp": "2026-11-29T17:13:51.178097+00:00",
     "actor": "agent",
     "prompt": "Use Acrylic for the Control Center",
     "summary": "Set controlCenter to acrylic",
@@ -16,12 +16,12 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
-      "refractionIntensity": 100,
-      "blurIntensity": 100,
+      "glass": 45,
+      "refractionIntensity": 55,
+      "blurIntensity": 65,
       "dark": true,
       "accentName": "blue",
-      "barStyle": "menubar",
+      "barStyle": "standard",
       "dockPosition": "bottom",
       "dockAutoHide": false,
       "dockMagnify": false,
@@ -34,23 +34,14 @@
       "showDate": true,
       "showSeconds": false,
       "nightShift": false,
-      "widgets": false,
+      "widgets": true,
       "autoArrange": false,
-      "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
-      "dockScale": 1,
       "hidden": {
         "dock": [],
         "topBar": [
           "search"
         ]
-      },
-      "hotCorners": true,
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      }
     },
     "after": {
       "appearanceMode": "glass",
@@ -62,12 +53,12 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
-      "refractionIntensity": 100,
-      "blurIntensity": 100,
+      "glass": 45,
+      "refractionIntensity": 55,
+      "blurIntensity": 65,
       "dark": true,
       "accentName": "blue",
-      "barStyle": "menubar",
+      "barStyle": "standard",
       "dockPosition": "bottom",
       "dockAutoHide": false,
       "dockMagnify": false,
@@ -80,28 +71,19 @@
       "showDate": true,
       "showSeconds": false,
       "nightShift": false,
-      "widgets": false,
+      "widgets": true,
       "autoArrange": false,
-      "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
-      "dockScale": 1,
       "hidden": {
         "dock": [],
         "topBar": [
           "search"
         ]
-      },
-      "hotCorners": true,
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      }
     }
   },
   {
-    "id": "tx-6e532301b5",
-    "timestamp": "2026-11-29T16:59:08.870628+00:00",
+    "id": "tx-b2d8086f6e",
+    "timestamp": "2026-11-29T17:13:51.240346+00:00",
     "actor": "agent",
     "prompt": "Make the top bar more compact",
     "summary": "Switch top bar to compact style",
@@ -116,12 +98,12 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
-      "refractionIntensity": 100,
-      "blurIntensity": 100,
+      "glass": 45,
+      "refractionIntensity": 55,
+      "blurIntensity": 65,
       "dark": true,
       "accentName": "blue",
-      "barStyle": "menubar",
+      "barStyle": "standard",
       "dockPosition": "bottom",
       "dockAutoHide": false,
       "dockMagnify": false,
@@ -134,23 +116,14 @@
       "showDate": true,
       "showSeconds": false,
       "nightShift": false,
-      "widgets": false,
+      "widgets": true,
       "autoArrange": false,
-      "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
-      "dockScale": 1,
       "hidden": {
         "dock": [],
         "topBar": [
           "search"
         ]
-      },
-      "hotCorners": true,
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      }
     },
     "after": {
       "appearanceMode": "glass",
@@ -162,9 +135,9 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
-      "refractionIntensity": 100,
-      "blurIntensity": 100,
+      "glass": 45,
+      "refractionIntensity": 55,
+      "blurIntensity": 65,
       "dark": true,
       "accentName": "blue",
       "barStyle": "compact",
@@ -180,23 +153,14 @@
       "showDate": true,
       "showSeconds": false,
       "nightShift": false,
-      "widgets": false,
+      "widgets": true,
       "autoArrange": false,
-      "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
-      "dockScale": 1,
       "hidden": {
         "dock": [],
         "topBar": [
           "search"
         ]
-      },
-      "hotCorners": true,
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      }
     }
   }
 ]
