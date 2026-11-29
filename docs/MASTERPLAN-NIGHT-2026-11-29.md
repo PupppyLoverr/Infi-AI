@@ -503,9 +503,18 @@ Settings):
    - Honest labels: a tool with no Linux build (for example, if Claude
      Desktop or the Codex desktop app have none) is shown greyed with
      "Not available for Linux yet" and, where one exists, the official web
-     or CLI alternative offered instead. Names in the list that I could not
-     identify for certain (omp, fx, pi) are confirmed with the user before
-     their catalogue entries are written.
+     or CLI alternative offered instead.
+   - Identified (web search, 29 Nov):
+     - **pi**: Pi coding agent, a minimal terminal coding harness
+       (npm `@earendil-works/pi-coding-agent`, formerly
+       `@mariozechner/pi-coding-agent`; installer at pi.dev). Not the
+       separate Rust port.
+     - **omp**: Oh My Pi, a fork of Pi with LSP, a DAP debugger and
+       subagents (github.com/can1357/oh-my-pi, `bun install -g
+       @oh-my-pi/pi-coding-agent`, or the omp.sh script). MIT.
+     - **fx**: fx by Vercel Labs, a native Zig coding agent that works like a
+       Unix shell, with ACP support (github.com/vercel-labs/fx, installer at
+       fx.sh). Apache-2.0, marked experimental upstream.
 9. **Location Services and Time Zone**: automatic time zone (geoclue) or a
    map/city picker; Melbourne pre-filled when detected.
 10. **Analytics**: off by default, explained plainly.
@@ -572,7 +581,7 @@ Wordmark next to it: `nexiloopOS` in Inter SemiBold, all lowercase except
 `OS`. Shown to the user for approval before it is applied everywhere.
 
 ### Welcome text (install and Setup)
-The user's favourite combination is the final one:
+The user's favourite, kept as option 0:
 
 ```
 𝚗𝙻
@@ -581,13 +590,91 @@ nexiloopOS.
 INITIALIZING A NEW EXPERIENCE...
 ```
 
-- Setup page 1 ("Hello"): the pixel nL fades in pixel by pixel, then the
-  three lines type in; the last line types with a blinking block cursor and
-  a subtle scan shimmer, then "press any key".
-- The other eight styles (minimal, cyberpunk, premium, terminal boot, clean,
-  sci-fi, hacker, sleek) are kept as selectable "boot greeting" themes in
-  Settings → General → Startup, and the terminal-boot one is used on the
-  boot splash: `[nL] SYSTEM INITIALIZED`.
+New, different options (each with its own animation):
+
+1. **Loop closes**: a pixel ring draws itself around the nL, then:
+   ```
+   𝚗𝙻
+   the loop begins.
+   welcome to nexiloopOS.
+   ```
+2. **Signal found**: static noise resolves into the logo.
+   ```
+   ░▒▓ signal found ▓▒░
+   𝚗𝙻 · nexiloopOS
+   hello. you're connected.
+   ```
+3. **Handshake**: two pixels meet in the middle and become the nL.
+   ```
+   𝚗𝙻 ⇄ you
+   handshake complete.
+   welcome to nexiloopOS.
+   ```
+4. **First light**: a dark screen, one pixel lights, the logo grows from it.
+   ```
+   •
+   𝚗𝙻
+   first light. welcome to nexiloopOS.
+   ```
+5. **Compile**: lines scroll fast, then stop on a clean summary.
+   ```
+   compiling you a new desktop… done.
+   𝚗𝙻 nexiloopOS
+   0 errors. 1 new experience.
+   ```
+6. **Orbit**: the nL is drawn by a pixel orbiting the screen once.
+   ```
+   𝚗𝙻
+   one loop around, and we're home.
+   welcome to nexiloopOS.
+   ```
+7. **Boot poem**: three short lines fading in one by one.
+   ```
+   𝚗𝙻
+   new loop.
+   new look.
+   nexiloopOS.
+   ```
+8. **Pixel rain**: pixels fall and stack into the logo and the words.
+   ```
+   𝚗𝙻
+   hello, world. hello, you.
+   welcome to nexiloopOS.
+   ```
+9. **Calibration**: a thin scanline sweeps, a progress bar fills to 100.
+   ```
+   [nL] calibrating · ▮▮▮▮▮▮▮▮▮▮ 100%
+   hello, welcome to nexiloopOS.
+   ready when you are.
+   ```
+10. **Quiet premium**: the most minimal, Apple-like.
+    ```
+    𝚗𝙻
+
+    hello.
+    ```
+    (then cross-fades through "bonjour", "hola", "こんにちは", "kia ora",
+    "g'day", each in the user's language list).
+
+**Finalised**: option 0 (the user's favourite) with option 1's animation:
+
+```
+𝚗𝙻
+hello, welcome to
+nexiloopOS.
+INITIALIZING A NEW EXPERIENCE...
+```
+
+- Sequence (about 3.5 s, skippable with any key): a pixel ring draws around a
+  dark screen centre (0.6 s, the "loop"); the nL lights pixel by pixel inside
+  it (0.6 s); the ring fades; "hello, welcome to" and "nexiloopOS." type in
+  (1.2 s); "INITIALIZING A NEW EXPERIENCE..." types in small caps with a
+  blinking block cursor and a faint dither shimmer (1.1 s); then
+  "press any key to begin".
+- Used on Setup page 1 and the installer's start screen. Reduce Motion shows
+  the final frame with a simple fade.
+- Options 1–10 stay available as "Startup greeting" themes in Settings
+  (with the user's original eight), so nothing is thrown away.
 
 ### Install / Setup banner (ASCII + dither)
 A dithered pixel banner for the installer (TTY and graphical) and the top of
