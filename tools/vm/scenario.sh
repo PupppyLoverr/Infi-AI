@@ -494,7 +494,7 @@ hd "hl.dsp.window.resize({ x = 560, y = 380 })"; hd "hl.dsp.window.center()"; sh
 # Terminal modes ("cmd" is Ctrl on Linux): split panes, command panel, tabs.
 wtype -M ctrl -k d -m ctrl 2>/dev/null; shot 35t1-terminal-split-panes 1.5
 wtype -M ctrl -k k -m ctrl 2>/dev/null; shot 35t2-terminal-command-panel 1.2
-wtype -k Escape 2>/dev/null; sleep 0.3
+wtype -k Escape 2>/dev/null; sleep 0.2; wtype -M ctrl -k k -m ctrl 2>/dev/null; sleep 0.3
 wtype -M ctrl -k t -m ctrl 2>/dev/null; shot 35t3-terminal-new-tab 1.2
 wtype -M ctrl -M alt -k w -m alt -m ctrl 2>/dev/null; wtype -M ctrl -k w -m ctrl 2>/dev/null; sleep 0.4
 # Split view: Terminal snapped to the left half, Finder to the right half.

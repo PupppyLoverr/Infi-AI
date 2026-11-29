@@ -119,7 +119,7 @@ cp base.qcow2 run.qcow2
 sudo modprobe vgem 2>/dev/null && sudo chmod 666 /dev/dri/* 2>/dev/null || true
 boot() {
   ( for t in 90 200 420; do sleep $(( t - ${last:-0} )); last=$t; echo "screendump $PWD/shots/display-${t}s.ppm" | socat - UNIX-CONNECT:$PWD/mon.sock || echo "screendump at ${t}s failed"; done ) &
-  timeout 16m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 $1 \
+  timeout 26m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 $1 \
     -drive file=run.qcow2,if=virtio -nic user,model=virtio -serial file:boot.log -monitor unix:mon.sock,server,nowait
 }
 start=$(date +%s)
