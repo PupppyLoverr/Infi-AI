@@ -69,8 +69,8 @@ Scope {
             required property var modelData
             screen: modelData
             anchors { top: true; bottom: true; left: true }
-            implicitWidth: 196
-            exclusiveZone: 196
+            implicitWidth: 236
+            exclusiveZone: 236
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "solyra-stage-manager"
@@ -85,12 +85,12 @@ Scope {
                         id: card
                         required property string modelData
                         readonly property var tl: sm.toplevel(modelData)
-                        width: 152; height: 112
+                        width: 188; height: 136
                         // slight macOS-style perspective lean
                         transform: Rotation {
                             origin.x: 0; origin.y: card.height / 2
                             axis { x: 0; y: 1; z: 0 }
-                            angle: hov.hovered ? 0 : 14
+                            angle: hov.hovered ? 0 : 8
                             Behavior on angle { NumberAnimation { duration: Theme.reduceMotion ? 0 : 220; easing.type: Easing.OutCubic } }
                         }
                         scale: hov.hovered ? 1.06 : 1
