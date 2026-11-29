@@ -175,6 +175,14 @@ if not auto_arrange() then
     })
 end
 
+-- Cupertino Settings opens centred, clear of the menu bar and the dock.
+hl.window_rule({
+    name = "nexiloop-settings-float",
+    match = { class = "^(cupertino-settings)$" },
+    size = "monitor_w*0.66 monitor_h*0.80",
+    center = true,
+})
+
 -- Our document apps open at a comfortable size when floating.
 hl.window_rule({
     name = "solyra-apps-float",

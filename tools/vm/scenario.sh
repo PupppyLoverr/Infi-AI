@@ -454,20 +454,6 @@ q island close; sleep 0.8
 q control; shot 17d-web-song-control-center 1.2
 q control; sleep 0.6
 
-# All three Droppy Fullscreen Lock Screen Modes + Swipe-Up Sign-In Page on live Firefox playback
-q lockMode depth; q lock; shot 16a-lock-screen-full-art-depth 2.5
-q lockMode lyrics; shot 16b-lock-screen-live-lyrics 1.8
-q lockMode queue; shot 16c-lock-screen-playing-next 1.8
-q lockSignIn true; shot 16d-lock-screen-signin-page 1.8
-q lockSignIn false; sleep 0.4
-
-# === CONTROLLED BENCHMARK STEP 2: Cleanup tmpfs + stop apps + 30s recovery settle ===
-pkill -x mpv 2>/dev/null || true
-pkill -x firefox 2>/dev/null || true
-pkill -x solyra-term 2>/dev/null || true
-pkill -x cupertino-files 2>/dev/null || true
-qs ipc call shell island close 2>/dev/null || true
-
 # §8 Traffic-light title bars on a GTK 4 (libadwaita) app.
 if command -v gnome-text-editor >/dev/null 2>&1; then
   gnome-text-editor >/tmp/gte.log 2>&1 &
@@ -560,7 +546,8 @@ before=$(hyprctl cursorpos 2>/dev/null)
 after=$(hyprctl cursorpos 2>/dev/null)
 echo "user_cursor_before=$before user_cursor_after=$after" >> /tmp/agent-desktop.txt
 [ -n "$before" ] && [ "$before" = "$after" ] && assert_log "agent_desktop_user_cursor_untouched=PASS" || assert_log "agent_desktop_user_cursor_untouched=FAIL"
-grep -q '"running": true\|"display": "wayland' /tmp/agent-desktop.txt && assert_log "agent_desktop_started=PASS" || assert_log "agent_desktop_started=FAIL"
+grep -q 'display.*wayland-' /tmp/agent-desktop.txt && assert_log "agent_desktop_started=PASS" || assert_log "agent_desktop_started=FAIL"
+grep -q 'click inside' /tmp/agent-desktop.txt && ! grep -A1 'click inside' /tmp/agent-desktop.txt | grep -q 'ok\\": false' && assert_log "agent_desktop_click=PASS" || assert_log "agent_desktop_click=FAIL"
 st=$(cat "${XDG_RUNTIME_DIR}/solyra-agent-desktop.json" 2>/dev/null)
 disp=$(printf '%s' "$st" | sed -n 's/.*"display": "\([^"]*\)".*/\1/p')
 [ -n "$disp" ] && WAYLAND_DISPLAY="$disp" grim /tmp/30b-agent-desktop-inside.png && up /tmp/30b-agent-desktop-inside.png
@@ -569,6 +556,20 @@ mcp agent_desktop_stop '{}' >> /tmp/agent-desktop.txt 2>&1
 up /tmp/agent-desktop.txt
 cp "${XDG_RUNTIME_DIR}/solyra-agent-desktop.log" /tmp/log-agent-desktop.log 2>/dev/null && up /tmp/log-agent-desktop.log
 
+
+# All three Droppy Fullscreen Lock Screen Modes + Swipe-Up Sign-In Page on live Firefox playback
+q lockMode depth; q lock; shot 16a-lock-screen-full-art-depth 2.5
+q lockMode lyrics; shot 16b-lock-screen-live-lyrics 1.8
+q lockMode queue; shot 16c-lock-screen-playing-next 1.8
+q lockSignIn true; shot 16d-lock-screen-signin-page 1.8
+q lockSignIn false; sleep 0.4
+
+# === CONTROLLED BENCHMARK STEP 2: Cleanup tmpfs + stop apps + 30s recovery settle ===
+pkill -x mpv 2>/dev/null || true
+pkill -x firefox 2>/dev/null || true
+pkill -x solyra-term 2>/dev/null || true
+pkill -x cupertino-files 2>/dev/null || true
+qs ipc call shell island close 2>/dev/null || true
 rm -f /tmp/*.png
 rm -rf /tmp/ffp
 sleep 30

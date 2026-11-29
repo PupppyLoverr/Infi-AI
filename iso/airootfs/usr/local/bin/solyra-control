@@ -1178,6 +1178,7 @@ hl.config({
     general = { gaps_in = 6, gaps_out = 12, border_size = 0 },
     decoration = { rounding = 14 },
     misc = { disable_hyprland_logo = true, disable_splash_rendering = true, background_color = 0x1b1d24 },
+    ecosystem = { no_update_news = true, no_donation_nag = true },
     animations = { enabled = true },
 })
 """
@@ -1197,21 +1198,30 @@ def handle_agent_desktop_start(params):
     before_sig = set(os.listdir(hypr_dir)) if os.path.isdir(hypr_dir) else set()
     log = open(os.path.join(runtime, "solyra-agent-desktop.log"), "w")
     env = dict(os.environ)
-    proc = subprocess.Popen(["Hyprland", "-c", cfg], env=env, stdout=log, stderr=log, start_new_session=True)
-    display, sig = "", ""
     import time
-    for _ in range(100):
-        time.sleep(0.1)
-        new = [x for x in set(os.listdir(runtime)) - before_sock if x.startswith("wayland-") and not x.endswith(".lock")]
-        sigs = set(os.listdir(hypr_dir)) - before_sig if os.path.isdir(hypr_dir) else set()
-        if new and sigs:
-            display, sig = sorted(new)[-1], sorted(sigs)[-1]
-            break
-        if proc.poll() is not None:
-            return {"ok": False, "error": "Agent Desktop compositor exited at start; see solyra-agent-desktop.log"}
-    if not display:
+
+    def launch(cmd):
+        proc = subprocess.Popen(cmd, env=env, stdout=log, stderr=log, start_new_session=True)
+        for _ in range(100):
+            time.sleep(0.1)
+            new = [x for x in set(os.listdir(runtime)) - before_sock if x.startswith("wayland-") and not x.endswith(".lock")]
+            sigs = set(os.listdir(hypr_dir)) - before_sig if os.path.isdir(hypr_dir) else set()
+            if new and sigs:
+                return proc, sorted(new)[-1], sorted(sigs)[-1]
+            if proc.poll() is not None:
+                return None, "", ""
         proc.terminate()
-        return {"ok": False, "error": "Agent Desktop did not come up within 10 s"}
+        return None, "", ""
+
+    # start-hyprland (Hyprland's supervised launcher, no warning bar) first;
+    # plain Hyprland if that launcher does not bring the session up.
+    proc, display, sig = (None, "", "")
+    if shutil.which("start-hyprland"):
+        proc, display, sig = launch(["start-hyprland", "--", "-c", cfg])
+    if proc is None:
+        proc, display, sig = launch(["Hyprland", "-c", cfg])
+    if proc is None:
+        return {"ok": False, "error": "Agent Desktop did not come up within 10 s; see solyra-agent-desktop.log"}
     st = {"pid": proc.pid, "display": display, "signature": sig}
     atomic_write_bytes(agent_desktop_state_path(), json.dumps(st).encode())
     if shutil.which("qs"):
