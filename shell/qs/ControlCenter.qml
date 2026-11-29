@@ -270,8 +270,14 @@ Scope {
     }
     Process {
         id: brightnessStatus
-        command: ["sh", "-c", "brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d %"]
-        stdout: StdioCollector { onStreamFinished: cc.bright = text.trim() ? parseInt(text) : -1 }
+        command: ["sh", "-c", "brightnessctl -c backlight -m 2>/dev/null | head -1 | cut -d, -f4 | tr -d %"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const s = text.trim()
+                const n = s !== "" ? parseInt(s) : NaN
+                cc.bright = isNaN(n) ? -1 : n
+            }
+        }
     }
     Process {
         id: keyboardBrightnessStatus
@@ -519,10 +525,10 @@ Scope {
         id: panel
         visible: cc.displayed
         anchors { top: true; right: true }
-        margins { top: 40; right: 6 }
-        implicitWidth: 308
+        margins { top: 40; right: 0 }
+        implicitWidth: 328
         readonly property int displayOffset: cc.bright < 0 ? -76 : 0
-        implicitHeight: cc.editing ? (572 + displayOffset) : (500 + displayOffset)
+        implicitHeight: cc.editing ? (580 + displayOffset) : (508 + displayOffset)
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -531,7 +537,7 @@ Scope {
 
         Item {
             id: panelBody
-            anchors.fill: parent
+            x: 14; y: 0; width: 308; height: parent.height
             focus: cc.open
             Keys.onEscapePressed: {
                 if (cc.detail !== "") cc.showDetail("")
