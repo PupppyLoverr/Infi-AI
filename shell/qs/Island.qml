@@ -521,7 +521,7 @@ PanelWindow {
                     x: 5; anchors.verticalCenter: parent.verticalCenter
                     width: 17; height: 17; radius: 4; color: "#25252b"
                     Icon { visible: !win.player || !win.player.trackArtUrl; anchors.centerIn: parent; name: "music"; size: 11; color: "#ff7a45" }
-                    Image { anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+                    Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
                 }
                 Icon {
                     visible: parent.act && parent.act.kind !== "media"
@@ -1014,7 +1014,7 @@ PanelWindow {
             visible: rightBubble.act && rightBubble.act.kind === "media"
             anchors.centerIn: parent; width: 17; height: 17; radius: 8; color: "#25252b"
             Icon { visible: !win.player || !win.player.trackArtUrl; anchors.centerIn: parent; name: "music"; size: 11; color: "#ff7a45" }
-            Image { anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+            Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
         }
         Icon {
             visible: rightBubble.act && rightBubble.act.kind !== "media"

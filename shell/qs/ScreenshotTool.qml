@@ -200,6 +200,8 @@ Scope {
 
             Glass { anchors.fill: parent; surface: "overlays"; kind: "module"; r: 16 }
             Image {
+                // Decode at the size shown (×2 for HiDPI), not the full file: saves RAM.
+                sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2)))
                 anchors { fill: parent; margins: 6 }
                 source: sc.lastFile !== "" ? ("file://" + sc.lastFile) : ""
                 fillMode: Image.PreserveAspectCrop

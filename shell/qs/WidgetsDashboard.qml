@@ -158,7 +158,7 @@ Item {
                                             GradientStop { position: 1; color: "#5f27cd" }
                                         }
                                     }
-                                    Image { anchors.fill: parent; source: wd.player ? wd.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+                                    Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: wd.player ? wd.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
                                 }
                                 Column {
                                     width: parent.width - 50

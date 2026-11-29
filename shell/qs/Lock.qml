@@ -156,6 +156,8 @@ Scope {
 
                 // True edge-to-edge blurred ambient backdrop (1.36x + autoPaddingEnabled: false -> zero black edges)
                 Image {
+                    // Blurred heavily below: decode at half size. Saves RAM.
+                    sourceSize: Qt.size(Math.max(1, Math.round(width * 0.5)), Math.max(1, Math.round(height * 0.5)))
                     id: bg
                     anchors.centerIn: parent
                     width: stage.width * 1.36
@@ -180,6 +182,8 @@ Scope {
 
                 // Mode 1 ("Full Art & Vision Clock Depth"): seamless edge-to-edge full-bleed artwork
                 Image {
+                    // Decode at the size shown (×2 for HiDPI), not the full file: saves RAM.
+                    sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
                     visible: stage.isDepth && root.player && root.player.trackArtUrl
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop
@@ -400,7 +404,7 @@ Scope {
                                     GradientStop { position: 1.0; color: "#141824" }
                                 }
                             }
-                            Image { anchors.fill: parent; source: root.player ? root.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                            Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: root.player ? root.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                             Rectangle { anchors.fill: parent; radius: 24; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16) }
                         }
                     }

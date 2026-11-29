@@ -90,6 +90,8 @@ Item {
                     }
                 }
                 Image {
+                    // Decode at the size shown (×2 for HiDPI), not the full file: saves RAM.
+                    sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2)))
                     anchors.fill: parent
                     source: m.player ? m.player.trackArtUrl : ""
                     fillMode: Image.PreserveAspectCrop

@@ -719,6 +719,8 @@ Scope {
                     x: 14; y: 14; width: 42; height: 42; radius: 10
                     color: cc.lightNormal ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.14); clip: true
                     Image {
+                        // Decode at the size shown (×2 for HiDPI), not the full file: saves RAM.
+                        sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2)))
                         id: artwork
                         anchors.fill: parent
                         source: cc.player ? cc.player.trackArtUrl : ""
