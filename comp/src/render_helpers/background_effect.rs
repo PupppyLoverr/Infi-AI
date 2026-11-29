@@ -52,33 +52,54 @@ impl Options {
     }
 }
 
+/// Maximum analytic shapes passed to the GLES2 glass shader (matches
+/// `solyra_glass_v1::MAX_SHAPES`).
+pub const MAX_GLASS_SHAPES: usize = crate::protocols::solyra_glass::MAX_SHAPES;
+
 /// Analytic glass shapes as shader uniforms.
+///
+/// Each shape `i` packs `(x, y, w, h)` normalized to clip geometry in `boxes[i]`
+/// and `(radius_px, lens_strength_px, preset_id, 0.0)` in `meta[i]`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct GlassUniforms {
-    pub boxes: [[f32; 4]; 4],
-    pub radius: [f32; 4],
-    pub lens: [f32; 4],
-    /// Material preset id per shape (solyra_glass_v1 preset).
-    pub preset: [f32; 4],
+    pub boxes: [[f32; 4]; MAX_GLASS_SHAPES],
+    pub meta: [[f32; 4]; MAX_GLASS_SHAPES],
     pub count: f32,
     /// (refraction_scale, frost_scale, contrast_scale, unused)
     pub intensity: [f32; 4],
 }
 
 impl GlassUniforms {
-    pub fn uniforms(&self) -> [smithay::backend::renderer::gles::Uniform<'static>; 9] {
+    pub const SHAPE_NAMES: [&'static str; MAX_GLASS_SHAPES] = [
+        "shape0", "shape1", "shape2", "shape3",
+        "shape4", "shape5", "shape6", "shape7",
+        "shape8", "shape9", "shape10", "shape11",
+        "shape12", "shape13", "shape14", "shape15",
+    ];
+    pub const META_NAMES: [&'static str; MAX_GLASS_SHAPES] = [
+        "meta0", "meta1", "meta2", "meta3",
+        "meta4", "meta5", "meta6", "meta7",
+        "meta8", "meta9", "meta10", "meta11",
+        "meta12", "meta13", "meta14", "meta15",
+    ];
+
+    pub fn push_uniforms(&self, out: &mut Vec<smithay::backend::renderer::gles::Uniform<'static>>) {
         use smithay::backend::renderer::gles::Uniform;
-        [
-            Uniform::new("shape0", self.boxes[0]),
-            Uniform::new("shape1", self.boxes[1]),
-            Uniform::new("shape2", self.boxes[2]),
-            Uniform::new("shape3", self.boxes[3]),
-            Uniform::new("shape_radius", self.radius),
-            Uniform::new("shape_lens", self.lens),
-            Uniform::new("shape_preset", self.preset),
-            Uniform::new("shape_count", self.count),
-            Uniform::new("mat_intensity", self.intensity),
-        ]
+        for i in 0..MAX_GLASS_SHAPES {
+            out.push(Uniform::new(Self::SHAPE_NAMES[i], self.boxes[i]));
+            out.push(Uniform::new(Self::META_NAMES[i], self.meta[i]));
+        }
+        out.push(Uniform::new("shape_count", self.count));
+        out.push(Uniform::new("mat_intensity", self.intensity));
+    }
+
+    pub fn max_lens_px(&self) -> f32 {
+        let n = (self.count as usize).min(MAX_GLASS_SHAPES);
+        let mut best = 0.0f32;
+        for i in 0..n {
+            best = best.max(self.meta[i][1]);
+        }
+        best
     }
 }
 
@@ -152,16 +173,14 @@ impl RenderParams {
         } else {
             10.
         };
-        for (i, (r, radius, scale, preset)) in self.shapes.iter().take(4).enumerate() {
+        for (i, (r, radius, scale, preset)) in self.shapes.iter().take(MAX_GLASS_SHAPES).enumerate() {
             u.boxes[i] = [
                 ((r.loc.x - clip.loc.x) / cw) as f32,
                 ((r.loc.y - clip.loc.y) / ch) as f32,
                 (r.size.w / cw) as f32,
                 (r.size.h / ch) as f32,
             ];
-            u.radius[i] = *radius;
-            u.lens[i] = strength * scale;
-            u.preset[i] = *preset;
+            u.meta[i] = [*radius, strength * scale, *preset, 0.0];
             u.count += 1.;
         }
         if u.count > 0.5 {
@@ -523,19 +542,20 @@ mod glass_tests {
         assert_eq!(u.count, 2.);
         assert_eq!(u.boxes[0], [0., 0., 0.49, 1.]);
         assert!((u.boxes[1][0] - 0.525).abs() < 1e-6 && (u.boxes[1][2] - 0.475).abs() < 1e-6);
-        assert_eq!(u.radius[..2], [22., 22.]);
+        assert_eq!(u.meta[0][0], 22.);
+        assert_eq!(u.meta[1][0], 22.);
         // No refraction rule: the default strength, scaled by preset.
-        assert_eq!(u.lens[0], 10.);
-        assert!((u.lens[1] - 6.).abs() < 1e-6);
+        assert_eq!(u.meta[0][1], 10.);
+        assert!((u.meta[1][1] - 6.).abs() < 1e-6);
     }
 
     #[test]
     fn the_rule_strength_wins_and_the_count_is_bounded() {
         let r = Rectangle::new(Point::from((100., 600.)), Size::from((10., 10.)));
-        let mut p = params(vec![(r, 2., 1., 0.); 6]);
+        let mut p = params(vec![(r, 2., 1., 0.); 20]);
         p.refraction = [11., 22.];
         let u = p.glass_uniforms();
-        assert_eq!(u.count, 4., "at most four shapes reach the shader");
-        assert_eq!(u.lens[0], 11.);
+        assert_eq!(u.count, MAX_GLASS_SHAPES as f32, "at most 16 shapes reach the shader");
+        assert_eq!(u.meta[0][1], 11.);
     }
 }

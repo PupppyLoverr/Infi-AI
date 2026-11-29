@@ -2,12 +2,13 @@
 # Build the Solyra Live ISO (archiso): releng profile + Solyra packages +
 # airootfs overlay + consolidated shell, Terminal, Cupertino Finder, Geist
 # fonts, 4K wallpapers, and Btrfs/Snapper disk installer (`solyra-install`).
-# Usage: iso/build.sh <solyra-term binary> <out dir> [cupertino-files binary]
+# Usage: iso/build.sh <solyra-term binary> <out dir> [cupertino-files binary] [solyra-settings binary]
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 term=$1
 out=$2
 files=${3:-"$repo/third-party/cupertino/target/release/cupertino-files"}
+settings=${4:-"$repo/apps/target/release/solyra-settings"}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -51,6 +52,42 @@ if [ -x "$files" ]; then
   install -Dm644 "$repo/third-party/cupertino/crates/cupertino-files/data/dbus-1/services/org.cupertino.Files.FileManager1.service" "$prof/airootfs/usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service"
 fi
 
+# System Settings (solyra-settings)
+if [ -x "$settings" ]; then
+  install -Dm755 "$settings" "$prof/airootfs/usr/local/bin/solyra-settings"
+  install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings.desktop" <<'D'
+[Desktop Entry]
+Name=System Settings
+Comment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents
+Exec=solyra-settings
+Icon=preferences-system
+Type=Application
+Categories=Settings;System;
+StartupWMClass=solyra-settings
+D
+fi
+
+# OpenCode CLI + default Solyra MCP integration (solyra-control --mcp)
+oc_home="$work/oc-home"
+mkdir -p "$oc_home"
+if HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path >/dev/null 2>&1; then
+  if [ -x "$oc_home/.opencode/bin/opencode" ]; then
+    install -Dm755 "$oc_home/.opencode/bin/opencode" "$prof/airootfs/usr/local/bin/opencode"
+  fi
+fi
+install -Dm644 /dev/stdin "$prof/airootfs/etc/skel/.config/opencode/opencode.json" <<'OC'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "solyra-control": {
+      "type": "local",
+      "command": ["solyra-control", "--mcp"],
+      "enabled": true
+    }
+  }
+}
+OC
+
 # Geist typography & fontconfig
 mkdir -p "$prof/airootfs/usr/share/fonts/TTF" "$prof/airootfs/etc/fonts/conf.d"
 cp "$repo"/assets/fonts/geist/Geist*.ttf "$prof/airootfs/usr/share/fonts/TTF/"
@@ -78,6 +115,12 @@ cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" "$prof/airootfs/etc/skel/
 # shellcheck disable=SC2016
 sed -i 's/^iso_name=.*/iso_name="solyra"/; s/^iso_label=.*/iso_label="SOLYRA_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="Solyra"/; s/^iso_application=.*/iso_application="Solyra Live"/' "$prof/profiledef.sh"
 grep -q 'solyra-install' "$prof/profiledef.sh" || sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-install"]="0:0:755"\n  ["/usr/local/bin/solyra-live-session"]="0:0:755"\n  ["/usr/local/bin/solyra-app"]="0:0:755"\n  ["/usr/local/bin/solyra-control"]="0:0:755"\n  ["/usr/local/bin/solyra-files"]="0:0:755"\n  ["/usr/lib/solyra/cupertino/cupertino-files"]="0:0:755"\n  ["/usr/local/bin/solyra-term"]="0:0:755"|' "$prof/profiledef.sh"
+if [ -x "$prof/airootfs/usr/local/bin/solyra-settings" ]; then
+  sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-settings"]="0:0:755"|' "$prof/profiledef.sh"
+fi
+if [ -x "$prof/airootfs/usr/local/bin/opencode" ]; then
+  sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/opencode"]="0:0:755"|' "$prof/profiledef.sh"
+fi
 
 mkarchiso -v -w "$work/w" -o "$out" "$prof" 2>&1 | tail -20
 ls -lh "$out"

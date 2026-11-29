@@ -43,8 +43,13 @@ ListModel {
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n")
+                const missing = []
                 for (let i = 0; i < lines.length; i++) {
                     const p = lines[i].split("\t")
+                    if (p.length >= 2 && p[0] === "MISSING") {
+                        missing.push(p[1])
+                        continue
+                    }
                     if (p.length < 5) continue
                     const url = p[0]
                     const isDir = p[1] === "1"
@@ -61,6 +66,18 @@ ListModel {
                             break
                         }
                     }
+                }
+                if (missing.length > 0) {
+                    let removed = false
+                    for (let m = 0; m < missing.length; m++) {
+                        for (let k = shelf.count - 1; k >= 0; k--) {
+                            if (shelf.get(k).url === missing[m] && !shelf.get(k).pinned) {
+                                shelf.remove(k)
+                                removed = true
+                            }
+                        }
+                    }
+                    if (removed) shelf.persist()
                 }
                 shelf.rev += 1
             }
@@ -136,6 +153,8 @@ ListModel {
             "    case \"${p##*.}\" in md|MD|txt|TXT|json|JSON|qml|rs|sh|lua) " +
             "      snip=$(head -c 160 \"$p\" 2>/dev/null | tr '\\t' ' ' | sed ':a;N;$!ba;s/\\n/\\\\n/g');; esac; " +
             "    printf '%s\\t0\\t%s\\t%s\\t%s\\n' \"$u\" \"$sz\" \"$dims\" \"$snip\"; " +
+            "  else " +
+            "    printf 'MISSING\\t%s\\n' \"$u\"; " +
             "  fi; " +
             "done",
             "sh"
@@ -154,14 +173,14 @@ ListModel {
         rev += 1
     }
 
-    function add(u, pinned) {
+    function add(u, pinned, prepend) {
         if (!u) return
         for (let i = 0; i < count; i++) if (get(i).url === u) return
         const p = cleanPath(u)
         const base = p.split("/").filter(x => x).pop() || p
         const dot = base.lastIndexOf(".")
         const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : ""
-        append({
+        const entry = {
             url: u,
             name: base,
             isDir: u.endsWith("/"),
@@ -172,7 +191,9 @@ ListModel {
             snippet: "",
             pinned: !!pinned,
             selected: false
-        })
+        }
+        if (prepend) insert(0, entry)
+        else append(entry)
         persist()
         refreshMeta()
     }

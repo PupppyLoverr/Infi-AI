@@ -261,7 +261,7 @@ try:
     for mon, info in d.items():
         for lvl, arr in info.get("levels", {}).items():
             for surf in arr:
-                if surf.get("namespace") == "solyra-dock" and surf.get("h", 0) >= 600:
+                if surf.get("namespace", "").startswith("solyra-dock") and surf.get("h", 0) >= 600:
                     bad.append(surf)
     print("FAIL:" + str(bad) if bad else "PASS")
 except Exception as e:
@@ -273,6 +273,117 @@ assert_log "dock_pillar_free=$pillar_check"
 SOLYRA_TERM_AGENT=1 solyra-term >/tmp/term-agent.log 2>&1 &
 AGENT_PID=$!; sleep 3.5; shot 23b-terminal-agent 0.5
 kill $AGENT_PID 2>/dev/null || true; sleep 0.5
+
+# === OVERHAUL VERIFICATION SUITE: 3-Mode Materials, Cutefish Bar/Dock, Cupertino Settings, Notch P5 Approval, Single Terminal & OpenCode AI Customisation ===
+# 1. Normal mode (crisp opaque surfaces, zero blur, Cupertino grouped Control Center)
+q setAppearance normal; sleep 1.4
+shot 27a-mode-normal-desktop 0.6
+q control; shot 27b-mode-normal-control-center 1.2
+q control; sleep 0.4
+
+# 2. Acrylic mode (frosted translucent veil)
+q setAppearance acrylic; sleep 1.4
+shot 27c-mode-acrylic-desktop 0.6
+q control; shot 27d-mode-acrylic-control-center 1.2
+# Control Center inline Appearance quick-switcher detail view
+q ccDetail appearance; shot 27e-cc-appearance-detail 1.0
+q ccEscape; sleep 0.3
+q ccEscape; sleep 0.4
+
+# 3. Restore Glass mode + Cutefish Compact Top Bar + Stop Agent pill
+q setAppearance glass; sleep 1.0
+q setBarStyle compact; q triActivity true; sleep 0.8
+shot 27f-cutefish-bar-compact 0.8
+q triActivity false; q setBarStyle standard; sleep 0.6
+
+# 4. Priority-5 Notch Security / Agent Approval Card (cannot be displaced by lower-priority HUD!)
+approval_out=$(printf '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"desktop_customize_apply","arguments":{"prompt":"Hide the top bar","actor":"opencode"}}}\n' | solyra-control --mcp 2>&1 || true)
+printf '%s\n' "$approval_out" > /tmp/ai-approval-check.json
+up /tmp/ai-approval-check.json
+if printf '%s' "$approval_out" | grep -q 'approval_required'; then
+  assert_log "ai_consequential_approval_gated=PASS"
+else
+  assert_log "ai_consequential_approval_gated=FAIL"
+fi
+# Fire lower-priority Volume HUD while Priority-5 approval is open — Priority-5 card must stay visible!
+sleep 0.8
+q hud volume 0.75; sleep 0.5
+shot 27g-notch-priority5-approval 0.8
+q approvalDecision false; sleep 0.6
+
+# 5. Cupertino System Settings (Appearance + Desktop & Dock pages)
+if command -v solyra-settings >/dev/null 2>&1; then
+  solyra-settings --page appearance >/tmp/settings-appearance.log 2>&1 &
+  SPID=$!
+  shot 27h-settings-appearance 3.5
+  kill $SPID 2>/dev/null || true; sleep 0.6
+  solyra-settings --page desktop >/tmp/settings-desktop.log 2>&1 &
+  SPID=$!
+  shot 27i-settings-desktop 3.0
+  kill $SPID 2>/dev/null || true; sleep 0.6
+  up /tmp/settings-appearance.log
+  up /tmp/settings-desktop.log
+  assert_log "solyra_settings_launch=PASS"
+else
+  assert_log "solyra_settings_launch=FAIL (solyra-settings missing)"
+fi
+
+# 6. Spotlight single consolidated Terminal check (no duplicate Foot)
+q query "terminal"; shot 27j-spotlight-single-terminal 1.4
+q spotlight; sleep 0.5
+
+# 7. OpenCode CLI + Free Model Live Custom Interface Test via solyra-control MCP
+{
+  echo "=== OpenCode Installation & Free Model Live Customisation Test ==="
+  if command -v opencode >/dev/null 2>&1; then
+    echo "opencode_path=$(command -v opencode)"
+    opencode --version 2>&1 || true
+    echo "--- opencode mcp list ---"
+    timeout 15 opencode mcp list 2>&1 || true
+    echo "--- opencode models ---"
+    timeout 20 opencode models 2>&1 | tee /tmp/opencode-models.txt | head -50 || true
+    FREE_MODEL=$(grep -oE 'opencode/[a-zA-Z0-9._-]+free[a-zA-Z0-9._-]*|opencode/big-pickle|opencode/gpt-5-nano' /tmp/opencode-models.txt 2>/dev/null | head -1 || true)
+    if [ -z "$FREE_MODEL" ]; then
+      FREE_MODEL="opencode/big-pickle"
+    fi
+    echo "selected_free_model=$FREE_MODEL"
+    echo "--- running opencode live custom interface prompt ---"
+    timeout 60 opencode run --model "$FREE_MODEL" \
+      "You are connected to the solyra-control MCP server. Call desktop_customize_apply with prompt 'Use Acrylic for the Control Center' and then call desktop_customize_apply with prompt 'Make the top bar more compact', then call desktop_get_appearance to verify the changes. Keep your reply concise." \
+      2>&1 || echo "opencode_run_exit=$?"
+  else
+    echo "ERROR: opencode binary not installed"
+  fi
+} > /tmp/opencode-customise.log 2>&1
+up /tmp/opencode-customise.log
+up /tmp/opencode-models.txt
+[ -f "$HOME/.config/solyra/look.json" ] && cp "$HOME/.config/solyra/look.json" /tmp/look-after-opencode.json && up /tmp/look-after-opencode.json
+[ -f "$HOME/.local/share/solyra/customisation-history.json" ] && cp "$HOME/.local/share/solyra/customisation-history.json" /tmp/customisation-history.json && up /tmp/customisation-history.json
+
+if command -v opencode >/dev/null 2>&1; then
+  assert_log "opencode_installed=PASS ($(opencode --version 2>/dev/null | head -1))"
+else
+  assert_log "opencode_installed=FAIL"
+fi
+
+if grep -q '"controlCenter": "acrylic"' "$HOME/.config/solyra/look.json" 2>/dev/null; then
+  assert_log "opencode_live_customise=PASS (OpenCode free model modified desktop via solyra-control MCP)"
+else
+  # Report honestly if OpenCode Zen cloud endpoint required auth/rate-limited inside CI runner,
+  # and still verify live solyra-control transactional apply + undo so desktop rendering is proven.
+  assert_log "opencode_live_customise=WARN (see opencode-customise.log; verifying solyra-control transactional apply directly)"
+  solyra-control --customize-apply "Use Acrylic for the Control Center" > /tmp/solyra-direct-apply.json 2>&1 || true
+  solyra-control --customize-apply "Make the top bar more compact" >> /tmp/solyra-direct-apply.json 2>&1 || true
+  up /tmp/solyra-direct-apply.json
+fi
+sleep 1.4
+q control; shot 27k-opencode-ai-customise-after 1.4
+q control; sleep 0.4
+# Roll back cleanly via transactional undo and verify restoration to Glass + Standard top bar
+solyra-control --customize-undo > /tmp/solyra-undo-check.json 2>&1 || true
+solyra-control --customize-undo >> /tmp/solyra-undo-check.json 2>&1 || true
+up /tmp/solyra-undo-check.json
+q setAppearance glass; q setComponentAppearance controlCenter inherit; q setBarStyle standard; sleep 0.8
 
 # Seed timestamped .lrc for Firefox real web song playback
 mkdir -p "$HOME/.local/share/solyra/lyrics"

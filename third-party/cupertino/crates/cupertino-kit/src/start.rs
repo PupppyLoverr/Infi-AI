@@ -402,7 +402,31 @@ fn solyra_look_path() -> Option<std::path::PathBuf> {
     })
 }
 
-/// Parse Solyra's `look.json` boolean fields (`dark`, `reduceMotion`, `reduceTransparency`).
+/// Extract a JSON string value for `"key"` from a slice (lightweight, zero-dep, malformed-safe).
+fn json_str_field<'a>(slice: &'a str, key: &str) -> Option<&'a str> {
+    let needle = format!("\"{key}\"");
+    let pos = slice.find(&needle)?;
+    let rest = &slice[pos + needle.len()..];
+    let colon = rest.find(':')?;
+    let tail = rest[colon + 1..].trim_start();
+    let tail = tail.strip_prefix('"')?;
+    let end = tail.find('"')?;
+    Some(&tail[..end])
+}
+
+/// Extract the `"componentAppearance": { ... }` object body if present.
+fn json_object_field<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+    let needle = format!("\"{key}\"");
+    let pos = json.find(&needle)?;
+    let rest = &json[pos + needle.len()..];
+    let open = rest.find('{')?;
+    let body = &rest[open + 1..];
+    let close = body.find('}')?;
+    Some(&body[..close])
+}
+
+/// Parse Solyra's `look.json` appearance fields (`dark`, `reduceMotion`, `reduceTransparency`,
+/// `increasedContrast`, `appearanceMode`, and `componentAppearance.finder`).
 fn parse_solyra_look_json(json: &str) -> SystemAppearance {
     let mut app = SystemAppearance::default();
     let has_bool = |key: &str, value: bool| -> bool {
@@ -418,7 +442,23 @@ fn parse_solyra_look_json(json: &str) -> SystemAppearance {
     };
     app.dark = !has_bool("dark", false);
     app.reduce_motion = has_bool("reduceMotion", true);
-    app.reduce_transparency = has_bool("reduceTransparency", true);
+    app.increase_contrast = has_bool("increasedContrast", true);
+
+    let global_mode = json_str_field(json, "appearanceMode")
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_else(|| "glass".to_string());
+    let finder_override = json_object_field(json, "componentAppearance")
+        .and_then(|obj| json_str_field(obj, "finder"))
+        .map(str::to_ascii_lowercase);
+    let effective_mode = match finder_override.as_deref() {
+        Some("normal" | "acrylic" | "glass") => finder_override.as_deref().unwrap(),
+        _ => global_mode.as_str(),
+    };
+
+    // Normal mode or explicit Reduce Transparency renders Finder with crisp opaque Cupertino
+    // surfaces; Acrylic and Glass modes keep translucent Cupertino materials.
+    app.reduce_transparency =
+        has_bool("reduceTransparency", true) || effective_mode == "normal";
     app
 }
 
@@ -742,5 +782,37 @@ mod solyra_appearance_tests {
         assert!(!light.dark);
         assert!(!light.reduce_motion);
         assert!(light.reduce_transparency);
+    }
+
+    #[test]
+    fn parses_appearance_mode_and_finder_override() {
+        let normal_global = parse_solyra_look_json(
+            r#"{"dark": true, "appearanceMode": "normal", "componentAppearance": {"finder": "inherit"}}"#,
+        );
+        assert!(normal_global.reduce_transparency);
+
+        let glass_override = parse_solyra_look_json(
+            r#"{"dark": true, "appearanceMode": "normal", "componentAppearance": {"finder": "glass"}}"#,
+        );
+        assert!(!glass_override.reduce_transparency);
+
+        let normal_override = parse_solyra_look_json(
+            r#"{"dark": true, "appearanceMode": "glass", "componentAppearance": {"finder": "normal"}}"#,
+        );
+        assert!(normal_override.reduce_transparency);
+
+        let accessibility_wins = parse_solyra_look_json(
+            r#"{"dark": true, "reduceTransparency": true, "increasedContrast": true, "appearanceMode": "glass", "componentAppearance": {"finder": "glass"}}"#,
+        );
+        assert!(accessibility_wins.reduce_transparency);
+        assert!(accessibility_wins.increase_contrast);
+    }
+
+    #[test]
+    fn malformed_look_json_falls_back_safely() {
+        let malformed = parse_solyra_look_json("{not valid json");
+        assert!(malformed.dark);
+        assert!(!malformed.reduce_transparency);
+        assert!(!malformed.reduce_motion);
     }
 }

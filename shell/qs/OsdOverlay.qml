@@ -28,9 +28,9 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-osd"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-osd", "overlays")
 
-            Glass { anchors.fill: parent; kind: "elevated"; r: 22 }
+            Glass { anchors.fill: parent; surface: "overlays"; kind: "elevated"; r: 22 }
 
             Icon {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -38,6 +38,35 @@ fi
 cp "$repo/iso/airootfs/usr/local/bin/solyra-app" $P/bin/solyra-app
 cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
+settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
+if [ -f "$settings_bin" ]; then
+  cp "$settings_bin" $P/bin/solyra-settings
+  chmod +x $P/bin/solyra-settings
+  printf '[Desktop Entry]\nName=System Settings\nComment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings.desktop
+fi
+# Install OpenCode Linux x64 binary on CI runner host and pack into VM payload + MCP config
+oc_home="$out/oc-home"
+mkdir -p "$oc_home"
+if [ ! -x "$oc_home/.opencode/bin/opencode" ]; then
+  HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path || echo "WARN: opencode host install failed"
+fi
+if [ -x "$oc_home/.opencode/bin/opencode" ]; then
+  cp "$oc_home/.opencode/bin/opencode" $P/bin/opencode
+  chmod +x $P/bin/opencode
+fi
+cat > $P/opencode.json <<'OC'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "solyra-control": {
+      "type": "local",
+      "command": ["solyra-control", "--mcp"],
+      "enabled": true
+    }
+  }
+}
+OC
+[ -f "$repo/iso/airootfs/usr/share/applications/foot.desktop" ] && cp "$repo/iso/airootfs/usr/share/applications/foot.desktop" $P/share/applications/foot.desktop
 printf '[Desktop Entry]\nName=Terminal\nComment=Solyra Terminal\nExec=solyra-term\nIcon=utilities-terminal\nType=Application\nStartupWMClass=solyra-term\n' > $P/share/applications/solyra-term.desktop
 cp "$repo/third-party/cupertino/crates/cupertino-files/data/applications/cupertino-files.desktop" $P/share/applications/solyra-files.desktop
 cp -r "$repo/shell/qs" $P/qs; cp -r "$repo/shell/hypr" $P/hypr

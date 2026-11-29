@@ -20,12 +20,13 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-basket"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-basket", "overlays")
 
             property bool dropping: false
 
             Glass {
                 anchors.fill: parent
+                surface: "overlays"
                 kind: "elevated"
                 r: 22
                 dark: true

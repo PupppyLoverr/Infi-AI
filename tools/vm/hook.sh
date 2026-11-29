@@ -27,8 +27,9 @@ chown solyra:solyra $U/.bash_profile
   [ -f /opt/solyra/share/dbus-1/services/org.cupertino.Files.FileManager1.service ] && cp /opt/solyra/share/dbus-1/services/org.cupertino.Files.FileManager1.service /usr/share/dbus-1/services/
 }
 
-# 2. Seed full XDG user directories so Finder sidebar never hits missing paths
-mkdir -p $U/Desktop $U/Documents $U/Downloads $U/Pictures $U/Music $U/Videos $U/.config
+# 2. Seed full XDG user directories and OpenCode MCP config so Finder and OpenCode work out of the box
+mkdir -p $U/Desktop $U/Documents $U/Downloads $U/Pictures $U/Music $U/Videos $U/.config $U/.config/opencode
+[ -f /opt/solyra/opencode.json ] && install -Dm644 -o solyra -g solyra /opt/solyra/opencode.json $U/.config/opencode/opencode.json
 cat > $U/.config/user-dirs.dirs <<'XDG'
 XDG_DESKTOP_DIR="$HOME/Desktop"
 XDG_DOWNLOAD_DIR="$HOME/Downloads"

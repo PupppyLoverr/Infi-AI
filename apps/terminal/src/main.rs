@@ -17,6 +17,8 @@ mod activity;
 
 mod agent_cli;
 
+mod appearance;
+
 mod plugins;
 
 mod program_status;
@@ -56,6 +58,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Shipped builds use the compiled-in interface; `ZGX_SCRIPTS=source`
     // (from a checkout) loads ui/ and reloads it as it is edited.
     let from_source = zgx::env::var("ZGX_SCRIPTS").as_deref() == Ok("source") && script.exists();
+    let term_appearance = appearance::load_appearance();
+    let migrated_prefs = appearance::migrate_classic_prefs(&session::dir());
     let mut application = Application::new().desktop_id(APP_ID);
     // Geist, the interface's typeface (`font.sans` in terminal/glass.json).
     for bytes in [
@@ -65,6 +69,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ] {
         application = application.font(FontData::new(std::sync::Arc::<[u8]>::from(bytes))?);
     }
+    let window_glass = term_appearance.glass_enabled.then(Glass::default);
+    let appearance_mode_name = term_appearance.mode.clone();
+    let migrated_font = migrated_prefs.as_ref().map(|p| p.font_size as f64).unwrap_or(0.0);
     application
         .window(WindowOptions {
             title: TITLE.into(),
@@ -72,12 +79,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             height: HEIGHT,
             decorations: cfg!(target_os = "macos"),
             min_size: Some((520., 360.)),
-            // Frosted glass to the window's edges. On macOS the system's
-            // traffic lights sit inset over it; on Linux the app draws its
-            // own macOS-style lights (ui/components/lights.luau) instead of
-            // zgx's GNOME-style buttons.
+            // Frosted glass to the window's edges in Acrylic/Glass modes; crisp opaque surface
+            // in Normal mode or when Reduce Transparency is enabled. On Linux the app draws its
+            // own macOS-style lights (ui/components/lights.luau) instead of zgx's GNOME-style buttons.
             titlebar: if cfg!(target_os = "macos") { Titlebar::Inset } else { Titlebar::Hidden },
-            glass: Some(Glass::default()),
+            glass: window_glass,
             ..Default::default()
         })
         .run(move |cx| {
@@ -90,6 +96,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // editor's last file) beside the layout.
             let host = host.storage(session::dir().join("script-state"));
             host.on_error(|message| eprintln!("solyra-term: {message}"));
+            // Solyra 3-mode appearance & migrated classic terminal preferences.
+            host.shared("solyra_appearance_mode", appearance_mode_name.as_str());
+            if migrated_font > 0.0 {
+                host.shared("migrated_font_size", migrated_font);
+            }
             // The script's view of the window: its corner radius (panes
             // stay concentric with Hyprland's macOS 27 24px rounding) and
             // where the app was started.

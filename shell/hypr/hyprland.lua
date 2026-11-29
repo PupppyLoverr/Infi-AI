@@ -21,12 +21,32 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell > /tmp/qs.log 2>&1")
 end)
 
+-- Read Solyra appearance settings from ~/.config/solyra/look.json so compositor
+-- blur, refraction, and noise match Normal / Acrylic / Glass live on reload.
+local function read_look_json()
+    local f = io.open(home .. "/.config/solyra/look.json", "r")
+    if not f then return "" end
+    local s = f:read("a") or ""
+    f:close()
+    return s
+end
+local look_json = read_look_json()
+local appearance_mode = look_json:match('"appearanceMode"%s*:%s*"(%a+)"') or "glass"
+local reduce_transparency = look_json:find('"reduceTransparency"%s*:%s*true') ~= nil
+local refraction_pct = tonumber(look_json:match('"refractionIntensity"%s*:%s*(%d+)')) or 100
+local blur_pct = tonumber(look_json:match('"blurIntensity"%s*:%s*(%d+)')) or 100
+if reduce_transparency then appearance_mode = "normal" end
+local is_acrylic = (appearance_mode == "acrylic")
+local blur_size = math.max(4, math.min(20, math.floor(12 * (blur_pct / 100.0) + 0.5)))
+local acrylic_refraction = is_acrylic and 0 or math.max(0, math.min(36, math.floor(18 * (refraction_pct / 100.0) + 0.5)))
+local blur_noise = is_acrylic and 0.032 or 0.01
+
 hl.config({
     general = {
         gaps_in = 6,
         gaps_out = 8,
         border_size = 1,
-        -- No visible window frame (macOS 26): a hairline only to separate
+        -- No visible window frame (macOS 26/27): a hairline only to separate
         -- dark windows from dark backdrops.
         col = {
             active_border = "rgba(ffffff1a)",
@@ -51,19 +71,19 @@ hl.config({
         },
         blur = {
             enabled = true,
-            size = 12,
+            size = blur_size,
             passes = 3,
-            noise = 0.01,
-            vibrancy = 0.30,          -- vivid colour through crystal-clear Cupertino glass
+            noise = blur_noise,
+            vibrancy = is_acrylic and 0.18 or 0.32,
             vibrancy_darkness = 0.08,
             popups = true,
             popups_ignorealpha = 0.08, -- menus and tooltips: blur the card, not its corners
-            -- Cupertino Liquid Glass: crisp edge lensing with high clarity
+            -- Cupertino Liquid Glass: crisp edge lensing with high clarity (disabled in Acrylic)
             variant = 8,
             acrylic = {
-                refraction = 18,     -- clean Cupertino curved-edge lensing
-                bulb = 14,           -- optical rim width, px
-                clarity = 0.78,      -- vivid backdrop detail through glass
+                refraction = acrylic_refraction,
+                bulb = is_acrylic and 0 or 14,
+                clarity = is_acrylic and 0.62 or 0.80,
                 aberration = 0.0,    -- no chromatic fringe
                 tint = 0x05F4F6FA,
             },
@@ -100,13 +120,25 @@ hl.animation({ leaf = "layersOut", enabled = true, speed = 2, bezier = "smooth",
 hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "smooth", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "spring", style = "slidevert" })
 
--- Glass behind the shell's translucent surfaces: blur only where the card
--- itself is drawn. ignore_alpha sits above the soft drop shadows' opacity and
--- below the glass bodies' (Glass.qml keeps every body above it), so a card
--- gets rounded blur and its shadow never turns into a blurred box.
+-- Mode-aware layer rules for Solyra's 3-mode material system:
+--  * `-normal`  -> blur = false (crisp opaque Normal surfaces, zero blur cost)
+--  * `-acrylic` -> blur = true, ignore_alpha = 0.08 (frosted Acrylic surfaces)
+--  * `-glass`   -> blur = true, ignore_alpha = 0.08 (Cupertino Liquid Glass)
+-- Legacy unsuffixed namespaces keep Glass blur for backward compatibility.
+hl.layer_rule({
+    name = "solyra-normal",
+    match = { namespace = "^solyra-.*-normal$" },
+    blur = false,
+})
+hl.layer_rule({
+    name = "solyra-acrylic",
+    match = { namespace = "^solyra-.*-acrylic$" },
+    blur = true,
+    ignore_alpha = 0.08,
+})
 hl.layer_rule({
     name = "solyra-glass",
-    match = { namespace = "^solyra-(bar|dock|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
+    match = { namespace = "^solyra-(.*-glass|bar|dock|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
     blur = true,
     ignore_alpha = 0.08,
 })

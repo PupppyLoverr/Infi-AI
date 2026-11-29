@@ -18,7 +18,7 @@ PanelWindow {
     exclusiveZone: -1
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "solyra-notifications"
+    WlrLayershell.namespace: Theme.layerNamespace("solyra-notifications", "overlays")
     visible: popups.length > 0 && !(shell && (shell.centerOpen || shell.spotlightOpen || shell.controlOpen || shell.islandExpanded || shell.appSwitcherOpen || shell.sessionAgentOpen || shell.screenshotOpen))
 
     readonly property int maxBanners: 4
@@ -55,6 +55,7 @@ PanelWindow {
 
                 Glass {
                     id: card
+                    surface: "overlays"
                     x: banner.slide + drag.offset
                     opacity: 1 - Math.max(0, drag.offset) / (stack.width * 0.9)
                     width: parent.width; height: col.height + 24; r: 20

@@ -98,7 +98,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: Qt.rgba(0, 0, 0, 0.16)
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-screenshot"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-screenshot", "overlays")
             WlrLayershell.keyboardFocus: sc.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             MouseArea { anchors.fill: parent; onClicked: sc.open = false }
@@ -128,7 +128,7 @@ Scope {
                     height: 52
 
                     MouseArea { anchors.fill: parent }
-                    Glass { anchors.fill: parent; kind: "elevated"; r: 22 }
+                    Glass { anchors.fill: parent; surface: "overlays"; kind: "elevated"; r: 22 }
 
                     Row {
                         id: barRow
@@ -196,9 +196,9 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-screenshot-thumb"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-screenshot-thumb", "overlays")
 
-            Glass { anchors.fill: parent; kind: "module"; r: 16 }
+            Glass { anchors.fill: parent; surface: "overlays"; kind: "module"; r: 16 }
             Image {
                 anchors { fill: parent; margins: 6 }
                 source: sc.lastFile !== "" ? ("file://" + sc.lastFile) : ""

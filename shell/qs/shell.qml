@@ -51,6 +51,48 @@ ShellRoot {
     property string agentLabel: "Coding Agent"
     property bool agentPinned: false
 
+    // Priority-5 Notch Agent Approval prompt (never silently displaced by media/HUD/notifications).
+    property var pendingApproval: null
+
+    function stopAgentControl() {
+        agentPinned = false
+        agentActive = false
+        if (pendingApproval) resolveApproval(false)
+        Quickshell.execDetached([
+            "sh", "-c",
+            "mkdir -p \"$HOME/.local/share/solyra\" && date -Iseconds > \"$HOME/.local/share/solyra/agent-stop-requested\""
+        ])
+        ipc.toastRequested("Stopped Agent|Returned desktop control")
+    }
+
+    function requestApproval(id, agent, summary, detail, tokenFile) {
+        pendingApproval = {
+            id: id || String(Date.now()),
+            agent: agent || "Solyra AI",
+            summary: summary || "Desktop change requested",
+            detail: detail || "",
+            tokenFile: tokenFile || (Theme.home + "/.local/share/solyra/approvals/" + (id || "latest") + ".json")
+        }
+        ipc.approvalRequested()
+    }
+
+    function resolveApproval(approved) {
+        if (!pendingApproval) return
+        const req = pendingApproval
+        pendingApproval = null
+        const verdict = JSON.stringify({
+            id: req.id,
+            approved: !!approved,
+            decidedAt: new Date().toISOString()
+        })
+        Quickshell.execDetached([
+            "sh", "-c",
+            "mkdir -p \"$(dirname \"$1\")\" && tmp=\"$1.tmp.$$\" && printf '%s' \"$2\" > \"$tmp\" && mv -f \"$tmp\" \"$1\"",
+            "sh", req.tokenFile, verdict
+        ])
+        ipc.toastRequested((approved ? "Approved|" : "Denied|") + req.summary)
+    }
+
     // Inline Reply-from-Island notification state.
     property var replyBanner: null
     property string lastReplyLog: ""
@@ -323,6 +365,7 @@ ShellRoot {
                 }
                 function onPeekRequested(on) { island.peekOpen = on }
                 function onReplyRequested() { island.openReply() }
+                function onApprovalRequested() { island.openApproval() }
                 function onToastRequested(payload) {
                     const i = payload.indexOf("|")
                     island.showToast(i < 0 ? payload : payload.slice(0, i), i < 0 ? "" : payload.slice(i + 1))
@@ -331,12 +374,12 @@ ShellRoot {
                     if (act === "compress") island.triggerShelfCompress()
                     else if (act === "selectAll") island.triggerShelfSelectFirst()
                 }
-                function onCleanerActionRequested(act, payload) {
+                function onCleanerActionRequested(payload) {
                     const focused = Hyprland.focusedMonitor
                     if (focused && focused.name !== perScreen.modelData.name) return
-                    if (act === "drop") island.triggerCleanerDrop(payload)
-                    else if (act === "confirm") island.triggerCleanerConfirm()
-                    else if (act === "cancel") island.triggerCleanerCancel()
+                    if (payload.startsWith("drop:")) island.triggerCleanerDrop(payload.slice(5))
+                    else if (payload === "confirm") island.triggerCleanerConfirm()
+                    else if (payload === "cancel") island.triggerCleanerCancel()
                 }
                 function onUsageCompactRequested(on) { island.setUsageCompact(on) }
             }
@@ -380,9 +423,10 @@ ShellRoot {
         signal dockHoverRequested(real x)
         signal peekRequested(bool on)
         signal replyRequested()
+        signal approvalRequested()
         signal toastRequested(string payload)
         signal shelfActionRequested(string act)
-        signal cleanerActionRequested(string act, string payload)
+        signal cleanerActionRequested(string payload)
         signal usageCompactRequested(bool on)
         function spotlight(): void { root.spotlight("") }
         function query(text: string): void { root.spotlight(text) }
@@ -412,13 +456,18 @@ ShellRoot {
         function reply(sender: string, message: string): void { root.triggerReplyBanner(sender, message, "Messages") }
         function shelfCompress(): void { shelfActionRequested("compress") }
         function shelfSelect(): void { shelfActionRequested("selectAll") }
-        function shelfAdd(path: string): void { sharedShelf.add("file://" + path, false) }
-        function cleanerDrop(path: string): void { cleanerActionRequested("drop", path) }
-        function cleanerConfirm(): void { cleanerActionRequested("confirm", "") }
-        function cleanerCancel(): void { cleanerActionRequested("cancel", "") }
+        function shelfAdd(path: string): void { sharedShelf.add("file://" + path, false, true) }
+        function cleanerDrop(path: string): void { cleanerActionRequested("drop:" + path) }
+        function cleanerConfirm(): void { cleanerActionRequested("confirm") }
+        function cleanerCancel(): void { cleanerActionRequested("cancel") }
         function usageCompact(on: bool): void { usageCompactRequested(on) }
         function basket(): void { root.basketOpen = !root.basketOpen }
         function record(): void { root.toggleRecording() }
+        function stopAgent(): void { root.stopAgentControl() }
+        function approvalPrompt(id: string, agent: string, summary: string, detail: string, tokenFile: string): void {
+            root.requestApproval(id, agent, summary, detail, tokenFile)
+        }
+        function approvalDecision(approved: bool): void { root.resolveApproval(approved) }
         function notifications(): void { root.notificationCenter() }
         function menu(name: string): void { root.menuRequested(name) }
         function search(text: string): void { root.spotlight(text) }
@@ -432,5 +481,27 @@ ShellRoot {
         function layout(style: string): void { Theme.layoutStyle = style || "macos"; Theme.save() }
         function widgets(on: bool): void { Theme.widgets = on; Theme.save() }
         function arrange(on: bool): void { root.setArrange(on) }
+        function setAppearance(mode: string): void {
+            const m = String(mode || "").toLowerCase()
+            if (m !== "normal" && m !== "acrylic" && m !== "glass") return
+            Theme.appearanceMode = m
+            Theme.save()
+            reloadTimer.restart()
+        }
+        function setComponentAppearance(component: string, mode: string): void {
+            Theme.setComponentAppearance(component, mode)
+            reloadTimer.restart()
+        }
+        function setBarStyle(style: string): void {
+            const s = String(style || "").toLowerCase()
+            if (s === "standard" || s === "menubar") Theme.barStyle = "menubar"
+            else if (s === "compact" || s === "hidden") Theme.barStyle = s
+            else return
+            Theme.save()
+        }
+        function reloadAppearance(): void {
+            Theme.reloadFromDisk()
+            reloadTimer.restart()
+        }
     }
 }

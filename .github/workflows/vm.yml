@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/charming-goodall-iuca3o, 'devin/*', 'consolidation/*', antigravity-masterplan-implementation]
-    paths: ['shell/qs/**', 'shell/hypr/**', 'tools/vm/**', 'tools/ci/**', 'tools/qmlcheck.sh', 'tests/**', 'iso/**', 'apps/terminal/**', 'apps/solyra-files/**', 'apps/solyra-term/**', 'apps/solyra-ui/**', 'third-party/cupertino/**', 'pkg/**', 'assets/wallpapers/**', 'assets/fonts/**', '.github/workflows/vm.yml']
+    paths: ['shell/qs/**', 'shell/hypr/**', 'tools/vm/**', 'tools/ci/**', 'tools/qmlcheck.sh', 'tests/**', 'iso/**', 'apps/terminal/**', 'apps/solyra-files/**', 'apps/solyra-term/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**', 'pkg/**', 'assets/wallpapers/**', 'assets/fonts/**', '.github/workflows/vm.yml']
 concurrency:
   group: solyra-vm-${{ github.ref }}
   cancel-in-progress: false
@@ -38,7 +38,8 @@ jobs:
             apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
             apps/target/release/solyra-term-classic
-          key: solyra-bins-arch-v3-${{ hashFiles('apps/**', 'third-party/cupertino/**') }}
+            apps/target/release/solyra-settings
+          key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
       - name: Toolchain (only on Rust source changes)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
@@ -58,20 +59,22 @@ jobs:
             apps-arch-v3-
             apps-arch-v2-
             apps-arch-
-      - name: Build Solyra Terminal (LUAU_CXXFLAGS=-DNDEBUG) and Cupertino Finder (release)
+      - name: Build Solyra Terminal (LUAU_CXXFLAGS=-DNDEBUG), Cupertino Finder, and Cupertino Settings (release)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
           (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
-          (cd apps && cargo build --locked --release -p solyra-term-classic 2>&1 | tail -25)
-      - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, classic fallback)
+          (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings 2>&1 | tail -25)
+      - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |
+          cargo test --manifest-path crates/solyra-conf/Cargo.toml
+          cargo test --manifest-path crates/solyra-tokens/Cargo.toml
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release)
           (cd third-party/cupertino && cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
-          (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files)
+          (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files -p solyra-settings -p solyra-ui)
       - name: Build the Arch packages (makepkg, reusing warm binaries)
         run: |
           pacman -S --noconfirm --needed base-devel sudo >/dev/null
@@ -92,6 +95,7 @@ jobs:
           path: |
             apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
+            apps/target/release/solyra-settings
   vm:
     needs: term
     runs-on: ubuntu-latest
@@ -110,7 +114,7 @@ jobs:
           path: out/base.qcow2
           key: solyra-vm-base-${{ hashFiles('tools/vm/setup.sh', 'tools/vm/sync.sh') }}
       - name: Boot, scenario, measure
-        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) OUT=$PWD/out tools/vm/run.sh
+        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) OUT=$PWD/out tools/vm/run.sh
       - name: Verification gates (budget, zero QML/Hypr errors, behavioral assertions, WCAG contrast)
         run: |
           r=out/shots/report.txt

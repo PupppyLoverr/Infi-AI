@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/charming-goodall-iuca3o, antigravity-masterplan-implementation]
-    paths: ['iso/**', 'shell/**', 'apps/terminal/**', 'third-party/cupertino/**', 'pkg/**', 'assets/fonts/**', '.github/workflows/iso.yml']
+    paths: ['iso/**', 'shell/**', 'apps/terminal/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**', 'pkg/**', 'assets/fonts/**', '.github/workflows/iso.yml']
 concurrency:
   group: solyra-iso-${{ github.ref }}
   cancel-in-progress: false
@@ -29,32 +29,36 @@ jobs:
           path: |
             apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
-          key: solyra-iso-bins-v2-${{ hashFiles('apps/terminal/**', 'third-party/cupertino/**') }}
+            apps/target/release/solyra-settings
+          key: solyra-iso-bins-v3-${{ hashFiles('apps/terminal/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
       - name: Warm Cargo cache
         if: steps.iso-bins.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
             .cargo-home
+            apps/target
             apps/terminal/target
             third-party/cupertino/target
-          key: iso-cargo-v2-${{ hashFiles('apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-${{ github.sha }}
+          key: iso-cargo-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
-            iso-cargo-v2-${{ hashFiles('apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
+            iso-cargo-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
+            iso-cargo-v3-
             iso-cargo-v2-
             apps-arch-v3-
             apps-arch-v2-
             iso-term-
-      - name: Build solyra-term, cupertino-files, and the Solyra ISO (Arch container)
+      - name: Build solyra-term, cupertino-files, solyra-settings, and the Solyra ISO (Arch container)
         run: |
           mkdir -p out
           docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
-            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ]; then
+            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x apps/target/release/solyra-settings ]; then
               pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
-              (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
-              (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
+              [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
+              [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
+              [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings 2>&1 | tail -25)
             fi
-            bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files'
+            bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files apps/target/release/solyra-settings'
           ls -lh out
       - name: Size budget (< 3 GB)
         run: |

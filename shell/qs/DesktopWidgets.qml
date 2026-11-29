@@ -23,7 +23,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Bottom
-            WlrLayershell.namespace: "solyra-widgets"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-widgets", "overlays")
 
             readonly property var workspace: {
                 const m = Hyprland.monitorFor(w.screen)
@@ -80,6 +80,7 @@ Scope {
                 Row {
                     spacing: 14
                     Glass {
+                        surface: "overlays"
                         kind: "frosted"
                         width: 158; height: 158; r: 22
                         Column {
@@ -111,6 +112,7 @@ Scope {
                         }
                     }
                     Glass {
+                        surface: "overlays"
                         kind: "frosted"
                         width: 158; height: 158; r: 22
                         Column {

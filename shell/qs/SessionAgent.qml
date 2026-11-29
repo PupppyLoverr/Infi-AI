@@ -128,7 +128,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: Qt.rgba(0, 0, 0, 0.28)
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-session-agent"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-session-agent", "overlays")
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             MouseArea { anchors.fill: parent; onClicked: sa.open("") }
@@ -144,7 +144,7 @@ Scope {
                 Keys.onReturnPressed: if (sa.mode !== "power") sa.execute(sa.mode)
                 Keys.onEnterPressed: if (sa.mode !== "power") sa.execute(sa.mode)
 
-                Glass { anchors.fill: parent; kind: "elevated"; r: 22 }
+                Glass { anchors.fill: parent; surface: "overlays"; kind: "elevated"; r: 22 }
 
                 Column {
                     anchors { fill: parent; margins: 22 }

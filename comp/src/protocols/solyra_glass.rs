@@ -21,15 +21,16 @@ use smithay::wayland::{Dispatch2, GlobalData, GlobalDispatch2};
 use super::raw::solyra_glass::v1::server::solyra_glass_manager_v1::{self, SolyraGlassManagerV1};
 use super::raw::solyra_glass::v1::server::solyra_glass_surface_v1::{self, SolyraGlassSurfaceV1};
 
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
-/// Shapes per surface. Bounded so the shader's uniforms stay small (they
-/// fit GLES2's minimum of 16 fragment uniform vectors with the rest).
-pub const MAX_SHAPES: usize = 4;
+/// Shapes per surface. Up to 16 independent rounded shapes so multi-tile
+/// Control Center panels, Dock shelves, and Tri-Island Notch sections each get
+/// exact analytic clipping, lensing, and per-shape material presets.
+pub const MAX_SHAPES: usize = 16;
 /// Largest accepted width / height and absolute coordinate, logical px.
 pub const MAX_EXTENT: i32 = 16384;
 
-/// Material preset of one shape; scales the lens strength.
+/// Material preset of one shape; controls lensing and shading mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlassPreset {
     /// Light frost, full lensing.
@@ -48,6 +49,10 @@ pub enum GlassPreset {
     Popover,
     /// Faint window material.
     Window,
+    /// Normal appearance mode: high-contrast opaque/subtle surface, no lensing.
+    Normal,
+    /// Acrylic appearance mode: frosted translucent tint + grain, no lensing.
+    Acrylic,
 }
 
 impl GlassPreset {
@@ -61,6 +66,8 @@ impl GlassPreset {
             5 => Self::Island,
             6 => Self::Popover,
             7 => Self::Window,
+            8 => Self::Normal,
+            9 => Self::Acrylic,
             _ => return None,
         })
     }
@@ -70,7 +77,7 @@ impl GlassPreset {
         match self {
             Self::Clear => 1.0,
             Self::Regular => 0.6,
-            Self::Solid => 0.0,
+            Self::Solid | Self::Normal | Self::Acrylic => 0.0,
             Self::Dark => 1.0,
             Self::Dock => 1.0,
             Self::Island => 0.7,
@@ -90,6 +97,8 @@ impl GlassPreset {
             Self::Island => 5.0,
             Self::Popover => 6.0,
             Self::Window => 7.0,
+            Self::Normal => 8.0,
+            Self::Acrylic => 9.0,
         }
     }
 }
@@ -321,6 +330,7 @@ where
                     if let Some(flag) = states.data_map.get::<HasGlassObject>() {
                         flag.0.store(false, Ordering::SeqCst);
                     }
+                    crate::render_helpers::background_effect::damage_surface(states);
                 });
             }
             solyra_glass_surface_v1::Request::Reset => {
@@ -331,6 +341,7 @@ where
                         .pending()
                         .shapes
                         .clear();
+                    crate::render_helpers::background_effect::damage_surface(states);
                 });
             }
             solyra_glass_surface_v1::Request::AddShape {
@@ -348,8 +359,13 @@ where
                 let result = with_states(&surface, |states| {
                     let mut guard = states.cached_state.get::<GlassCachedState>();
                     let pending = guard.pending();
-                    validate_shape(pending.shapes.len(), x, y, width, height, radius, preset)
-                        .map(|shape| pending.shapes.push(shape))
+                    let res = validate_shape(pending.shapes.len(), x, y, width, height, radius, preset)
+                        .map(|shape| pending.shapes.push(shape));
+                    drop(guard);
+                    if res.is_ok() {
+                        crate::render_helpers::background_effect::damage_surface(states);
+                    }
+                    res
                 });
                 match result {
                     Ok(()) => (),
@@ -378,6 +394,8 @@ where
                     pending.refraction_scale = (refraction as f32 / 100.0).clamp(0.0, 2.0);
                     pending.frost_scale = (frost as f32 / 100.0).clamp(0.0, 2.0);
                     pending.contrast_scale = (contrast as f32 / 100.0).clamp(0.5, 2.0);
+                    drop(guard);
+                    crate::render_helpers::background_effect::damage_surface(states);
                 });
             }
         }
@@ -418,8 +436,16 @@ mod tests {
             Err(ShapeError::Invalid)
         );
         assert_eq!(
-            validate_shape(0, 0, 0, 10, 10, 4, 8),
+            validate_shape(0, 0, 0, 10, 10, 4, 10),
             Err(ShapeError::Preset)
+        );
+        assert_eq!(
+            validate_shape(0, 0, 0, 10, 10, 4, 8).unwrap().preset,
+            GlassPreset::Normal
+        );
+        assert_eq!(
+            validate_shape(0, 0, 0, 10, 10, 4, 9).unwrap().preset,
+            GlassPreset::Acrylic
         );
         assert_eq!(
             validate_shape(0, 0, 0, 10, 10, u32::MAX, 2).unwrap().radius,
@@ -443,7 +469,9 @@ mod tests {
         assert_eq!(GlassPreset::from_wire(0).unwrap().lens_scale(), 1.0);
         assert!(GlassPreset::from_wire(1).unwrap().lens_scale() < 1.0);
         assert_eq!(GlassPreset::from_wire(2).unwrap().lens_scale(), 0.0);
-        assert_eq!(GlassPreset::from_wire(9), None);
+        assert_eq!(GlassPreset::from_wire(8).unwrap().lens_scale(), 0.0);
+        assert_eq!(GlassPreset::from_wire(9).unwrap().lens_scale(), 0.0);
+        assert_eq!(GlassPreset::from_wire(10), None);
     }
 
     #[test]
@@ -472,7 +500,7 @@ mod tests {
         let s = &solyra_glass_surface_v1::SolyraGlassSurfaceV1::interface();
         assert_eq!(m.name, "solyra_glass_manager_v1");
         assert_eq!(s.name, "solyra_glass_surface_v1");
-        assert_eq!((m.version, s.version), (2, 2));
+        assert_eq!((m.version, s.version), (3, 3));
         let reqs: Vec<_> = s.requests.iter().map(|r| r.name).collect();
         assert_eq!(
             reqs,

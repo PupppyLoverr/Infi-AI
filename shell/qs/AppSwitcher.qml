@@ -84,7 +84,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-switcher"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-switcher", "overlays")
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             MouseArea { anchors.fill: parent; onClicked: sw.open = false }
@@ -109,7 +109,7 @@ Scope {
                     }
                 }
 
-                Glass { anchors.fill: parent; kind: "dock"; r: 24 }
+                Glass { anchors.fill: parent; surface: "overlays"; kind: "dock"; r: 24 }
 
                 Row {
                     id: row

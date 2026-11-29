@@ -107,7 +107,18 @@ class TestSolyraControl(unittest.TestCase):
         names = [t["name"] for t in reply["result"]["tools"]]
         self.assertEqual(
             names,
-            ["desktop_observe", "desktop_capture", "desktop_type", "desktop_click", "desktop_focus"],
+            [
+                "desktop_observe",
+                "desktop_capture",
+                "desktop_type",
+                "desktop_click",
+                "desktop_focus",
+                "desktop_get_appearance",
+                "desktop_customize_plan",
+                "desktop_customize_apply",
+                "desktop_customize_undo",
+                "desktop_customize_history",
+            ],
         )
 
 
