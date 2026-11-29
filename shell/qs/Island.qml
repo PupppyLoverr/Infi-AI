@@ -31,6 +31,7 @@ PanelWindow {
     property var shell
     property var shelf
     screen: screenModel
+    visible: !(shell && shell.spotlightOpen)
     anchors.top: true
     implicitWidth: 860
     implicitHeight: 540
@@ -674,7 +675,7 @@ PanelWindow {
                 shell: win.shell
                 dropping: win.dropping
             }
-            ClipView { anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : clip }
+            ClipView { anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : null }
             CalendarGlance { anchors.fill: parent; visible: win.tab === "cal"; shell: win.shell }
             WidgetsDashboard {
                 id: widgetsDash
@@ -723,7 +724,7 @@ PanelWindow {
                         Pill { text: win.shell && win.shell.recording ? "Stop Recording" : "Record"; on: win.shell && win.shell.recording; onClicked: { win.collapse(); if (win.shell) win.shell.toggleRecording() } }
                         Pill { text: "Notchface"; onClicked: win.tab = "face" }
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
-                        Pill { text: "Screenshot"; onClicked: Quickshell.execDetached(["sh", "-c", "grim \"$HOME/Pictures/Screenshot-$(date +%F-%H%M%S).png\""]) }
+                        Pill { text: "Screenshot"; onClicked: { win.collapse(); if (win.shell) win.shell.openScreenshot() } }
                     }
                     Rectangle {
                         width: parent.width; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
@@ -1006,7 +1007,12 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------ models
-    ClipHistory { id: clip }
+    Connections {
+        target: win.shell
+        function onSpotlightOpenChanged() {
+            if (win.shell && win.shell.spotlightOpen && win.mode === "expanded") win.collapse()
+        }
+    }
     IdleInhibitor {
         id: caffeine
         window: win

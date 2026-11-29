@@ -32,6 +32,9 @@ ShellRoot {
     // Overlay visibility flags so Notifications never overlap open surfaces.
     readonly property bool spotlightOpen: spot.open
     readonly property bool controlOpen: cc.open
+    readonly property bool appSwitcherOpen: appSwitcher.open
+    readonly property bool sessionAgentOpen: sessionAgent.mode !== ""
+    readonly property bool screenshotOpen: screenshotTool.open
     property bool islandExpanded: false
     signal menuRequested(string name)
 
@@ -234,6 +237,7 @@ ShellRoot {
     }
     function setLockSignIn(open) { lockSignInOpen = !!open }
     function snap() { snaps.open = !snaps.open }
+    function openScreenshot() { screenshotTool.toggle(true) }
     function toggleOverview() { overviewWin.open = !overviewWin.open }
     function setArrange(on) {
         Theme.autoArrange = on
@@ -278,7 +282,9 @@ ShellRoot {
         else if (a === "settings") Quickshell.execDetached(["solyra-settings"])
         else if (a === "new") Quickshell.execDetached(["solyra-term"])
         else if (a === "spotlight") spotlight("")
-        else if (a === "logout") Hyprland.dispatch("hl.dsp.exit()")
+        else if (a === "logout") sessionAgent.open("logout")
+        else if (a === "restart") sessionAgent.open("restart")
+        else if (a === "shutdown") sessionAgent.open("shutdown")
         else if (a === "about") Quickshell.execDetached(["notify-send", "Solyra", "A macOS-style desktop on Hyprland"])
         else if (a === "help") Quickshell.execDetached(["notify-send", "Shortcuts", "Super+Space Spotlight · Super+Z Snap · Super+L Lock · Super+C Control Center"])
     }

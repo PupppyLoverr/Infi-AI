@@ -99,7 +99,7 @@ PanelWindow {
         spacing: 2
         layer.enabled: true
         layer.effect: Shadowed {}
-        MenuTitle { icon: "solyra"; items: [["About Solyra", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"]]; shell: bar.shell }
+        MenuTitle { icon: "solyra"; items: [["About Solyra", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
         MenuTitle { label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
         Repeater {
             model: bar.appMenus
