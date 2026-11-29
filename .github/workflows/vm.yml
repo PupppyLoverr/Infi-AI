@@ -64,9 +64,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
-          (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings 2>&1 | tail -25)
+          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
+          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
+          (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings)
       - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |

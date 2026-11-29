@@ -152,7 +152,7 @@ fn action(label: &str, on_click: impl Fn() + 'static) -> View {
         .on_click(on_click)
 }
 
-fn original_tool(label: &str, cmd: &'static [&'static str], status: Signal<String>) -> View {
+fn original_tool(label: &'static str, cmd: &'static [&'static str], status: Signal<String>) -> View {
     let installed = system::on_path(cmd[0]);
     let view = action(&format!("Open {label}…"), move || {
         if let Err(e) = system::launch(cmd) {

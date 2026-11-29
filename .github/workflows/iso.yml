@@ -54,9 +54,9 @@ jobs:
           docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
             if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x apps/target/release/solyra-settings ]; then
               pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
-              [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
-              [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
-              [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings 2>&1 | tail -25)
+              [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
+              [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
+              [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings)
             fi
             bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files apps/target/release/solyra-settings'
           ls -lh out
