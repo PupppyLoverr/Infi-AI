@@ -476,48 +476,6 @@ else
   assert_log "ask_browser_installed=FAIL (no Linux build found; see ask.json)"
 fi
 
-# §16 Every remaining surface: each menu-bar menu, desktop widgets, split view,
-# window resizing, Stage Manager and the terminal's modes.
-for m in logo app File Edit View Go Window Help battery; do
-  q menu "$m"; shot "35m-menu-$(printf '%s' "$m" | tr 'A-Z' 'a-z')" 1.0
-  q menu "$m"; sleep 0.3
-done
-q widgets true; shot 35w-desktop-widgets 1.8
-q widgets false; sleep 0.5
-hd() { hyprctl dispatch "$1" >/dev/null 2>&1; }
-solyra-term >/tmp/term2.log 2>&1 &
-sleep 5
-# Window resizing: one floating window at three sizes.
-hd "hl.dsp.window.resize({ x = 1180, y = 760 })"; hd "hl.dsp.window.center()"; shot 35r1-window-large 1.0
-hd "hl.dsp.window.resize({ x = 860, y = 540 })"; hd "hl.dsp.window.center()"; shot 35r2-window-medium 1.0
-hd "hl.dsp.window.resize({ x = 560, y = 380 })"; hd "hl.dsp.window.center()"; shot 35r3-window-small 1.0
-# Terminal modes ("cmd" is Ctrl on Linux): split panes, command panel, tabs.
-wtype -M ctrl -k d -m ctrl 2>/dev/null; shot 35t1-terminal-split-panes 1.5
-wtype -M ctrl -k k -m ctrl 2>/dev/null; shot 35t2-terminal-command-panel 1.2
-wtype -k Escape 2>/dev/null; sleep 0.2; wtype -M ctrl -k k -m ctrl 2>/dev/null; sleep 0.3
-wtype -M ctrl -k t -m ctrl 2>/dev/null; shot 35t3-terminal-new-tab 1.2
-wtype -M ctrl -M alt -k w -m alt -m ctrl 2>/dev/null; wtype -M ctrl -k w -m ctrl 2>/dev/null; sleep 0.4
-# Split view: Terminal snapped to the left half, Finder to the right half.
-solyra-files >/tmp/files2.log 2>&1 &
-sleep 4.5
-SW=$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; m=json.load(sys.stdin)[0]; print(int(m["width"]/m["scale"]), int(m["height"]/m["scale"]))' 2>/dev/null || echo "1920 1080")
-set -- $SW; W=$1; H=$2; HW=$(( (W - 24) / 2 )); HH=$(( H - 38 - 92 ))
-hd "hl.dsp.window.resize({ x = $HW, y = $HH })"; hd "hl.dsp.window.move({ x = $((W - 8 - HW)), y = 38 })"
-hd "hl.dsp.focus({ direction = 'left' })" ; hd "hl.dsp.window.cycle_next()"
-for a in $(hyprctl clients -j | python3 -c 'import json,sys; print(" ".join(c["address"] for c in json.load(sys.stdin) if "term" in (c.get("class") or "").lower()))'); do
-  hd "hl.dsp.window.resize({ x = $HW, y = $HH, window = 'address:$a' })"; hd "hl.dsp.window.move({ x = 8, y = 38, window = 'address:$a' })"
-done
-shot 35s1-split-view-snapped 1.5
-# The same two windows tiled by Auto-arrange.
-q arrange true; shot 35s2-split-view-tiled 2.0
-q arrange false; sleep 1.5
-# Stage Manager: the focused window on stage, the other in the strip.
-q stage true; shot 35g1-stage-manager 2.5
-q stage false; sleep 1.2
-pkill -x cupertino-files 2>/dev/null || pkill -x solyra-files 2>/dev/null || true
-pkill -f solyra-term 2>/dev/null || true; sleep 1
-up /tmp/ipc.log
-
 # §19 Every greeting (the rotation shows them all in turn after install).
 for gi in $(seq 0 18); do
   q greet "$gi"
@@ -598,6 +556,47 @@ mcp agent_desktop_stop '{}' >> /tmp/agent-desktop.txt 2>&1
 up /tmp/agent-desktop.txt
 cp "${XDG_RUNTIME_DIR}/solyra-agent-desktop.log" /tmp/log-agent-desktop.log 2>/dev/null && up /tmp/log-agent-desktop.log
 
+
+# §16 Every remaining surface: each menu-bar menu, desktop widgets, split view,
+# window resizing, Stage Manager and the terminal's modes.
+for m in logo app File Edit View Go Window Help battery; do
+  q menu "$m"; shot "35m-menu-$(printf '%s' "$m" | tr 'A-Z' 'a-z')" 1.0
+  q menu "$m"; sleep 0.3
+done
+q widgets true; shot 35w-desktop-widgets 1.8
+q widgets false; sleep 0.5
+hd() { hyprctl dispatch "$1" >/dev/null 2>&1; }
+solyra-term >/tmp/term2.log 2>&1 &
+sleep 5
+# Window resizing: one floating window at three sizes.
+hd "hl.dsp.window.resize({ x = 1180, y = 760 })"; hd "hl.dsp.window.center()"; shot 35r1-window-large 1.0
+hd "hl.dsp.window.resize({ x = 860, y = 540 })"; hd "hl.dsp.window.center()"; shot 35r2-window-medium 1.0
+hd "hl.dsp.window.resize({ x = 560, y = 380 })"; hd "hl.dsp.window.center()"; shot 35r3-window-small 1.0
+# Terminal modes ("cmd" is Ctrl on Linux): split panes, command panel, tabs.
+wtype -M ctrl -k d -m ctrl 2>/dev/null; shot 35t1-terminal-split-panes 1.5
+wtype -M ctrl -k k -m ctrl 2>/dev/null; shot 35t2-terminal-command-panel 1.2
+wtype -k Escape 2>/dev/null; sleep 0.2; wtype -M ctrl -k k -m ctrl 2>/dev/null; sleep 0.3
+wtype -M ctrl -k t -m ctrl 2>/dev/null; shot 35t3-terminal-new-tab 1.2
+wtype -M ctrl -M alt -k w -m alt -m ctrl 2>/dev/null; wtype -M ctrl -k w -m ctrl 2>/dev/null; sleep 0.4
+# Split view: Terminal on the left half, Finder on the right (the same
+# float/resize/move dispatches Snap Layouts uses on the active window).
+SW=$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; m=json.load(sys.stdin)[0]; print(int(m["width"]/m["scale"]), int(m["height"]/m["scale"]))' 2>/dev/null || echo "1280 800")
+set -- $SW; W=$1; H=$2; HW=$(( (W - 24) / 2 )); HH=$(( H - 38 - 92 ))
+place() { hd "hl.dsp.window.float({ action = 'enable' })"; hd "hl.dsp.window.resize({ x = $HW, y = $HH })"; hd "hl.dsp.window.move({ x = $1, y = 38 })"; }
+place 8; sleep 0.6
+solyra-files >/tmp/files2.log 2>&1 &
+sleep 4.5
+place $((W - 8 - HW))
+shot 35s1-split-view-snapped 1.5
+# The same two windows tiled by Auto-arrange.
+q arrange true; shot 35s2-split-view-tiled 2.0
+q arrange false; sleep 1.5
+# Stage Manager: the focused window on stage, the other in the strip.
+q stage true; shot 35g1-stage-manager 2.5
+q stage false; sleep 1.2
+pkill -x cupertino-files 2>/dev/null || pkill -x solyra-files 2>/dev/null || true
+pkill -f solyra-term 2>/dev/null || true; sleep 1
+up /tmp/ipc.log
 
 # All three Droppy Fullscreen Lock Screen Modes + Swipe-Up Sign-In Page on live Firefox playback
 q lockMode depth; q lock; shot 16a-lock-screen-full-art-depth 2.5
