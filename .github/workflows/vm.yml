@@ -30,25 +30,42 @@ jobs:
           shellcheck -s sh pkg/solyra-files/solyra-files pkg/solyra-files/solyra-settings
           python3 -m unittest discover -s tests -v
       # Warm binary cache keyed by Rust source hash (skips full cargo rebuild on QML-only iterations)
-      - name: Warm binary cache
-        id: bin-cache
+      # Warm binary caches, one per component: a run rebuilds only what changed.
+      - name: Warm binary cache (Terminal)
+        id: c-term
+        uses: actions/cache@v4
+        with:
+          path: apps/terminal/target/release/solyra-term
+          key: bin-term-v1-${{ hashFiles('apps/terminal/**') }}
+      - name: Warm binary cache (Cupertino Finder, Settings, bridge, pointer)
+        id: c-cup
         uses: actions/cache@v4
         with:
           path: |
-            apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
             third-party/cupertino/target/release/cupertino-settings
             third-party/cupertino/target/release/nexiloop-settingsd
             third-party/cupertino/target/release/nexiloop-vpointer
-            crates/solyra-setup-core/target/release/solyra-setup-apply
+          key: bin-cup-v1-${{ hashFiles('third-party/cupertino/**') }}
+      - name: Warm binary cache (zgx apps)
+        id: c-apps
+        uses: actions/cache@v4
+        with:
+          path: |
             apps/target/release/solyra-term-classic
             apps/target/release/solyra-settings
-          key: solyra-bins-arch-v5-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'crates/solyra-setup-core/**', 'third-party/cupertino/**') }}
+          key: bin-apps-v1-${{ hashFiles('apps/**', '!apps/terminal/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**') }}
+      - name: Warm binary cache (Setup helper)
+        id: c-setup
+        uses: actions/cache@v4
+        with:
+          path: crates/solyra-setup-core/target/release/solyra-setup-apply
+          key: bin-setup-v1-${{ hashFiles('crates/solyra-setup-core/**') }}
       - name: Toolchain (only on Rust source changes)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
+        if: steps.c-term.outputs.cache-hit != 'true' || steps.c-cup.outputs.cache-hit != 'true' || steps.c-apps.outputs.cache-hit != 'true' || steps.c-setup.outputs.cache-hit != 'true'
         run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
       - name: Warm Cargo cache
-        if: steps.bin-cache.outputs.cache-hit != 'true'
+        if: steps.c-term.outputs.cache-hit != 'true' || steps.c-cup.outputs.cache-hit != 'true' || steps.c-apps.outputs.cache-hit != 'true' || steps.c-setup.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -57,31 +74,39 @@ jobs:
             apps/target
             apps/terminal/target
             third-party/cupertino/target
+            crates/solyra-setup-core/target
           key: apps-arch-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
             apps-arch-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
             apps-arch-v3-
             apps-arch-v2-
             apps-arch-
-      - name: Build Solyra Terminal (LUAU_CXXFLAGS=-DNDEBUG), Cupertino Finder, and Cupertino Settings (release)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
-        shell: bash
+      - name: Build and test Terminal (only if it changed)
+        if: steps.c-term.outputs.cache-hit != 'true'
         run: |
-          set -euo pipefail
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd -p nexiloop-vpointer)
-          cargo build --release --manifest-path crates/solyra-setup-core/Cargo.toml
-          (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings)
-      - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
+          cd apps/terminal
+          LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release
+          LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release
+      - name: Build and test Cupertino Finder, Settings, bridge, pointer (only if they changed)
+        if: steps.c-cup.outputs.cache-hit != 'true'
+        run: |
+          cd third-party/cupertino
+          cargo build --locked --release -p cupertino-files --features app
+          cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd -p nexiloop-vpointer
+          cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit
+      - name: Build and test zgx apps (only if they changed)
+        if: steps.c-apps.outputs.cache-hit != 'true'
         run: |
           cargo test --manifest-path crates/solyra-conf/Cargo.toml
           cargo test --manifest-path crates/solyra-tokens/Cargo.toml
+          cd apps
+          cargo build --locked --release -p solyra-term-classic -p solyra-settings
+          cargo test --locked --release -p solyra-term-classic -p solyra-files -p solyra-settings -p solyra-ui
+      - name: Build and test the Setup helper (only if it changed)
+        if: steps.c-setup.outputs.cache-hit != 'true'
+        run: |
+          cargo build --release --manifest-path crates/solyra-setup-core/Cargo.toml
           cargo test --manifest-path crates/solyra-setup-core/Cargo.toml
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release)
-          (cd third-party/cupertino && cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
-          (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files -p solyra-settings -p solyra-ui)
       - name: Build the Arch packages (makepkg, reusing warm binaries)
         run: |
           pacman -S --noconfirm --needed base-devel sudo >/dev/null
