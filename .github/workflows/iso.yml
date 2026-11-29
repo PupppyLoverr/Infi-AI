@@ -34,7 +34,8 @@ jobs:
             third-party/cupertino/target/release/nexiloop-vpointer
             apps/target/release/solyra-term-classic
             apps/target/release/solyra-settings
-          key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
+            crates/solyra-setup-core/target/release/solyra-setup-apply
+          key: solyra-bins-arch-v5-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'crates/solyra-setup-core/src/**', 'crates/solyra-setup-core/Cargo.*', 'third-party/cupertino/**') }}
       - name: Warm Cargo cache
         if: steps.iso-bins.outputs.cache-hit != 'true'
         uses: actions/cache@v4
@@ -56,12 +57,13 @@ jobs:
         run: |
           mkdir -p out
           docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
-            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x third-party/cupertino/target/release/cupertino-settings ] || [ ! -x apps/target/release/solyra-settings ]; then
+            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x third-party/cupertino/target/release/cupertino-settings ] || [ ! -x apps/target/release/solyra-settings ] || [ ! -x crates/solyra-setup-core/target/release/solyra-setup-apply ]; then
               pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
               [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
               [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
               [ -x third-party/cupertino/target/release/cupertino-settings ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd -p nexiloop-vpointer)
               [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings)
+              [ -x crates/solyra-setup-core/target/release/solyra-setup-apply ] || (cd crates/solyra-setup-core && cargo build --release)
             fi
             bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files apps/target/release/solyra-settings'
           ls -lh out
