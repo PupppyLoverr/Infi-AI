@@ -49,7 +49,7 @@ PanelWindow {
 
     // Each app's own menus (real actions via shell.menuAction).
     readonly property var editMenu: ["Edit", [["Undo", "key:ctrl+z", "⌃Z"], ["Redo", "key:ctrl+shift+z", "⇧⌃Z"], ["-"], ["Cut", "key:ctrl+x", "⌃X"], ["Copy", "key:ctrl+c", "⌃C"], ["Paste", "key:ctrl+v", "⌃V"], ["Select All", "key:ctrl+a", "⌃A"]]]
-    readonly property var windowMenu: ["Window", [["Minimise", "minimize", "⌘M"], ["Zoom", "maximize"], ["Float / Tile", "float"], ["Snap Layouts…", "snap", "⌘Z"], ["-"], ["Mission Control", "overview", "⌘↑"], ["Auto-arrange Windows", "arrange"]]]
+    readonly property var windowMenu: ["Window", [["Minimise", "minimize", "⌘M"], ["Zoom", "maximize"], ["Float / Tile", "float"], ["Snap Layouts…", "snap", "⌘Z"], ["-"], ["Mission Control", "overview", "⌘↑"], ["Auto-arrange Windows", "arrange"], ["Stage Manager", "stage"]]]
     readonly property var helpMenu: ["Help", [["Keyboard Shortcuts", "help"], ["About nexiloopOS", "about"]]]
     readonly property var appMenus: {
         if (isCompact) return []
@@ -80,6 +80,13 @@ PanelWindow {
     }
 
     function openMenu(name) {
+        // Menu-bar titles (scripted shots and agents): "logo", "app" or a title such as "Window".
+        if (name === "logo") { logoMenu.toggle(); return }
+        if (name === "app") { appNameMenu.toggle(); return }
+        for (let i = 0; i < appMenuRep.count; i++) {
+            const it = appMenuRep.itemAt(i)
+            if (it && it.label === name) { it.toggle(); return }
+        }
         const m = { wifi: wifiMenu, focus: focusMenu, battery: batteryMenu }[name]
         for (const x of [wifiMenu, focusMenu, batteryMenu]) if (x !== m) x.open = false
         if (m) { m.open = !m.open; if (m.open) m.opened() }
@@ -145,9 +152,10 @@ PanelWindow {
         spacing: 2
         layer.enabled: bar.isGlass
         layer.effect: Shadowed {}
-        MenuTitle { icon: "nexiloop"; items: [["About nexiloopOS", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["Appearance: Glass / Acrylic / Normal…", "settings"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
-        MenuTitle { label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
+        MenuTitle { id: logoMenu; icon: "nexiloop"; items: [["About nexiloopOS", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["Appearance: Glass / Acrylic / Normal…", "settings"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
+        MenuTitle { id: appNameMenu; label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
         Repeater {
+            id: appMenuRep
             model: bar.appMenus
             MenuTitle {
                 required property var modelData

@@ -321,6 +321,7 @@ ShellRoot {
         else if (a === "lock") lock()
         else if (a === "snap") snap()
         else if (a === "arrange") setArrange(!Theme.autoArrange)
+        else if (a === "stage") stageMgr.on = !stageMgr.on
         else if (a === "settings") Quickshell.execDetached(["solyra-settings"])
         else if (a === "new") Quickshell.execDetached(["solyra-term"])
         else if (a === "spotlight") spotlight("")
@@ -397,6 +398,7 @@ ShellRoot {
     readonly property alias clipboard: clipboardModel
     SnapLayouts { id: snaps; shell: root }
     Overview { id: overviewWin }
+    StageManager { id: stageMgr }
     FloatingBasket { id: basket; shell: root; model: sharedShelf }
     Lock { id: lockScreen; shell: root; lyrics: root.lyrics; onUnlocked: greeting.show(true) }
     // The rotating nexiloopOS greeting: at session start and after unlocking.
@@ -507,6 +509,7 @@ ShellRoot {
         function layout(style: string): void { Theme.layoutStyle = style || "macos"; Theme.save() }
         function widgets(on: bool): void { Theme.widgets = on; Theme.save() }
         function arrange(on: bool): void { root.setArrange(on) }
+        function stage(on: bool): void { stageMgr.on = on }
         function setAppearance(mode: string): void {
             const m = String(mode || "").toLowerCase()
             if (m !== "normal" && m !== "acrylic" && m !== "glass") return
