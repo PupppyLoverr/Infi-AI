@@ -670,7 +670,7 @@ PanelWindow {
                         Row {
                             spacing: 6
                             Text {
-                                text: win.shell && win.shell.pendingApproval ? win.shell.pendingApproval.agent : "Solyra AI"
+                                text: win.shell && win.shell.pendingApproval ? win.shell.pendingApproval.agent : "nexiloop AI"
                                 color: "#ff9f0a"
                                 font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Bold
                             }
@@ -881,8 +881,8 @@ PanelWindow {
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
                         Pill { text: "Screenshot"; onClicked: { win.collapse(); if (win.shell) win.shell.openScreenshot() } }
                         Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
-                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | wl-copy --type image/png && notify-send -a Solyra 'Area copied' 'The capture is on the clipboard.'"]) } }
-                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a Solyra 'Text copied' \"$t\""]) } }
+                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | wl-copy --type image/png && notify-send -a nexiloopOS 'Area copied' 'The capture is on the clipboard.'"]) } }
+                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a nexiloopOS 'Text copied' \"$t\""]) } }
                     }
                     Rectangle {
                         width: parent.width; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)

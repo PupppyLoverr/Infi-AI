@@ -40,7 +40,7 @@ PanelWindow {
         const known = { "solyra-files": "Finder", "solyra-term": "Terminal", "solyra-settings": "System Settings", "mpv": "Music", "firefox": "Firefox" }
         if (known[appId]) return known[appId]
         const e = DesktopEntries.heuristicLookup(appId)
-        return e ? e.name : (appId || "Solyra")
+        return e ? e.name : (appId || "nexiloopOS")
     }
     readonly property color barInk: Theme.tok("topBar", "ink", (isNormal && !Theme.dark) ? "#1d1d1f" : "#ffffff")
     readonly property color pillHover: (isNormal && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.14)
@@ -50,7 +50,7 @@ PanelWindow {
     // Each app's own menus (real actions via shell.menuAction).
     readonly property var editMenu: ["Edit", [["Undo", "key:ctrl+z", "⌃Z"], ["Redo", "key:ctrl+shift+z", "⇧⌃Z"], ["-"], ["Cut", "key:ctrl+x", "⌃X"], ["Copy", "key:ctrl+c", "⌃C"], ["Paste", "key:ctrl+v", "⌃V"], ["Select All", "key:ctrl+a", "⌃A"]]]
     readonly property var windowMenu: ["Window", [["Minimise", "minimize", "⌘M"], ["Zoom", "maximize"], ["Float / Tile", "float"], ["Snap Layouts…", "snap", "⌘Z"], ["-"], ["Mission Control", "overview", "⌘↑"], ["Auto-arrange Windows", "arrange"]]]
-    readonly property var helpMenu: ["Help", [["Keyboard Shortcuts", "help"], ["About Solyra", "about"]]]
+    readonly property var helpMenu: ["Help", [["Keyboard Shortcuts", "help"], ["About nexiloopOS", "about"]]]
     readonly property var appMenus: {
         if (isCompact) return []
         if (appId === "solyra-term") return [
@@ -145,7 +145,7 @@ PanelWindow {
         spacing: 2
         layer.enabled: bar.isGlass
         layer.effect: Shadowed {}
-        MenuTitle { icon: "solyra"; items: [["About Solyra", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["Appearance: Glass / Acrylic / Normal…", "settings"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
+        MenuTitle { icon: "nexiloop"; items: [["About nexiloopOS", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["Appearance: Glass / Acrylic / Normal…", "settings"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
         MenuTitle { label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
         Repeater {
             model: bar.appMenus

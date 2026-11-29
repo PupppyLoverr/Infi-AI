@@ -36,6 +36,8 @@ capture_mem() {
 }
 
 sleep 14
+# The session-start greeting plays first (about 4.6 s); wait it out.
+sleep 5
 shot 01-desktop-idle-notch 0
 # Idle memory right after login, before any workload (§17 target 200-300 MB).
 {
@@ -487,6 +489,14 @@ if command -v ask >/dev/null 2>&1; then
 else
   assert_log "ask_browser_installed=FAIL (no Linux build found; see ask.json)"
 fi
+
+# §19 Every greeting (the rotation shows them all in turn after install).
+for gi in $(seq 0 18); do
+  q greet "$gi"
+  shot "$(printf '33g%02d-greeting' "$gi")" 3.7
+  sleep 1.3
+done
+cp "$HOME/.local/state/nexiloop/greeting.json" /tmp/greeting-rotation.json 2>/dev/null && up /tmp/greeting-rotation.json
 
 # ---------------------------------------------------------------- §11-12
 # Live restyling by an agent (no rebuild) and the isolated Agent Desktop.

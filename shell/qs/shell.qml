@@ -68,7 +68,7 @@ ShellRoot {
     function requestApproval(id, agent, summary, detail, tokenFile) {
         pendingApproval = {
             id: id || String(Date.now()),
-            agent: agent || "Solyra AI",
+            agent: agent || "nexiloop AI",
             summary: summary || "Desktop change requested",
             detail: detail || "",
             tokenFile: tokenFile || (Theme.home + "/.local/share/solyra/approvals/" + (id || "latest") + ".json")
@@ -327,7 +327,7 @@ ShellRoot {
         else if (a === "logout") sessionAgent.open("logout")
         else if (a === "restart") sessionAgent.open("restart")
         else if (a === "shutdown") sessionAgent.open("shutdown")
-        else if (a === "about") Quickshell.execDetached(["notify-send", "Solyra", "A macOS-style desktop on Hyprland"])
+        else if (a === "about") greeting.show(false)
         else if (a === "help") Quickshell.execDetached(["notify-send", "Shortcuts", "Super+Space Spotlight · Super+Z Snap · Super+L Lock · Super+C Control Center"])
     }
 
@@ -398,7 +398,14 @@ ShellRoot {
     SnapLayouts { id: snaps; shell: root }
     Overview { id: overviewWin }
     FloatingBasket { id: basket; shell: root; model: sharedShelf }
-    Lock { id: lockScreen; shell: root; lyrics: root.lyrics }
+    Lock { id: lockScreen; shell: root; lyrics: root.lyrics; onUnlocked: greeting.show(true) }
+    // The rotating nexiloopOS greeting: at session start and after unlocking.
+    StartupGreeting { id: greeting }
+    Timer { id: greetingPlay; interval: 1; onTriggered: greeting.playCurrent() }
+    Timer {
+        interval: 400; running: true
+        onTriggered: if (Quickshell.env("NEXILOOP_NO_GREETING") !== "1") greeting.show(false)
+    }
     SessionAgent { id: sessionAgent; shell: root }
     AppSwitcher { id: appSwitcher; shell: root }
     ScreenshotTool { id: screenshotTool; shell: root }
@@ -502,6 +509,11 @@ ShellRoot {
         function reloadAppearance(): void {
             Theme.reloadFromDisk()
             reloadTimer.restart()
+        }
+        // Show a greeting now: `qs ipc call shell greet <id|-1>` (-1 = next in rotation).
+        function greet(id: int): void {
+            if (id >= 0 && id < Greetings.all.length) { greeting.current = Greetings.all[id]; greeting.visible = true; greeting.welcomeBack = false; greetingPlay.restart() }
+            else greeting.show(false)
         }
         // The isolated Agent Desktop started or stopped (from solyra-control).
         function agentDesktop(state: string): void {

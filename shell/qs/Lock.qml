@@ -93,7 +93,8 @@ Scope {
             else { root.status = "Incorrect password"; shake.restart() }
         }
     }
-    Timer { id: unlockDelay; interval: Theme.ms(420); onTriggered: { root.locked = false; root.unlocking = false } }
+    signal unlocked()
+    Timer { id: unlockDelay; interval: Theme.ms(420); onTriggered: { root.locked = false; root.unlocking = false; root.unlocked() } }
     SequentialAnimation { id: shake; property var target: null }
 
     WlSessionLock {

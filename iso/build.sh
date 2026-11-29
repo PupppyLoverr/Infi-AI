@@ -171,7 +171,23 @@ cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" "$prof/airootfs/etc/skel/
 
 # Branding & file permissions
 # shellcheck disable=SC2016
-sed -i 's/^iso_name=.*/iso_name="solyra"/; s/^iso_label=.*/iso_label="SOLYRA_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="Solyra"/; s/^iso_application=.*/iso_application="Solyra Live"/' "$prof/profiledef.sh"
+sed -i 's/^iso_name=.*/iso_name="nexiloopOS"/; s/^iso_label=.*/iso_label="NEXILOOP_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="nexiloopOS"/; s/^iso_application=.*/iso_application="nexiloopOS Live"/' "$prof/profiledef.sh"
+# Name the system nexiloopOS.
+install -Dm644 /dev/stdin "$prof/airootfs/usr/share/nexiloop/os-release" <<'OSR'
+NAME="nexiloopOS"
+PRETTY_NAME="nexiloopOS"
+ID=nexiloop
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;245;245;247"
+HOME_URL="https://github.com/PupppyLoverr/Infi-AI"
+LOGO=nexiloop
+OSR
+# The filesystem package owns /etc/os-release; point it at ours at boot.
+printf 'L+ /etc/os-release - - - - /usr/share/nexiloop/os-release\n' | install -Dm644 /dev/stdin "$prof/airootfs/etc/tmpfiles.d/nexiloop-os-release.conf"
+install -Dm644 "$repo/assets/brand/nl-logo.svg" "$prof/airootfs/usr/share/pixmaps/nexiloop.svg"
+for s in 16 24 32 48 64 128 256 512; do install -Dm644 "$repo/assets/brand/nl-icon-$s.png" "$prof/airootfs/usr/share/icons/hicolor/${s}x${s}/apps/nexiloop.png"; done
+printf 'nexiloop\n' > "$prof/airootfs/etc/hostname"
 grep -q 'solyra-install' "$prof/profiledef.sh" || sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-install"]="0:0:755"\n  ["/usr/local/bin/solyra-live-session"]="0:0:755"\n  ["/usr/local/bin/solyra-app"]="0:0:755"\n  ["/usr/local/bin/solyra-control"]="0:0:755"\n  ["/usr/local/bin/solyra-files"]="0:0:755"\n  ["/usr/lib/solyra/cupertino/cupertino-files"]="0:0:755"\n  ["/usr/local/bin/solyra-term"]="0:0:755"|' "$prof/profiledef.sh"
 if [ -x "$prof/airootfs/usr/local/bin/solyra-settings" ]; then
   sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-settings"]="0:0:755"|' "$prof/profiledef.sh"
