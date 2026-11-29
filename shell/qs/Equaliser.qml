@@ -1,21 +1,21 @@
 import QtQuick
 
-// Six bars that dance while media plays (Droppy's coral/amber visualiser).
+// Five bars that dance while media plays (Droppy's orange visualiser).
 Row {
     id: eq
     property bool active: false
-    property color tint: "#ff7a45"
+    property color tint: "#ff9f0a"
     spacing: 2
     height: 14
     Repeater {
-        model: 6
+        model: 5
         Rectangle {
             required property int index
-            width: 2; radius: 1; color: eq.tint
-            anchors.verticalCenter: parent.verticalCenter
-            height: eq.active ? 4 + Math.abs(Math.sin((t.frame + index * 6) / 3.6)) * 10 : 4
-            Behavior on height { NumberAnimation { duration: 110 } }
+            width: 3; radius: 1.5; color: eq.tint
+            anchors.bottom: parent.bottom
+            height: eq.active ? 4 + Math.abs(Math.sin((t.frame + index * 7) / 4)) * 10 : 4
+            Behavior on height { NumberAnimation { duration: 120 } }
         }
     }
-    Timer { id: t; property int frame: 0; interval: 85; running: eq.active && !Theme.reduceMotion; repeat: true; onTriggered: frame++ }
+    Timer { id: t; property int frame: 0; interval: 90; running: eq.active && !Theme.reduceMotion; repeat: true; onTriggered: frame++ }
 }

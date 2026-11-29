@@ -22,63 +22,19 @@ if [ ! -f base.qcow2 ]; then
   tail -2 setup.log
 fi
 # Payload: binaries, desktop entries, the QML shell, Hyprland config, wallpaper, scenario.
-P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/lib/cupertino $P/share/applications $P/share/dbus-1/services $P/share/cupertino/assets $P/share/cupertino/theme $P/wallpapers $P/fonts $P/udev
-cp "$repo"/assets/fonts/geist/Geist*.ttf "$repo/assets/fonts/60-solyra-geist.conf" $P/fonts/
-cp "$repo/iso/airootfs/etc/udev/rules.d/80-uinput-solyra.rules" $P/udev/
+P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/share/applications
 cp "${TERM_BIN:-$repo/apps/terminal/target/release/solyra-term}" $P/bin/solyra-term
-files_bin="${FILES_BIN:-$repo/third-party/cupertino/target/release/cupertino-files}"
-if [ -f "$files_bin" ]; then
-  cp "$files_bin" $P/lib/cupertino/cupertino-files
-  cp "$repo/pkg/solyra-files/solyra-files" $P/bin/solyra-files
-  chmod +x $P/lib/cupertino/cupertino-files $P/bin/solyra-files
-  cp -r "$repo/third-party/cupertino/data/assets/." $P/share/cupertino/assets/
-  cp -r "$repo/third-party/cupertino/data/theme/." $P/share/cupertino/theme/
-  cp "$repo/third-party/cupertino/crates/cupertino-files/data/dbus-1/services/org.cupertino.Files.FileManager1.service" $P/share/dbus-1/services/
-fi
-cp "$repo/iso/airootfs/usr/local/bin/solyra-app" $P/bin/solyra-app
-cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
-chmod +x $P/bin/solyra-app $P/bin/solyra-control
-settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
-if [ -f "$settings_bin" ]; then
-  cp "$settings_bin" $P/bin/solyra-settings
-  chmod +x $P/bin/solyra-settings
-  printf '[Desktop Entry]\nName=System Settings\nComment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings.desktop
-fi
-# Install OpenCode Linux x64 binary on CI runner host and pack into VM payload + MCP config
-oc_home="$out/oc-home"
-mkdir -p "$oc_home"
-if [ ! -x "$oc_home/.opencode/bin/opencode" ]; then
-  HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path || echo "WARN: opencode host install failed"
-fi
-if [ -x "$oc_home/.opencode/bin/opencode" ]; then
-  cp "$oc_home/.opencode/bin/opencode" $P/bin/opencode
-  chmod +x $P/bin/opencode
-fi
-cat > $P/opencode.json <<'OC'
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "solyra-control": {
-      "type": "local",
-      "command": ["solyra-control", "--mcp"],
-      "enabled": true
-    }
-  }
-}
-OC
-[ -f "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" ] && cp "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" $P/share/applications/foot.desktop
+files_bin="${FILES_BIN:-$repo/apps/target/release/solyra-files}"; [ -f "$files_bin" ] && cp "$files_bin" $P/bin/solyra-files
 printf '[Desktop Entry]\nName=Terminal\nComment=Solyra Terminal\nExec=solyra-term\nIcon=utilities-terminal\nType=Application\nStartupWMClass=solyra-term\n' > $P/share/applications/solyra-term.desktop
-cp "$repo/third-party/cupertino/crates/cupertino-files/data/applications/cupertino-files.desktop" $P/share/applications/solyra-files.desktop
+printf '[Desktop Entry]\nName=Finder\nComment=Solyra Files\nExec=solyra-files\nIcon=system-file-manager\nType=Application\n' > $P/share/applications/solyra-files.desktop
 cp -r "$repo/shell/qs" $P/qs; cp -r "$repo/shell/hypr" $P/hypr
-cp "$repo/assets/wallpapers/macos27-golden-gate-4k.jpg" $P/wallpaper.jpg
 cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpaper.png
-cp "$repo"/assets/wallpapers/*-4k.jpg "$repo/assets/wallpapers/galaxy-1920x1080.png" "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpapers/
 cp "$here/scenario.sh" "$here/hook.sh" $P/
 tar -C $P -cf payload/payload.tar .
 # "Play a song on the web": a page Firefox opens in the VM, the song and its
 # artwork, served beside the payload. A public-domain recording when the
 # runner can fetch it, else a synthesised melody.
-mkdir -p payload/web && cp "$here/web/index.html" payload/web/ && cp "$here/web/cover.png" payload/web/cover.png
+mkdir -p payload/web && cp "$here/web/index.html" payload/web/ && cp "$repo/shell/qs/apps/music.png" payload/web/cover.png
 for u in \
   "https://commons.wikimedia.org/wiki/Special:FilePath/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg" \
   "https://upload.wikimedia.org/wikipedia/commons/e/e3/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg" \

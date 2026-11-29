@@ -54,7 +54,7 @@ local M = {}
 -- What the host (terminal.rs) publishes.
 M.home = ui.shared("home", ""):peek()
 M.launch_dir = ui.shared("launch_dir", ""):peek()
-M.window_radius = ui.shared("window_radius", 24)
+M.window_radius = ui.shared("window_radius", 10)
 -- The session server's client command: a pane's terminal runs it attached
 -- to its own session.
 M.attach = ui.shared("attach", ""):peek()
@@ -91,9 +91,8 @@ M.tab_slot = ui.state("tab_slot", {} :: Slot)
 M.lifted = ui.state("lifted", "")
 -- Browser panes waiting to have their address bar focused.
 M.address_focus = ui.state("address_focus", "")
--- The agents sidebar starts closed (toggleable from the titlebar button),
--- matching the clean edge-to-edge macOS 27 Terminal reference.
-M.sidebar = ui.state("sidebar", false)
+-- The agents sidebar is open.
+M.sidebar = ui.state("sidebar", true)
 -- The panel palette (⌘K) is open; what is typed in it, and the row chosen.
 M.palette = ui.state("palette", false)
 M.palette_query = ui.state("palette_query", "")
@@ -102,20 +101,5 @@ M.palette_row = ui.state("palette_row", 1)
 M.consent_later = ui.state("consent_later", {} :: { [string]: boolean })
 -- A panel pane waiting to take keyboard focus.
 M.panel_focus = ui.state("panel_focus", "")
--- Merged Agent Mode (terminal-b): chat-style coding agent view toggled in-place
--- with the `>_` / Agent button in the titlebar.
-M.start_agent_mode = ui.shared("start_agent_mode", false)
-M.agent_reply = ui.shared("agent_reply", "")
-M.agent_reply_seq = ui.shared("agent_reply_seq", "")
-M.agent_mode = ui.state("agent_mode", false)
-M.agent_title = ui.state("agent_title", "write a 500 word story")
-M.agent_workspace = ui.state("agent_workspace", "work")
-M.agent_model = ui.state("agent_model", "Opus 5.5")
-M.agent_effort = ui.state("agent_effort", "Medium")
-M.agent_auto = ui.state("agent_auto", true)
-M.agent_thinking = ui.state("agent_thinking", false)
-M.agent_draft = ui.state("agent_draft", "")
-export type AgentMessage = { role: string, text: string }
-M.agent_messages = ui.state("agent_messages", {} :: { AgentMessage })
 
 return M

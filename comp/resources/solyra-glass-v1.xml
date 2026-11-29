@@ -15,7 +15,7 @@
     compositor's previous behaviour.
   </description>
 
-  <interface name="solyra_glass_manager_v1" version="3">
+  <interface name="solyra_glass_manager_v1" version="2">
     <description summary="glass shape manager"/>
 
     <enum name="error">
@@ -39,7 +39,7 @@
     </request>
   </interface>
 
-  <interface name="solyra_glass_surface_v1" version="3">
+  <interface name="solyra_glass_surface_v1" version="2">
     <description summary="glass shapes of one surface">
       Double-buffered: reset and add_shape change pending state, which is
       applied atomically with the next wl_surface.commit, so the glass shape
@@ -52,7 +52,7 @@
 
     <enum name="error">
       <entry name="too_many_shapes" value="0"
-        summary="more than 16 shapes are pending"/>
+        summary="more than 4 shapes are pending"/>
       <entry name="invalid_shape" value="1"
         summary="a size is not positive or a coordinate is out of range"/>
       <entry name="invalid_preset" value="2" summary="unknown preset"/>
@@ -61,8 +61,8 @@
     <enum name="preset">
       <description summary="material preset">
         How the compositor treats the backdrop under a shape. Values 0–2 are
-        the v1 presets; 3–7 are v2 material looks; 8–9 are v3 Normal and
-        Acrylic appearance modes. Unknown values raise invalid_preset.
+        the v1 presets; 3–7 are material looks. Unknown values raise
+        invalid_preset.
       </description>
       <entry name="clear" value="0" summary="light frost, full lensing"/>
       <entry name="regular" value="1" summary="regular frost, softer lensing"/>
@@ -72,8 +72,6 @@
       <entry name="island" value="5" summary="dark adaptive island material"/>
       <entry name="popover" value="6" summary="light popover material"/>
       <entry name="window" value="7" summary="faint window material"/>
-      <entry name="normal" value="8" since="3" summary="normal mode: opaque crisp surface, no blur or lensing"/>
-      <entry name="acrylic" value="9" since="3" summary="acrylic mode: frosted translucent tint + grain, no lensing"/>
     </enum>
 
     <request name="destroy" type="destructor">
@@ -91,9 +89,8 @@
       <description summary="add a rounded rectangle to the pending shapes">
         In surface-local logical coordinates. Width and height must be in
         1..=16384 and x, y in -16384..=16384, or invalid_shape is raised. The
-        radius is clamped to half the shorter side. Up to 16 independent shapes
-        may be pending so multi-tile surfaces (Control Center, Dock, Tri-Island
-        Notch) can describe every rounded element accurately.
+        radius is clamped to half the shorter side. At most 4 shapes may be
+        pending.
       </description>
       <arg name="x" type="int"/>
       <arg name="y" type="int"/>

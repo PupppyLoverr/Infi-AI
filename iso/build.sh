@@ -1,35 +1,26 @@
 #!/bin/bash
-# Build the Solyra Live ISO (archiso): releng profile + Solyra packages +
-# airootfs overlay + consolidated shell, Terminal, Cupertino Finder, Geist
-# fonts, 4K wallpapers, and Btrfs/Snapper disk installer (`solyra-install`).
-# Usage: iso/build.sh <solyra-term binary> <out dir> [cupertino-files binary] [solyra-settings binary]
-set -euo pipefail
-repo=$(cd "$(dirname "$0")/.." && pwd)
-term=$1
-out=$2
-files=${3:-"$repo/third-party/cupertino/target/release/cupertino-files"}
-settings=${4:-"$repo/apps/target/release/solyra-settings"}
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-prof=$work/profile
-
+# Build the Solyra ISO: archiso's releng profile + our packages + our
+# airootfs overlay + this checkout's shell, terminal and configs.
+# Runs as root in an Arch container: iso/build.sh <solyra-term binary> <out dir>
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd); term=$1; out=$2
+work=$(mktemp -d); prof=$work/profile
 pacman -Sy --noconfirm --needed archiso >/dev/null
 cp -r /usr/share/archiso/configs/releng "$prof"
-grep -v -e '^#' -e '^$' "$repo/iso/packages.solyra" >> "$prof/packages.x86_64"
+cat "$repo/iso/packages.solyra" | grep -v '^#' >> "$prof/packages.x86_64"
 cp -r "$repo/iso/airootfs/." "$prof/airootfs/"
-
-# Keep /usr/share/solyra/packages.solyra identical to iso/packages.solyra
-install -Dm644 "$repo/iso/packages.solyra" "$prof/airootfs/usr/share/solyra/packages.solyra"
-
 # greetd owns tty1: drop releng's root autologin there.
 rm -f "$prof/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf"
-
-# Default timezone: Australia/Melbourne (AEST/AEDT).
+# The live session's clock: Melbourne time (AEST/AEDT).
 ln -sf /usr/share/zoneinfo/Australia/Melbourne "$prof/airootfs/etc/localtime"
-
-# Terminal (solyra-term)
+# Shell, Hyprland config, wallpapers, terminal.
 install -Dm755 "$term" "$prof/airootfs/usr/local/bin/solyra-term"
+mkdir -p "$prof/airootfs/etc/skel/.config/quickshell" "$prof/airootfs/etc/skel/.config/hypr" "$prof/airootfs/etc/skel/.config/solyra" "$prof/airootfs/usr/share/backgrounds/solyra"
+cp -r "$repo/shell/qs/." "$prof/airootfs/etc/skel/.config/quickshell/"
+cp "$repo/shell/hypr/hyprland.lua" "$prof/airootfs/etc/skel/.config/hypr/hyprland.lua"
+cp "$repo"/assets/wallpapers/*-1920x1080.png "$repo"/assets/wallpapers/solyra-dusk-1920x1200.png "$prof/airootfs/usr/share/backgrounds/solyra/"
+cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" "$prof/airootfs/etc/skel/.config/solyra/wallpaper.png"
+: > "$prof/airootfs/etc/skel/.config/solyra/hypr-local.lua"
 install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-term.desktop" <<'D'
 [Desktop Entry]
 Name=Terminal
@@ -38,89 +29,9 @@ Exec=solyra-term
 Icon=utilities-terminal
 Type=Application
 Categories=System;TerminalEmulator;
-StartupWMClass=solyra-term
 D
-
-# Finder (cupertino-files + solyra-files wrapper + assets/theme/DBus/desktop)
-if [ -x "$files" ]; then
-  install -Dm755 "$files" "$prof/airootfs/usr/lib/solyra/cupertino/cupertino-files"
-  install -Dm755 "$repo/pkg/solyra-files/solyra-files" "$prof/airootfs/usr/local/bin/solyra-files"
-  mkdir -p "$prof/airootfs/usr/share/solyra/cupertino/assets" "$prof/airootfs/usr/share/solyra/cupertino/theme" "$prof/airootfs/usr/share/dbus-1/services"
-  cp -r "$repo/third-party/cupertino/data/assets/." "$prof/airootfs/usr/share/solyra/cupertino/assets/"
-  cp -r "$repo/third-party/cupertino/data/theme/." "$prof/airootfs/usr/share/solyra/cupertino/theme/"
-  install -Dm644 "$repo/third-party/cupertino/crates/cupertino-files/data/applications/cupertino-files.desktop" "$prof/airootfs/usr/share/applications/solyra-files.desktop"
-  install -Dm644 "$repo/third-party/cupertino/crates/cupertino-files/data/dbus-1/services/org.cupertino.Files.FileManager1.service" "$prof/airootfs/usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service"
-fi
-
-# System Settings (solyra-settings)
-if [ -x "$settings" ]; then
-  install -Dm755 "$settings" "$prof/airootfs/usr/local/bin/solyra-settings"
-  install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings.desktop" <<'D'
-[Desktop Entry]
-Name=System Settings
-Comment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents
-Exec=solyra-settings
-Icon=preferences-system
-Type=Application
-Categories=Settings;System;
-StartupWMClass=solyra-settings
-D
-fi
-
-# OpenCode CLI + default Solyra MCP integration (solyra-control --mcp)
-oc_home="$work/oc-home"
-mkdir -p "$oc_home"
-if HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path >/dev/null 2>&1; then
-  if [ -x "$oc_home/.opencode/bin/opencode" ]; then
-    install -Dm755 "$oc_home/.opencode/bin/opencode" "$prof/airootfs/usr/local/bin/opencode"
-  fi
-fi
-install -Dm644 /dev/stdin "$prof/airootfs/etc/skel/.config/opencode/opencode.json" <<'OC'
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "solyra-control": {
-      "type": "local",
-      "command": ["solyra-control", "--mcp"],
-      "enabled": true
-    }
-  }
-}
-OC
-
-# Geist typography & fontconfig
-mkdir -p "$prof/airootfs/usr/share/fonts/TTF" "$prof/airootfs/etc/fonts/conf.d"
-cp "$repo"/assets/fonts/geist/Geist*.ttf "$prof/airootfs/usr/share/fonts/TTF/"
-cp "$repo/assets/fonts/60-solyra-geist.conf" "$prof/airootfs/etc/fonts/conf.d/60-solyra-geist.conf"
-
-# Shell, Hyprland 0.57 Lua config, 4K wallpapers, and seeded XDG user dirs
-mkdir -p "$prof/airootfs/etc/skel/.config/quickshell" \
-  "$prof/airootfs/etc/skel/.config/hypr" \
-  "$prof/airootfs/etc/skel/.config/solyra" \
-  "$prof/airootfs/usr/share/backgrounds/solyra" \
-  "$prof/airootfs/etc/skel/Desktop" \
-  "$prof/airootfs/etc/skel/Documents" \
-  "$prof/airootfs/etc/skel/Downloads" \
-  "$prof/airootfs/etc/skel/Pictures" \
-  "$prof/airootfs/etc/skel/Music" \
-  "$prof/airootfs/etc/skel/Videos"
-cp -r "$repo/shell/qs/." "$prof/airootfs/etc/skel/.config/quickshell/"
-cp "$repo/shell/hypr/hyprland.lua" "$prof/airootfs/etc/skel/.config/hypr/hyprland.lua"
-cp "$repo"/assets/wallpapers/*-4k.jpg "$repo/assets/wallpapers/galaxy-1920x1080.png" "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" "$prof/airootfs/usr/share/backgrounds/solyra/"
-cp "$repo/assets/wallpapers/macos27-golden-gate-4k.jpg" "$prof/airootfs/etc/skel/.config/solyra/wallpaper.jpg"
-cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" "$prof/airootfs/etc/skel/.config/solyra/wallpaper.png"
-: > "$prof/airootfs/etc/skel/.config/solyra/hypr-local.lua"
-
-# Branding & file permissions
-# shellcheck disable=SC2016
+# Branding.
 sed -i 's/^iso_name=.*/iso_name="solyra"/; s/^iso_label=.*/iso_label="SOLYRA_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="Solyra"/; s/^iso_application=.*/iso_application="Solyra Live"/' "$prof/profiledef.sh"
-grep -q 'solyra-install' "$prof/profiledef.sh" || sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-install"]="0:0:755"\n  ["/usr/local/bin/solyra-live-session"]="0:0:755"\n  ["/usr/local/bin/solyra-app"]="0:0:755"\n  ["/usr/local/bin/solyra-control"]="0:0:755"\n  ["/usr/local/bin/solyra-files"]="0:0:755"\n  ["/usr/lib/solyra/cupertino/cupertino-files"]="0:0:755"\n  ["/usr/local/bin/solyra-term"]="0:0:755"|' "$prof/profiledef.sh"
-if [ -x "$prof/airootfs/usr/local/bin/solyra-settings" ]; then
-  sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-settings"]="0:0:755"|' "$prof/profiledef.sh"
-fi
-if [ -x "$prof/airootfs/usr/local/bin/opencode" ]; then
-  sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/opencode"]="0:0:755"|' "$prof/profiledef.sh"
-fi
-
-mkarchiso -v -w "$work/w" -o "$out" "$prof" 2>&1 | tail -20
-ls -lh "$out"
+grep -q 'solyra-install' "$prof/profiledef.sh" || sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/solyra-install"]="0:0:755"\n  ["/usr/local/bin/solyra-live-session"]="0:0:755"\n  ["/usr/local/bin/solyra-term"]="0:0:755"|' "$prof/profiledef.sh"
+mkarchiso -v -w "$work/w" -o "$out" "$prof" 2>&1 | tail -15
+ls -la "$out"

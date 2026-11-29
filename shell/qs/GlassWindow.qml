@@ -15,7 +15,6 @@ PanelWindow {
     property bool fromRight: false
     property real r: 22
     property string kind: "clear"
-    property string surface: "overlays"
     property alias glass: g
     default property alias content: g.content
     anchors { top: true; left: !fromRight; right: fromRight }
@@ -23,6 +22,6 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: Theme.layerNamespace("solyra-glass", w.surface)
-    Glass { id: g; anchors.fill: parent; surface: w.surface; r: w.r; kind: w.kind; shadow: false }
+    WlrLayershell.namespace: "solyra-glass"
+    Glass { id: g; anchors.fill: parent; r: w.r; kind: w.kind; shadow: false }
 }

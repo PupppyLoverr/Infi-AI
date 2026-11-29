@@ -16,7 +16,7 @@ pub mod chrome;
 pub mod glyphs;
 pub mod icons;
 
-use solyra_conf::look::{AppearanceMode, Look};
+use solyra_conf::look::Look;
 use solyra_tokens::{Accent, Rgba, Theme, ThemeKind};
 use zgx::compose::prelude::*;
 use zgx::reactive::Signal;
@@ -39,8 +39,6 @@ pub struct Style {
     pub kind: ThemeKind,
     /// Translucent window over the compositor's blur.
     pub glass: bool,
-    /// Active global appearance mode (Normal, Acrylic, Glass).
-    pub appearance: AppearanceMode,
 }
 
 impl Style {
@@ -48,17 +46,11 @@ impl Style {
         let kind = theme_kind_from(conf);
         let look = Look::from_conf(conf);
         let accent = Accent::parse(&look.accent).unwrap_or(Accent::Blue);
-        let appearance = if look.opaque {
-            AppearanceMode::Normal
-        } else {
-            look.appearance_mode
-        };
-        let glass = appearance != AppearanceMode::Normal && flag(conf, "app_glass", true);
+        let glass = !look.opaque && flag(conf, "app_glass", true);
         Self {
             theme: Theme::with(kind, accent),
             kind,
             glass,
-            appearance,
         }
     }
 
@@ -68,31 +60,17 @@ impl Style {
 
     /// The content area: dense enough that body text reads over anything.
     pub fn content_bg(&self) -> Color {
-        let a = if !self.glass {
-            255
-        } else if self.appearance == AppearanceMode::Acrylic {
-            234
-        } else {
-            214
-        };
-        with_alpha(self.theme.surface, a)
+        with_alpha(self.theme.surface, if self.glass { 214 } else { 255 })
     }
 
     /// The sidebar and the tab strip: the most see-through layer.
     pub fn sidebar_bg(&self) -> Color {
         let base = if self.dark() {
-            Rgba(0x14, 0x15, 0x1a, 255)
+            Rgba(0x12, 0x10, 0x17, 255)
         } else {
-            Rgba(0xec, 0xee, 0xf3, 255)
+            Rgba(0xec, 0xe8, 0xf0, 255)
         };
-        let a = if !self.glass {
-            255
-        } else if self.appearance == AppearanceMode::Acrylic {
-            198
-        } else {
-            136
-        };
-        with_alpha(base, a)
+        with_alpha(base, if self.glass { 128 } else { 255 })
     }
 
     /// Cards and grouped rows inside the content.
@@ -231,91 +209,6 @@ pub fn sidebar_item(style: &Style, label: &str, index: usize, selected: Signal<u
             click.set(index);
         })
         .child(text(label.to_string()))
-}
-
-/// A Cupertino-styled sidebar entry with a coloured squircle icon badge and
-/// crisp active-pill highlight (matching references/cupertino/screenshot-desktop.jpg).
-pub fn cupertino_sidebar_item(
-    style: &Style,
-    label: &str,
-    glyph: &str,
-    badge: Color,
-    index: usize,
-    selected: Signal<usize>,
-    on_select: impl Fn(usize) + 'static,
-) -> View {
-    let (sel_style, sel_a11y) = (selected.clone(), selected);
-    let t = style.theme;
-    let icon_badge = div()
-        .w(22.)
-        .h(22.)
-        .rounded(6.)
-        .bg(badge)
-        .items_center()
-        .justify_center()
-        .child(text(glyph.to_string()).text_size(11.).font_bold().text_color(Color(255, 255, 255, 245)));
-    button()
-        .h(32.)
-        .px(8.)
-        .gap(9.)
-        .rounded(8.)
-        .border(0.)
-        .items_center()
-        .selected_when(move || sel_a11y.get() == index)
-        .reactive_style(move || {
-            if sel_style.get() == index {
-                Styles::new()
-                    .bg(color(t.selected_fill))
-                    .text_color(color(t.text))
-            } else {
-                Styles::new()
-                    .bg(Color(0, 0, 0, 0))
-                    .text_color(color(t.text_med))
-            }
-        })
-        .hover(|s| s.text_color(color(t.text)))
-        .on_click(move || on_select(index))
-        .child(icon_badge)
-        .child(text(label.to_string()).text_size(13.))
-}
-
-/// A Cupertino Settings grouped card containing clean separated rows.
-pub fn grouped_card(style: &Style, title: &str, rows: Vec<View>) -> View {
-    let hairline = style.hairline();
-    let mut inner = column().w_full();
-    for (i, item) in rows.into_iter().enumerate() {
-        if i > 0 {
-            inner = inner.child(div().w_full().h(1.).bg(hairline));
-        }
-        inner = inner.child(item.px(14.).py(10.).w_full());
-    }
-    column()
-        .gap(6.)
-        .w_full()
-        .child(
-            text(title.to_string())
-                .text_size(12.)
-                .font_bold()
-                .px(4.)
-                .text_color(color(style.theme.text_dim)),
-        )
-        .child(
-            inner
-                .rounded(12.)
-                .bg(style.card_bg())
-                .border(1.)
-                .border_color(hairline),
-        )
-}
-
-/// A Cupertino horizontal setting row: label + optional subtitle on the left,
-/// control aligned cleanly on the right.
-pub fn setting_row(label: &str, subtitle: Option<&str>, control: View) -> View {
-    let mut left = column().gap(2.).grow().child(text(label.to_string()).text_size(13.));
-    if let Some(sub) = subtitle {
-        left = left.child(text(sub.to_string()).text_size(11.).opacity(0.65).text_wrap(true));
-    }
-    row().w_full().gap(14.).items_center().child(left).child(control)
 }
 
 /// A titled group of rows on a card, as System Settings groups them.

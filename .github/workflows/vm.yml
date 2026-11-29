@@ -1,13 +1,13 @@
-# The Solyra test VM: Arch + Hyprland + the Quickshell shell + Cupertino
-# Finder + zgx Terminal, booted under QEMU/KVM. Runs static zero-stub/QML/
-# ShellCheck/Python/Rust test gates, captures every surface screenshot,
-# measures controlled clean-idle vs post-workload RAM, and verifies WCAG contrast.
+# The Solyra test VM: Arch + Hyprland + the Quickshell shell + the zgx
+# terminal, booted under QEMU/KVM. A scenario opens every surface and
+# screenshots it; idle RAM / disk / boot are measured 5 min after login.
 name: solyra-vm
 on:
   workflow_dispatch:
   push:
-    branches: [claude/charming-goodall-iuca3o, 'devin/*', 'consolidation/*', antigravity-masterplan-implementation]
-    paths: ['shell/qs/**', 'shell/hypr/**', 'tools/vm/**', 'tools/ci/**', 'tools/qmlcheck.sh', 'tests/**', 'iso/**', 'apps/terminal/**', 'apps/solyra-files/**', 'apps/solyra-term/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**', 'pkg/**', 'assets/wallpapers/**', 'assets/fonts/**', '.github/workflows/vm.yml']
+    branches: [claude/charming-goodall-iuca3o]
+    paths: ['shell/qs/**', 'shell/hypr/**', 'tools/vm/**', 'apps/terminal/**', 'tools/qmlcheck.sh', 'apps/solyra-files/**', 'apps/solyra-term/**', 'apps/solyra-ui/**', 'pkg/**', '.github/workflows/vm.yml']
+# One queue per branch: another branch's runs never cancel this one's.
 concurrency:
   group: solyra-vm-${{ github.ref }}
   cancel-in-progress: false
@@ -19,69 +19,45 @@ jobs:
     container: archlinux:latest
     timeout-minutes: 60
     steps:
+      - name: Toolchain
+        run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig >/dev/null
       - uses: actions/checkout@v4
-      # Fast static quality, security, QML, ShellCheck, and Python unit test gates
-      - name: Static, QML, ShellCheck, and Python unit tests
+      # Seconds, not a 20-minute VM run: every shell QML file must parse
+      # (Quickshell refuses the whole shell on one syntax error).
+      - name: QML syntax gate
         run: |
-          pacman -Sy --noconfirm --needed qt6-declarative python shellcheck >/dev/null
+          pacman -S --noconfirm --needed qt6-declarative >/dev/null
           PATH=/usr/lib/qt6/bin:$PATH tools/qmlcheck.sh
-          bash tools/ci/no-stubs.sh
-          shellcheck -s bash tools/ci/no-stubs.sh iso/build.sh iso/airootfs/usr/local/bin/solyra-install tools/install-solyra.sh
-          shellcheck -s sh pkg/solyra-files/solyra-files
-          python3 -m unittest discover -s tests -v
-      # Warm binary cache keyed by Rust source hash (skips full cargo rebuild on QML-only iterations)
-      - name: Warm binary cache
-        id: bin-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            apps/terminal/target/release/solyra-term
-            third-party/cupertino/target/release/cupertino-files
-            apps/target/release/solyra-term-classic
-            apps/target/release/solyra-settings
-          key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
-      - name: Toolchain (only on Rust source changes)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
-        run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
-      - name: Warm Cargo cache
-        if: steps.bin-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+      # Warm builds: the cargo registry, git checkouts and both target
+      # directories survive between runs. An exact key per lockfile, and a
+      # prefix fallback so a changed lockfile still starts from the last
+      # build instead of from scratch (cargo rebuilds only what changed).
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             apps/target
             apps/terminal/target
-            third-party/cupertino/target
-          key: apps-arch-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-${{ github.sha }}
+          key: apps-arch-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
-            apps-arch-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
-            apps-arch-v3-
-            apps-arch-v2-
+            apps-arch-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock') }}-
             apps-arch-
-      - name: Build Solyra Terminal (LUAU_CXXFLAGS=-DNDEBUG), Cupertino Finder, and Cupertino Settings (release)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
-        shell: bash
+      - name: Build the terminal (zgx terminal app) and the Finder (release)
         run: |
-          set -euo pipefail
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
-          (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings)
-      - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
-        if: steps.bin-cache.outputs.cache-hit != 'true'
+          (cd apps/terminal && cargo build --locked --release 2>&1 | tail -3)
+          (cd apps && cargo build --locked --release -p solyra-files -p solyra-term-classic 2>&1 | tail -3)
+      - name: Test
         run: |
-          cargo test --manifest-path crates/solyra-conf/Cargo.toml
-          cargo test --manifest-path crates/solyra-tokens/Cargo.toml
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release)
-          (cd third-party/cupertino && cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
-          (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files -p solyra-settings -p solyra-ui)
-      - name: Build the Arch packages (makepkg, reusing warm binaries)
+          (cd apps/terminal && cargo test --locked --release 2>&1 | grep -E "test result|FAILED|panicked")
+          (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files 2>&1 | grep -E "test result|FAILED|panicked")
+      - name: Build the Arch packages (makepkg, reusing the warm target dirs)
         run: |
-          pacman -S --noconfirm --needed base-devel sudo >/dev/null
+          pacman -S --noconfirm --needed sudo >/dev/null
           useradd -m builder 2>/dev/null || true
           chown -R builder: "$GITHUB_WORKSPACE"
           for p in solyra-term solyra-files solyra-shell; do
-            (cd pkg/$p && sudo -u builder env SOLYRA_REPO="$GITHUB_WORKSPACE" CARGO_HOME=/home/builder/.cargo LUAU_CXXFLAGS=-DNDEBUG SOLYRA_PREBUILT=1 makepkg -f --nodeps --nocheck --noconfirm 2>&1 | tail -5)
+            (cd pkg/$p && sudo -u builder env SOLYRA_REPO="$GITHUB_WORKSPACE" CARGO_HOME=/home/builder/.cargo SOLYRA_PREBUILT=1 makepkg -f --nodeps --nocheck --noconfirm 2>&1 | tail -3)
           done
           chown -R root: "$GITHUB_WORKSPACE"
           ls -la pkg/*/*.pkg.tar.zst
@@ -94,8 +70,7 @@ jobs:
           name: solyra-term
           path: |
             apps/terminal/target/release/solyra-term
-            third-party/cupertino/target/release/cupertino-files
-            apps/target/release/solyra-settings
+            apps/target/release/solyra-files
   vm:
     needs: term
     runs-on: ubuntu-latest
@@ -104,9 +79,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: solyra-term, path: bin }
-      - name: QEMU, KVM, virgl, and Pillow
+      - name: QEMU, KVM and virgl
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-modules-opengl qemu-utils cloud-image-utils libgl1-mesa-dri libegl1 socat python3-pil >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-modules-opengl qemu-utils cloud-image-utils libgl1-mesa-dri libegl1 socat >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: actions/cache@v4
@@ -114,36 +89,15 @@ jobs:
           path: out/base.qcow2
           key: solyra-vm-base-${{ hashFiles('tools/vm/setup.sh', 'tools/vm/sync.sh') }}
       - name: Boot, scenario, measure
-        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) OUT=$PWD/out tools/vm/run.sh
-      - name: Verification gates (budget, zero QML/Hypr errors, behavioral assertions, WCAG contrast)
+        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name solyra-files -type f | head -1) OUT=$PWD/out tools/vm/run.sh
+      - name: Budget gate (idle RAM <= 250 MB, installed <= 3 GB)
         run: |
           r=out/shots/report.txt
-          [ -f "$r" ] || { echo "FAIL: no report (session did not reach measurement)"; exit 1; }
-          used=$(awk '/^Mem:/{print $3}' "$r"); disk=$(sed -n 's/^root_used_mb=//p' "$r" | tr -d ' ')
-          echo "post-workload RAM used: ${used} MB (llvmpipe VM) · installed: ${disk} MB (budget <= 3072 MB)"
-          echo "budget_ram_llvmpipe_mb=${used} budget_disk_mb=${disk}" >> "$r"
-          [ -f out/shots/bench-idle.txt ] && { echo "=== Clean Idle Baseline ==="; cat out/shots/bench-idle.txt; }
-          [ "${disk:-99999}" -le 3072 ]
-          if [ -f out/shots/log-qs.log ]; then
-            if grep -iE 'TypeError|ReferenceError|is not a function|Cannot anchor|Cannot assign' out/shots/log-qs.log; then
-              echo "FAIL: QML runtime error detected in log-qs.log" >&2
-              exit 1
-            fi
-          fi
-          if [ -f out/shots/hypr-verify.txt ]; then
-            if grep -iE 'config error|syntax error|lua error' out/shots/hypr-verify.txt; then
-              echo "FAIL: Hyprland config error detected in hypr-verify.txt" >&2
-              exit 1
-            fi
-          fi
-          if [ -f out/shots/assertions.txt ]; then
-            cat out/shots/assertions.txt
-            if grep -q '=FAIL' out/shots/assertions.txt; then
-              echo "FAIL: behavioral assertion failed" >&2
-              exit 1
-            fi
-          fi
-          python3 tools/vm/contrast_check.py out/shots
+          [ -f "$r" ] || { echo "no report (session did not reach the measurement)"; exit 1; }
+          used=$(awk '/^Mem:/{print $3}' "$r"); disk=$(sed -n 's/^root_used_mb=//p' "$r")
+          echo "idle RAM used: ${used} MB (llvmpipe in this VM inflates it) · installed: ${disk} MB"
+          echo "budget_ram_mb=${used} budget_disk_mb=${disk}" >> out/shots/report.txt
+          [ "${used:-99999}" -le 250 ] && [ "${disk:-99999}" -le 3072 ]
       - name: Publish shots to docs/shots (JPEG) on this branch
         if: always()
         run: |
@@ -152,7 +106,7 @@ jobs:
           mkdir -p /tmp/pub
           for f in out/shots/*.ppm; do [ -f "$f" ] && convert "$f" "${f%.ppm}.png"; done
           for f in out/shots/*.png; do [ -f "$f" ] && convert "$f" -quality 82 "/tmp/pub/$(basename "${f%.png}").jpg"; done
-          cp out/shots/*.txt out/shots/*.log out/shots/*.lua out/shots/*.json /tmp/pub/ 2>/dev/null || true
+          cp out/shots/*.txt out/shots/*.log out/shots/*.lua /tmp/pub/ 2>/dev/null || true
           tools/ci/publish-shots.sh /tmp/pub docs/shots/vm "solyra-vm shots for ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
         if: always()

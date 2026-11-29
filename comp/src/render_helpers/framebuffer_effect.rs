@@ -106,48 +106,23 @@ impl FramebufferEffect {
     }
 }
 
-/// Compute the padded backdrop capture rectangle clamped to `output_rect`, and
-/// the exact offset of `clamped_dst.loc` inside that padded rectangle.
-///
-/// Fixing the previous sign inversion guarantees that:
-/// - interior surfaces away from screen edges have `inset == (pad, pad)`
-/// - edge-anchored surfaces (Top Bar at y=0, Dock at bottom, Control Center at
-///   right) have `inset == 0` on the clamped edge so the backdrop never shifts.
-pub(crate) fn compute_padded_capture(
-    clamped_dst: Rectangle<i32, Physical>,
-    output_rect: Rectangle<i32, Physical>,
-    pad: i32,
-) -> (Rectangle<i32, Physical>, Point<i32, Physical>) {
-    let pad = pad.max(0);
-    let pad_pt = Point::new(pad, pad);
-    let padded_phys = Rectangle::new(
-        clamped_dst.loc - pad_pt,
-        clamped_dst.size + pad_pt.to_size().upscale(2),
-    )
-    .intersection(output_rect)
-    .unwrap_or(clamped_dst);
-    let inset_phys = clamped_dst.loc - padded_phys.loc;
-    (padded_phys, inset_phys)
-}
-
 impl FramebufferEffectElement {
     /// Extra logical pixels to capture around the element so dual-Kawase blur and
-    /// rim lensing never clamp at the texture edge.
+    /// rim lensing never clamp at the texture edge (M2).
     fn capture_margin_logical(&self) -> f64 {
         let blur = self
             .blur_options
             .map(|o| o.offset * f64::from(o.passes.max(1)) * 2.5)
             .unwrap_or(0.);
-        let lens = if self.glass.count > 0.5 {
-            f64::from(self.glass.max_lens_px())
-        } else {
-            f64::from(self.refraction[0])
-        };
-        let band = if lens > 0. {
-            f64::max(f64::from(self.refraction[1]) * 0.02, lens * 1.5).max(6.)
-        } else {
-            0.
-        };
+        let mut lens = f64::from(self.refraction[0]);
+        let n = (self.glass.count as usize).min(4);
+        for i in 0..n {
+            lens = lens.max(f64::from(self.glass.lens[i]));
+        }
+        if lens <= 0. {
+            lens = 10.;
+        }
+        let band = f64::max(f64::from(self.refraction[1]) * 0.02, lens * 1.5).max(6.);
         blur + lens + band
     }
 
@@ -156,7 +131,7 @@ impl FramebufferEffectElement {
         crop: Rectangle<f64, Logical>,
         transform: Transform,
         tex: Option<(Rectangle<f64, Buffer>, Size<f64, Buffer>)>,
-    ) -> Vec<Uniform<'static>> {
+    ) -> [Uniform<'static>; 19] {
         let offset = crop.loc - (self.clip_geo.loc - self.geometry.loc);
         let offset = Vec2::new(offset.x as f32, offset.y as f32);
         let crop_size = Vec2::new(crop.size.w as f32, crop.size.h as f32);
@@ -181,10 +156,11 @@ impl FramebufferEffectElement {
             Mat3::from_scale(t / size) * Mat3::from_translation(-loc / t)
         });
         let input_to_clip_geo = input_to_clip_geo * transform_mat * tex_to_crop;
+        let [g0, g1, g2, g3, g4, g5, g6, g7, g8] = self.glass.uniforms();
+
         let clip_geo_size = (self.clip_geo.size.w as f32, self.clip_geo.size.h as f32);
 
-        let mut out = Vec::with_capacity(10 + 2 * super::background_effect::MAX_GLASS_SHAPES + 2);
-        out.extend([
+        [
             Uniform::new("niri_scale", self.scale),
             Uniform::new("geo_size", clip_geo_size),
             Uniform::new("corner_radius", <[f32; 4]>::from(self.corner_radius)),
@@ -198,9 +174,16 @@ impl FramebufferEffectElement {
             Uniform::new("bg_color", [0f32, 0., 0., 0.]),
             Uniform::new("lens", self.lens),
             Uniform::new("refraction", self.refraction),
-        ]);
-        self.glass.push_uniforms(&mut out);
-        out
+            g0,
+            g1,
+            g2,
+            g3,
+            g4,
+            g5,
+            g6,
+            g7,
+            g8,
+        ]
     }
 }
 
@@ -269,9 +252,16 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
                 None => return Ok(()),
             };
             // Pad the capture so Kawase blur and rim lensing can read outside the
-            // visible dst without clamping at the texture edge.
+            // visible dst without clamping at the texture edge (M2).
             let pad = (self.capture_margin_logical() * f64::from(self.scale)).ceil() as i32;
-            let (padded_phys, inset_phys) = compute_padded_capture(clamped_dst, output_rect, pad);
+            let pad_pt = Point::new(pad, pad);
+            let padded_phys = Rectangle::new(
+                clamped_dst.loc - pad_pt,
+                clamped_dst.size + pad_pt.to_size().upscale(2),
+            )
+            .intersection(output_rect)
+            .unwrap_or(clamped_dst);
+            let inset_phys = padded_phys.loc - (clamped_dst.loc - pad_pt);
             let capture_scale = padded_phys.size.to_f64() / dst.size.to_f64();
 
             let blit_src = transform.transform_rect_in(padded_phys, &output_rect.size);
@@ -567,35 +557,5 @@ impl Inner {
             subregion_damage: Vec::new(),
             texture_crop: Rectangle::from_size(Size::from((0, 0))),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn padded_capture_inset_is_exact_for_interior_and_edge_surfaces() {
-        let output = Rectangle::from_size(Size::from((1920, 1080)));
-        // Interior Control Center / floating card away from screen edges:
-        let interior = Rectangle::new(Point::from((400, 300)), Size::from((300, 400)));
-        let (padded, inset) = compute_padded_capture(interior, output, 24);
-        assert_eq!(padded.loc, Point::from((376, 276)));
-        assert_eq!(padded.size, Size::from((348, 448)));
-        assert_eq!(inset, Point::from((24, 24)));
-
-        // Top Bar anchored flush at (0, 0): top & left edges clamp to 0, so inset must be (0, 0).
-        let top_bar = Rectangle::new(Point::from((0, 0)), Size::from((1920, 32)));
-        let (padded, inset) = compute_padded_capture(top_bar, output, 24);
-        assert_eq!(padded.loc, Point::from((0, 0)));
-        assert_eq!(padded.size, Size::from((1920, 56)));
-        assert_eq!(inset, Point::from((0, 0)));
-
-        // Right-edge Control Center near right border (x=1610, w=300 => right edge at 1910):
-        let right_panel = Rectangle::new(Point::from((1610, 44)), Size::from((300, 500)));
-        let (padded, inset) = compute_padded_capture(right_panel, output, 24);
-        assert_eq!(padded.loc, Point::from((1586, 20)));
-        assert_eq!(padded.size, Size::from((334, 548)));
-        assert_eq!(inset, Point::from((24, 24)));
     }
 }

@@ -7,13 +7,10 @@ qt6-5compat
 mesa
 vulkan-swrast
 xdg-desktop-portal-hyprland
-xdg-desktop-portal-gtk
 swaybg
 grim
-slurp
 wl-clipboard
 wtype
-ydotool
 brightnessctl
 networkmanager
 bluez
@@ -30,9 +27,6 @@ ttf-jetbrains-mono
 noto-fonts
 noto-fonts-emoji
 xdg-utils
-xdg-user-dirs
-glib2
-imagemagick
 curl
 firefox
 mpv
@@ -44,6 +38,7 @@ archinstall
 greetd
 qt6-multimedia
 qt6-multimedia-ffmpeg
+slurp
 tesseract
 tesseract-data-eng
 inotify-tools
@@ -52,8 +47,3 @@ wf-recorder
 satty
 adwaita-cursors
 power-profiles-daemon
-flatpak
-podman
-distrobox
-fuse2
-fuse3

@@ -155,9 +155,6 @@ ui.theme.tokens {
 	},
 }
 ui.theme.default(ui.theme.load("glass.json"))
-if ui.shared("solyra_appearance_mode", "glass"):peek() == "normal" then
-	ui.theme.set("zgx-dark")
-end
 
 return {
 	tint = "$glass.tint",

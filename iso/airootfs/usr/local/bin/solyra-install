@@ -1,19 +1,14 @@
 #!/bin/bash
-# Install Solyra OS to a disk: archinstall with Solyra's full package set and a
-# Btrfs + Snapper snapshot layout, then copy the complete Solyra desktop
-# (Hyprland 0.57, Quickshell, Finder/cupertino-files, Terminal/solyra-term,
-# solyra-app, solyra-control, Geist fonts, 4K wallpapers, and uinput udev rule).
-set -euo pipefail
+# Install Solyra to a disk: archinstall with Solyra's package set and a
+# btrfs layout (snapper snapshots for rollback), then copy the desktop.
+set -eu
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
-
-mapfile -t pkgs < <(grep -v -e '^#' -e '^$' -e '^archinstall$' /usr/share/solyra/packages.solyra)
-pkg_json=$(printf '"%s",' "${pkgs[@]}" | sed 's/,$//')
-
+pkgs=$(grep -v '^#' /usr/share/solyra/packages.solyra | grep -v -e archinstall -e '^$' | tr '\n' ' ')
 cat > /tmp/solyra-archinstall.json <<J
 {
   "bootloader": "Systemd-boot",
   "disk_config": { "config_type": "default_layout", "fs_type": "btrfs" },
-  "packages": [${pkg_json}],
+  "packages": [$(printf '"%s",' $pkgs | sed 's/,$//')],
   "profile_config": { "profile": { "main": "Minimal" } },
   "network_config": { "type": "nm" },
   "timezone": "${SOLYRA_TZ:-Australia/Melbourne}",
@@ -24,57 +19,18 @@ cat > /tmp/solyra-archinstall.json <<J
   ]
 }
 J
-
 archinstall --config /tmp/solyra-archinstall.json
-
-# Copy Solyra binaries, libraries, themes, fonts, wallpapers, udev rules, and skel
+# Desktop files into the new system.
 mnt=/mnt/archinstall
-install -d "$mnt/usr/local/bin" "$mnt/usr/share/applications" "$mnt/usr/share/backgrounds/solyra" \
-  "$mnt/usr/share/fonts/TTF" "$mnt/etc/fonts/conf.d" "$mnt/etc/udev/rules.d" "$mnt/etc/greetd"
-
-for bin in solyra-term solyra-files solyra-app solyra-control solyra-live-session; do
-  [ -x "/usr/local/bin/$bin" ] && install -Dm755 "/usr/local/bin/$bin" "$mnt/usr/local/bin/$bin"
-done
-
-if [ -x /usr/lib/solyra/cupertino/cupertino-files ]; then
-  install -Dm755 /usr/lib/solyra/cupertino/cupertino-files "$mnt/usr/lib/solyra/cupertino/cupertino-files"
-  mkdir -p "$mnt/usr/share/solyra/cupertino" "$mnt/usr/share/dbus-1/services"
-  cp -r /usr/share/solyra/cupertino/. "$mnt/usr/share/solyra/cupertino/"
-  [ -f /usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service ] && \
-    install -Dm644 /usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service \
-      "$mnt/usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service"
-fi
-
-for d in solyra-term.desktop solyra-files.desktop; do
-  [ -f "/usr/share/applications/$d" ] && install -Dm644 "/usr/share/applications/$d" "$mnt/usr/share/applications/$d"
-done
-
-[ -d /usr/share/backgrounds/solyra ] && cp -r /usr/share/backgrounds/solyra/. "$mnt/usr/share/backgrounds/solyra/"
-[ -d /usr/share/fonts/TTF ] && cp /usr/share/fonts/TTF/Geist*.ttf "$mnt/usr/share/fonts/TTF/" 2>/dev/null || true
-[ -f /etc/fonts/conf.d/60-solyra-geist.conf ] && install -Dm644 /etc/fonts/conf.d/60-solyra-geist.conf "$mnt/etc/fonts/conf.d/60-solyra-geist.conf"
-[ -f /etc/udev/rules.d/80-uinput-solyra.rules ] && install -Dm644 /etc/udev/rules.d/80-uinput-solyra.rules "$mnt/etc/udev/rules.d/80-uinput-solyra.rules"
-
-# Copy /etc/skel (Hyprland + Quickshell + default wallpaper + XDG dirs)
-cp -a /etc/skel/. "$mnt/etc/skel/" 2>/dev/null || true
-
-# Seed any user account created during archinstall so first login opens Solyra immediately
-for udir in "$mnt"/home/*; do
-  [ -d "$udir" ] || continue
-  u=$(basename "$udir")
-  [ "$u" = "lost+found" ] && continue
-  cp -rn /etc/skel/. "$udir/" 2>/dev/null || true
-  arch-chroot "$mnt" chown -R "$u:$u" "/home/$u" 2>/dev/null || true
-  arch-chroot "$mnt" usermod -aG input,video "$u" 2>/dev/null || true
-done
-
-arch-chroot "$mnt" fc-cache -f /usr/share/fonts/TTF >/dev/null 2>&1 || true
-
-cat > "$mnt/etc/greetd/config.toml" <<'G'
+cp -r /etc/skel/.config "$mnt/etc/skel/" 2>/dev/null || true
+install -Dm755 /usr/local/bin/solyra-term "$mnt/usr/local/bin/solyra-term"
+cp -r /usr/share/backgrounds/solyra "$mnt/usr/share/backgrounds/" 2>/dev/null || true
+cp /usr/share/applications/solyra-term.desktop "$mnt/usr/share/applications/"
+cat > "$mnt/etc/greetd/config.toml" <<G
 [terminal]
 vt = 1
 [default_session]
-command = "agreety --cmd start-hyprland"
+command = "agreety --cmd Hyprland"
 user = "greeter"
 G
-
-echo "Solyra OS is installed with Btrfs + Snapper rollback. Remove the USB drive and reboot."
+echo "Solyra is installed. Reboot to start it."
