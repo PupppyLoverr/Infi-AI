@@ -22,8 +22,9 @@ if [ ! -f base.qcow2 ]; then
   tail -2 setup.log
 fi
 # Payload: binaries, desktop entries, the QML shell, Hyprland config, wallpaper, scenario.
-P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/lib/cupertino $P/share/applications $P/share/dbus-1/services $P/share/cupertino/assets $P/share/cupertino/theme $P/wallpapers $P/fonts
+P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/lib/cupertino $P/share/applications $P/share/dbus-1/services $P/share/cupertino/assets $P/share/cupertino/theme $P/wallpapers $P/fonts $P/udev
 cp "$repo"/assets/fonts/geist/Geist*.ttf "$repo/assets/fonts/60-solyra-geist.conf" $P/fonts/
+cp "$repo/iso/airootfs/etc/udev/rules.d/80-uinput-solyra.rules" $P/udev/
 cp "${TERM_BIN:-$repo/apps/terminal/target/release/solyra-term}" $P/bin/solyra-term
 files_bin="${FILES_BIN:-$repo/third-party/cupertino/target/release/cupertino-files}"
 if [ -f "$files_bin" ]; then

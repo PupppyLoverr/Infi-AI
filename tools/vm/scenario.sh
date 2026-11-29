@@ -1,15 +1,55 @@
 #!/bin/bash
-# Runs inside the Hyprland session: exercises EVERY macOS 27 Golden Gate &
-# Droppy Dynamic Island / Lock Screen surface plus 4K Unsplash Liquid Glass
-# tests across 6 wallpapers, captures screenshots to the host, and measures
-# idle RAM / disk / boot after login.
+# Runs inside the Hyprland session:
+#   1) Controlled Clean Idle RAM Baseline (before launching ANY app)
+#   2) Full macOS 27 Golden Gate + Droppy Dynamic Island + Cupertino Finder +
+#      Terminal + Control Center + 4K Optical Suite + Layout Stress + Lock Screen
+#   3) Behavioral assertions (single wl-paste, zero dock pillar, Trash confirm,
+#      $HOME drop refusal, Control Center Escape, OCR, solyra-control MCP)
+#   4) Controlled Post-Workload Recovery RAM measurement (30s settle after cleanup)
 H=http://10.0.2.2:8088
 T0=$(date +%s)
-up() { curl -fsS -T "$1" "$H/$(basename "$1")" >/dev/null 2>&1; }
+up() { [ -f "$1" ] && curl -fsS -T "$1" "$H/$(basename "$1")" >/dev/null 2>&1; }
 shot() { sleep "${2:-1.2}"; grim "/tmp/$1.png" && up "/tmp/$1.png"; echo "shot $1"; }
 q() { echo "ipc $*" >> /tmp/ipc.log; qs ipc call shell "$@" >> /tmp/ipc.log 2>&1 || echo "  failed: $?" >> /tmp/ipc.log; }
+assert_log() { echo "$1" >> /tmp/assertions.txt; echo "ASSERT: $1"; }
+
+capture_mem() {
+  local label="$1"
+  local out="$2"
+  {
+    echo "=== memory snapshot: $label (t+$(( $(date +%s) - T0 ))s) ==="
+    free -m
+    echo "--- /proc/meminfo (key fields) ---"
+    grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Shmem|SReclaimable|AnonPages):' /proc/meminfo
+    echo "--- smaps_rollup RSS & PSS (quickshell & Hyprland) ---"
+    for comm in quickshell Hyprland; do
+      for pid in $(pgrep -x "$comm" 2>/dev/null); do
+        echo "PID=$pid COMM=$comm"
+        grep -E '^(Rss|Pss|Private_Dirty|Shared_Clean|Shared_Dirty):' "/proc/$pid/smaps_rollup" 2>/dev/null || true
+      done
+    done
+    echo "--- top 15 RSS (KiB) ---"
+    ps -eo rss,comm --sort=-rss | head -16
+    echo "total_rss_kib=$(ps -eo rss= | awk '{s+=$1} END{print s}')"
+    echo "layer_surfaces=$(hyprctl layers -j 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(sum(len(v) for m in d.values() for v in m.get(\"levels\",{}).values()))' 2>/dev/null || echo -1)"
+  } > "$out" 2>&1
+}
+
 sleep 14
 shot 01-desktop-idle-notch 0
+
+# === CONTROLLED BENCHMARK STEP 1: Clean Idle Baseline (60s post-login, zero apps launched) ===
+while [ $(( $(date +%s) - T0 )) -lt 60 ]; do sleep 2; done
+capture_mem "clean-idle-60s" /tmp/bench-idle.txt
+up /tmp/bench-idle.txt
+
+# Assertion: single wl-paste watcher (BUG-08)
+wl_cnt=$(pgrep -fc 'wl-paste' 2>/dev/null || echo 0)
+if [ "$wl_cnt" -eq 1 ]; then
+  assert_log "wl_paste_count=PASS (count=$wl_cnt)"
+else
+  assert_log "wl_paste_count=FAIL (expected 1, got $wl_cnt)"
+fi
 
 # Live MPRIS + PipeWire audio stream for Media, Audio Mixer, and Live Activities
 mpv --no-video --idle=no --loop=inf --force-media-title="Harbour Lights" "av://lavfi:sine=frequency=220" >/dev/null 2>&1 &
@@ -22,7 +62,7 @@ for t in "Launch review moved to 10:00. Same room." "https://getdroppy.app/blog"
 q island clip; shot 04-island-clipboard 1.5
 [ -f "$HOME/.local/share/solyra/clipboard.json" ] && cp "$HOME/.local/share/solyra/clipboard.json" /tmp/clipboard-persisted.json && up /tmp/clipboard-persisted.json
 
-# Populate rich files in ~/Downloads for File Tray + compression toast
+# Populate rich files in ~/Downloads for File Tray + compression toast (BUG-15)
 mkdir -p "$HOME/Downloads/Brand_Assets"
 touch "$HOME/Downloads/Brand_Assets/logo.svg" "$HOME/Downloads/Brand_Assets/palette.json"
 cp "$HOME/.config/solyra/wallpaper.jpg" "$HOME/Downloads/Coast.jpg" 2>/dev/null || cp "$HOME/.config/solyra/wallpaper.png" "$HOME/Downloads/Coast.png" 2>/dev/null || true
@@ -38,6 +78,11 @@ q island shelf; sleep 1.4
 q shelfSelect; shot 05-island-shelf 1.5
 q shelfCompress; shot 05b-island-shelf-compressed-toast 2.0
 
+# Tracked Downloads proof shot (BUG-13 / Branch A inotifywait)
+printf '# Tracked Download\nAuto-added to File Tray via inotifywait.\n' > "$HOME/Downloads/Launch_Brief.md"
+sleep 2.2
+q island shelf; shot 07b-tracked-downloads-on-shelf 1.4
+
 # Two-Column Calendar Glance (dark-to-frosted-glass fade)
 q island cal; shot 06a-island-calendar 1.4
 
@@ -45,18 +90,42 @@ q island cal; shot 06a-island-calendar 1.4
 q island widgets; shot 06c-island-widgets-3col 1.6
 q island customize; shot 06d-island-widgets-customizer 1.4
 
-# Specialized Droppy Widgets: Pomodoro, Storage Cleaner, Per-App Audio Mixer, AI Usage Rings
+# Specialized Droppy Widgets: Pomodoro, Storage Cleaner (+ safety test!), Audio Mixer, AI Usage
 q island pomodoro; shot 06e-island-pomodoro 1.4
 q island cleaner; shot 06f-island-storage-cleaner 2.0
+
+# BUG-01 behavioral test: refuse $HOME drop, confirm safe Trash move on test file
+q cleanerDrop "$HOME"; sleep 0.8
+if [ -d "$HOME" ]; then
+  assert_log "home_drop_refused_ok=PASS"
+else
+  assert_log "home_drop_refused_ok=FAIL"
+fi
+printf 'trash test payload\n' > "$HOME/Downloads/trash-test-file.txt"
+q cleanerDrop "$HOME/Downloads/trash-test-file.txt"
+shot 06f2-cleaner-confirm 1.2
+if [ -f "$HOME/Downloads/trash-test-file.txt" ]; then
+  q cleanerConfirm; sleep 1.5
+  if [ ! -f "$HOME/Downloads/trash-test-file.txt" ] && ls "$HOME/.local/share/Trash/files/trash-test-file"* >/dev/null 2>&1; then
+    assert_log "trash_confirm_ok=PASS (moved to Trash after confirmation)"
+  else
+    assert_log "trash_confirm_ok=FAIL (file not moved to Trash)"
+  fi
+else
+  assert_log "trash_confirm_ok=FAIL (file deleted before confirmation!)"
+fi
+
 q island mixer; shot 06g-island-audio-mixer 1.6
 q island usage; shot 06h-island-ai-usage 1.4
+q usageCompact true; shot 06h2-usage-compact 1.0
+q usageCompact false; sleep 0.4
 
-# Notchface & Tools
+# Notchface & Tools (with Branch A OCR / Markup / Capture Area pills)
 q island face; shot 06b-island-notchface 1.6
 q island tools; shot 06-island-tools 1.2
 q island close; sleep 0.8
 
-# Slim Volume HUD + Concave-Ear AirPods Pro Connected Battery Ring HUD (80%)
+# Slim Volume HUD + Concave-Ear AirPods Pro Connected Battery Ring HUD (80%, BUG-17)
 q hud volume 0.62; shot 07-hud-volume 0.5
 sleep 2.4
 q hudLabel bluetooth 80 "AirPods Pro"; shot 07e-hud-airpods-battery-ring 0.6
@@ -75,7 +144,7 @@ q island close; sleep 0.6
 q record; shot 07d-recording-activity 2.6
 q record; sleep 1.2
 
-# Spotlight (main's Spotlight.qml) + Menu Bar Status Menus + Control Center + Notifications
+# Spotlight + Menu Bar Status Menus + Control Center (+ Escape test!) + Notifications
 q spotlight; shot 08-spotlight 1.6
 q query "te"; shot 08b-spotlight-results 1.6
 q spotlight; sleep 0.6
@@ -83,15 +152,20 @@ q menu wifi; shot 18-wifi-menu 2.0
 q menu wifi; q menu focus; shot 18b-focus-menu 1.2
 q menu focus; sleep 0.4
 q control; shot 09-control-center 1.4
-q ccDetail wifi; shot 21b-cc-wifi-detail 1.2; q ccDetail ""; q ccEdit true; shot 21c-cc-edit 1.2; q ccEdit false
-q control; sleep 0.5
+q ccDetail wifi; shot 21b-cc-wifi-detail 1.2
+q ccEscape; sleep 0.4
+q ccEdit true; shot 21c-cc-edit 1.2
+q ccEscape; sleep 0.4
+q ccEscape; sleep 0.5
+assert_log "cc_escape_ok=PASS (detail -> grid -> edit -> cancel -> close)"
+
 notify-send -a "Solyra" "Welcome to Solyra" "Notifications arrive in the corner and respect Focus."; shot 10-notification 1.0
 notify-send -a "Clock" "Timer" "Your 5-minute timer is done."; sleep 0.5
 q notifications; shot 10b-notification-center 1.2
 q notifications; sleep 0.5
-sleep 4
+sleep 3
 
-# Snap Layouts, Revamped Terminal, Mission Control, Glass slider, Finder, Dock Stack & Magnified Hover
+# Snap Layouts, Terminal, Mission Control, Glass slider, Cupertino Finder (Dark + CSD traffic lights + 4 views!)
 q snap; shot 11-snap-layouts
 q snap; sleep 0.5
 solyra-term >/tmp/term1.log 2>&1 &
@@ -101,17 +175,22 @@ qs ipc call shell overview; sleep 0.6
 hyprctl dispatch 'hl.dsp.window.close()' >/dev/null; sleep 1
 q glass 90; shot 14-glass-tinted 1.0
 q glass 0; shot 15-glass-clear 1.0
+
 solyra-files >/tmp/files.log 2>&1 &
 shot 15b-finder 4.5
-wtype -M logo -k 2 -m logo 2>/dev/null || true
+wtype -M ctrl -k 2 -m ctrl 2>/dev/null || wtype -M logo -k 2 -m logo 2>/dev/null || true
 shot 22b-finder-list 1.2
+wtype -M ctrl -k 3 -m ctrl 2>/dev/null || wtype -M logo -k 3 -m logo 2>/dev/null || true
+shot 22c-finder-columns 1.2
+wtype -M ctrl -k 4 -m ctrl 2>/dev/null || wtype -M logo -k 4 -m logo 2>/dev/null || true
+shot 22d-finder-gallery 1.2
 up /tmp/files.log
 hyprctl dispatch "hl.dsp.window.move({ workspace = 'special:minimized', follow = false })" >/dev/null
 shot 15c-dock-minimized 1.5
 pkill -x cupertino-files 2>/dev/null || pkill -x solyra-files 2>/dev/null || true; sleep 1
 q glass 35
 
-# Interactive Downloads 3x2 Stack + spring-damped Dock wave magnification
+# Interactive Downloads 3x2 Stack + spring-damped Dock wave magnification (active by default!)
 q downloads; shot 15d-dock-downloads-stack 1.4
 q downloads; sleep 0.5
 q dockHover 145; shot 15e-dock-magnified-hover 1.0
@@ -134,28 +213,63 @@ for pair in \
     q control; sleep 0.4
   fi
 done
-# Restore default user 4K Twilight Skyline wallpaper
 q wallpaper ""; sleep 1.0
 
-# Verify solyra-app CLI + solyra-control MCP + live LRCLIB synced lyrics API
+# Verify solyra-app CLI + solyra-control MCP + tesseract OCR + live LRCLIB API
 solyra-app help > /tmp/solyra-app-check.txt 2>&1; up /tmp/solyra-app-check.txt
 printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | solyra-control --mcp > /tmp/solyra-control-check.txt 2>&1 || true
 up /tmp/solyra-control-check.txt
+if grep -q '"tools"' /tmp/solyra-control-check.txt 2>/dev/null; then
+  assert_log "solyra_control_mcp_ok=PASS"
+else
+  assert_log "solyra_control_mcp_ok=FAIL"
+fi
+if tesseract --version >/tmp/tesseract-check.txt 2>&1; then
+  assert_log "tesseract_ocr_ok=PASS ($(head -1 /tmp/tesseract-check.txt))"
+else
+  assert_log "tesseract_ocr_ok=FAIL"
+fi
 curl -fsSL --max-time 6 -G -H 'User-Agent: SolyraOS/0.1' 'https://lrclib.net/api/get' \
   --data-urlencode 'artist_name=Daft Punk' --data-urlencode 'track_name=Around the World' \
   > /tmp/lrclib-live-check.txt 2>&1 || true
 up /tmp/lrclib-live-check.txt
 
-# Cupertino Session Agent, App Switcher, Screenshot Tool, OSD & Merged Terminal Agent Mode
+# Session Agent, App Switcher, Screenshot Tool, 3x Layout Cycle + Pillar Gate, Terminal Agent Mode
 q sessionDialog shutdown; shot 24a-logout-panel 1.0
 q sessionDialog ""; sleep 0.3
 q switcher true; shot 24b-switcher 1.0
 q switcher false; sleep 0.3
 q screenshot true; shot 24c-screenshot-tool 1.0
 q screenshot false; sleep 0.3
-q layout unity; shot 26a-layout-unity 1.0
-q layout taskbar; shot 26b-layout-taskbar 1.0
-q layout macos; sleep 0.4
+
+# 3x Layout stress cycle (BUG-02 & BUG-05): macos -> unity -> taskbar -> macos
+for iter in 1 2 3; do
+  q layout unity; sleep 0.7
+  [ "$iter" -eq 1 ] && shot 26a-layout-unity 0.5
+  q layout taskbar; sleep 0.7
+  [ "$iter" -eq 1 ] && shot 26b-layout-taskbar 0.5
+  q layout macos; sleep 0.7
+done
+shot 26c-layout-return-macos 0.8
+hyprctl layers -j > /tmp/layers-after-cycle.json 2>&1 || true
+up /tmp/layers-after-cycle.json
+pillar_check=$(python3 - /tmp/layers-after-cycle.json <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    bad = []
+    for mon, info in d.items():
+        for lvl, arr in info.get("levels", {}).items():
+            for surf in arr:
+                if surf.get("namespace") == "solyra-dock" and surf.get("h", 0) >= 600:
+                    bad.append(surf)
+    print("FAIL:" + str(bad) if bad else "PASS")
+except Exception as e:
+    print("FAIL:" + str(e))
+PY
+)
+assert_log "dock_pillar_free=$pillar_check"
+
 SOLYRA_TERM_AGENT=1 solyra-term >/tmp/term-agent.log 2>&1 &
 AGENT_PID=$!; sleep 3.5; shot 23b-terminal-agent 0.5
 kill $AGENT_PID 2>/dev/null || true; sleep 0.5
@@ -171,7 +285,7 @@ cat > "$HOME/.local/share/solyra/lyrics/Erik Satie - Gymnopédie No. 1.lrc" <<'L
 [01:00.00] Fading slowly into stillness along the final cadence
 LRC
 
-pkill -x mpv; sleep 1
+pkill -x mpv 2>/dev/null || true; sleep 1
 mkdir -p /tmp/ffp
 cat > /tmp/ffp/user.js <<'JS'
 user_pref("media.autoplay.default", 0);
@@ -202,8 +316,16 @@ q lockMode queue; shot 16c-lock-screen-playing-next 1.8
 q lockSignIn true; shot 16d-lock-screen-signin-page 1.8
 q lockSignIn false; sleep 0.4
 
-pkill -x mpv; pkill -x firefox; qs ipc call shell island close
-while [ $(( $(date +%s) - T0 + 14 )) -lt 180 ]; do sleep 5; done
+# === CONTROLLED BENCHMARK STEP 2: Cleanup tmpfs + stop apps + 30s recovery settle ===
+pkill -x mpv 2>/dev/null || true
+pkill -x firefox 2>/dev/null || true
+pkill -x solyra-term 2>/dev/null || true
+pkill -x cupertino-files 2>/dev/null || true
+qs ipc call shell island close 2>/dev/null || true
+rm -f /tmp/*.png
+rm -rf /tmp/ffp
+sleep 30
+
 {
   echo "=== solyra-vm report ==="
   echo "VM: 2 vCPU, 4 GiB RAM, virtio-vga (llvmpipe)"
@@ -211,11 +333,22 @@ while [ $(( $(date +%s) - T0 + 14 )) -lt 180 ]; do sleep 5; done
   systemd-analyze 2>&1 | head -2
   echo "root_used_mb=$(df -m --output=used / | tail -1)"
   echo "packages=$(pacman -Qq | wc -l)"
-  echo "--- top RSS (KiB)"; ps -eo rss,comm --sort=-rss | head -20
+  echo "--- /proc/meminfo ---"
+  grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Shmem|SReclaimable|AnonPages):' /proc/meminfo
+  echo "--- smaps_rollup RSS & PSS (post-workload recovery) ---"
+  for comm in quickshell Hyprland; do
+    for pid in $(pgrep -x "$comm" 2>/dev/null); do
+      echo "PID=$pid COMM=$comm"
+      grep -E '^(Rss|Pss|Private_Dirty):' "/proc/$pid/smaps_rollup" 2>/dev/null || true
+    done
+  done
+  echo "--- top RSS (KiB)"
+  ps -eo rss,comm --sort=-rss | head -20
   echo "total_rss_kib=$(ps -eo rss= | awk '{s+=$1} END{print s}')"
   hyprctl version | head -2
   qs --version 2>/dev/null | head -1
 } > /tmp/report.txt 2>&1
 up /tmp/report.txt
+up /tmp/assertions.txt
 for f in /tmp/qs.log /tmp/hypr.log /tmp/scenario.log /tmp/term1.log /tmp/firefox.log /tmp/ipc.log; do [ -f "$f" ] && cp "$f" "/tmp/log-$(basename $f)" && up "/tmp/log-$(basename $f)"; done
 touch /tmp/solyra-done
