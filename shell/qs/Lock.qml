@@ -219,26 +219,34 @@ Scope {
 
                 // ================================================================
                 // MODE 1: FULL ART & VISION CLOCK DEPTH (04, 14, 26, 29)
-                // Dramatic macOS 27 Glass Vision Clock below the notch, zero login clutter
+                // Neat single-line Vision Clock Depth header (Branch D win) with
+                // full-bleed motion art and zero login clutter until swipe-up.
                 // ================================================================
-                Column {
+                Row {
                     visible: stage.isDepth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 42
-                    spacing: 2
+                    y: 44
+                    spacing: 12
                     Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDateTime(clk.date, "dddd, d MMMM")
-                        color: Qt.rgba(1, 1, 1, 0.86)
-                        font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.formatDateTime(clk.date, "HH:mm")
+                        color: "white"
+                        font.family: Theme.font; font.pixelSize: 28; font.weight: Font.Bold; font.features: { "tnum": 1 }
                         style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
                     }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 28; height: 28; radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.18)
+                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.28)
+                        Icon { anchors.centerIn: parent; name: "depth"; size: 15; color: "white" }
+                    }
                     Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDateTime(clk.date, "HH:mm")
-                        color: Qt.rgba(1, 1, 1, 0.88)
-                        font.family: Theme.font; font.pixelSize: 84; font.weight: Font.Bold; font.letterSpacing: -2; font.features: { "tnum": 1 }
-                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.30)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.formatDateTime(clk.date, "ddd, d MMM")
+                        color: Qt.rgba(1, 1, 1, 0.92)
+                        font.family: Theme.font; font.pixelSize: 26; font.weight: Font.Medium
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
                     }
                 }
 
