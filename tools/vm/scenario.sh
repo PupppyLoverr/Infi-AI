@@ -585,12 +585,12 @@ wtype -M ctrl -M alt -k w -m alt -m ctrl 2>/dev/null; wtype -M ctrl -k w -m ctrl
 # Split view: Terminal on the left half, Finder on the right (the same
 # float/resize/move dispatches Snap Layouts uses on the active window).
 SW=$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; m=json.load(sys.stdin)[0]; print(int(m["width"]/m["scale"]), int(m["height"]/m["scale"]))' 2>/dev/null || echo "1280 800")
-set -- $SW; W=$1; H=$2; HW=$(( (W - 24) / 2 )); HH=$(( H - 38 - 92 ))
+read -r SCRW SCRH <<<"$SW"; HW=$(( (SCRW - 24) / 2 )); HH=$(( SCRH - 38 - 92 ))
 place() { hd "hl.dsp.window.float({ action = 'enable' })"; hd "hl.dsp.window.resize({ x = $HW, y = $HH })"; hd "hl.dsp.window.move({ x = $1, y = 38 })"; }
 place 8; sleep 0.6
 solyra-files >/tmp/files2.log 2>&1 &
 sleep 4.5
-place $((W - 8 - HW))
+place $((SCRW - 8 - HW))
 shot 35s1-split-view-snapped 1.5
 { free -m; hyprctl clients 2>&1 | grep -c 'class:'; pgrep -a Hyprland; dmesg 2>/dev/null | grep -i -m3 'killed process'; } > /tmp/mem-split.txt 2>&1; up /tmp/mem-split.txt
 # The same two windows tiled by Auto-arrange.
