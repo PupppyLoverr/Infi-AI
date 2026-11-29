@@ -86,6 +86,10 @@ fn main() -> ExitCode {
         if let Err(e) = std::fs::write(&done, b"done\n") {
             return fail(format!("cannot write {done}: {e}"));
         }
+        // Log the setup session out and the new account in.
+        if std::env::var("SOLYRA_SETUP_RESTART").as_deref() != Ok("0") {
+            let _ = Command::new("systemctl").args(["--no-block", "restart", "greetd"]).status();
+        }
     }
     ExitCode::SUCCESS
 }

@@ -132,6 +132,11 @@ if python3 "$repo/tools/vm/fetch-ask.py" "$work/ask" >/dev/null 2>&1; then
   install -Dm644 "$work/ask/ask.json" "$out/ask.json" 2>/dev/null || true
 fi
 
+# First-run Setup's root helper (nexiloop-setup-apply, from crates/solyra-setup-core).
+sa="$repo/crates/solyra-setup-core/target/release/solyra-setup-apply"
+[ -x "$sa" ] || (cd "$repo/crates/solyra-setup-core" && cargo build --release >/dev/null)
+install -Dm755 "$sa" "$prof/airootfs/usr/local/bin/nexiloop-setup-apply"
+
 # Traffic-light window buttons for GTK 3/4 apps
 for v in gtk-3.0 gtk-4.0; do
   install -Dm644 "$repo/assets/gtk/$v/gtk.css" "$prof/airootfs/etc/skel/.config/$v/gtk.css"

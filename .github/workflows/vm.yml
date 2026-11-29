@@ -40,9 +40,10 @@ jobs:
             third-party/cupertino/target/release/cupertino-settings
             third-party/cupertino/target/release/nexiloop-settingsd
             third-party/cupertino/target/release/nexiloop-vpointer
+            crates/solyra-setup-core/target/release/solyra-setup-apply
             apps/target/release/solyra-term-classic
             apps/target/release/solyra-settings
-          key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
+          key: solyra-bins-arch-v5-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'crates/solyra-setup-core/**', 'third-party/cupertino/**') }}
       - name: Toolchain (only on Rust source changes)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
@@ -70,12 +71,14 @@ jobs:
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
           (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
           (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd -p nexiloop-vpointer)
+          cargo build --release --manifest-path crates/solyra-setup-core/Cargo.toml
           (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings)
       - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |
           cargo test --manifest-path crates/solyra-conf/Cargo.toml
           cargo test --manifest-path crates/solyra-tokens/Cargo.toml
+          cargo test --manifest-path crates/solyra-setup-core/Cargo.toml
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release)
           (cd third-party/cupertino && cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
           (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files -p solyra-settings -p solyra-ui)
@@ -102,6 +105,7 @@ jobs:
             third-party/cupertino/target/release/cupertino-settings
             third-party/cupertino/target/release/nexiloop-settingsd
             third-party/cupertino/target/release/nexiloop-vpointer
+            crates/solyra-setup-core/target/release/solyra-setup-apply
             apps/target/release/solyra-settings
   vm:
     needs: term
@@ -121,7 +125,7 @@ jobs:
           path: out/base.qcow2
           key: solyra-vm-base-${{ hashFiles('tools/vm/setup.sh', 'tools/vm/sync.sh') }}
       - name: Boot, scenario, measure
-        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) CSETTINGS_BIN=$(find $PWD/bin -name cupertino-settings -type f | head -1) SETTINGSD_BIN=$(find $PWD/bin -name nexiloop-settingsd -type f | head -1) VPOINTER_BIN=$(find $PWD/bin -name nexiloop-vpointer -type f | head -1) OUT=$PWD/out tools/vm/run.sh
+        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) CSETTINGS_BIN=$(find $PWD/bin -name cupertino-settings -type f | head -1) SETTINGSD_BIN=$(find $PWD/bin -name nexiloop-settingsd -type f | head -1) VPOINTER_BIN=$(find $PWD/bin -name nexiloop-vpointer -type f | head -1) SETUPAPPLY_BIN=$(find $PWD/bin -name solyra-setup-apply -type f | head -1) OUT=$PWD/out tools/vm/run.sh
       - name: Verification gates (budget, zero QML/Hypr errors, behavioral assertions, WCAG contrast)
         run: |
           r=out/shots/report.txt

@@ -86,6 +86,48 @@ jobs:
           done
           echo "quit" | socat - UNIX-CONNECT:mon.sock >/dev/null || true
           cp out/iso-report.txt docs/shots/iso/
+      - name: Install to a virtual disk with nexiloop-install (timed), boot it with UEFI, screenshot first boot
+        run: |
+          sudo apt-get -qq install -y gdisk dosfstools btrfs-progs systemd-boot-efi ovmf qemu-utils zstd python3-pil >/dev/null
+          iso=$(ls out/*.iso)
+          sudo mkdir -p /mnt/nliso && sudo mount -o loop,ro "$iso" /mnt/nliso
+          truncate -s 8G out/nexiloopOS-disk.img
+          dev=$(sudo losetup -fP --show out/nexiloopOS-disk.img)
+          sudo bash iso/airootfs/usr/local/bin/nexiloop-install "$dev" --yes --source /mnt/nliso | tee out/install.log
+          sudo cp /tmp/nexiloop-install-time.txt out/ 2>/dev/null || true
+          sudo losetup -d "$dev"; sudo umount /mnt/nliso
+          cat out/nexiloop-install-time.txt
+          ovmf=$(ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -1)
+          cp "$(ls /usr/share/OVMF/OVMF_VARS*.fd 2>/dev/null | head -1)" out/vars.fd 2>/dev/null || true
+          if [ -f out/vars.fd ]; then fw="-drive if=pflash,format=raw,readonly=on,file=$ovmf -drive if=pflash,format=raw,file=out/vars.fd"; else fw="-bios $ovmf"; fi
+          rm -f mon2.sock
+          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 -device virtio-vga -display none $fw \
+            -drive file=out/nexiloopOS-disk.img,format=raw,if=virtio -nic user,model=virtio -monitor unix:mon2.sock,server,nowait -daemonize
+          start=$(date +%s.%N)
+          mkdir -p /tmp/bootframes
+          for i in $(seq 0 240); do
+            echo "screendump /tmp/bootframes/f$(printf %03d $i).ppm" | socat - UNIX-CONNECT:mon2.sock >/dev/null 2>&1
+            echo "$(date +%s.%N)" > /tmp/bootframes/f$(printf %03d $i).t
+            sleep 0.5
+          done
+          python3 tools/ci/boot-time.py /tmp/bootframes "$start" | tee out/boot-time.txt
+          for f in 020 060 120 200 240; do [ -f /tmp/bootframes/f$f.ppm ] && convert /tmp/bootframes/f$f.ppm -quality 82 docs/shots/iso/installed-boot-f$f.jpg; done
+          echo "quit" | socat - UNIX-CONNECT:mon2.sock >/dev/null || true
+          cat out/nexiloop-install-time.txt out/boot-time.txt >> out/iso-report.txt
+          cp out/iso-report.txt out/install.log docs/shots/iso/
+          qemu-img convert -O vmdk -o adapter_type=lsilogic,subformat=streamOptimized out/nexiloopOS-disk.img out/nexiloopOS-disk.vmdk
+          zstd -q -T0 -10 --rm out/nexiloopOS-disk.img -o out/nexiloopOS-disk.img.zst
+          (cd out && sha256sum nexiloopOS-disk.img.zst nexiloopOS-disk.vmdk *.iso > SHA256SUMS && cat SHA256SUMS && ls -la)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-disk
+          path: |
+            out/nexiloopOS-disk.img.zst
+            out/nexiloopOS-disk.vmdk
+            out/SHA256SUMS
+            out/iso-report.txt
+          retention-days: 14
+          compression-level: 0
       - name: Publish shots
         if: always()
         run: |

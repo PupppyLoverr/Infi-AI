@@ -20,6 +20,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("hyprctl setcursor Adwaita 24")
     hl.exec_cmd("quickshell > /tmp/qs.log 2>&1")
     hl.exec_cmd("command -v nexiloop-settingsd >/dev/null && exec nexiloop-settingsd > /tmp/settingsd.log 2>&1")
+    -- AI tools chosen in Setup install once, in the background, after the first login.
+    hl.exec_cmd("command -v nexiloop-ai-tools >/dev/null && nexiloop-ai-tools first-login > /dev/null 2>&1")
+    -- Screen reader chosen in Setup or Settings.
+    hl.exec_cmd("grep -q '\"screenReader\": *true' \"$HOME/.config/solyra/look.json\" 2>/dev/null && command -v orca >/dev/null && orca")
 end)
 
 -- Read Solyra appearance settings from ~/.config/solyra/look.json so compositor

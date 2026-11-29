@@ -401,10 +401,29 @@ ShellRoot {
     Lock { id: lockScreen; shell: root; lyrics: root.lyrics; onUnlocked: greeting.show(true) }
     // The rotating nexiloopOS greeting: at session start and after unlocking.
     StartupGreeting { id: greeting }
+    // First-run Setup on an installed system (until /var/lib/nexiloop/setup-done).
+    SetupAssistant { id: setupAssistant }
+    Process {
+        id: setupCheck
+        running: true
+        command: ["sh", "-c", "[ -f /var/lib/nexiloop/installed ] && [ ! -f /var/lib/nexiloop/setup-done ]"]
+        onExited: (code) => { if (code === 0) { root.setupMode = true; setupAssistant.open(false) } }
+    }
+    property bool setupMode: false
     Timer { id: greetingPlay; interval: 1; onTriggered: greeting.playCurrent() }
     Timer {
         interval: 400; running: true
-        onTriggered: if (Quickshell.env("NEXILOOP_NO_GREETING") !== "1") greeting.show(false)
+        onTriggered: if (Quickshell.env("NEXILOOP_NO_GREETING") !== "1" && !root.setupMode) liveCheck.running = true
+    }
+    // The live installer medium always opens with the finalised greeting;
+    // an installed system rotates through all of them.
+    Process {
+        id: liveCheck
+        command: ["sh", "-c", "[ -d /run/archiso ] && [ ! -f /var/lib/nexiloop/installed ]"]
+        onExited: (code) => {
+            if (code === 0) { greeting.current = Greetings.all[0]; greeting.visible = true; greeting.welcomeBack = false; greeting.playCurrent() }
+            else greeting.show(false)
+        }
     }
     SessionAgent { id: sessionAgent; shell: root }
     AppSwitcher { id: appSwitcher; shell: root }
@@ -510,6 +529,18 @@ ShellRoot {
             Theme.reloadFromDisk()
             reloadTimer.restart()
         }
+        // Setup: `setup demo` shows it without applying; `setupPage <id>` jumps
+        // to a page; `setupFill` types a sample account (for screenshots).
+        function setup(mode: string): void { setupAssistant.open(mode !== "real") }
+        function setupPage(id: string): void { setupAssistant.goTo(id) }
+        function setupFill(): void {
+            setupAssistant.fullName = "Ada Lovelace"; setupAssistant.password = "correct horse"; setupAssistant.password2 = "correct horse"
+            setupAssistant.agreed = true
+            const t = {}; t["claude-code"] = true; t["pi"] = true; t["omp"] = true; t["fx"] = true; t["zed"] = true
+            setupAssistant.tools = t
+        }
+        function setupNext(): void { setupAssistant.next() }
+        function setupFinish(): void { setupAssistant.finish() }
         // Show a greeting now: `qs ipc call shell greet <id|-1>` (-1 = next in rotation).
         function greet(id: int): void {
             if (id >= 0 && id < Greetings.all.length) { greeting.current = Greetings.all[id]; greeting.visible = true; greeting.welcomeBack = false; greetingPlay.restart() }

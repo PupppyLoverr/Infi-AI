@@ -498,6 +498,24 @@ for gi in $(seq 0 18); do
 done
 cp "$HOME/.local/state/nexiloop/greeting.json" /tmp/greeting-rotation.json 2>/dev/null && up /tmp/greeting-rotation.json
 
+# §18 First-run Setup (demo mode: the request is only checked with --dry-run).
+q setup demo
+shot 34a-setup-hello 3.9
+q setupFill
+n=0
+for pg in language accessibility wifi migrate terms account ade cli timezone analytics focus look browser finish; do
+  n=$((n + 1))
+  q setupPage "$pg"
+  shot "$(printf '34b%02d-setup-%s' "$n" "$pg")" 1.4
+done
+q setupFinish
+sleep 3
+shot 34c-setup-done 0.3
+cp /tmp/nexiloop-setup-plan.txt /tmp/setup-plan.txt 2>/dev/null; up /tmp/setup-plan.txt
+grep -q '^useradd' /tmp/setup-plan.txt 2>/dev/null && assert_log "setup_request_valid=PASS" || assert_log "setup_request_valid=FAIL"
+rm -f /tmp/nexiloop-setup-request.json
+q setupPage hello 2>/dev/null; sleep 3
+
 # ---------------------------------------------------------------- §11-12
 # Live restyling by an agent (no rebuild) and the isolated Agent Desktop.
 mcp() { printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | solyra-control --mcp 2>&1 | head -c 600; echo; }

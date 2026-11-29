@@ -40,6 +40,10 @@ cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
 # Ask browser (thisisask.com): found and downloaded on the CI host.
 python3 "$repo/tools/vm/fetch-ask.py" "$P/ask" || echo "WARN: Ask browser lookup failed"
+sa_bin="${SETUPAPPLY_BIN:-$repo/crates/solyra-setup-core/target/release/solyra-setup-apply}"
+[ -f "$sa_bin" ] && cp "$sa_bin" $P/bin/nexiloop-setup-apply && chmod +x $P/bin/nexiloop-setup-apply
+cp "$repo/iso/airootfs/usr/local/bin/nexiloop-ai-tools" $P/bin/ && chmod +x $P/bin/nexiloop-ai-tools
+mkdir -p $P/share/solyra && cp "$repo/iso/airootfs/usr/share/solyra/ai-tools.json" $P/share/solyra/
 mkdir -p $P/gtk && cp -r "$repo/assets/gtk/." $P/gtk/
 mkdir -p $P/skins && cp -r "$repo/iso/airootfs/usr/share/solyra/skins/." $P/skins/
 settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"

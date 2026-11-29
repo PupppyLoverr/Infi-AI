@@ -74,6 +74,7 @@ if [ -f /opt/solyra/ask/ask.json ]; then
     fi
   fi
 fi
+[ -f /opt/solyra/share/solyra/ai-tools.json ] && install -Dm644 /opt/solyra/share/solyra/ai-tools.json /usr/share/solyra/ai-tools.json
 [ -d /opt/solyra/skins ] && { mkdir -p /usr/share/solyra/skins; cp -r /opt/solyra/skins/. /usr/share/solyra/skins/; }
 
 # 4. Install lightweight ydotool in the background (never blocks tty1 Hyprland boot!)

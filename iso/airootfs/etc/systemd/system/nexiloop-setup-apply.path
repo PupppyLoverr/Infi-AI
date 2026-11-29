@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply first-run Setup when it hands over its answers
+ConditionPathExists=!/var/lib/nexiloop/setup-done
+
+[Path]
+PathExists=/var/lib/nexiloop/setup-request.json
+Unit=nexiloop-setup-apply.service
+
+[Install]
+WantedBy=multi-user.target
