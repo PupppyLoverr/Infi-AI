@@ -21,8 +21,8 @@ pub mod client {
 pub use client::solyra_glass_manager_v1::SolyraGlassManagerV1;
 pub use client::solyra_glass_surface_v1::{Preset, SolyraGlassSurfaceV1};
 
-/// Shapes per surface the compositor accepts.
-pub const MAX_SHAPES: usize = 4;
+/// Shapes per surface the compositor accepts (solyra_glass_v1 v3).
+pub const MAX_SHAPES: usize = 16;
 
 /// One rounded rectangle in surface-local logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,7 +70,7 @@ mod tests {
         assert_eq!(out.len(), 2, "empty rectangles are dropped");
         assert_eq!(out[0].r, 20.0);
         assert_eq!(out[1].r, 0.0);
-        assert_eq!(sanitize(&[s(10, 10, 2.0); 7]).len(), MAX_SHAPES);
+        assert_eq!(sanitize(&[s(10, 10, 2.0); 20]).len(), MAX_SHAPES);
     }
 
     #[test]
@@ -80,6 +80,6 @@ mod tests {
             SolyraGlassSurfaceV1::interface().name,
             "solyra_glass_surface_v1"
         );
-        assert_eq!(SolyraGlassManagerV1::interface().version, 2);
+        assert_eq!(SolyraGlassManagerV1::interface().version, 3);
     }
 }

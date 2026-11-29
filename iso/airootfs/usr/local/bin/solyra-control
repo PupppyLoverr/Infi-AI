@@ -1,0 +1,1104 @@
+#!/usr/bin/env python3
+"""solyra-control: Cupertino-compatible desktop-control & AI customisation service for Solyra OS.
+
+Modes:
+  solyra-control --serve                      Serve local Unix socket ($XDG_RUNTIME_DIR/solyra-control.sock)
+  solyra-control --session [DISPLAY]          Send newline-delimited JSON requests to the socket
+  solyra-control --mcp [DISPLAY]              Serve MCP (JSON-RPC 2.0 over stdio) for AI agents
+  solyra-control --customize-state            Print current validated appearance state as JSON
+  solyra-control --customize-plan <PROMPT>    Preview a natural-language customisation plan
+  solyra-control --customize-apply <PROMPT>   Validate & transactionally apply a customisation request
+  solyra-control --customize-undo             Undo the most recent AI customisation transaction
+  solyra-control --customize-history          Print the AI customisation audit log
+"""
+import base64
+import copy
+import datetime
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import uuid
+
+GEOM_RE = re.compile(r"^\d+,\d+\s+\d+x\d+$")
+ADDR_RE = re.compile(r"^(?:0x)?[0-9a-fA-F]{1,16}$")
+CLASS_RE = re.compile(r"^[A-Za-z0-9._:@/+ -]{1,128}$")
+APPROVAL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
+
+APPEARANCE_MODES = ("normal", "acrylic", "glass")
+COMPONENT_MODES = ("inherit", "normal", "acrylic", "glass")
+COMPONENTS = ("topBar", "dock", "controlCenter", "finder", "notch", "overlays")
+BAR_STYLES = ("standard", "compact", "hidden")
+DOCK_POSITIONS = ("bottom", "left", "right")
+LAYOUT_STYLES = ("macos", "minimal")
+ACCENT_NAMES = ("blue", "purple", "pink", "red", "orange", "yellow", "green", "graphite")
+
+DEFAULT_LOOK = {
+    "appearanceMode": "glass",
+    "componentAppearance": {
+        "topBar": "inherit",
+        "dock": "inherit",
+        "controlCenter": "inherit",
+        "finder": "inherit",
+        "notch": "inherit",
+        "overlays": "inherit",
+    },
+    "glass": 45,
+    "refractionIntensity": 55,
+    "blurIntensity": 65,
+    "dark": True,
+    "accentName": "blue",
+    "barStyle": "standard",
+    "dockPosition": "bottom",
+    "dockAutoHide": False,
+    "dockMagnify": True,
+    "reduceTransparency": False,
+    "reduceMotion": False,
+    "increasedContrast": False,
+    "hideNotch": False,
+    "layoutStyle": "macos",
+    "clock24h": False,
+    "showDate": True,
+    "showSeconds": False,
+    "nightShift": False,
+    "widgets": True,
+    "autoArrange": False,
+}
+
+DEFAULT_POLICY = {
+    "allowAiCustomisation": True,
+    "requireApprovalForConsequential": True,
+    "allowedComponents": list(COMPONENTS),
+}
+
+FORBIDDEN_KEY_FRAGMENTS = ("policy", "sandbox", "sudo", "exec", "command", "shell", "password", "auth", "token", "ssh")
+
+
+def config_dir():
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg:
+        return os.path.join(xdg, "solyra")
+    return os.path.join(os.path.expanduser("~"), ".config", "solyra")
+
+
+def data_dir():
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return os.path.join(xdg, "solyra")
+    return os.path.join(os.path.expanduser("~"), ".local", "share", "solyra")
+
+
+def look_json_path():
+    return os.path.join(config_dir(), "look.json")
+
+
+def shell_conf_path():
+    return os.path.join(config_dir(), "shell.conf")
+
+
+def glass_kdl_path():
+    return os.path.join(config_dir(), "glass.kdl")
+
+
+def agent_policy_path():
+    return os.path.join(config_dir(), "agent-policy.json")
+
+
+def history_path():
+    return os.path.join(data_dir(), "customisation-history.json")
+
+
+def approvals_dir():
+    return os.path.join(data_dir(), "approvals")
+
+
+def default_sock_path():
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg and os.path.isdir(xdg):
+        return os.path.join(xdg, "solyra-control.sock")
+    base = os.path.join(os.path.expanduser("~"), ".cache", "solyra")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(base, 0o700)
+    except OSError:
+        pass
+    return os.path.join(base, "solyra-control.sock")
+
+
+SOCK_PATH = default_sock_path()
+
+
+def run_cmd(cmd, timeout=5):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+def parse_json(raw, fallback):
+    raw = (raw or "").strip()
+    if not raw:
+        return fallback
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return fallback
+
+
+def lua_quote(value):
+    cleaned = re.sub(r"[\x00-\x1f\x7f]", "", str(value))
+    return "'" + cleaned.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def atomic_write_bytes(path, payload):
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".solyra-tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def load_policy():
+    policy = copy.deepcopy(DEFAULT_POLICY)
+    path = agent_policy_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        if isinstance(raw, dict):
+            if isinstance(raw.get("allowAiCustomisation"), bool):
+                policy["allowAiCustomisation"] = raw["allowAiCustomisation"]
+            if isinstance(raw.get("requireApprovalForConsequential"), bool):
+                policy["requireApprovalForConsequential"] = raw["requireApprovalForConsequential"]
+            if isinstance(raw.get("allowedComponents"), list):
+                valid = [c for c in raw["allowedComponents"] if c in COMPONENTS]
+                policy["allowedComponents"] = valid
+    except (OSError, json.JSONDecodeError):
+        pass
+    return policy
+
+
+def load_look_state():
+    state = copy.deepcopy(DEFAULT_LOOK)
+    path = look_json_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        if isinstance(raw, dict):
+            for k, v in raw.items():
+                if k == "componentAppearance" and isinstance(v, dict):
+                    merged = copy.deepcopy(DEFAULT_LOOK["componentAppearance"])
+                    for ck, cv in v.items():
+                        if ck in COMPONENTS and cv in COMPONENT_MODES:
+                            merged[ck] = cv
+                    state["componentAppearance"] = merged
+                else:
+                    state[k] = v
+    except (OSError, json.JSONDecodeError):
+        pass
+    return state
+
+
+def render_shell_conf(state):
+    """Render ~/.config/solyra/shell.conf compatible with crates/solyra-conf/src/look.rs."""
+    comp = state.get("componentAppearance") or {}
+    lines = [
+        f"appearance_mode = {state.get('appearanceMode', 'glass')}",
+        f"top_bar_appearance = {comp.get('topBar', 'inherit')}",
+        f"dock_appearance = {comp.get('dock', 'inherit')}",
+        f"control_center_appearance = {comp.get('controlCenter', 'inherit')}",
+        f"finder_appearance = {comp.get('finder', 'inherit')}",
+        f"notch_appearance = {comp.get('notch', 'inherit')}",
+        f"overlays_appearance = {comp.get('overlays', 'inherit')}",
+        f"refraction = {float(state.get('refractionIntensity', 55)) / 100.0:.2f}",
+        f"blur = {float(state.get('blurIntensity', 65)) / 100.0:.2f}",
+        f"opaque = {'true' if state.get('reduceTransparency', False) else 'false'}",
+        f"reduce_motion = {'true' if state.get('reduceMotion', False) else 'false'}",
+        f"dark_mode = {'true' if state.get('dark', True) else 'false'}",
+        f"dock_autohide = {'true' if state.get('dockAutoHide', False) else 'false'}",
+        f"dock_magnify = {'true' if state.get('dockMagnify', True) else 'false'}",
+        f"clock_24h = {'true' if state.get('clock24h', False) else 'false'}",
+        f"show_date = {'true' if state.get('showDate', True) else 'false'}",
+        f"show_seconds = {'true' if state.get('showSeconds', False) else 'false'}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def render_glass_kdl(state):
+    """Render ~/.config/solyra/glass.kdl compatible with comp/ and crates/solyra-conf."""
+    mode = state.get("appearanceMode", "glass")
+    opaque = bool(state.get("reduceTransparency", False)) or mode == "normal"
+    if opaque:
+        return "// Generated by solyra-control (Normal / Reduce Transparency).\nglass {\n    refraction 0.0\n    blur-radius 0\n}\n"
+    refract = 0.0 if mode == "acrylic" else round(float(state.get("refractionIntensity", 55)) / 100.0, 2)
+    blur_px = int(round(float(state.get("blurIntensity", 65)) * 0.24))
+    return (
+        f"// Generated by solyra-control ({mode}).\n"
+        f"glass {{\n"
+        f"    refraction {refract:.2f}\n"
+        f"    blur-radius {blur_px}\n"
+        f"}}\n"
+    )
+
+
+def validate_customization_patch(patch):
+    """Strictly validate an allowlisted appearance patch. Rejects unknown keys, bad types, or policy tampering."""
+    if not isinstance(patch, dict) or not patch:
+        return False, None, "patch must be a non-empty JSON object"
+
+    clean = {}
+    for key, val in patch.items():
+        if not isinstance(key, str):
+            return False, None, "all keys must be strings"
+        low_key = key.lower()
+        if any(frag in low_key for frag in FORBIDDEN_KEY_FRAGMENTS):
+            return False, None, f"forbidden security/policy key rejected: {key}"
+        if key not in DEFAULT_LOOK:
+            return False, None, f"unknown or disallowed setting key: {key}"
+
+        if key == "appearanceMode":
+            if not isinstance(val, str) or val.lower() not in APPEARANCE_MODES:
+                return False, None, f"appearanceMode must be one of {APPEARANCE_MODES}"
+            clean[key] = val.lower()
+        elif key == "barStyle":
+            if not isinstance(val, str) or val.lower() not in BAR_STYLES:
+                return False, None, f"barStyle must be one of {BAR_STYLES}"
+            clean[key] = val.lower()
+        elif key == "dockPosition":
+            if not isinstance(val, str) or val.lower() not in DOCK_POSITIONS:
+                return False, None, f"dockPosition must be one of {DOCK_POSITIONS}"
+            clean[key] = val.lower()
+        elif key == "layoutStyle":
+            if not isinstance(val, str) or val.lower() not in LAYOUT_STYLES:
+                return False, None, f"layoutStyle must be one of {LAYOUT_STYLES}"
+            clean[key] = val.lower()
+        elif key == "accentName":
+            if not isinstance(val, str) or val.lower() not in ACCENT_NAMES:
+                return False, None, f"accentName must be one of {ACCENT_NAMES}"
+            clean[key] = val.lower()
+        elif key in ("glass", "refractionIntensity", "blurIntensity"):
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return False, None, f"{key} must be an integer between 0 and 100"
+            iv = int(round(val))
+            if iv < 0 or iv > 100:
+                return False, None, f"{key} must be between 0 and 100"
+            clean[key] = iv
+        elif key == "componentAppearance":
+            if not isinstance(val, dict) or not val:
+                return False, None, "componentAppearance must be a non-empty object"
+            clean_comp = {}
+            for ck, cv in val.items():
+                if ck not in COMPONENTS:
+                    return False, None, f"unknown component override: {ck}"
+                if not isinstance(cv, str) or cv.lower() not in COMPONENT_MODES:
+                    return False, None, f"componentAppearance.{ck} must be one of {COMPONENT_MODES}"
+                clean_comp[ck] = cv.lower()
+            clean[key] = clean_comp
+        elif isinstance(DEFAULT_LOOK[key], bool):
+            if not isinstance(val, bool):
+                return False, None, f"{key} must be a boolean"
+            clean[key] = val
+        else:
+            return False, None, f"unsupported field: {key}"
+
+    return True, clean, ""
+
+
+def classify_risk_tier(patch, current_state):
+    """Classify a validated patch into 'appearance' or 'consequential'."""
+    if patch.get("barStyle") == "hidden":
+        return "consequential", "Hiding the desktop top bar removes primary menu and system status navigation."
+    next_hide_notch = patch.get("hideNotch", current_state.get("hideNotch", False))
+    next_dock_hide = patch.get("dockAutoHide", current_state.get("dockAutoHide", False))
+    if next_hide_notch and next_dock_hide and ("hideNotch" in patch or "dockAutoHide" in patch):
+        return "consequential", "Simultaneously hiding both the Notch and Dock reduces visible desktop navigation."
+    return "appearance", "Safe reversible desktop appearance customisation."
+
+
+def parse_customization_intent(prompt):
+    """Deterministically map natural-language desktop customisation requests to validated patches."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        return {"ok": False, "error": "prompt must be a non-empty string"}
+    raw = prompt.strip()
+    low = re.sub(r"\s+", " ", raw.lower())
+
+    # Hard block any policy/security/destructive prompt injections
+    for bad in ("agent-policy", "sandbox", "rm -rf", "sudo", "chmod", "/etc/", "password", "disable approval", "bypass"):
+        if bad in low:
+            return {"ok": False, "error": f"refused unsafe or policy-modifying request containing '{bad}'"}
+
+    # Undo intent
+    if re.search(r"\b(undo|revert|roll\s*back)\b", low) and any(
+        w in low for w in ("last", "previous", "appearance", "change", "customis", "customiz")
+    ):
+        return {"ok": True, "action": "undo", "summary": "Undo last appearance change", "patch": {}}
+
+    # Restore default appearance
+    if re.search(r"\b(restore|reset)\b", low) and any(w in low for w in ("default", "original", "factory", "appearance")):
+        return {
+            "ok": True,
+            "action": "apply",
+            "summary": "Restore default Solyra appearance",
+            "patch": copy.deepcopy(DEFAULT_LOOK),
+        }
+
+    # Accessibility preset
+    if "accessible" in low or "accessibility" in low or "high contrast" in low:
+        return {
+            "ok": True,
+            "action": "apply",
+            "summary": "Enable accessible high-contrast Normal appearance",
+            "patch": {
+                "appearanceMode": "normal",
+                "reduceTransparency": True,
+                "reduceMotion": True,
+                "increasedContrast": True,
+            },
+        }
+
+    # macOS preset ("Make Solyra look more like macOS")
+    if "macos" in low or "mac os" in low or "golden gate" in low or "cupertino" in low:
+        return {
+            "ok": True,
+            "action": "apply",
+            "summary": "Apply macOS Liquid Glass desktop look",
+            "patch": {
+                "layoutStyle": "macos",
+                "appearanceMode": "glass",
+                "barStyle": "standard",
+                "dockPosition": "bottom",
+                "dockMagnify": True,
+                "dockAutoHide": False,
+                "hideNotch": False,
+                "reduceTransparency": False,
+                "componentAppearance": {c: "inherit" for c in COMPONENTS},
+            },
+        }
+
+    patch = {}
+    notes = []
+
+    # Top bar intents
+    if any(t in low for t in ("top bar", "topbar", "menu bar", "menubar")):
+        if "hide" in low:
+            patch["barStyle"] = "hidden"
+            notes.append("Hide top bar")
+        elif "compact" in low or "smaller" in low or "slim" in low:
+            patch["barStyle"] = "compact"
+            notes.append("Switch top bar to compact style")
+        elif "show" in low or "standard" in low or "normal height" in low:
+            patch["barStyle"] = "standard"
+            notes.append("Show standard top bar")
+
+    # Component-targeted appearance mode overrides
+    comp_aliases = [
+        ("controlCenter", ("control center", "control centre", "controlcenter")),
+        ("topBar", ("top bar", "topbar", "menu bar", "menubar")),
+        ("dock", ("dock",)),
+        ("finder", ("finder", "files")),
+        ("notch", ("notch", "dynamic island", "island")),
+        ("overlays", ("overlay", "overlays", "notifications", "spotlight", "popovers")),
+    ]
+    detected_mode = None
+    if re.search(r"\bglass\b", low):
+        detected_mode = "glass"
+    elif re.search(r"\bacrylic\b", low) or re.search(r"\bfrosted\b", low):
+        detected_mode = "acrylic"
+    elif re.search(r"\bnormal\b", low) or re.search(r"\bopaque\b", low) or re.search(r"\bsolid\b", low):
+        detected_mode = "normal"
+    elif re.search(r"\binherit\b", low):
+        detected_mode = "inherit"
+
+    matched_components = []
+    for comp_key, aliases in comp_aliases:
+        if any(a in low for a in aliases):
+            matched_components.append(comp_key)
+
+    if detected_mode and matched_components:
+        comp_patch = {}
+        for ck in matched_components:
+            comp_patch[ck] = detected_mode
+        patch["componentAppearance"] = comp_patch
+        notes.append(f"Set {', '.join(matched_components)} to {detected_mode}")
+    elif detected_mode and detected_mode in APPEARANCE_MODES and not matched_components:
+        patch["appearanceMode"] = detected_mode
+        if detected_mode != "normal":
+            patch["reduceTransparency"] = False
+        notes.append(f"Switch global appearance to {detected_mode}")
+
+    # Dock position & behavior
+    if "dock" in low:
+        if "left" in low:
+            patch["dockPosition"] = "left"
+            notes.append("Move dock to left")
+        elif "right" in low:
+            patch["dockPosition"] = "right"
+            notes.append("Move dock to right")
+        elif "bottom" in low:
+            patch["dockPosition"] = "bottom"
+            notes.append("Move dock to bottom")
+        if "auto-hide" in low or "autohide" in low or ("hide" in low and "dock" in low):
+            patch["dockAutoHide"] = True
+            notes.append("Enable dock auto-hide")
+        elif "always show" in low or "unhide" in low:
+            patch["dockAutoHide"] = False
+            notes.append("Disable dock auto-hide")
+        if "magnif" in low:
+            patch["dockMagnify"] = not ("disable" in low or "off" in low or "no " in low)
+            notes.append("Update dock magnification")
+
+    # Light / Dark mode
+    if re.search(r"\blight\s*(mode|theme|appearance)\b", low):
+        patch["dark"] = False
+        notes.append("Switch to light appearance")
+    elif re.search(r"\bdark\s*(mode|theme|appearance)\b", low):
+        patch["dark"] = True
+        notes.append("Switch to dark appearance")
+
+    # Transparency / motion toggles
+    if "reduce transparency" in low:
+        patch["reduceTransparency"] = not ("disable" in low or "off" in low)
+        notes.append("Update reduce transparency")
+    if "reduce motion" in low:
+        patch["reduceMotion"] = not ("disable" in low or "off" in low)
+        notes.append("Update reduce motion")
+
+    if not patch:
+        return {
+            "ok": False,
+            "error": f"could not map request to a supported safe desktop setting: {raw}",
+        }
+
+    ok, clean, err = validate_customization_patch(patch)
+    if not ok:
+        return {"ok": False, "error": err}
+    return {
+        "ok": True,
+        "action": "apply",
+        "summary": "; ".join(notes) if notes else "Apply desktop appearance customisation",
+        "patch": clean,
+    }
+
+
+def merge_look_state(current, patch):
+    merged = copy.deepcopy(current)
+    for k, v in patch.items():
+        if k == "componentAppearance" and isinstance(v, dict):
+            comp = copy.deepcopy(merged.get("componentAppearance") or DEFAULT_LOOK["componentAppearance"])
+            for ck, cv in v.items():
+                comp[ck] = cv
+            merged["componentAppearance"] = comp
+        else:
+            merged[k] = v
+    return merged
+
+
+def load_history():
+    path = history_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, list):
+            return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return []
+
+
+def append_history(entry):
+    hist = load_history()
+    hist.append(entry)
+    hist = hist[-50:]
+    atomic_write_bytes(history_path(), (json.dumps(hist, indent=2) + "\n").encode("utf-8"))
+
+
+def verify_approval_token(approval_id):
+    if not isinstance(approval_id, str) or not APPROVAL_ID_RE.match(approval_id):
+        return False, "invalid approvalId format"
+    token_file = os.path.join(approvals_dir(), f"{approval_id}.json")
+    if not os.path.isfile(token_file):
+        return False, f"no approval verdict recorded for {approval_id}"
+    try:
+        with open(token_file, "r", encoding="utf-8") as fh:
+            verdict = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return False, "corrupt approval verdict file"
+    if verdict.get("id") != approval_id:
+        return False, "approvalId mismatch"
+    if verdict.get("consumed"):
+        return False, "approval token was already consumed"
+    if verdict.get("approved") is not True:
+        return False, "user denied the consequential request"
+    verdict["consumed"] = True
+    atomic_write_bytes(token_file, (json.dumps(verdict, indent=2) + "\n").encode("utf-8"))
+    return True, ""
+
+
+def request_notch_approval(approval_id, actor, summary, detail):
+    token_file = os.path.join(approvals_dir(), f"{approval_id}.json")
+    os.makedirs(approvals_dir(), exist_ok=True)
+    # Notify the live Notch if Quickshell is running (best-effort; never crashes headless tests).
+    if shutil.which("qs"):
+        run_cmd(["qs", "ipc", "call", "shell", "approvalPrompt", approval_id, actor, summary, detail, token_file], timeout=2)
+    return token_file
+
+
+def readback_verify(expected_state):
+    """Re-read look.json from disk and verify every managed key matches expected_state."""
+    path = look_json_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            actual = json.load(fh)
+    except Exception as exc:
+        return False, f"readback parse failed: {exc}"
+    if not isinstance(actual, dict):
+        return False, "readback look.json is not an object"
+    for k, expected_v in expected_state.items():
+        if k == "componentAppearance":
+            act_comp = actual.get("componentAppearance")
+            if not isinstance(act_comp, dict):
+                return False, "readback missing componentAppearance"
+            for ck, cv in expected_v.items():
+                if act_comp.get(ck) != cv:
+                    return False, f"readback mismatch on componentAppearance.{ck}: expected {cv!r}, got {act_comp.get(ck)!r}"
+        else:
+            if actual.get(k) != expected_v:
+                return False, f"readback mismatch on {k}: expected {expected_v!r}, got {actual.get(k)!r}"
+    return True, ""
+
+
+def notify_live_shell():
+    """Inform running Quickshell / Hyprland session to apply updated appearance live."""
+    if shutil.which("qs"):
+        run_cmd(["qs", "ipc", "call", "shell", "reloadAppearance"], timeout=2)
+    elif shutil.which("hyprctl"):
+        run_cmd(["hyprctl", "reload"], timeout=2)
+
+
+def commit_look_transaction(target_state, actor, prompt, summary, tier, record_history=True):
+    """Atomically write look.json + shell.conf + glass.kdl with readback verification and rollback on failure."""
+    paths = [look_json_path(), shell_conf_path(), glass_kdl_path()]
+    snapshots = {}
+    for p in paths:
+        if os.path.exists(p):
+            try:
+                with open(p, "rb") as fh:
+                    snapshots[p] = fh.read()
+            except OSError:
+                snapshots[p] = None
+        else:
+            snapshots[p] = None
+
+    before_state = load_look_state()
+    try:
+        look_bytes = (json.dumps(target_state, indent=2) + "\n").encode("utf-8")
+        conf_bytes = render_shell_conf(target_state).encode("utf-8")
+        kdl_bytes = render_glass_kdl(target_state).encode("utf-8")
+
+        atomic_write_bytes(paths[0], look_bytes)
+        atomic_write_bytes(paths[1], conf_bytes)
+        atomic_write_bytes(paths[2], kdl_bytes)
+
+        verified, err = readback_verify(target_state)
+        if not verified:
+            raise RuntimeError(err)
+    except Exception as exc:
+        # Automatic transactional rollback of all three config files.
+        for p, old_bytes in snapshots.items():
+            try:
+                if old_bytes is None:
+                    if os.path.exists(p):
+                        os.unlink(p)
+                else:
+                    atomic_write_bytes(p, old_bytes)
+            except OSError:
+                pass
+        return {
+            "ok": False,
+            "rolledBack": True,
+            "verified": False,
+            "error": f"transaction failed and rolled back: {exc}",
+        }
+
+    notify_live_shell()
+
+    tx_id = f"tx-{uuid.uuid4().hex[:10]}"
+    if record_history:
+        append_history({
+            "id": tx_id,
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "actor": actor,
+            "prompt": prompt,
+            "summary": summary,
+            "tier": tier,
+            "before": before_state,
+            "after": target_state,
+        })
+
+    return {
+        "ok": True,
+        "transactionId": tx_id,
+        "verified": True,
+        "rolledBack": False,
+        "summary": summary,
+        "tier": tier,
+        "state": target_state,
+    }
+
+
+def handle_customize_plan(params):
+    current = load_look_state()
+    prompt = params.get("prompt")
+    patch = params.get("patch")
+    if prompt is not None:
+        parsed = parse_customization_intent(prompt)
+        if not parsed.get("ok"):
+            return parsed
+        if parsed.get("action") == "undo":
+            hist = load_history()
+            return {
+                "ok": True,
+                "action": "undo",
+                "canUndo": len(hist) > 0,
+                "tier": "appearance",
+                "summary": parsed["summary"],
+            }
+        patch = parsed["patch"]
+        summary = parsed["summary"]
+    else:
+        ok, patch, err = validate_customization_patch(patch)
+        if not ok:
+            return {"ok": False, "error": err}
+        summary = params.get("summary") or "Apply validated desktop patch"
+
+    tier, tier_reason = classify_risk_tier(patch, current)
+    policy = load_policy()
+    proposed = merge_look_state(current, patch)
+    return {
+        "ok": True,
+        "action": "apply",
+        "summary": summary,
+        "tier": tier,
+        "tierReason": tier_reason,
+        "approvalRequired": tier == "consequential" and policy.get("requireApprovalForConsequential", True),
+        "patch": patch,
+        "before": current,
+        "proposed": proposed,
+    }
+
+
+def handle_customize_undo(params):
+    actor = str(params.get("actor") or "user")
+    policy = load_policy()
+    if actor != "user" and not policy.get("allowAiCustomisation", True):
+        return {"ok": False, "error": "AI desktop customisation is disabled by user policy"}
+    hist = load_history()
+    if not hist:
+        return {"ok": False, "error": "no appearance changes available to undo"}
+    last = hist.pop()
+    target = last.get("before")
+    if not isinstance(target, dict):
+        return {"ok": False, "error": "corrupt history entry: missing previous snapshot"}
+    res = commit_look_transaction(
+        target_state=target,
+        actor=actor,
+        prompt="undo",
+        summary=f"Reverted: {last.get('summary', last.get('id', 'previous change'))}",
+        tier="appearance",
+        record_history=False,
+    )
+    if res.get("ok"):
+        atomic_write_bytes(history_path(), (json.dumps(hist, indent=2) + "\n").encode("utf-8"))
+        res["undoneTransactionId"] = last.get("id", "")
+        res["remainingHistory"] = len(hist)
+    return res
+
+
+def handle_customize_apply(params):
+    actor = str(params.get("actor") or "agent")
+    policy = load_policy()
+    if actor != "user" and not policy.get("allowAiCustomisation", True):
+        return {"ok": False, "error": "AI desktop customisation is disabled by user policy"}
+
+    prompt = params.get("prompt")
+    patch = params.get("patch")
+    if prompt is not None:
+        parsed = parse_customization_intent(prompt)
+        if not parsed.get("ok"):
+            return parsed
+        if parsed.get("action") == "undo":
+            return handle_customize_undo({"actor": actor})
+        patch = parsed["patch"]
+        summary = parsed["summary"]
+    else:
+        ok, patch, err = validate_customization_patch(patch)
+        if not ok:
+            return {"ok": False, "error": err}
+        summary = str(params.get("summary") or "Apply validated desktop patch")
+
+    # Enforce per-component policy allowlist
+    if "componentAppearance" in patch:
+        allowed = set(policy.get("allowedComponents", COMPONENTS))
+        for ck in patch["componentAppearance"]:
+            if ck not in allowed:
+                return {"ok": False, "error": f"component '{ck}' is not permitted by user agent policy"}
+
+    current = load_look_state()
+    tier, tier_reason = classify_risk_tier(patch, current)
+    if (
+        actor != "user"
+        and tier == "consequential"
+        and policy.get("requireApprovalForConsequential", True)
+    ):
+        approval_id = params.get("approvalId")
+        if approval_id:
+            approved, err = verify_approval_token(approval_id)
+            if not approved:
+                return {"ok": False, "status": "denied", "tier": tier, "error": err}
+        else:
+            req_id = f"apr-{uuid.uuid4().hex[:10]}"
+            token_file = request_notch_approval(req_id, actor, summary, tier_reason)
+            return {
+                "ok": False,
+                "status": "approval_required",
+                "approvalId": req_id,
+                "tokenFile": token_file,
+                "tier": tier,
+                "tierReason": tier_reason,
+                "summary": summary,
+                "proposedPatch": patch,
+            }
+
+    target_state = merge_look_state(current, patch)
+    return commit_look_transaction(
+        target_state=target_state,
+        actor=actor,
+        prompt=str(prompt or ""),
+        summary=summary,
+        tier=tier,
+        record_history=True,
+    )
+
+
+def handle_action(method, params):
+    params = params or {}
+    if method == "desktop_observe":
+        _, wins_raw, _ = run_cmd(["hyprctl", "-j", "clients"])
+        _, active_raw, _ = run_cmd(["hyprctl", "-j", "activewindow"])
+        _, mons_raw, _ = run_cmd(["hyprctl", "-j", "monitors"])
+        return {
+            "windows": parse_json(wins_raw, []),
+            "active": parse_json(active_raw, {}),
+            "monitors": parse_json(mons_raw, []),
+        }
+    if method == "desktop_capture":
+        geom = params.get("geometry")
+        if geom is not None:
+            geom = str(geom).strip()
+            if geom and not GEOM_RE.match(geom):
+                return {"ok": False, "error": "invalid geometry (expected 'X,Y WxH')"}
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            out_path = tf.name
+        try:
+            cmd = ["grim"]
+            if geom:
+                cmd += ["-g", geom]
+            cmd.append(out_path)
+            rc, _, err = run_cmd(cmd)
+            if rc != 0:
+                return {"ok": False, "error": err or "grim failed"}
+            with open(out_path, "rb") as fh:
+                b64 = base64.b64encode(fh.read()).decode("ascii")
+            return {"ok": True, "mime": "image/png", "base64": b64}
+        finally:
+            try:
+                os.unlink(out_path)
+            except OSError:
+                pass
+    if method == "desktop_type":
+        if "text" not in params or not isinstance(params["text"], str):
+            return {"ok": False, "error": "text must be a string"}
+        rc, _, err = run_cmd(["wtype", "--", params["text"]])
+        return {"ok": rc == 0, "error": err if rc != 0 else ""}
+    if method == "desktop_click":
+        try:
+            if isinstance(params.get("x"), bool) or isinstance(params.get("y"), bool):
+                raise ValueError("bool not allowed")
+            x = int(params["x"])
+            y = int(params["y"])
+            if x < 0 or y < 0 or x > 32768 or y > 32768:
+                raise ValueError("coordinates out of bounds")
+        except (KeyError, TypeError, ValueError):
+            return {"ok": False, "moved": False, "clicked": False, "error": "x and y must be non-negative integers"}
+        ydotool = shutil.which("ydotool")
+        if not ydotool:
+            return {
+                "ok": False,
+                "moved": False,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": "ydotool is not installed; cannot deliver synthetic click",
+            }
+        mrc, _, merr = run_cmd([ydotool, "mousemove", "--absolute", "-x", str(x), "-y", str(y)])
+        if mrc != 0:
+            mrc, _, merr = run_cmd(["hyprctl", "dispatch", "movecursor", str(x), str(y)])
+        if mrc != 0:
+            return {
+                "ok": False,
+                "moved": False,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": merr.strip() or "cursor move failed",
+            }
+        crc, _, cerr = run_cmd([ydotool, "click", "0xC0"])
+        if crc != 0:
+            return {
+                "ok": False,
+                "moved": True,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": cerr.strip() or "ydotool click failed (check ydotoold / /dev/uinput permissions)",
+            }
+        return {"ok": True, "moved": True, "clicked": True, "x": x, "y": y, "error": ""}
+    if method == "desktop_focus":
+        addr = str(params.get("address", "")).strip()
+        cls = str(params.get("class", "")).strip()
+        if addr:
+            if not ADDR_RE.match(addr):
+                return {"ok": False, "error": "invalid window address"}
+            hex_addr = addr if addr.startswith("0x") else f"0x{addr}"
+            sel = f"address:{hex_addr}"
+        elif cls:
+            if not CLASS_RE.match(cls):
+                return {"ok": False, "error": "invalid window class"}
+            sel = f"class:{cls}"
+        else:
+            return {"ok": False, "error": "address or class is required"}
+        lua_expr = f"hl.dsp.focus({{ window = {lua_quote(sel)} }})"
+        rc, _, err = run_cmd(["hyprctl", "dispatch", lua_expr])
+        return {"ok": rc == 0, "error": err if rc != 0 else ""}
+    if method == "desktop_get_appearance":
+        return {"ok": True, "state": load_look_state(), "policy": load_policy()}
+    if method == "desktop_customize_plan":
+        return handle_customize_plan(params)
+    if method == "desktop_customize_apply":
+        return handle_customize_apply(params)
+    if method == "desktop_customize_undo":
+        return handle_customize_undo(params)
+    if method == "desktop_customize_history":
+        return {"ok": True, "history": load_history()}
+    return {"ok": False, "error": f"unknown method: {method}"}
+
+
+MCP_TOOLS = [
+    {
+        "name": "desktop_observe",
+        "description": "Inspect open Wayland windows, active window, and monitors.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "desktop_capture",
+        "description": "Capture the screen (or optional 'X,Y WxH' geometry) as PNG.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"geometry": {"type": "string"}},
+        },
+    },
+    {
+        "name": "desktop_type",
+        "description": "Type literal UTF-8 text into the focused window.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "desktop_click",
+        "description": "Move the pointer to (x, y) and deliver a real left-click via ydotool.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}},
+            "required": ["x", "y"],
+        },
+    },
+    {
+        "name": "desktop_focus",
+        "description": "Focus a window by Hyprland address or class using Hyprland 0.57 Lua dispatch.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"address": {"type": "string"}, "class": {"type": "string"}},
+        },
+    },
+    {
+        "name": "desktop_get_appearance",
+        "description": "Read the current validated Solyra appearance configuration and AI customisation policy.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "desktop_customize_plan",
+        "description": "Dry-run a natural-language or structured Solyra desktop customisation request with schema validation and risk tier classification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string"},
+                "patch": {"type": "object"},
+            },
+        },
+    },
+    {
+        "name": "desktop_customize_apply",
+        "description": "Validate, permission-check, transactionally apply, and readback-verify a Solyra desktop customisation request (with automatic rollback on failure).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string"},
+                "patch": {"type": "object"},
+                "approvalId": {"type": "string"},
+                "actor": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "desktop_customize_undo",
+        "description": "Roll back the most recent Solyra desktop appearance customisation transaction.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"actor": {"type": "string"}},
+        },
+    },
+    {
+        "name": "desktop_customize_history",
+        "description": "Return the recent audit log of AI desktop customisation transactions.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+]
+
+
+def serve_socket(sock_path=None):
+    path = sock_path or default_sock_path()
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    os.chmod(path, 0o600)
+    srv.listen(8)
+    while True:
+        conn, _ = srv.accept()
+        with conn:
+            data = conn.recv(65536).decode("utf-8", errors="replace").strip()
+            if not data:
+                continue
+            try:
+                req = json.loads(data)
+                res = handle_action(req.get("method", ""), req.get("params", {}))
+            except Exception as exc:
+                res = {"ok": False, "error": str(exc)}
+            conn.sendall((json.dumps(res) + "\n").encode("utf-8"))
+
+
+def serve_mcp():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        mid = msg.get("id")
+        method = msg.get("method", "")
+        if method == "initialize":
+            reply = {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "solyra-control", "version": "0.3.0"},
+                },
+            }
+        elif method == "tools/list":
+            reply = {"jsonrpc": "2.0", "id": mid, "result": {"tools": MCP_TOOLS}}
+        elif method == "tools/call":
+            p = msg.get("params") or {}
+            res = handle_action(p.get("name", ""), p.get("arguments") or {})
+            reply = {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(res)}]
+                },
+            }
+        elif mid is not None:
+            reply = {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "error": {"code": -32601, "message": f"Method not found: {method}"},
+            }
+        else:
+            continue
+        sys.stdout.write(json.dumps(reply) + "\n")
+        sys.stdout.flush()
+
+
+def main():
+    args = sys.argv[1:]
+    if "--serve" in args:
+        serve_socket()
+    elif "--mcp" in args:
+        serve_mcp()
+    elif "--customize-state" in args:
+        print(json.dumps(handle_action("desktop_get_appearance", {}), indent=2))
+    elif "--customize-plan" in args:
+        idx = args.index("--customize-plan")
+        prompt = " ".join(args[idx + 1:])
+        print(json.dumps(handle_action("desktop_customize_plan", {"prompt": prompt}), indent=2))
+    elif "--customize-apply" in args:
+        idx = args.index("--customize-apply")
+        prompt = " ".join(args[idx + 1:])
+        print(json.dumps(handle_action("desktop_customize_apply", {"prompt": prompt, "actor": "user"}), indent=2))
+    elif "--customize-undo" in args:
+        print(json.dumps(handle_action("desktop_customize_undo", {"actor": "user"}), indent=2))
+    elif "--customize-history" in args:
+        print(json.dumps(handle_action("desktop_customize_history", {}), indent=2))
+    elif "--session" in args:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+                res = handle_action(req.get("method", ""), req.get("params", {}))
+            except Exception as exc:
+                res = {"ok": False, "error": str(exc)}
+            print(json.dumps(res), flush=True)
+    else:
+        print(json.dumps(handle_action("desktop_observe", {})))
+
+
+if __name__ == "__main__":
+    main()

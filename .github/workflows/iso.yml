@@ -1,12 +1,17 @@
-# M8: build the Solyra ISO (archiso), enforce < 3 GB, boot it in QEMU/KVM
-# and screenshot the live desktop from the guest display.
+# Build the bootable Solyra OS Live ISO (archiso) with the complete
+# consolidated desktop (Hyprland 0.57, Quickshell, Cupertino Finder, Solyra
+# Terminal, Geist fonts, 4K wallpapers, solyra-app, solyra-control, and
+# Btrfs/Snapper `solyra-install`), enforce < 3 GB, boot in QEMU/KVM, and
+# upload the downloadable `.iso` artifact + live boot proof shots.
 name: solyra-iso
 on:
   workflow_dispatch:
   push:
-    branches: [claude/charming-goodall-iuca3o]
-    paths: ['iso/**', 'shell/**', 'apps/terminal/**', '.github/workflows/iso.yml']
-concurrency: { group: solyra-iso, cancel-in-progress: false }
+    branches: [claude/charming-goodall-iuca3o, antigravity-masterplan-implementation]
+    paths: ['iso/**', 'shell/**', 'apps/terminal/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**', 'pkg/**', 'assets/fonts/**', '.github/workflows/iso.yml']
+concurrency:
+  group: solyra-iso-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -17,26 +22,48 @@ jobs:
       - uses: actions/checkout@v4
       - name: Free disk
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h / | tail -1
-      - uses: actions/cache@v4
+      - name: Warm binary cache
+        id: iso-bins
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/terminal/target/release/solyra-term
+            third-party/cupertino/target/release/cupertino-files
+            apps/target/release/solyra-term-classic
+            apps/target/release/solyra-settings
+          key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
+      - name: Warm Cargo cache
+        if: steps.iso-bins.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
         with:
           path: |
             .cargo-home
+            apps/target
             apps/terminal/target
-          key: iso-term-${{ hashFiles('apps/terminal/Cargo.lock') }}-${{ github.sha }}
+            third-party/cupertino/target
+          key: iso-cargo-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
-            iso-term-${{ hashFiles('apps/terminal/Cargo.lock') }}-
+            iso-cargo-v3-${{ hashFiles('apps/Cargo.lock', 'apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
+            iso-cargo-v3-
+            iso-cargo-v2-
+            apps-arch-v3-
+            apps-arch-v2-
             iso-term-
-      - name: Build solyra-term and the ISO (Arch container)
+      - name: Build solyra-term, cupertino-files, solyra-settings, and the Solyra ISO (Arch container)
         run: |
           mkdir -p out
-          docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home archlinux:latest bash -ec '
-            pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig >/dev/null
-            (cd apps/terminal && cargo build --locked --release 2>&1 | tail -3)
-            bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out'
-          ls -la out
+          docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
+            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x apps/target/release/solyra-settings ]; then
+              pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
+              [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
+              [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
+              [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings)
+            fi
+            bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files apps/target/release/solyra-settings'
+          ls -lh out
       - name: Size budget (< 3 GB)
         run: |
-          iso=$(ls out/*.iso); size=$(stat -c %s "$iso"); echo "ISO $(basename $iso): $((size/1024/1024)) MiB"
+          iso=$(ls out/*.iso); size=$(stat -c %s "$iso"); echo "ISO $(basename "$iso"): $((size/1024/1024)) MiB"
           echo "iso_mib=$((size/1024/1024))" > out/iso-report.txt
           [ "$size" -lt 3221225472 ]
       - name: Boot the ISO and screenshot the live desktop
@@ -60,4 +87,8 @@ jobs:
         run: |
           tools/ci/publish-shots.sh docs/shots/iso docs/shots/iso "solyra-iso boot shots for ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
-        with: { name: solyra-iso, path: out/*.iso, retention-days: 7, compression-level: 0 }
+        with:
+          name: solyra-iso
+          path: out/*.iso
+          retention-days: 14
+          compression-level: 0

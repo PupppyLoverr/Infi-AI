@@ -3,7 +3,7 @@ name = "solyra-term-classic"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-description = "Solyra terminal: zgx, workspace tabs and split panes"
+description = "Legacy fallback terminal (superseded by apps/terminal solyra-term; kept for reference only)"
 
 [dependencies]
 zgx.workspace = true

@@ -76,13 +76,13 @@ impl Role {
         &self.candidates()[0]
     }
 
-    /// The factory default. Files uses Solyra's own Finder-style app; the
-    /// upstream program remains installed and selectable as the way back.
+    /// The factory default. Files uses Cupertino Finder (`solyra-files`) and
+    /// Terminal uses the consolidated Solyra Terminal (`solyra-term`); upstream
+    /// fallback tools remain selectable as a safe way back.
     pub fn default(self) -> &'static Candidate {
-        if self == Self::Files {
-            &self.candidates()[1]
-        } else {
-            self.original()
+        match self {
+            Self::Files | Self::Terminal => &self.candidates()[1],
+            Self::Browser => self.original(),
         }
     }
 }
@@ -152,8 +152,9 @@ mod tests {
 
     #[test]
     fn original_is_the_default_and_always_listed() {
-        assert_eq!(chosen("", Role::Terminal), "foot");
+        assert_eq!(chosen("", Role::Terminal), "solyra-term");
         assert_eq!(chosen("", Role::Files), "solyra-files");
+        assert_eq!(chosen("", Role::Browser), "firefox");
         let none_installed = |_: &str| false;
         let list = available(Role::Terminal, none_installed);
         assert_eq!(list.len(), 1);

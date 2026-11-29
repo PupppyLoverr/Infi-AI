@@ -908,10 +908,10 @@ pub fn floating_dock_entries(wins: &[WindowInfo]) -> Vec<AppEntry> {
             ),
         ),
         (
-            role_binary("terminal", "foot"),
+            role_binary("terminal", "solyra-term"),
             pin(
                 "terminal",
-                role_binary("terminal", "foot"),
+                role_binary("terminal", "solyra-term"),
                 "Terminal",
                 "Command line shell",
                 "solyra-open terminal",
@@ -997,7 +997,7 @@ fn merge_windows(mut items: Vec<AppEntry>, wins: &[WindowInfo]) -> Vec<AppEntry>
 }
 
 pub fn dock_entries(wins: &[WindowInfo]) -> Vec<AppEntry> {
-    let term_bin = role_binary("terminal", "foot");
+    let term_bin = role_binary("terminal", "solyra-term");
     let files_bin = role_binary("files", "solyra-files");
 
     // Pinned core apps in deterministic order (just like macOS / Windows 11),
@@ -1083,7 +1083,7 @@ pub fn dock_entries(wins: &[WindowInfo]) -> Vec<AppEntry> {
 }
 
 pub fn catalog_apps() -> Vec<AppEntry> {
-    let term_bin = role_binary("terminal", "foot");
+    let term_bin = role_binary("terminal", "solyra-term");
     let files_bin = role_binary("files", "solyra-files");
     let mut list = vec![
         AppEntry {

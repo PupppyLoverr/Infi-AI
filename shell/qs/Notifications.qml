@@ -12,14 +12,14 @@ PanelWindow {
     id: n
     property var shell
     anchors { top: true; right: true }
-    margins { top: 36; right: 10 }
+    margins { top: 31; right: 10 }
     implicitWidth: 360
     implicitHeight: Math.max(1, stack.height)
     exclusiveZone: -1
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "solyra-notifications"
-    visible: popups.length > 0 && !(shell && (shell.centerOpen || shell.spotlightOpen))
+    WlrLayershell.namespace: Theme.layerNamespace("solyra-notifications", "overlays")
+    visible: popups.length > 0 && !(shell && (shell.centerOpen || shell.spotlightOpen || shell.controlOpen || shell.islandExpanded || shell.appSwitcherOpen || shell.sessionAgentOpen || shell.screenshotOpen))
 
     readonly property int maxBanners: 4
     // Live notification objects (a ListModel cannot hold QObjects).
@@ -55,6 +55,7 @@ PanelWindow {
 
                 Glass {
                     id: card
+                    surface: "overlays"
                     x: banner.slide + drag.offset
                     opacity: 1 - Math.max(0, drag.offset) / (stack.width * 0.9)
                     width: parent.width; height: col.height + 24; r: 20
@@ -80,10 +81,10 @@ PanelWindow {
                             Row { spacing: 8; width: parent.width
                                 Image { width: 16; height: 16; source: banner.note.appIcon ? Quickshell.iconPath(banner.note.appIcon, true) : ""; visible: source != "" }
                                 Text { text: banner.note.appName || "Notification"; color: Theme.ink2; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold }
-                                Text { text: "now"; color: Theme.ink3; font.family: Theme.font; font.pixelSize: 11 }
+                                Text { text: "now"; color: Theme.ink3; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody;}
                             }
                             Text { width: parent.width; text: banner.note.summary; elide: Text.ElideRight; color: Theme.ink; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                            Text { width: parent.width; visible: text !== ""; text: banner.note.body; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: Theme.ink; font.family: Theme.font; font.pixelSize: 13; textFormat: Text.PlainText }
+                            Text { width: parent.width; visible: text !== ""; text: banner.note.body; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: Theme.ink; font.family: Theme.font; font.pixelSize: 13; textFormat: Text.PlainText; font.weight: Theme.wBody;}
                             Row { spacing: 6; visible: banner.note.actions.length > 0; topPadding: 4
                                 Repeater { model: banner.note.actions; Pill { required property var modelData; height: 26; text: modelData.text; onClicked: { modelData.invoke(); n.drop(banner.note) } } } }
                         }

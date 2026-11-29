@@ -9,22 +9,29 @@ import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Widgets
 
-// The menu bar, as macOS 26/27 draws it: fully transparent over the desktop
-// and over windows alike (no strip, no divider), white text with a faint
-// shadow. Left: the Solyra mark, the active app's name in bold and that app's
-// own menus. Right: battery, Wi-Fi, Focus, Control Center and the date
-// ("Fri 27 Nov 6:01 pm"); each opens its glass menu, its symbol sitting in a
-// soft glass capsule while open. The Dynamic Island sits in the middle.
+// Solyra Top Bar — designed with Cutefish OS proportions and interactions
+// (MenuBarWindow kHeight = 32 px standard / 26 px compact, pill hover/active
+// items, native Recording & Agent-Control Stop badges, crisp status cluster),
+// integrated directly into Solyra's shared 3-mode material system
+// (Normal | Acrylic | Glass) via Theme.effectiveAppearance("topBar").
 PanelWindow {
     id: bar
     property var screenModel
     property var shell
     screen: screenModel
+    readonly property string mode: Theme.effectiveAppearance("topBar")
+    readonly property bool isNormal: mode === "normal"
+    readonly property bool isAcrylic: mode === "acrylic"
+    readonly property bool isGlass: mode === "glass"
+    readonly property bool isCompact: Theme.barStyle === "compact"
+    readonly property int barH: isCompact ? 26 : 32
+
+    visible: Theme.layoutStyle !== "taskbar" && Theme.barStyle !== "hidden"
     anchors { top: true; left: true; right: true }
-    implicitHeight: 32
-    exclusiveZone: 32
+    implicitHeight: barH
+    exclusiveZone: visible ? barH : 0
     color: "transparent"
-    WlrLayershell.namespace: "solyra-bar"
+    WlrLayershell.namespace: Theme.layerNamespace("solyra-bar", "topBar")
 
     readonly property var active: ToplevelManager.activeToplevel
     readonly property string appId: active ? (active.appId || "") : ""
@@ -35,13 +42,17 @@ PanelWindow {
         const e = DesktopEntries.heuristicLookup(appId)
         return e ? e.name : (appId || "Solyra")
     }
+    readonly property color barInk: (isNormal && !Theme.dark) ? "#1d1d1f" : "#ffffff"
+    readonly property color pillHover: (isNormal && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.14)
+    readonly property color pillActive: (isNormal && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.22)
+    readonly property int pillH: Math.max(20, barH - 6)
 
-    // Each app's own menus (the active one's show, as on macOS). Rows are
-    // [label, action, shortcut]; actions are real (see shell.menuAction).
+    // Each app's own menus (real actions via shell.menuAction).
     readonly property var editMenu: ["Edit", [["Undo", "key:ctrl+z", "⌃Z"], ["Redo", "key:ctrl+shift+z", "⇧⌃Z"], ["-"], ["Cut", "key:ctrl+x", "⌃X"], ["Copy", "key:ctrl+c", "⌃C"], ["Paste", "key:ctrl+v", "⌃V"], ["Select All", "key:ctrl+a", "⌃A"]]]
     readonly property var windowMenu: ["Window", [["Minimise", "minimize", "⌘M"], ["Zoom", "maximize"], ["Float / Tile", "float"], ["Snap Layouts…", "snap", "⌘Z"], ["-"], ["Mission Control", "overview", "⌘↑"], ["Auto-arrange Windows", "arrange"]]]
     readonly property var helpMenu: ["Help", [["Keyboard Shortcuts", "help"], ["About Solyra", "about"]]]
     readonly property var appMenus: {
+        if (isCompact) return []
         if (appId === "solyra-term") return [
             ["Shell", [["New Tab", "key:ctrl+shift+t", "⇧⌃T"], ["New Window", "new"], ["-"], ["Split Right", "key:ctrl+shift+d", "⇧⌃D"], ["Split Down", "key:ctrl+shift+e", "⇧⌃E"], ["-"], ["Close Tab", "key:ctrl+shift+w", "⇧⌃W"]]],
             ["Edit", [["Copy", "key:ctrl+shift+c", "⇧⌃C"], ["Paste", "key:ctrl+shift+v", "⇧⌃V"], ["Find…", "key:ctrl+shift+f", "⇧⌃F"]]],
@@ -60,17 +71,14 @@ PanelWindow {
             ["Controls", [["Play / Pause", "media:play-pause"], ["Next", "media:next"], ["Previous", "media:previous"], ["-"], ["Increase Volume", "volume:up"], ["Decrease Volume", "volume:down"]]],
             ["View", [["Enter Full Screen", "fullscreen"]]],
             windowMenu, helpMenu]
-        // Finder (no window or the Files app) and every other app.
         return [
             ["File", [["New Finder Window", "go:home", "⌘E"], ["New Folder", "key:ctrl+shift+n", "⇧⌃N"], ["-"], ["Close Window", "close"]]],
             editMenu,
-            ["View", [["as Icons", "key:ctrl+1", "⌃1"], ["as List", "key:ctrl+2", "⌃2"], ["as Columns", "key:ctrl+3", "⌃3"], ["-"], ["Enter Full Screen", "fullscreen"], ["Mission Control", "overview"]]],
+            ["View", [["as Icons", "key:ctrl+1", "⌃1"], ["as List", "key:ctrl+2", "⌃2"], ["as Columns", "key:ctrl+3", "⌃3"], ["as Gallery", "key:ctrl+4", "⌃4"], ["-"], ["Enter Full Screen", "fullscreen"], ["Mission Control", "overview"]]],
             ["Go", [["Home", "go:home"], ["Documents", "go:Documents"], ["Downloads", "go:Downloads"], ["Pictures", "go:Pictures"], ["Computer", "go:/"]]],
             windowMenu, helpMenu]
     }
 
-    // Open a status menu by name (qs ipc call shell menu wifi|focus|battery),
-    // on the focused screen's bar.
     function openMenu(name) {
         const m = { wifi: wifiMenu, focus: focusMenu, battery: batteryMenu }[name]
         for (const x of [wifiMenu, focusMenu, batteryMenu]) if (x !== m) x.open = false
@@ -84,11 +92,47 @@ PanelWindow {
         }
     }
 
-    // The bar's text and symbols cast a faint shadow, legible on any wallpaper.
+    // Top bar surface material layer (Normal | Acrylic | Glass):
+    // - Normal: opaque high-contrast Cutefish bar + 1 px bottom seam (no blur).
+    // - Acrylic: frosted translucent band + subtle top wash + 1 px bottom seam.
+    // - Glass: transparent Cutefish/macOS top bar with whisper legibility veil.
+    Rectangle {
+        anchors.fill: parent
+        visible: bar.isNormal
+        color: Theme.dark ? "#f5161920" : "#f6f2f4f8"
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: bar.isAcrylic
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.dark ? Qt.rgba(0.10, 0.11, 0.145, 0.78) : Qt.rgba(0.95, 0.96, 0.985, 0.80) }
+            GradientStop { position: 1.0; color: Theme.dark ? Qt.rgba(0.08, 0.09, 0.12, 0.72) : Qt.rgba(0.93, 0.945, 0.975, 0.74) }
+        }
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.10)
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: bar.isGlass
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, Theme.increasedContrast ? 0.34 : 0.20) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
+        }
+    }
+
+    // Legible drop shadow for Glass mode so white glyphs pop even over bright 4K skies.
     component Shadowed: MultiEffect {
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.35)
-        shadowBlur: 0.4
+        shadowEnabled: bar.isGlass
+        shadowColor: Qt.rgba(0, 0, 0, Theme.increasedContrast ? 0.72 : 0.56)
+        shadowBlur: 0.55
         shadowVerticalOffset: 1
     }
 
@@ -96,9 +140,9 @@ PanelWindow {
         id: left
         anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
         spacing: 2
-        layer.enabled: true
+        layer.enabled: bar.isGlass
         layer.effect: Shadowed {}
-        MenuTitle { icon: "solyra"; items: [["About Solyra", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"]]; shell: bar.shell }
+        MenuTitle { icon: "solyra"; items: [["About Solyra", "about"], ["System Settings…", "settings"], ["-"], ["Mission Control", "overview"], ["Appearance: Glass / Acrylic / Normal…", "settings"], ["-"], ["Lock Screen", "lock", "⌘L"], ["Log Out…", "logout"], ["Restart…", "restart"], ["Shut Down…", "shutdown"]]; shell: bar.shell }
         MenuTitle { label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
         Repeater {
             model: bar.appMenus
@@ -110,42 +154,118 @@ PanelWindow {
         id: right
         anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
         spacing: 4
-        layer.enabled: true
+        layer.enabled: bar.isGlass
         layer.effect: Shadowed {}
+
+        // Cutefish-inspired active AI agent control Stop pill (visible when an
+        // authorised agent is controlling the desktop so the user can halt it).
+        Rectangle {
+            visible: bar.shell && bar.shell.agentActive
+            width: visible ? agentStopRow.implicitWidth + 14 : 0
+            height: bar.pillH - 2
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            color: agentStopHov.hovered ? Qt.rgba(0.98, 0.58, 0.08, 0.92) : Qt.rgba(0.95, 0.52, 0.06, 0.80)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.28)
+            Row {
+                id: agentStopRow
+                anchors.centerIn: parent; spacing: 5
+                Rectangle { width: 6; height: 6; radius: 3; color: "white"; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    text: "Stop Agent"
+                    color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
+                }
+            }
+            HoverHandler { id: agentStopHov }
+            TapHandler { onTapped: if (bar.shell) bar.shell.stopAgentControl() }
+        }
+
+        // Cutefish-inspired active Screen Recording Stop pill.
+        Rectangle {
+            visible: bar.shell && bar.shell.recording
+            width: visible ? recStopRow.implicitWidth + 14 : 0
+            height: bar.pillH - 2
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            color: recStopHov.hovered ? Qt.rgba(1.0, 0.27, 0.23, 0.95) : Qt.rgba(0.92, 0.22, 0.18, 0.84)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24)
+            Row {
+                id: recStopRow
+                anchors.centerIn: parent; spacing: 5
+                Rectangle { width: 6; height: 6; radius: 3; color: "white"; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    text: "Stop"
+                    color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
+                }
+            }
+            HoverHandler { id: recStopHov }
+            TapHandler { onTapped: if (bar.shell) bar.shell.toggleRecording() }
+        }
 
         Repeater {
             model: SystemTray.items
             Item {
                 required property SystemTrayItem modelData
-                width: 28; height: 24
+                width: 28; height: bar.pillH
+                anchors.verticalCenter: parent.verticalCenter
+                Rectangle { anchors.fill: parent; radius: 7; color: trayHover.hovered ? bar.pillHover : "transparent" }
                 IconImage { anchors.centerIn: parent; implicitSize: 16; source: modelData.icon }
+                HoverHandler { id: trayHover }
                 TapHandler { onTapped: modelData.activate() }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (modelData.hasMenu) modelData.display(bar, x, 32) }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (modelData.hasMenu) modelData.display(bar, x, bar.barH + 4) }
             }
         }
 
-        // Battery: the symbol (fill level, bolt while charging) and its menu.
-        BatteryMenu { id: batteryMenu; visible: UPower.displayDevice.isLaptopBattery; shell: bar.shell }
-        WifiMenu { id: wifiMenu; shell: bar.shell }
         FocusMenu { id: focusMenu; shell: bar.shell }
-        // Control Center.
+        WifiMenu { id: wifiMenu; shell: bar.shell }
+        BatteryMenu { id: batteryMenu; visible: UPower.displayDevice.isLaptopBattery; shell: bar.shell }
+
+        // Spotlight search button (Cutefish status pill proportions).
         Item {
-            width: 30; height: 24
-            Rectangle { anchors.fill: parent; radius: 12; color: Qt.rgba(1, 1, 1, ccHov.hovered ? 0.08 : 0) }
-            Icon { anchors.centerIn: parent; name: "toggles"; size: 16 }
+            width: 28; height: bar.pillH
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.fill: parent; radius: 7
+                color: bar.shell && bar.shell.spotlightOpen ? bar.pillActive : (searchHov.hovered ? bar.pillHover : "transparent")
+            }
+            Icon { anchors.centerIn: parent; name: "search"; size: 15; color: bar.barInk }
+            HoverHandler { id: searchHov }
+            TapHandler { onTapped: bar.shell.spotlight("") }
+        }
+
+        // Control Center toggle (Cutefish active checked capsule state).
+        Item {
+            width: 30; height: bar.pillH
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.fill: parent; radius: 7
+                color: bar.shell && bar.shell.controlOpen ? bar.pillActive : (ccHov.hovered ? bar.pillHover : "transparent")
+            }
+            Icon { anchors.centerIn: parent; name: "toggles"; size: 15; color: bar.barInk }
             HoverHandler { id: ccHov }
             TapHandler { onTapped: bar.shell.control() }
         }
-        // The date and time ("Fri 27 Nov 6:01 pm"); opens the Notification Center.
+
+        // Date & Time -> Notification Center (respects 24h / date / seconds settings).
         Item {
-            width: clockText.implicitWidth + 16; height: 24
-            Rectangle { anchors.fill: parent; radius: 12; color: Qt.rgba(1, 1, 1, bar.shell && bar.shell.centerOpen ? 0.20 : (clockHov.hovered ? 0.08 : 0)) }
+            width: clockText.implicitWidth + 16; height: bar.pillH
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.fill: parent; radius: 7
+                color: bar.shell && bar.shell.centerOpen ? bar.pillActive : (clockHov.hovered ? bar.pillHover : "transparent")
+            }
             Text {
                 id: clockText
                 anchors.centerIn: parent
-                color: "white"; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.Medium
-                text: Qt.formatDateTime(clock.date, "ddd d MMM  h:mm ap")
-                SystemClock { id: clock; precision: SystemClock.Minutes }
+                color: bar.barInk
+                font.family: Theme.font
+                font.pixelSize: bar.isCompact ? 12 : 13
+                font.weight: Theme.wTitle
+                readonly property string timeFmt: Theme.clock24h
+                    ? (Theme.showSeconds ? "HH:mm:ss" : "HH:mm")
+                    : (Theme.showSeconds ? "h:mm:ss AP" : "h:mm AP")
+                text: Qt.formatDateTime(clock.date, Theme.showDate ? ("ddd d MMM " + timeFmt) : timeFmt)
+                SystemClock { id: clock; precision: Theme.showSeconds ? SystemClock.Seconds : SystemClock.Minutes }
             }
             HoverHandler { id: clockHov }
             TapHandler { onTapped: bar.shell.notificationCenter() }

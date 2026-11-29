@@ -26,3 +26,8 @@ Thumbs.db
 shell/out/
 apps/target-term/
 apps/terminal/target/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
