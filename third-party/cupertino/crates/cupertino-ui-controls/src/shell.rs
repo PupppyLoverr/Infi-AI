@@ -8,12 +8,14 @@ use crate::toolbar::TOOLBAR_ROW;
 use crate::window_drag::DragState;
 use crate::{Handler, SplitLayout, SplitView};
 use cupertino_geometry::{Insets, Rect, Size};
+use cupertino_theme::color::Color;
 use cupertino_theme::ui::{ColorRole, StateVariant, Surface};
 use cupertino_ui_core::layout::{
     Align, Axis, Constraints, ContainerKind, Flex, Justify, LayoutSpec, Measured, SizeSpec,
 };
+use cupertino_ui_core::platform::{MouseButton, PointerEvent};
 use cupertino_ui_core::{
-    Change, Element, Event, EventCx, Glass, GlassVariant, MeasureCx, PaintCx, Propagation,
+    Change, Element, Event, EventCx, Glass, GlassVariant, MeasureCx, PaintCx, Phase, Propagation,
     SemanticsCx, Widget, WindowBackground,
 };
 use cupertino_ui_render::{Paint, PaintOp, Shape};
@@ -263,6 +265,23 @@ impl<M: 'static> Widget<M> for PanelBody<M> {
     fn semantics(&self, _: &(), _: &mut SemanticsCx<'_>) {}
 }
 
+fn fallback_csd_enabled() -> bool {
+    std::env::var("CUPERTINO_FALLBACK_CSD").as_deref() == Ok("1")
+}
+
+/// Hit-test the three 12 pt macOS traffic-light buttons (close=0, minimize=1, zoom=2).
+fn hit_traffic_light(x: f64, y: f64, height: f64) -> Option<usize> {
+    let cy = height * 0.5;
+    for (idx, cx) in [18.0_f64, 38.0, 58.0].into_iter().enumerate() {
+        let dx = x - cx;
+        let dy = y - cy;
+        if dx * dx + dy * dy <= 7.5 * 7.5 {
+            return Some(idx);
+        }
+    }
+    None
+}
+
 /// The top of the sidebar panel: room for the window control buttons, and the window's drag region.
 struct SidebarTop;
 
@@ -290,10 +309,54 @@ impl<M: 'static> Widget<M> for SidebarTop {
     }
 
     fn event(&self, drag: &mut DragState, event: &Event, cx: &mut EventCx<'_, M>) -> Propagation {
+        if fallback_csd_enabled() && cx.phase() != Phase::Capture {
+            if let Event::Pointer(
+                PointerEvent::Button {
+                    button: MouseButton::Left,
+                    pressed: true,
+                    position,
+                    ..
+                },
+                _,
+            ) = *event
+            {
+                if let Some(btn) = hit_traffic_light(position.x, position.y, SIDEBAR_TOP) {
+                    match btn {
+                        0 => cx.close_window(),
+                        1 => cx.minimize_window(),
+                        _ => cx.zoom_window(),
+                    }
+                    return Propagation::Stop;
+                }
+            }
+        }
         drag.event(event, cx)
     }
 
-    fn paint(&self, _: &DragState, _: &mut PaintCx<'_>) {}
+    fn paint(&self, _: &DragState, cx: &mut PaintCx<'_>) {
+        if !fallback_csd_enabled() {
+            return;
+        }
+        let cy = cx.size().height * 0.5;
+        let active = cx.window_active();
+        let colors = if active {
+            [
+                Color::from_srgb8(0xFF, 0x5F, 0x57),
+                Color::from_srgb8(0xFE, 0xBC, 0x2E),
+                Color::from_srgb8(0x28, 0xC8, 0x40),
+            ]
+        } else {
+            let inactive = Color::from_srgb8(0x63, 0x63, 0x66);
+            [inactive, inactive, inactive]
+        };
+        for (cx_pos, color) in [18.0_f64, 38.0, 58.0].into_iter().zip(colors) {
+            let r = Rect::new(cx_pos - 6.0, cy - 6.0, 12.0, 12.0);
+            cx.push(PaintOp::Fill {
+                shape: Shape::RoundedRect { rect: r, radius: 6.0 },
+                paint: Paint::Solid(color),
+            });
+        }
+    }
 
     fn semantics(&self, _: &DragState, _: &mut SemanticsCx<'_>) {}
 }

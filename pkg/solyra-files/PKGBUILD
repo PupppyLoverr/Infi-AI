@@ -20,7 +20,8 @@ build() {
 }
 
 check() {
-  return 0
+  cd "$_repo/third-party/cupertino"
+  cargo test --locked -p cupertino-files
 }
 
 package() {

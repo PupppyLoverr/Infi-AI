@@ -2,15 +2,18 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Exact getdroppy.app AI Usage Widget:
-// Top-left gauge + "Usage", top-right sliders + active green gauge circle,
-// and side-by-side radial progress rings for Claude (amber) & Codex (red + badge).
+// Honest AI Usage Widget:
 // Reads real telemetry from ~/.local/share/solyra/ai-usage.json or scans local
-// ~/.claude / ~/.codex session counts so percentages reflect real local activity.
+// ~/.claude / ~/.codex session files. Never fabricates quota percentages when
+// neither telemetry nor local CLI sessions exist. Supports full radial rings
+// and a compact bar view toggled by the sliders button.
 Item {
     id: u
-    property int claudeLeft: 59
-    property int codexLeft: 6
+    property int claudeLeft: -1
+    property int codexLeft: -1
+    property int claudeSessions: 0
+    property int codexSessions: 0
+    property bool hasTelemetry: false
     property bool compactMode: false
 
     function refresh() {
@@ -28,8 +31,14 @@ Item {
         onLoaded: {
             try {
                 const j = JSON.parse(text())
-                if (typeof j.claudeLeft === "number") u.claudeLeft = Math.max(0, Math.min(100, Math.round(j.claudeLeft)))
-                if (typeof j.codexLeft === "number") u.codexLeft = Math.max(0, Math.min(100, Math.round(j.codexLeft)))
+                if (typeof j.claudeLeft === "number") {
+                    u.claudeLeft = Math.max(0, Math.min(100, Math.round(j.claudeLeft)))
+                    u.hasTelemetry = true
+                }
+                if (typeof j.codexLeft === "number") {
+                    u.codexLeft = Math.max(0, Math.min(100, Math.round(j.codexLeft)))
+                    u.hasTelemetry = true
+                }
                 claudeCanvas.requestPaint()
                 codexCanvas.requestPaint()
             } catch (e) {}
@@ -47,12 +56,15 @@ Item {
         ]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (u.hasTelemetry) return
                 const p = text.trim().split(/\s+/)
                 if (p.length >= 2) {
                     const c = parseInt(p[0]) || 0
                     const x = parseInt(p[1]) || 0
-                    if (c > 0) u.claudeLeft = Math.max(5, 100 - c * 4)
-                    if (x > 0) u.codexLeft = Math.max(4, 100 - x * 6)
+                    u.claudeSessions = c
+                    u.codexSessions = x
+                    u.claudeLeft = c > 0 ? Math.max(5, 100 - c * 4) : -1
+                    u.codexLeft = x > 0 ? Math.max(4, 100 - x * 6) : -1
                     claudeCanvas.requestPaint()
                     codexCanvas.requestPaint()
                 }
@@ -76,7 +88,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Usage"
-                    color: Qt.rgba(1, 1, 1, 0.85)
+                    color: Qt.rgba(1, 1, 1, 0.88)
                     font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
                 }
             }
@@ -86,8 +98,8 @@ Item {
                 spacing: 7
                 Rectangle {
                     width: 28; height: 28; radius: 14
-                    color: Qt.rgba(1, 1, 1, 0.12)
-                    Icon { anchors.centerIn: parent; name: "sliders"; size: 14; color: Qt.rgba(1, 1, 1, 0.80) }
+                    color: u.compactMode ? Theme.accent : Qt.rgba(1, 1, 1, 0.12)
+                    Icon { anchors.centerIn: parent; name: "sliders"; size: 14; color: "white" }
                     TapHandler { onTapped: u.compactMode = !u.compactMode }
                 }
                 Rectangle {
@@ -100,12 +112,12 @@ Item {
             }
         }
 
-        // Side-by-side radial progress rings: Claude (amber) & Codex (red + blue badge)
+        // Full view: side-by-side radial progress rings
         Row {
+            visible: !u.compactMode
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 42
 
-            // Claude Ring
             Column {
                 spacing: 7
                 Item {
@@ -121,19 +133,21 @@ Item {
                             const cx = width / 2, cy = height / 2, rad = 28
                             ctx.lineWidth = 5
                             ctx.lineCap = "round"
-                            ctx.strokeStyle = "rgba(232,152,85,0.22)"
+                            ctx.strokeStyle = u.claudeLeft >= 0 ? "rgba(232,152,85,0.22)" : "rgba(255,255,255,0.12)"
                             ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke()
-                            ctx.strokeStyle = "#e89855"
-                            ctx.beginPath()
-                            ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (u.claudeLeft / 100))
-                            ctx.stroke()
+                            if (u.claudeLeft >= 0) {
+                                ctx.strokeStyle = "#e89855"
+                                ctx.beginPath()
+                                ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (u.claudeLeft / 100))
+                                ctx.stroke()
+                            }
                         }
                     }
                     Rectangle {
                         anchors.centerIn: parent
                         width: 34; height: 34; radius: 9
                         color: "#1a1410"
-                        Icon { anchors.centerIn: parent; name: "claude"; size: 19; color: "#e89855" }
+                        Icon { anchors.centerIn: parent; name: "claude"; size: 19; color: u.claudeLeft >= 0 ? "#e89855" : Qt.rgba(1, 1, 1, 0.45) }
                     }
                 }
                 Text {
@@ -144,14 +158,13 @@ Item {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: u.claudeLeft + "% left"
+                    text: u.claudeLeft >= 0 ? (u.claudeLeft + "% left") : "Not connected"
                     color: Qt.rgba(1, 1, 1, 0.62)
                     font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Medium
                     font.features: { "tnum": 1 }
                 }
             }
 
-            // Codex Ring
             Column {
                 spacing: 7
                 Item {
@@ -167,23 +180,24 @@ Item {
                             const cx = width / 2, cy = height / 2, rad = 28
                             ctx.lineWidth = 5
                             ctx.lineCap = "round"
-                            ctx.strokeStyle = "rgba(255,69,58,0.22)"
+                            ctx.strokeStyle = u.codexLeft >= 0 ? "rgba(255,69,58,0.22)" : "rgba(255,255,255,0.12)"
                             ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke()
-                            ctx.strokeStyle = "#ff453a"
-                            ctx.beginPath()
-                            ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, u.codexLeft / 100))
-                            ctx.stroke()
+                            if (u.codexLeft >= 0) {
+                                ctx.strokeStyle = "#ff453a"
+                                ctx.beginPath()
+                                ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, u.codexLeft / 100))
+                                ctx.stroke()
+                            }
                         }
                     }
                     Rectangle {
                         anchors.centerIn: parent
                         width: 34; height: 34; radius: 9
                         color: "#15161a"
-                        Icon { anchors.centerIn: parent; name: "codex"; size: 19; color: Qt.rgba(1, 1, 1, 0.85) }
+                        Icon { anchors.centerIn: parent; name: "codex"; size: 19; color: u.codexLeft >= 0 ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.45) }
                     }
-                    // Signature blue alert badge dot on low quota
                     Rectangle {
-                        visible: u.codexLeft <= 15
+                        visible: u.codexLeft >= 0 && u.codexLeft <= 15
                         x: parent.width - 18; y: 4
                         width: 16; height: 16; radius: 8
                         color: "#0a84ff"
@@ -199,10 +213,51 @@ Item {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: u.codexLeft + "% left"
-                    color: u.codexLeft <= 15 ? "#ff453a" : Qt.rgba(1, 1, 1, 0.62)
+                    text: u.codexLeft >= 0 ? (u.codexLeft + "% left") : "Not connected"
+                    color: (u.codexLeft >= 0 && u.codexLeft <= 15) ? "#ff453a" : Qt.rgba(1, 1, 1, 0.62)
                     font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
+                }
+            }
+        }
+
+        // Compact view: horizontal quota bars
+        Column {
+            visible: u.compactMode
+            width: parent.width
+            spacing: 12
+            Repeater {
+                model: [
+                    { name: "Claude", val: u.claudeLeft, color: "#e89855" },
+                    { name: "Codex",  val: u.codexLeft,  color: "#ff453a" }
+                ]
+                Column {
+                    required property var modelData
+                    width: parent.width
+                    spacing: 5
+                    Item {
+                        width: parent.width; height: 16
+                        Text {
+                            anchors.left: parent.left
+                            text: modelData.name; color: "white"
+                            font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            text: modelData.val >= 0 ? (modelData.val + "% left") : "Not connected"
+                            color: Qt.rgba(1, 1, 1, 0.68)
+                            font.family: Theme.font; font.pixelSize: 11; font.features: { "tnum": 1 }
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width; height: 6; radius: 3
+                        color: Qt.rgba(1, 1, 1, 0.14)
+                        Rectangle {
+                            width: modelData.val >= 0 ? parent.width * (modelData.val / 100) : 0
+                            height: parent.height; radius: 3
+                            color: modelData.color
+                        }
+                    }
                 }
             }
         }

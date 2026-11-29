@@ -44,6 +44,7 @@ end
 
 local function stop_thinking()
 	state.agent_thinking:set(false)
+	ui.invoke("agent_stop", {})
 end
 
 -- Seed Agent Mode when launched with SOLYRA_TERM_AGENT=1 (e.g. VM screenshot)

@@ -18,6 +18,79 @@ Item {
     property real systemBytes: 0
     property bool scanning: false
     property bool droppingApp: false
+    property string pendingDropPath: ""
+    property string pendingDropName: ""
+
+    readonly property var protectedPaths: {
+        const h = Quickshell.env("HOME") || ""
+        return [
+            "/", "/etc", "/usr", "/var", "/boot", "/home", "/root", "/bin", "/sbin", "/lib", "/opt",
+            h, h + "/Desktop", h + "/Documents", h + "/Downloads",
+            h + "/Pictures", h + "/Music", h + "/Videos",
+            h + "/.config", h + "/.local", h + "/.local/share"
+        ]
+    }
+
+    function normalizePath(raw) {
+        let p = String(raw || "").replace(/^file:\/\//, "")
+        try { p = decodeURIComponent(p) } catch (e) {}
+        if (p.length > 1) p = p.replace(/\/+$/, "")
+        return p
+    }
+
+    function isProtectedPath(p) {
+        if (!p || !p.startsWith("/")) return true
+        for (let i = 0; i < protectedPaths.length; i++) {
+            if (p === protectedPaths[i]) return true
+        }
+        return false
+    }
+
+    function requestDropConfirm(rawPath) {
+        const p = normalizePath(rawPath)
+        if (isProtectedPath(p)) {
+            pendingDropPath = ""
+            pendingDropName = ""
+            toast("Blocked protected path", p || "Invalid path")
+            return false
+        }
+        pendingDropPath = p
+        pendingDropName = p.split("/").pop() || p
+        return true
+    }
+
+    function confirmTrashDrop() {
+        const target = pendingDropPath
+        const name = pendingDropName
+        pendingDropPath = ""
+        pendingDropName = ""
+        if (isProtectedPath(target)) {
+            toast("Blocked protected path", target)
+            return
+        }
+        trashDropProc.targetName = name
+        trashDropProc.command = [
+            "sh", "-c",
+            "p=\"$1\"; " +
+            "[ -n \"$p\" ] && [ -e \"$p\" ] && [ -O \"$p\" ] || exit 2; " +
+            "if command -v gio >/dev/null 2>&1; then " +
+            "  gio trash -- \"$p\"; " +
+            "else " +
+            "  td=\"$HOME/.local/share/Trash\"; mkdir -p \"$td/files\" \"$td/info\"; " +
+            "  base=$(basename -- \"$p\"); dest=\"$base\"; n=1; " +
+            "  while [ -e \"$td/files/$dest\" ]; do dest=\"${base}.${n}\"; n=$((n+1)); done; " +
+            "  printf '[Trash Info]\\nPath=%s\\nDeletionDate=%s\\n' \"$p\" \"$(date +%Y-%m-%dT%H:%M:%S)\" > \"$td/info/${dest}.trashinfo\" && " +
+            "  mv -- \"$p\" \"$td/files/$dest\"; " +
+            "fi",
+            "sh", target
+        ]
+        trashDropProc.running = true
+    }
+
+    function cancelTrashDrop() {
+        pendingDropPath = ""
+        pendingDropName = ""
+    }
 
     function fmtBytes(b) {
         if (!(b > 0)) return "0 B"
@@ -110,6 +183,21 @@ Item {
         }
     }
 
+    Process {
+        id: trashDropProc
+        property string targetName: ""
+        onExited: code => {
+            if (code === 0) {
+                sc.toast("Moved to Trash", targetName || "Item trashed")
+                sc.refresh()
+            } else if (code === 2) {
+                sc.toast("Cannot trash item", "Missing or not owned by user")
+            } else {
+                sc.toast("Move to Trash failed", "Exit code " + code)
+            }
+        }
+    }
+
     DropArea {
         anchors.fill: parent
         onEntered: sc.droppingApp = true
@@ -117,11 +205,7 @@ Item {
         onDropped: drop => {
             sc.droppingApp = false
             if (drop.urls && drop.urls.length > 0) {
-                const f = drop.urls[0].toString().replace(/^file:\/\//, "")
-                const base = f.split("/").pop()
-                Quickshell.execDetached(["sh", "-c", "rm -rf \"$1\"", "sh", f])
-                sc.toast("Removed " + base, "Uninstalled from disk")
-                sc.refresh()
+                sc.requestDropConfirm(drop.urls[0].toString())
             }
         }
     }
@@ -258,15 +342,16 @@ Item {
             }
         }
 
-        // Bottom row: "Drop an app to uninstall" + teal Sparkle Clean circle + dark Trash circle
+        // Bottom row: "Drop an app to trash" + teal Sparkle Clean circle + dark Trash circle
         Item {
             width: parent.width
             height: 36
+            visible: sc.pendingDropPath === ""
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: sc.droppingApp ? "Release to remove app" : "Drop an app to uninstall"
-                color: sc.droppingApp ? "#ff453a" : Qt.rgba(1, 1, 1, 0.62)
+                text: sc.droppingApp ? "Release to review before trashing" : "Drop an app or file to move to Trash"
+                color: sc.droppingApp ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.68)
                 font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Medium
             }
             Row {
@@ -285,6 +370,53 @@ Item {
                     color: Qt.rgba(1, 1, 1, 0.12)
                     Icon { anchors.centerIn: parent; name: "trash"; size: 16; color: Qt.rgba(1, 1, 1, 0.80) }
                     TapHandler { onTapped: sc.emptyTrash() }
+                }
+            }
+        }
+
+        // Explicit confirmation bar before moving a dropped item to Trash
+        Rectangle {
+            visible: sc.pendingDropPath !== ""
+            width: parent.width
+            height: 52
+            radius: 12
+            color: Qt.rgba(1, 0.27, 0.23, 0.16)
+            border.width: 1
+            border.color: Qt.rgba(1, 0.27, 0.23, 0.45)
+
+            Column {
+                anchors { left: parent.left; leftMargin: 12; right: confirmBtns.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                spacing: 2
+                Text {
+                    width: parent.width
+                    elide: Text.ElideMiddle
+                    text: "Move \"" + sc.pendingDropName + "\" to Trash?"
+                    color: "white"
+                    font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                }
+                Text {
+                    width: parent.width
+                    elide: Text.ElideMiddle
+                    text: sc.pendingDropPath
+                    color: Qt.rgba(1, 1, 1, 0.72)
+                    font.family: Theme.font; font.pixelSize: 11
+                }
+            }
+            Row {
+                id: confirmBtns
+                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                Rectangle {
+                    width: 58; height: 28; radius: 14
+                    color: Qt.rgba(1, 1, 1, 0.16)
+                    Text { anchors.centerIn: parent; text: "Cancel"; color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Medium }
+                    TapHandler { onTapped: sc.cancelTrashDrop() }
+                }
+                Rectangle {
+                    width: 88; height: 28; radius: 14
+                    color: "#ff453a"
+                    Text { anchors.centerIn: parent; text: "Move to Trash"; color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold }
+                    TapHandler { onTapped: sc.confirmTrashDrop() }
                 }
             }
         }

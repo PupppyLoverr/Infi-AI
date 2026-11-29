@@ -927,10 +927,21 @@ impl<A: Application, W: WindowSystem> Runtime<A, W> {
         if let Some(cursor) = effects.cursor {
             self.system.set_cursor(w.id, cursor);
         }
-        // a fullscreen window stays where it is: a maximize request would take it out of fullscreen
-        for gesture in effects.window.into_iter().filter(|_| !w.fullscreen) {
+        for gesture in effects.window.into_iter() {
+            if matches!(gesture, WindowGesture::Close) {
+                match w.on_close.clone() {
+                    Some(message) => self.messages.push_back(message),
+                    None => self.exit = true,
+                }
+                continue;
+            }
+            if w.fullscreen {
+                continue;
+            }
             let request = match gesture {
                 WindowGesture::Move => WindowRequest::Move,
+                WindowGesture::Minimize => WindowRequest::Minimize,
+                WindowGesture::Close => unreachable!(),
                 WindowGesture::Zoom => match crate::personal().titlebar_double_click {
                     cupertino_defaults::appearance::TitlebarAction::Zoom => {
                         WindowRequest::Maximize(!w.maximized)

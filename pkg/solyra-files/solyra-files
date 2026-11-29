@@ -2,7 +2,23 @@
 
 : "${CUPERTINO_ASSET_SEARCH_PATH:=/usr/share/solyra/cupertino/assets/solyra:/usr/share/solyra/cupertino/assets/cupertino}"
 : "${CUPERTINO_SPEC_DIR:=/usr/share/solyra/cupertino/theme}"
-export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR
+: "${CUPERTINO_APPEARANCE_CONFIG:=${HOME}/.config/solyra/look.json}"
+: "${CUPERTINO_FALLBACK_CSD:=1}"
+
+if [ -z "${CUPERTINO_APPEARANCE:-}" ]; then
+  if [ -f "$CUPERTINO_APPEARANCE_CONFIG" ] && grep -Eq '"dark"[[:space:]]*:[[:space:]]*false' "$CUPERTINO_APPEARANCE_CONFIG"; then
+    CUPERTINO_APPEARANCE=light
+  else
+    CUPERTINO_APPEARANCE=dark
+  fi
+fi
+
+# Seed standard XDG user directories on first launch so the Finder sidebar is populated.
+if command -v xdg-user-dirs-update >/dev/null 2>&1 && [ ! -d "${HOME}/Desktop" ]; then
+  xdg-user-dirs-update >/dev/null 2>&1 || true
+fi
+
+export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR CUPERTINO_APPEARANCE_CONFIG CUPERTINO_APPEARANCE CUPERTINO_FALLBACK_CSD
 
 has_terminal=
 for arg do

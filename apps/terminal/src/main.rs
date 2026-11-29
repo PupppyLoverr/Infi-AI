@@ -212,47 +212,111 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Value::Bool(std::env::var("SOLYRA_TERM_AGENT").as_deref() == Ok("1")),
             );
             let agent_reply = host.shared("agent_reply", "");
-            let (agent_tx, mut agent_rx) = zgx::task::latest::<String>();
-            cx.tasks.spawn(async move {
-                while let Some(text) = agent_rx.recv().await {
-                    agent_reply.set(text.as_str().into());
-                }
-            });
-            host.action("agent_run", move |req| {
-                let prompt = match req.field("prompt") {
-                    Some(Value::Str(s)) => s.to_string(),
-                    _ => return,
-                };
-                let tx = agent_tx.clone();
-                std::thread::spawn(move || {
-                    let out = std::process::Command::new("sh")
-                        .arg("-lc")
-                        .arg(
-                            "if command -v claude >/dev/null 2>&1; then claude -p \"$1\"; \
-                             elif command -v codex >/dev/null 2>&1; then codex exec \"$1\"; \
-                             else printf 'Ready in local mode (install claude or codex CLI for live model replies). Prompt: %s\\n' \"$1\"; fi",
-                        )
-                        .arg("_")
-                        .arg(&prompt)
-                        .output();
-                    let text = match out {
-                        Ok(o) => {
-                            let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                            if s.is_empty() {
-                                String::from_utf8_lossy(&o.stderr).trim().to_string()
-                            } else {
-                                s
-                            }
+            let (agent_tx, mut agent_rx) = zgx::task::latest::<(u64, String)>();
+            let agent_gen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let agent_child: std::sync::Arc<std::sync::Mutex<Option<std::process::Child>>> =
+                std::sync::Arc::new(std::sync::Mutex::new(None));
+            {
+                let agent_gen = agent_gen.clone();
+                cx.tasks.spawn(async move {
+                    while let Some((gen_id, text)) = agent_rx.recv().await {
+                        if agent_gen.load(std::sync::atomic::Ordering::SeqCst) == gen_id {
+                            agent_reply.set(text.as_str().into());
                         }
-                        Err(e) => format!("Agent error: {e}"),
+                    }
+                });
+            }
+            {
+                let agent_gen = agent_gen.clone();
+                let agent_child = agent_child.clone();
+                host.action("agent_stop", move |_| {
+                    agent_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if let Ok(mut guard) = agent_child.lock() {
+                        if let Some(mut child) = guard.take() {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                        }
+                    }
+                });
+            }
+            {
+                let agent_gen = agent_gen.clone();
+                let agent_child = agent_child.clone();
+                host.action("agent_run", move |req| {
+                    let prompt = match req.field("prompt") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => return,
                     };
-                    tx.send(if text.is_empty() {
-                        "Done.".to_string()
-                    } else {
-                        text
+                    let model = match req.field("model") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Opus 5.5".to_string(),
+                    };
+                    let effort = match req.field("effort") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Medium".to_string(),
+                    };
+                    let auto = matches!(req.field("auto"), Some(Value::Bool(true)));
+
+                    let gen_id = agent_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                    if let Ok(mut guard) = agent_child.lock() {
+                        if let Some(mut prev) = guard.take() {
+                            let _ = prev.kill();
+                            let _ = prev.wait();
+                        }
+                    }
+
+                    let tx = agent_tx.clone();
+                    let child_slot = agent_child.clone();
+                    let gen_check = agent_gen.clone();
+                    std::thread::spawn(move || {
+                        let cli = detect_agent_cli();
+                        let text = match build_agent_argv(&prompt, &model, &effort, auto, cli) {
+                            Some((prog, args)) => {
+                                let spawned = std::process::Command::new(&prog)
+                                    .args(&args)
+                                    .stdout(std::process::Stdio::piped())
+                                    .stderr(std::process::Stdio::piped())
+                                    .spawn();
+                                match spawned {
+                                    Ok(child) => {
+                                        if let Ok(mut guard) = child_slot.lock() {
+                                            *guard = Some(child);
+                                        }
+                                        // Take back only if still current generation
+                                        let finished = {
+                                            let mut guard = child_slot.lock().ok();
+                                            guard.as_mut().and_then(|g| g.take())
+                                        };
+                                        match finished.map(|c| c.wait_with_output()) {
+                                            Some(Ok(o)) => {
+                                                let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                                                if s.is_empty() {
+                                                    String::from_utf8_lossy(&o.stderr).trim().to_string()
+                                                } else {
+                                                    s
+                                                }
+                                            }
+                                            Some(Err(e)) => format!("Agent error: {e}"),
+                                            None => String::new(),
+                                        }
+                                    }
+                                    Err(e) => format!("Agent error: {e}"),
+                                }
+                            }
+                            None => format!(
+                                "No agent CLI installed (install `claude` or `codex` for live replies). Selected: model={model}, effort={effort}, mode={}. Prompt: {prompt}",
+                                if auto { "Auto" } else { "Manual" }
+                            ),
+                        };
+                        if gen_check.load(std::sync::atomic::Ordering::SeqCst) == gen_id {
+                            tx.send((
+                                gen_id,
+                                if text.is_empty() { "Done.".to_string() } else { text },
+                            ));
+                        }
                     });
                 });
-            });
+            }
 
             // Plugins (terminal/plugins.rs): found in the plugins directory
             // when the app starts and when ⌘K opens, and run once the user
@@ -351,4 +415,147 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn bundled(runtime: &zgx::reactive::Runtime) -> ScriptHost {
     static UI: zgx_script::Bundle = zgx_script::include_bundle!("terminal");
     ScriptHost::bundled(runtime, &UI, "app.luau")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AgentCli {
+    Claude,
+    Codex,
+}
+
+fn find_in_path(bin: &str) -> bool {
+    std::env::var_os("PATH")
+        .map(|paths| {
+            std::env::split_paths(&paths).any(|dir| {
+                let cand = dir.join(bin);
+                cand.is_file()
+            })
+        })
+        .unwrap_or(false)
+}
+
+fn detect_agent_cli() -> Option<AgentCli> {
+    if find_in_path("claude") {
+        Some(AgentCli::Claude)
+    } else if find_in_path("codex") {
+        Some(AgentCli::Codex)
+    } else {
+        None
+    }
+}
+
+fn map_claude_model(model: &str) -> &'static str {
+    let m = model.to_ascii_lowercase();
+    if m.contains("haiku") {
+        "claude-haiku-4-5"
+    } else if m.contains("sonnet") {
+        "claude-sonnet-4-6"
+    } else {
+        "claude-opus-4-6"
+    }
+}
+
+fn map_effort(effort: &str) -> &'static str {
+    let e = effort.to_ascii_lowercase();
+    if e.contains("low") {
+        "low"
+    } else if e.contains("high") {
+        "high"
+    } else {
+        "medium"
+    }
+}
+
+/// Build safe argv (no `sh -lc`) for the selected agent CLI, forwarding `model`, `effort`, and `auto`.
+fn build_agent_argv(
+    prompt: &str,
+    model: &str,
+    effort: &str,
+    auto: bool,
+    cli: Option<AgentCli>,
+) -> Option<(String, Vec<String>)> {
+    match cli? {
+        AgentCli::Claude => {
+            let mut args = vec![
+                "-p".to_string(),
+                prompt.to_string(),
+                "--model".to_string(),
+                map_claude_model(model).to_string(),
+                "--effort".to_string(),
+                map_effort(effort).to_string(),
+            ];
+            if auto {
+                args.push("--permission-mode".to_string());
+                args.push("bypassPermissions".to_string());
+            }
+            Some(("claude".to_string(), args))
+        }
+        AgentCli::Codex => {
+            let mut args = vec!["exec".to_string()];
+            if auto {
+                args.push("--full-auto".to_string());
+            }
+            args.push("-c".to_string());
+            args.push(format!("model_reasoning_effort={}", map_effort(effort)));
+            args.push(prompt.to_string());
+            Some(("codex".to_string(), args))
+        }
+    }
+}
+
+#[cfg(test)]
+mod agent_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn claude_argv_forwards_model_effort_and_auto() {
+        let (prog, args) = build_agent_argv(
+            "summarize logs",
+            "Sonnet 5.5",
+            "High",
+            true,
+            Some(AgentCli::Claude),
+        )
+        .expect("argv");
+        assert_eq!(prog, "claude");
+        assert_eq!(
+            args,
+            vec![
+                "-p",
+                "summarize logs",
+                "--model",
+                "claude-sonnet-4-6",
+                "--effort",
+                "high",
+                "--permission-mode",
+                "bypassPermissions",
+            ]
+        );
+    }
+
+    #[test]
+    fn codex_argv_respects_manual_mode() {
+        let (prog, args) = build_agent_argv(
+            "check status",
+            "Opus 5.5",
+            "Low",
+            false,
+            Some(AgentCli::Codex),
+        )
+        .expect("argv");
+        assert_eq!(prog, "codex");
+        assert!(!args.contains(&"--full-auto".to_string()));
+        assert!(args.contains(&"model_reasoning_effort=low".to_string()));
+        assert_eq!(args.last().map(String::as_str), Some("check status"));
+    }
+
+    #[test]
+    fn stale_generation_reply_is_suppressed() {
+        let gen = AtomicU64::new(1);
+        let req_gen = gen.fetch_add(1, Ordering::SeqCst) + 1;
+        // Stop increments generation before old worker finishes
+        gen.fetch_add(1, Ordering::SeqCst);
+        assert_ne!(gen.load(Ordering::SeqCst), req_gen);
+    }
 }

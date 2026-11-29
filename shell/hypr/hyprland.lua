@@ -14,10 +14,13 @@ hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("NIXOS_OZONE_WL", "1")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("XDG_DATA_DIRS", (home ~= "" and (home .. "/.local/share/flatpak/exports/share:") or "") .. "/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("hyprctl setcursor Adwaita 24")
     hl.exec_cmd("quickshell > /tmp/qs.log 2>&1")
+    -- Consume reopen-windows.json saved by SessionAgent on logout/restart/shutdown
+    hl.exec_cmd("sh -c 'f=\"$HOME/.local/state/solyra/reopen-windows.json\"; [ -f \"$f\" ] || exit 0; sleep 2; python3 -c \"import json,os,subprocess,sys; data=json.load(open(sys.argv[1])); allow={\\\"solyra-files\\\":[\\\"solyra-files\\\"],\\\"solyra-term\\\":[\\\"solyra-term\\\"],\\\"solyra-settings\\\":[\\\"solyra-settings\\\"],\\\"firefox\\\":[\\\"firefox\\\"]}; [subprocess.Popen(allow[c]) for c in data if isinstance(c,str) and c in allow]; os.remove(sys.argv[1])\" \"$f\"' >/dev/null 2>&1 &")
 end)
 
 hl.config({
@@ -105,7 +108,7 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "s
 -- gets rounded blur and its shadow never turns into a blurred box.
 hl.layer_rule({
     name = "solyra-glass",
-    match = { namespace = "^solyra-(bar|dock|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
+    match = { namespace = "^solyra-(bar|dock|dock-unity|dock-taskbar|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
     blur = true,
     ignore_alpha = 0.08,
 })
@@ -170,12 +173,15 @@ hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + M", hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
 hl.bind(mod .. " + SHIFT + 3", hl.dsp.exec_cmd("sh -c 'mkdir -p \"$HOME/Pictures\"; f=\"$HOME/Pictures/Screenshot $(date +%F\\ at\\ %H.%M.%S).png\"; grim \"$f\" && wl-copy < \"$f\" && notify-send -a Screenshot \"Screenshot saved\" \"$f\"'"))
 hl.bind(mod .. " + SHIFT + 4", hl.dsp.exec_cmd("sh -c 'mkdir -p \"$HOME/Pictures\"; f=\"$HOME/Pictures/Screenshot $(date +%F\\ at\\ %H.%M.%S).png\"; grim -g \"$(slurp)\" \"$f\" && wl-copy < \"$f\" && notify-send -a Screenshot \"Screenshot saved\" \"$f\"'"))
-hl.bind(mod .. " + SHIFT + 5", hl.dsp.exec_cmd("qs ipc call shell record"))
+hl.bind(mod .. " + SHIFT + 5", hl.dsp.exec_cmd("qs ipc call shell screenshot true"))
+hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("qs ipc call shell record"))
 hl.bind(mod .. " + COMMA", hl.dsp.exec_cmd("qs ipc call shell notifications"))
 for i = 1, 9 do
     hl.bind(mod .. " + " .. i, hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
+hl.bind("ALT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcherCycle 1"))
+hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcherCycle -1"))
 hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })

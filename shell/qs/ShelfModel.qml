@@ -96,7 +96,19 @@ ListModel {
             "    sz=$(stat -c %s \"$p\" 2>/dev/null || echo 0); " +
             "    dims=''; " +
             "    case \"${p##*.}\" in png|PNG|jpg|JPG|jpeg|JPEG|webp|WEBP) " +
-            "      dims=$(file -b \"$p\" 2>/dev/null | grep -oE '[0-9]{2,5} ?x ?[0-9]{2,5}' | head -1 | tr -d ' ');; esac; " +
+            "      dims=$(python3 -c 'import struct,sys; f=open(sys.argv[1],\"rb\"); d=f.read(65536)\n" +
+            "if d[:8]==b\"\\x89PNG\\r\\n\\x1a\\n\" and len(d)>=24: w,h=struct.unpack(\">II\",d[16:24]); print(f\"{w}x{h}\")\n" +
+            "elif d[:2]==b\"\\xff\\xd8\":\n" +
+            " i=2\n" +
+            " while i+9<len(d):\n" +
+            "  while i<len(d) and d[i]!=0xff: i+=1\n" +
+            "  while i<len(d) and d[i]==0xff: i+=1\n" +
+            "  if i>=len(d): break\n" +
+            "  m=d[i]; i+=1\n" +
+            "  if m in (0xc0,0xc1,0xc2,0xc3) and i+7<len(d): h,w=struct.unpack(\">HH\",d[i+3:i+7]); print(f\"{w}x{h}\"); break\n" +
+            "  if i+2>len(d): break\n" +
+            "  i+=struct.unpack(\">H\",d[i:i+2])[0]' \"$p\" 2>/dev/null || " +
+            "      file -b \"$p\" 2>/dev/null | sed -E 's/density [0-9]+x[0-9]+//g' | grep -oE '[0-9]{2,5} ?x ?[0-9]{2,5}' | head -1 | tr -d ' ');; esac; " +
             "    snip=''; " +
             "    case \"${p##*.}\" in md|MD|txt|TXT|json|JSON|qml|rs|sh|lua) " +
             "      snip=$(head -c 160 \"$p\" 2>/dev/null | tr '\\t' ' ' | sed ':a;N;$!ba;s/\\n/\\\\n/g');; esac; " +
@@ -222,8 +234,8 @@ ListModel {
             "  pdf|PDF) " +
             "    if command -v gs >/dev/null 2>&1; then " +
             "      tmp=\"${f}.min.pdf\"; gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/ebook -dNOPAUSE -dQUIET -dBATCH -sOutputFile=\"$tmp\" \"$f\" && [ -s \"$tmp\" ] && mv \"$tmp\" \"$f\" || rm -f \"$tmp\"; " +
-            "    else gzip -9 -kf \"$f\" && mv \"${f}.gz\" \"${f}.compressed.gz\"; fi ;; " +
-            "  *) gzip -9 -kf \"$f\" ;; " +
+            "    else tmp=\"/tmp/solyra-min-$$.gz\"; gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ] && [ \"$(stat -c %s \"$tmp\")\" -lt \"$before\" ] && mv \"$tmp\" \"${f}.gz\" || rm -f \"$tmp\"; fi ;; " +
+            "  *) tmp=\"/tmp/solyra-min-$$.gz\"; gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ] && [ \"$(stat -c %s \"$tmp\")\" -lt \"$before\" ] && mv \"$tmp\" \"${f}.gz\" || rm -f \"$tmp\" ;; " +
             "esac; " +
             "after=$(stat -c %s \"$f\" 2>/dev/null || echo $before); " +
             "if [ \"$after\" -ge \"$before\" ] && [ -f \"${f}.gz\" ]; then after=$(stat -c %s \"${f}.gz\" 2>/dev/null || echo $after); fi; " +

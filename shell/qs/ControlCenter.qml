@@ -521,16 +521,23 @@ Scope {
         anchors { top: true; right: true }
         margins { top: 40; right: 6 }
         implicitWidth: 308
-        implicitHeight: cc.editing ? 572 : 500
+        readonly property int displayOffset: cc.bright < 0 ? -76 : 0
+        implicitHeight: cc.editing ? (572 + displayOffset) : (500 + displayOffset)
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "solyra-controlcenter"
-        WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         Item {
             id: panelBody
             anchors.fill: parent
+            focus: cc.open
+            Keys.onEscapePressed: {
+                if (cc.detail !== "") cc.showDetail("")
+                else if (cc.editing) cc.cancelEdit()
+                else cc.open = false
+            }
             opacity: cc.open ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: Theme.reduceMotion ? 0 : (cc.open ? 250 : 180) }
@@ -616,7 +623,7 @@ Scope {
         TileFrame {
             controlId: "keyboard"; x: 84; y: 236; width: 64; height: 64; cornerRadius: 32
             onActivated: cc.setKeyboardBrightness(cc.keyboardBright > 0 ? 0 : 0.5)
-            RoundFace { anchors.fill: parent; icon: "apps"; active: cc.keyboardBright > 0 }
+            RoundFace { anchors.fill: parent; icon: "keyboard-backlight"; active: cc.keyboardBright > 0 }
         }
         TileFrame {
             controlId: "focus"; x: 160; y: 236; width: 140; height: 64
@@ -629,6 +636,7 @@ Scope {
         }
         TileFrame {
             controlId: "display"; x: 8; y: 312; width: 292; height: 64
+            visible: cc.displayed && cc.detail === "" && cc.hasControl("display") && cc.bright >= 0
             cornerRadius: 24; tappable: false
             LevelBar {
                 objectName: "Display"; anchors.fill: parent; value: cc.bright < 0 ? 0 : cc.bright / 100
@@ -637,7 +645,7 @@ Scope {
             }
         }
         TileFrame {
-            controlId: "sound"; x: 8; y: 388; width: 292; height: 64
+            controlId: "sound"; x: 8; y: 388 + panel.displayOffset; width: 292; height: 64
             cornerRadius: 24; tappable: false
             LevelBar {
                 objectName: "Sound"; anchors.fill: parent
@@ -870,32 +878,32 @@ Scope {
 
         Glass {
             visible: cc.displayed && cc.detail === "" && !cc.editing
-            x: 107; y: 468; width: 94; height: 24; r: 12; kind: "clear"; shadow: false
+            x: 107; y: 468 + panel.displayOffset; width: 94; height: 26; r: 13; kind: "module"; shadow: false
             Text {
                 anchors.centerIn: parent; text: "Edit Controls"; color: "white"
-                font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
+                font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
             }
             TapHandler { onTapped: cc.startEdit() }
         }
         Flow {
             visible: cc.displayed && cc.editing
-            x: 8; y: 460; width: 292; height: 72
+            x: 8; y: 460 + panel.displayOffset; width: 292; height: 72
             spacing: 8
             Repeater {
                 model: cc.extras.filter(id => !cc.hasControl(id))
                 delegate: Rectangle {
                     required property string modelData
-                    width: editChip.implicitWidth + 22; height: 24; radius: 12
-                    opacity: cc.canShow(modelData) ? 1 : 0.45
-                    color: Qt.rgba(1, 1, 1, 0.10)
-                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.14)
+                    width: Math.round(editChip.implicitWidth + 22); height: 26; radius: 13
+                    opacity: cc.canShow(modelData) ? 1 : 0.50
+                    color: Qt.rgba(0.08, 0.09, 0.12, 0.78)
+                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24)
                     Text {
                         id: editChip; anchors.centerIn: parent
                         text: modelData === "airplane" ? "Airplane Mode"
                             : modelData === "snap" ? "Snap Layouts"
                             : modelData === "recording" ? "Screen Recording"
                             : modelData === "darkMode" ? "Dark Mode" : "Wallpaper"
-                        color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
+                        color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
                     }
                     TapHandler { enabled: cc.canShow(modelData); onTapped: cc.setControl(modelData, true) }
                 }
@@ -903,16 +911,16 @@ Scope {
         }
         Glass {
             visible: cc.displayed && cc.editing
-            x: 94; y: 540; width: 62; height: 24; r: 12; kind: "clear"; shadow: false
+            x: 90; y: 540 + panel.displayOffset; width: 66; height: 26; r: 13; kind: "module"; shadow: false
             Text {
                 anchors.centerIn: parent; text: "Cancel"; color: "white"
-                font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
+                font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle
             }
             TapHandler { onTapped: cc.cancelEdit() }
         }
         Glass {
             visible: cc.displayed && cc.editing
-            x: 164; y: 540; width: 49; height: 24; r: 12; kind: "clear"; shadow: false
+            x: 164; y: 540 + panel.displayOffset; width: 54; height: 26; r: 13; kind: "module"; shadow: false
             Text {
                 anchors.centerIn: parent; text: "Done"; color: "white"
                 font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wTitle

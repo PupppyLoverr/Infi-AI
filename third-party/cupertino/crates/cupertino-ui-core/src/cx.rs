@@ -108,6 +108,10 @@ pub(crate) enum WindowGesture {
     Move,
     /// Maximize, or restore a maximized window.
     Zoom,
+    /// Minimize the window.
+    Minimize,
+    /// Close the window.
+    Close,
 }
 
 /// What widgets asked for while one event was routed.
@@ -414,6 +418,16 @@ impl<M> EventCx<'_, M> {
     /// as it is.
     pub fn zoom_window(&mut self) {
         self.effects.window.push(WindowGesture::Zoom);
+    }
+
+    /// Minimizes the window.
+    pub fn minimize_window(&mut self) {
+        self.effects.window.push(WindowGesture::Minimize);
+    }
+
+    /// Requests closing the window.
+    pub fn close_window(&mut self) {
+        self.effects.window.push(WindowGesture::Close);
     }
 
     /// Delivers [`Event::AnimationFrame`](crate::Event::AnimationFrame) to this node on the next frame.

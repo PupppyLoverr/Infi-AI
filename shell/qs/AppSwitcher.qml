@@ -3,8 +3,9 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// Cupertino Application Switcher (Alt/Super+Tab): centered frosted glass pill
-// with 64px icons, rounded selection highlight, and bold active app name.
+// Cupertino Application Switcher (Alt+Tab / Alt+Shift+Tab): centered frosted
+// glass pill with 56px icons, rounded selection highlight, bold active app
+// name, Hyprland 0.57 Lua focus dispatch, and real fallback app launches.
 Scope {
     id: sw
     required property var shell
@@ -18,8 +19,9 @@ Scope {
         for (let i = 0; i < list.length; i++) {
             const t = list[i]
             if (!t) continue
-            const cls = (t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : (t.title || "App")
-            const key = cls.toLowerCase()
+            const cls = (t.wayland && t.wayland.appId) ? t.wayland.appId
+                : ((t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : (t.title || "App"))
+            const key = String(cls).toLowerCase()
             if (seen[key]) continue
             seen[key] = true
             out.push({
@@ -32,13 +34,14 @@ Scope {
                     : key.indexOf("term") >= 0 ? "terminal"
                     : key.indexOf("settings") >= 0 ? "settings"
                     : "desktop",
-                address: t.address || ""
+                address: t.address || "",
+                cmd: ""
             })
         }
         if (out.length === 0) {
-            out.push({ label: "Finder", icon: "folder", address: "" })
-            out.push({ label: "Terminal", icon: "terminal", address: "" })
-            out.push({ label: "Settings", icon: "settings", address: "" })
+            out.push({ label: "Finder", icon: "folder", address: "", cmd: "solyra-files" })
+            out.push({ label: "Terminal", icon: "terminal", address: "", cmd: "solyra-term" })
+            out.push({ label: "Settings", icon: "settings", address: "", cmd: "solyra-settings" })
         }
         return out
     }
@@ -48,75 +51,98 @@ Scope {
         if (open) selectedIndex = apps.length > 1 ? 1 : 0
     }
 
+    function cycle(delta) {
+        const n = apps.length
+        if (n === 0) return
+        if (!open) {
+            open = true
+            selectedIndex = n > 1 ? (delta < 0 ? n - 1 : 1) : 0
+        } else {
+            selectedIndex = (selectedIndex + delta + n) % n
+        }
+    }
+
     function activate(idx) {
         const i = Math.max(0, Math.min(apps.length - 1, idx))
         const item = apps[i]
         open = false
-        if (item && item.address) Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "address:0x" + item.address])
+        if (!item) return
+        if (item.address) {
+            const clean = String(item.address).replace(/^0x/i, "")
+            if (/^[0-9a-fA-F]{1,16}$/.test(clean)) {
+                Hyprland.dispatch("hl.dsp.focus({ window = 'address:0x" + clean + "' })")
+            }
+        } else if (item.cmd) {
+            Quickshell.execDetached([item.cmd])
+        }
     }
 
-    PanelWindow {
-        visible: sw.open
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "solyra-switcher"
-        WlrLayershell.keyboardFocus: sw.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Loader {
+        active: sw.open
+        sourceComponent: PanelWindow {
+            visible: true
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "solyra-switcher"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-        MouseArea { anchors.fill: parent; onClicked: sw.open = false }
+            MouseArea { anchors.fill: parent; onClicked: sw.open = false }
 
-        Item {
-            anchors.centerIn: parent
-            width: Math.max(240, row.implicitWidth + 36)
-            height: 132
-            focus: sw.open
-            Keys.onEscapePressed: sw.open = false
-            Keys.onLeftPressed: sw.selectedIndex = (sw.selectedIndex - 1 + sw.apps.length) % sw.apps.length
-            Keys.onRightPressed: sw.selectedIndex = (sw.selectedIndex + 1) % sw.apps.length
-            Keys.onTabPressed: sw.selectedIndex = (sw.selectedIndex + 1) % sw.apps.length
-            Keys.onReturnPressed: sw.activate(sw.selectedIndex)
-
-            Glass { anchors.fill: parent; kind: "dock"; r: 24 }
-
-            Row {
-                id: row
+            Item {
                 anchors.centerIn: parent
-                spacing: 12
-                Repeater {
-                    model: sw.apps
-                    Item {
-                        required property var modelData
-                        required property int index
-                        width: 88; height: 98
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 16
-                            color: sw.selectedIndex === index ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
-                            border.width: sw.selectedIndex === index ? 1 : 0
-                            border.color: Qt.rgba(1, 1, 1, 0.28)
-                        }
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 12; width: 56; height: 56; radius: 14
-                            color: Qt.rgba(1, 1, 1, 0.12)
-                            Icon { anchors.centerIn: parent; name: modelData.icon; size: 30 }
-                        }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 74; width: 82
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: modelData.label
-                            color: "white"
-                            font.family: Theme.font; font.pixelSize: 12
-                            font.weight: sw.selectedIndex === index ? Theme.wTitle : Theme.wBody
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: sw.selectedIndex = index
-                            onClicked: sw.activate(index)
+                width: Math.max(240, row.implicitWidth + 36)
+                height: 132
+                focus: true
+                Keys.onEscapePressed: sw.open = false
+                Keys.onLeftPressed: sw.cycle(-1)
+                Keys.onRightPressed: sw.cycle(1)
+                Keys.onTabPressed: sw.cycle(1)
+                Keys.onBacktabPressed: sw.cycle(-1)
+                Keys.onReturnPressed: sw.activate(sw.selectedIndex)
+
+                Glass { anchors.fill: parent; kind: "dock"; r: 24 }
+
+                Row {
+                    id: row
+                    anchors.centerIn: parent
+                    spacing: 12
+                    Repeater {
+                        model: sw.apps
+                        Item {
+                            required property var modelData
+                            required property int index
+                            width: 88; height: 98
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 16
+                                color: sw.selectedIndex === index ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+                                border.width: sw.selectedIndex === index ? 1 : 0
+                                border.color: Qt.rgba(1, 1, 1, 0.28)
+                            }
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 12; width: 56; height: 56; radius: 14
+                                color: Qt.rgba(1, 1, 1, 0.12)
+                                Icon { anchors.centerIn: parent; name: modelData.icon; size: 30 }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 74; width: 82
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                text: modelData.label
+                                color: "white"
+                                font.family: Theme.font; font.pixelSize: 12
+                                font.weight: sw.selectedIndex === index ? Theme.wTitle : Theme.wBody
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onEntered: sw.selectedIndex = index
+                                onClicked: sw.activate(index)
+                            }
                         }
                     }
                 }

@@ -32,6 +32,7 @@ ShellRoot {
     // Overlay visibility flags so Notifications never overlap open surfaces.
     readonly property bool spotlightOpen: spot.open
     readonly property bool controlOpen: cc.open
+    readonly property bool modalOpen: spot.open || cc.open || sessionAgent.mode !== "" || appSwitcher.open || screenshotTool.open
     property bool islandExpanded: false
     signal menuRequested(string name)
 
@@ -278,7 +279,9 @@ ShellRoot {
         else if (a === "settings") Quickshell.execDetached(["solyra-settings"])
         else if (a === "new") Quickshell.execDetached(["solyra-term"])
         else if (a === "spotlight") spotlight("")
-        else if (a === "logout") Hyprland.dispatch("hl.dsp.exit()")
+        else if (a === "logout") sessionAgent.open("logout")
+        else if (a === "restart") sessionAgent.open("restart")
+        else if (a === "shutdown") sessionAgent.open("shutdown")
         else if (a === "about") Quickshell.execDetached(["notify-send", "Solyra", "A macOS-style desktop on Hyprland"])
         else if (a === "help") Quickshell.execDetached(["notify-send", "Shortcuts", "Super+Space Spotlight · Super+Z Snap · Super+L Lock · Super+C Control Center"])
     }
@@ -403,6 +406,7 @@ ShellRoot {
         function search(text: string): void { root.spotlight(text) }
         function sessionDialog(kind: string): void { sessionAgent.open(kind) }
         function switcher(open: bool): void { appSwitcher.show(open) }
+        function switcherCycle(delta: int): void { appSwitcher.cycle(delta) }
         function screenshot(open: bool): void { screenshotTool.toggle(open) }
         function osd(kind: string, value: real): void { osdOverlay.show(kind, value) }
         function glass(value: int): void { Theme.glass = value; Theme.save() }

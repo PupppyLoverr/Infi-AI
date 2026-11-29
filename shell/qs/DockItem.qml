@@ -13,16 +13,19 @@ Item {
     id: it
     property var item
     property var dock
+    property var hostCard
+    property var hostRow
     property real centre
+    readonly property bool isUnity: dock && dock.isUnity
     readonly property bool sep: item.kind === "sep"
     readonly property var wins: item.kind === "app" ? dock.windowsOf(item.appId) : []
     readonly property real scaleF: {
-        if (sep || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
+        if (sep || isUnity || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
         const d = (dock.mx - centre) / (dock.cell + dock.gap)
         return 1 + 0.56 * Math.exp(-(d * d) / (2 * 1.35 * 1.35))
     }
-    width: sep ? 9 : dock.cell * scaleF
-    height: sep ? 48 : dock.cell * scaleF
+    width: sep ? (isUnity ? 36 : 9) : dock.cell * scaleF
+    height: sep ? (isUnity ? 9 : 48) : dock.cell * scaleF
     Behavior on width {
         enabled: !Theme.reduceMotion
         SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
@@ -32,12 +35,14 @@ Item {
         SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
     }
 
-    // Tapered hairline glass divider
+    // Tapered hairline glass divider (vertical on horizontal docks, horizontal on Unity)
     Rectangle {
         visible: it.sep
         anchors.centerIn: parent
-        width: 1; height: 36
+        width: it.isUnity ? 36 : 1
+        height: it.isUnity ? 1 : 36
         gradient: Gradient {
+            orientation: it.isUnity ? Gradient.Horizontal : Gradient.Vertical
             GradientStop { position: 0.0; color: "transparent" }
             GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
             GradientStop { position: 1.0; color: "transparent" }
@@ -87,8 +92,10 @@ Item {
     // Luminous running indicator dot (solid = running window, hollow = background tray app)
     Item {
         visible: it.wins.length > 0 || it.item.kind === "bg"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: dock.dockCard.height - dock.dockRow.y - it.y - 5
+        anchors.horizontalCenter: it.isUnity ? undefined : parent.horizontalCenter
+        anchors.verticalCenter: it.isUnity ? parent.verticalCenter : undefined
+        x: it.isUnity ? -5 : 0
+        y: it.isUnity ? 0 : ((it.hostCard && it.hostRow) ? (it.hostCard.height - it.hostRow.y - it.y - 5) : (parent.height + 1))
         width: 4; height: 4
         Rectangle {
             visible: it.item.kind !== "bg"
@@ -184,7 +191,7 @@ Item {
         id: downloadsPop
         anchor.item: it
         anchor.rect.x: it.width / 2 - implicitWidth / 2
-        anchor.rect.y: -dock.dockRow.y - it.y - implicitHeight - 14
+        anchor.rect.y: (it.hostRow ? -it.hostRow.y : 0) - it.y - implicitHeight - 14
         implicitWidth: 312
         implicitHeight: 268
         color: "transparent"

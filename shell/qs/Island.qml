@@ -31,6 +31,7 @@ PanelWindow {
     property var shell
     property var shelf
     screen: screenModel
+    visible: !(win.shell && win.shell.spotlightOpen)
     anchors.top: true
     implicitWidth: 860
     implicitHeight: 540
@@ -245,8 +246,9 @@ PanelWindow {
     // ------------------------------------------------------------ geometry
     readonly property bool isAirpodsHud: mode === "hud" && (hudKind === "bluetooth" || hudKind === "airpods")
     // Floating Dynamic Island pill with neat top gap in both idle and expanded
-    // states (matching Image 2: clean floating rounded black island with top gap).
-    readonly property bool flushNotch: false
+    // states (matching Image 2: clean floating rounded black island with top gap),
+    // while the AirPods Connected HUD attaches flush to the top bezel.
+    readonly property bool flushNotch: isAirpodsHud
     readonly property bool frostedBottom: mode === "expanded" && tab === "cal" && !Theme.reduceTransparency
 
     readonly property var d: mode === "reply" ? { w: 432, h: 98, r: 24 }
@@ -724,6 +726,9 @@ PanelWindow {
                         Pill { text: "Notchface"; onClicked: win.tab = "face" }
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
                         Pill { text: "Screenshot"; onClicked: Quickshell.execDetached(["sh", "-c", "grim \"$HOME/Pictures/Screenshot-$(date +%F-%H%M%S).png\""]) }
+                        Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
+                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; grim -g \"$g\" - | wl-copy --type image/png && notify-send -a Solyra 'Area copied' 'The capture is on the clipboard.'"]) } }
+                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a Solyra 'Text copied' \"$t\""]) } }
                     }
                     Rectangle {
                         width: parent.width; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
@@ -1006,7 +1011,8 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------ models
-    ClipHistory { id: clip }
+    // Shared single ClipHistory owned by shell.qml (exactly one wl-paste --watch daemon)
+    readonly property var clip: win.shell ? win.shell.clipboard : null
     IdleInhibitor {
         id: caffeine
         window: win

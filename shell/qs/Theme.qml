@@ -19,7 +19,7 @@ Singleton {
     property bool hotCorners: true         // bottom-left: Mission Control; bottom-right: desktop widgets peek
     property bool widgets: false            // desktop widgets (clock, calendar, weather)
     property bool nightShift: false        // warm display (hyprsunset)
-    property bool dockMagnify: false       // macOS spring-damped Dock wave magnification
+    property bool dockMagnify: true        // macOS spring-damped Dock wave magnification
     property bool dockAutohide: false      // auto-hide Dock when pointer leaves
     property string layoutStyle: "macos"   // "macos" (default) | "unity" (left dock) | "taskbar" (bottom unified) | "minimal"
     property string wallpaperPath: ""      // empty = ~/.config/solyra/wallpaper.jpg (fallback .png)
@@ -35,7 +35,16 @@ Singleton {
     readonly property color ink3: dark ? Qt.rgba(1, 1, 1, 0.38) : Qt.rgba(0, 0, 0, 0.32)
     readonly property color accent: "#0a84ff"
     readonly property color fill: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06)
-    readonly property int radius: 16          // one window radius everywhere
+    // Unified Solyra design-token contract (shared across Shell, Terminal, and Cupertino Finder)
+    readonly property int rWindow: 24         // top-level app windows
+    readonly property int rPanel: 22          // floating panels & Control Center tiles
+    readonly property int rDock: 20           // Dock capsule
+    readonly property int rCard: 14           // inner cards, sliders, list tiles
+    readonly property int spUnit: 8           // base spacing grid
+    readonly property int radius: 16          // legacy alias for inner controls
+    readonly property color glassObsidian: Qt.rgba(0.05, 0.06, 0.08, reduceTransparency ? 0.96 : 0.82)
+    readonly property color glassModule: dark ? Qt.rgba(0.09, 0.10, 0.13, reduceTransparency ? 0.94 : 0.42) : Qt.rgba(0.96, 0.96, 0.98, reduceTransparency ? 0.94 : 0.58)
+    readonly property color glassElevated: dark ? Qt.rgba(0.14, 0.15, 0.19, reduceTransparency ? 0.96 : 0.62) : Qt.rgba(0.98, 0.98, 1.0, reduceTransparency ? 0.96 : 0.72)
     readonly property string font: "Geist"
     readonly property string mono: "Geist Mono"
     readonly property int wBody: Font.Medium
