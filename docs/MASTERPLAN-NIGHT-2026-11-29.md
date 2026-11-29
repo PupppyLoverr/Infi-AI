@@ -450,7 +450,7 @@ Settings):
     Acrylic, Glass) with a live preview of the dock, top bar and notch.
 13. **Default browser**: Ask (if installed) or Firefox, plus optional
     components (extra wallpapers, agent CLIs) installed on demand.
-14. **Setting Up Your Mac-style desktop**: progress ring while settings are
+14. **Setting Up Solyra**: progress ring while settings are
     applied, then a welcome animation into the desktop.
 
 Verification: CI boots the fresh ISO image, drives Setup end to end with a
