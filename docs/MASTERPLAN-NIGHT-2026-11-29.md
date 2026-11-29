@@ -673,8 +673,25 @@ INITIALIZING A NEW EXPERIENCE...
   "press any key to begin".
 - Used on Setup page 1 and the installer's start screen. Reduce Motion shows
   the final frame with a simple fade.
-- Options 1–10 stay available as "Startup greeting" themes in Settings
-  (with the user's original eight), so nothing is thrown away.
+- **Rotation (all of them get shown):** the full set is the user's favourite
+  (0), the ten new ones (1–10) and the user's original eight styles
+  (minimal, cyberpunk, premium, terminal boot, clean, sci-fi, hacker,
+  sleek): 19 greetings in total.
+  - The installer always opens with the finalised one (first impression).
+  - After install, every boot splash, every startup greeting after login,
+    and every lock-to-desktop "welcome back" shows the **next** greeting in
+    the rotation, so all 19 appear in turn; none repeats until every one
+    has been shown, then the order reshuffles (no same greeting twice in a
+    row across the reshuffle).
+  - The rotation position is stored in `~/.local/state/nexiloop/greeting`
+    (boot splash uses a system-wide copy readable before login).
+  - Settings → General → Startup: "Rotate all greetings" (default on),
+    or pin one favourite, or pick which ones are in the rotation.
+  - Boot speed is unaffected: the boot splash version of each greeting is a
+    pre-rendered frame sequence shown while services start (§17 boot budget
+    of 2–3 s still applies; the greeting never delays the desktop). Any key
+    skips it.
+  - CI renders every greeting (19 × light/dark) so the report shows them all.
 
 ### Install / Setup banner (ASCII + dither)
 A dithered pixel banner for the installer (TTY and graphical) and the top of
