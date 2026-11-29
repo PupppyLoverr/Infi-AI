@@ -38,8 +38,9 @@ class TestSolyraControl(unittest.TestCase):
             env["USERPROFILE"] = home
             with mock.patch.dict(os.environ, env, clear=True):
                 path = self.mod.default_sock_path()
-                self.assertFalse(path.startswith("/tmp/"), f"socket fell back to /tmp: {path}")
-                self.assertTrue(path.endswith("solyra-control.sock"))
+                expected = pathlib.Path(home) / ".cache" / "solyra" / "solyra-control.sock"
+                self.assertEqual(pathlib.Path(path), expected)
+                self.assertNotEqual(path, "/tmp/solyra-control.sock")
                 parent = pathlib.Path(path).parent
                 self.assertTrue(parent.is_dir())
                 if os.name != "nt":
