@@ -46,7 +46,7 @@ Scope {
     }
     onOnChanged: on ? enter() : leave()
 
-    Timer { id: hideTimer; interval: 350; onTriggered: for (const a of sm.staged) sm.hide(a) }
+    Timer { id: hideTimer; interval: 350; onTriggered: { for (const a of sm.staged) sm.hide(a) } }
     Timer { id: hideOne; property string target: ""; interval: 350; onTriggered: sm.hide(target) }
 
     // A window opened while Stage Manager is on takes the stage.
