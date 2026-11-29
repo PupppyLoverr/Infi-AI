@@ -2,9 +2,9 @@
 
 [32m  INFO[0m: Launching config: "/home/solyra/.config/quickshell/shell.qml"
 [32m  INFO[0m: Shell ID: "1f23d0f74c6cc23f920c90fb6c35d007" Path ID "1f23d0f74c6cc23f920c90fb6c35d007"
-[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/tfvyw9pt/log.qslog"
+[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/wfuby9pt/log.qslog"
+MESA-EGL: warning: egl: failed to create dri2 screen
+MESA-EGL: warning: egl: failed to create dri2 screen
 [31m ERROR[0m: Failed to load configuration
 [31m ERROR[0m:   caused by @shell.qml[401:5]: Type StageManager unavailable
-[31m ERROR[0m:   caused by @StageManager.qml[49:56]: Unexpected token `for'
-[31m ERROR[0m:   caused by @StageManager.qml[49:61]: Unexpected token `const'
-[31m ERROR[0m:   caused by @StageManager.qml[49:69]: Expected token `,'
+[31m ERROR[0m:   caused by @StageManager.qml[87:25]: Cannot override FINAL property
