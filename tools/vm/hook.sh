@@ -19,6 +19,7 @@ chown solyra:solyra $U/.bash_profile
 [ -f /opt/solyra/wallpaper.jpg ] && install -Dm644 -o solyra -g solyra /opt/solyra/wallpaper.jpg $U/.config/solyra/wallpaper.jpg
 [ -d /opt/solyra/wallpapers ] && { mkdir -p /usr/share/backgrounds/solyra; cp /opt/solyra/wallpapers/* /usr/share/backgrounds/solyra/; }
 [ -d /opt/solyra/fonts ] && { mkdir -p /usr/share/fonts/TTF /etc/fonts/conf.d; cp /opt/solyra/fonts/Geist*.ttf /usr/share/fonts/TTF/; cp /opt/solyra/fonts/60-solyra-geist.conf /etc/fonts/conf.d/; }
+[ -f /opt/solyra/lib/cupertino/cupertino-settings ] && install -Dm755 /opt/solyra/lib/cupertino/cupertino-settings /usr/lib/solyra/cupertino/cupertino-settings
 [ -f /opt/solyra/lib/cupertino/cupertino-files ] && {
   install -Dm755 /opt/solyra/lib/cupertino/cupertino-files /usr/lib/solyra/cupertino/cupertino-files
   mkdir -p /usr/share/solyra/cupertino/assets /usr/share/solyra/cupertino/theme /usr/share/dbus-1/services

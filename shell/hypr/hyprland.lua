@@ -19,6 +19,7 @@ hl.env("XDG_DATA_DIRS", (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/sh
 hl.on("hyprland.start", function()
     hl.exec_cmd("hyprctl setcursor Adwaita 24")
     hl.exec_cmd("quickshell > /tmp/qs.log 2>&1")
+    hl.exec_cmd("command -v nexiloop-settingsd >/dev/null && exec nexiloop-settingsd > /tmp/settingsd.log 2>&1")
 end)
 
 -- Read Solyra appearance settings from ~/.config/solyra/look.json so compositor

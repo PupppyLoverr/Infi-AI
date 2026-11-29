@@ -40,7 +40,20 @@ cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
 mkdir -p $P/skins && cp -r "$repo/iso/airootfs/usr/share/solyra/skins/." $P/skins/
 settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
-if [ -f "$settings_bin" ]; then
+csettings_bin="${CSETTINGS_BIN:-$repo/third-party/cupertino/target/release/cupertino-settings}"
+settingsd_bin="${SETTINGSD_BIN:-$repo/third-party/cupertino/target/release/nexiloop-settingsd}"
+if [ -f "$csettings_bin" ]; then
+  # System Settings is Cupertino's Settings app; the previous one stays as Classic Settings.
+  cp "$csettings_bin" $P/lib/cupertino/cupertino-settings
+  cp "$repo/pkg/solyra-files/solyra-settings" $P/bin/solyra-settings
+  [ -f "$settingsd_bin" ] && cp "$settingsd_bin" $P/bin/nexiloop-settingsd
+  chmod +x $P/lib/cupertino/cupertino-settings $P/bin/solyra-settings $P/bin/nexiloop-settingsd 2>/dev/null
+  printf '[Desktop Entry]\nName=System Settings\nComment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays and more\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=cupertino-settings\n' > $P/share/applications/solyra-settings.desktop
+  if [ -f "$settings_bin" ]; then
+    cp "$settings_bin" $P/bin/solyra-settings-classic; chmod +x $P/bin/solyra-settings-classic
+    printf '[Desktop Entry]\nName=Classic Settings\nComment=The previous Solyra settings app (materials, notch, AI agents)\nExec=solyra-settings-classic\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings-classic.desktop
+  fi
+elif [ -f "$settings_bin" ]; then
   cp "$settings_bin" $P/bin/solyra-settings
   chmod +x $P/bin/solyra-settings
   printf '[Desktop Entry]\nName=System Settings\nComment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings.desktop

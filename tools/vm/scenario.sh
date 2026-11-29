@@ -323,19 +323,39 @@ q hud volume 0.75; sleep 0.5
 shot 27g-notch-priority5-approval 0.8
 q approvalDecision false; sleep 4.6  # let the "Denied" toast finish before the Settings shots
 
-# 5. Cupertino System Settings (Appearance + Desktop & Dock pages)
+# 5. System Settings: Cupertino's Settings app, one shot per pane, then the
+# bridge check (a Settings change reaches look.json) and Classic Settings.
 if command -v solyra-settings >/dev/null 2>&1; then
-  solyra-settings --page appearance >/tmp/settings-appearance.log 2>&1 &
-  SPID=$!
-  shot 27h-settings-appearance 3.5
-  kill $SPID 2>/dev/null || true; sleep 0.6
-  solyra-settings --page desktop >/tmp/settings-desktop.log 2>&1 &
-  SPID=$!
-  shot 27i-settings-desktop 3.0
-  kill $SPID 2>/dev/null || true; sleep 0.6
-  up /tmp/settings-appearance.log
-  up /tmp/settings-desktop.log
+  n=0
+  for pane in appearance desktop-dock control-panel menu-bar wallpaper displays wifi bluetooth sound battery accessibility lock-screen notifications focus keyboard general; do
+    n=$((n + 1))
+    solyra-settings --pane "$pane" >"/tmp/settings-$pane.log" 2>&1 &
+    SPID=$!
+    shot "$(printf '27s%02d-settings-%s' "$n" "$pane")" "$([ $n -eq 1 ] && echo 4 || echo 2.2)"
+    kill $SPID 2>/dev/null || true; sleep 0.5
+    up "/tmp/settings-$pane.log"
+  done
+  pgrep -x cupertino-settings >/dev/null 2>&1; pkill -x cupertino-settings 2>/dev/null || true
+  # Bridge: a Desktop & Dock change written by Settings reaches the shell.
+  mkdir -p "$HOME/.config/cupertino"
+  printf 'magnification = on\nrecents = off\n' >> "$HOME/.config/cupertino/dock.conf"
+  sleep 2.5
+  if grep -q '"dockMagnify": true' "$HOME/.config/solyra/look.json" 2>/dev/null; then
+    assert_log "settings_bridge_dock=PASS"
+  else
+    assert_log "settings_bridge_dock=FAIL"
+  fi
+  gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.freedesktop.DBus.Properties.Get org.cupertino.Session1 Appearance > /tmp/settingsd-dbus.txt 2>&1
+  grep -q "dark\|light" /tmp/settingsd-dbus.txt && assert_log "settings_bridge_session_bus=PASS" || assert_log "settings_bridge_session_bus=FAIL"
+  up /tmp/settingsd-dbus.txt
+  printf 'magnification = off\nrecents = on\n' > "$HOME/.config/cupertino/dock.conf"; sleep 1.5
   assert_log "solyra_settings_launch=PASS"
+  if command -v solyra-settings-classic >/dev/null 2>&1; then
+    solyra-settings-classic --page appearance >/tmp/settings-classic.log 2>&1 &
+    SPID=$!
+    shot 27t-settings-classic 3.5
+    kill $SPID 2>/dev/null || true; sleep 0.5
+  fi
 else
   assert_log "solyra_settings_launch=FAIL (solyra-settings missing)"
 fi

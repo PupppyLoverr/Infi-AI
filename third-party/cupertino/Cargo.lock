@@ -433,6 +433,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cupertino-displays"
+version = "0.1.0"
+
+[[package]]
 name = "cupertino-files"
 version = "0.1.0"
 dependencies = [
@@ -526,10 +530,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "cupertino-radios"
+version = "0.1.0"
+dependencies = [
+ "async-io",
+ "zbus",
+]
+
+[[package]]
 name = "cupertino-raster-math"
 version = "0.1.0"
 dependencies = [
  "swash",
+]
+
+[[package]]
+name = "cupertino-settings"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-io",
+ "cupertino-apps",
+ "cupertino-assets",
+ "cupertino-defaults",
+ "cupertino-diagnostic-events",
+ "cupertino-displays",
+ "cupertino-icons",
+ "cupertino-keyboard",
+ "cupertino-kit",
+ "cupertino-menu-model",
+ "cupertino-radios",
+ "libc",
+ "zbus",
+ "zeroize",
 ]
 
 [[package]]
@@ -1324,6 +1357,14 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "nexiloop-settingsd"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zbus",
 ]
 
 [[package]]

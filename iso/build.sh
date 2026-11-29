@@ -52,8 +52,38 @@ if [ -x "$files" ]; then
   install -Dm644 "$repo/third-party/cupertino/crates/cupertino-files/data/dbus-1/services/org.cupertino.Files.FileManager1.service" "$prof/airootfs/usr/share/dbus-1/services/org.cupertino.Files.FileManager1.service"
 fi
 
-# System Settings (solyra-settings)
-if [ -x "$settings" ]; then
+# System Settings: Cupertino's Settings app (+ nexiloop-settingsd bridge to
+# the shell); the previous zgx Settings stays as Classic Settings.
+csettings="$(dirname "$files")/cupertino-settings"
+settingsd="$(dirname "$files")/nexiloop-settingsd"
+if [ -x "$csettings" ]; then
+  install -Dm755 "$csettings" "$prof/airootfs/usr/lib/solyra/cupertino/cupertino-settings"
+  install -Dm755 "$repo/pkg/solyra-files/solyra-settings" "$prof/airootfs/usr/local/bin/solyra-settings"
+  [ -x "$settingsd" ] && install -Dm755 "$settingsd" "$prof/airootfs/usr/local/bin/nexiloop-settingsd"
+  install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings.desktop" <<'D'
+[Desktop Entry]
+Name=System Settings
+Comment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays and more
+Exec=solyra-settings
+Icon=preferences-system
+Type=Application
+Categories=Settings;System;
+StartupWMClass=cupertino-settings
+D
+  if [ -x "$settings" ]; then
+    install -Dm755 "$settings" "$prof/airootfs/usr/local/bin/solyra-settings-classic"
+    install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings-classic.desktop" <<'D'
+[Desktop Entry]
+Name=Classic Settings
+Comment=The previous settings app (materials, notch, AI agents)
+Exec=solyra-settings-classic
+Icon=preferences-system
+Type=Application
+Categories=Settings;System;
+StartupWMClass=solyra-settings
+D
+  fi
+elif [ -x "$settings" ]; then
   install -Dm755 "$settings" "$prof/airootfs/usr/local/bin/solyra-settings"
   install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings.desktop" <<'D'
 [Desktop Entry]

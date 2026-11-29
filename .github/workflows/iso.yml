@@ -29,6 +29,8 @@ jobs:
           path: |
             apps/terminal/target/release/solyra-term
             third-party/cupertino/target/release/cupertino-files
+            third-party/cupertino/target/release/cupertino-settings
+            third-party/cupertino/target/release/nexiloop-settingsd
             apps/target/release/solyra-term-classic
             apps/target/release/solyra-settings
           key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
@@ -53,10 +55,11 @@ jobs:
         run: |
           mkdir -p out
           docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
-            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x apps/target/release/solyra-settings ]; then
+            if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ] || [ ! -x third-party/cupertino/target/release/cupertino-settings ] || [ ! -x apps/target/release/solyra-settings ]; then
               pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
               [ -x apps/terminal/target/release/solyra-term ] || (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
               [ -x third-party/cupertino/target/release/cupertino-files ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
+              [ -x third-party/cupertino/target/release/cupertino-settings ] || (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd)
               [ -x apps/target/release/solyra-settings ] || (cd apps && cargo build --locked --release -p solyra-settings)
             fi
             bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files apps/target/release/solyra-settings'

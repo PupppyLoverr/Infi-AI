@@ -191,6 +191,10 @@ def load_policy():
             if isinstance(raw.get("allowedComponents"), list):
                 valid = [c for c in raw["allowedComponents"] if c in COMPONENTS]
                 policy["allowedComponents"] = valid
+            if isinstance(raw.get("allowDesktopControl"), bool):
+                policy["allowDesktopControl"] = raw["allowDesktopControl"]
+            if raw.get("defaultDesktop") in ("shared", "isolated"):
+                policy["defaultDesktop"] = raw["defaultDesktop"]
     except (OSError, json.JSONDecodeError):
         pass
     return policy
@@ -1353,6 +1357,17 @@ MCP_TOOLS_V2 = [
 
 def handle_action(method, params):
     params = params or {}
+    control_methods = ("desktop_type", "desktop_click", "desktop_key", "desktop_launch", "desktop_focus")
+    if method in control_methods or method == "desktop_capture":
+        pol = load_policy()
+        if "desktop" not in params and pol.get("defaultDesktop") == "isolated":
+            params = dict(params, desktop="isolated")
+            if not agent_desktop_state():
+                started = handle_agent_desktop_start({})
+                if not started.get("ok"):
+                    return started
+        if method in control_methods and params.get("desktop") != "isolated" and pol.get("allowDesktopControl", True) is False:
+            return {"ok": False, "error": "the user has not allowed agents to control the desktop (Settings → Appearance → AI Agents); use desktop='isolated'"}
     if params.get("desktop") == "isolated" and method.startswith("desktop_") and not method.startswith("desktop_customize") and method != "desktop_get_appearance":
         return handle_isolated(method, params)
     v2 = handle_look_v2(method, params)
