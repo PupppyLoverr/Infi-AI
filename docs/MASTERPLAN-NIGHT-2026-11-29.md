@@ -347,6 +347,116 @@ user's macOS 27 photos (private) and the repo references.
     restyling of every surface with skins and decorations (§12), with a
     Settings pane to see and undo every change.
 
+## 17. Lean and fast, with nothing removed
+
+Hard rule from the user: **no feature, surface or visual effect is removed or
+cut back** to hit these numbers. Everything in this plan ships; the savings
+come from how it is built, loaded and packaged.
+
+### Targets (measured in the VM and reported every run)
+| Metric | Today (VM) | Target | Stretch |
+|---|---|---|---|
+| Idle RAM, whole desktop session (compositor + shell + session services, after login, nothing open) | ≈ 500 MB shell+compositor alone; ≈ 2.1 GB whole guest | **200–300 MB** | **50–100 MB** for shell + compositor |
+| Installed disk size | ≈ 2.9 GB | **≤ 1.5 GB** | lower where it is free |
+| Shell start to first frame | not measured | < 400 ms | < 200 ms |
+| Open any surface (notch, CC, Spotlight, menus) | not measured | < 16 ms to first frame, 60/120 Hz | no dropped frames |
+| Idle CPU | low | 0 % (no timers faster than 1 s while nothing moves) | |
+
+### How RAM comes down (without removing anything)
+1. **Load on demand, free on close.** Every overlay (Control Center, Spotlight,
+   Notification Center, menus, snap layouts, Mission Control, lock screen,
+   widgets, screenshot tool, notch tabs) is a `LazyLoader` that is created on
+   first open and destroyed a few seconds after it closes. Only the top bar,
+   dock, idle notch and wallpaper live permanently.
+2. **One QML engine, shared components.** No duplicated singletons or second
+   Quickshell instance; shared icon atlas and image cache with strict
+   `sourceSize` everywhere (no full-resolution art held in memory).
+3. **Software vs GPU render choice measured**: on llvmpipe VMs the shell uses
+   the lightest scene-graph backend that keeps the effects; on real GPUs
+   textures are released when hidden.
+4. **Compositor tuning**: Hyprland with `misc:vfr`, damage tracking, blur
+   only on visible glass surfaces, smaller blur buffers, no extra
+   framebuffers for hidden layers; XWayland started only when an X11 app
+   asks for it.
+5. **Session services trimmed, not removed**: services start on demand via
+   D-Bus/socket activation (BlueZ, UPower, NetworkManager applets,
+   PipeWire's helpers, portals, the agent server), and the clipboard
+   history, media and notification daemons live inside the shell instead of
+   separate processes.
+6. **Apps**: Finder, Settings and Terminal start in < 300 ms and free their
+   GPU/texture memory when minimised.
+7. **Measured, not guessed**: `tools/vm/ram_probe.sh` records PSS per process
+   (smem) at idle, after opening every surface once, and after closing
+   them, and fails CI if idle grows between runs. Results go in the report.
+8. **Stretch 50–100 MB (shell + compositor)**: profile QML allocations
+   (`QSG_INFO`, heaptrack in CI), move hot paths (clipboard, search index,
+   media art) to small native helpers, and keep only the always-visible
+   surfaces resident. Reported honestly if a VM's software renderer keeps us
+   above it.
+
+### How disk comes down to 1.5 GB (without removing anything)
+1. Packages installed with `--needed`, no docs/man/locales beyond the chosen
+   language (`NoExtract` rules), no static libraries or headers.
+2. Rust apps built with `lto = "fat"`, `opt-level = "s"` where it does not
+   slow drawing, `strip`, `panic = "abort"`, one shared CupertinoKit
+   build instead of one per app.
+3. Wallpapers stored as compressed AVIF/WebP at screen sizes, fonts subset
+   to the scripts installed, icons as one compressed atlas.
+4. Filesystem: btrfs with zstd compression on the root (already planned in
+   the ISO), so the installed footprint on disk is the compressed size.
+5. Optional components (Ask browser, extra wallpapers, agent CLIs) installed
+   on first use or offered in Setup, still all available.
+6. CI reports the installed size (`du` and `btrfs filesystem du`) and fails
+   above 1.5 GB.
+
+### Beautiful, snappy, fast
+- One spring motion system (§16.14) with Apple-like curves; every animation
+  runs on the render thread (Animators / ShaderEffects), never on timers.
+- Frame-time probe in CI: open/close every surface 10 times and record the
+  worst frame; any frame over 16.7 ms on the VM is a failing finding.
+- Input to visual response < 50 ms for clicks, keys and hover.
+
+## 18. First-run Setup, like macOS Setup Assistant
+
+Replaces the current `apps/solyra-setup` flow with a macOS-style first-boot
+experience, built on the same CupertinoKit look as Settings (Inter, glass,
+large titles, one task per page, Continue/Back at the bottom right).
+
+Pages, in order (each skippable where macOS allows, all changeable later in
+Settings):
+1. **Hello**: animated multilingual "hello" over the wallpaper (original
+   animation, not Apple's), press any key or click to begin.
+2. **Language and Region**: language, region, keyboard layout (live preview
+   of typing).
+3. **Accessibility**: Vision / Motor / Hearing / Cognitive quick options
+   (larger text, Reduce Motion, Reduce Transparency, VoiceOver-equivalent
+   screen reader via Orca).
+4. **Wi-Fi**: list of networks (NetworkManager), password sheet, "Other
+   Network", or continue offline.
+5. **Migration / Restore**: import from another Solyra (backup file), from a
+   Linux home folder, or skip.
+6. **Terms and licences**: the open-source licence summary.
+7. **Create Your Account**: full name, account name, password + hint,
+   picture (camera via Notchface or a set of original avatars). Uses the
+   existing polkit-gated helper; password never stored in plain text.
+8. **Sign in to AI (optional)**: connect Claude (claude CLI login), ChatGPT
+   (codex login), or skip; choose whether agents may control the desktop and
+   whether they use the isolated desktop by default.
+9. **Location Services and Time Zone**: automatic time zone (geoclue) or a
+   map/city picker; Melbourne pre-filled when detected.
+10. **Analytics**: off by default, explained plainly.
+11. **Screen Time / Focus**: optional Focus schedule.
+12. **Choose Your Look**: Light / Dark / Auto, and the material (Normal,
+    Acrylic, Glass) with a live preview of the dock, top bar and notch.
+13. **Default browser**: Ask (if installed) or Firefox, plus optional
+    components (extra wallpapers, agent CLIs) installed on demand.
+14. **Setting Up Your Mac-style desktop**: progress ring while settings are
+    applied, then a welcome animation into the desktop.
+
+Verification: CI boots the fresh ISO image, drives Setup end to end with a
+scripted keyboard, screenshots every page in light and dark, and checks the
+account, time zone, look and browser were applied.
+
 ## Order of work (after approval)
 
 1. Merge and ports (§1) → push → CI run A.
@@ -355,7 +465,9 @@ user's macOS 27 photos (private) and the repo references.
 3. Look schema, skins, `solyra-mcp`, isolated desktop (§11, §12) → push.
 4. Cupertino Settings (§6), title bars (§8), browser (§9) → push → CI run C.
 5. Terminal (§10), audit fixes (§14) → push → CI run D.
-6. Fix everything the screenshots show wrong; final ISO + disk run; report.
+6. Performance and size work (§17), measured each run.
+7. First-run Setup (§18), driven end to end in CI on a fresh ISO.
+8. Fix everything the screenshots show wrong; final ISO + disk run; report.
 
 ## Decisions (user, 29 Nov)
 - Q1: `main` reverted to its pre-night state (9553c43) with a normal revert
