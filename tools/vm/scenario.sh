@@ -587,6 +587,9 @@ wtype -M ctrl -M alt -k w -m alt -m ctrl 2>/dev/null; wtype -M ctrl -k w -m ctrl
 SW=$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; m=json.load(sys.stdin)[0]; print(int(m["width"]/m["scale"]), int(m["height"]/m["scale"]))' 2>/dev/null || echo "1280 800")
 read -r SCRW SCRH <<<"$SW"; HW=$(( (SCRW - 24) / 2 )); HH=$(( SCRH - 38 - 92 ))
 place() { hd "hl.dsp.window.float({ action = 'enable' })"; hd "hl.dsp.window.resize({ x = $HW, y = $HH })"; hd "hl.dsp.window.move({ x = $1, y = 38 })"; }
+pkill -f solyra-term 2>/dev/null; sleep 0.5
+solyra-term >/tmp/term3.log 2>&1 &
+sleep 4
 place 8; sleep 0.6
 solyra-files >/tmp/files2.log 2>&1 &
 sleep 4.5
