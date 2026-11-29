@@ -126,6 +126,10 @@ jobs:
           key: solyra-vm-base-${{ hashFiles('tools/vm/setup.sh', 'tools/vm/sync.sh') }}
       - name: Boot, scenario, measure
         run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) CSETTINGS_BIN=$(find $PWD/bin -name cupertino-settings -type f | head -1) SETTINGSD_BIN=$(find $PWD/bin -name nexiloop-settingsd -type f | head -1) VPOINTER_BIN=$(find $PWD/bin -name nexiloop-vpointer -type f | head -1) SETUPAPPLY_BIN=$(find $PWD/bin -name solyra-setup-apply -type f | head -1) OUT=$PWD/out tools/vm/run.sh
+      - name: Control Center glass halfway between the two audited branches
+        run: |
+          f=$(ls out/shots/09-control-center.* 2>/dev/null | head -1)
+          [ -n "$f" ] && python3 tools/vm/glass_probe.py "$f" docs/ref/glass-dark-ref.jpg docs/ref/glass-light-ref.jpg | tee -a out/shots/report.txt || echo "glass probe: no Control Center shot" | tee -a out/shots/report.txt
       - name: Verification gates (budget, zero QML/Hypr errors, behavioral assertions, WCAG contrast)
         run: |
           r=out/shots/report.txt

@@ -149,7 +149,16 @@ PanelWindow {
         MenuTitle { label: bar.appName; bold: true; items: [["About " + bar.appName, "about"], ["-"], ["Hide " + bar.appName, "hide"], ["Quit " + bar.appName, "close", "⌘Q"]]; shell: bar.shell }
         Repeater {
             model: bar.appMenus
-            MenuTitle { required property var modelData; label: modelData[0]; items: modelData[1]; shell: bar.shell }
+            MenuTitle {
+                required property var modelData
+                label: modelData[0]; items: modelData[1]; shell: bar.shell
+                // Titles that would sit under the Spotlight capsule (600 px,
+                // centred) step aside while it is open, as macOS does at the notch.
+                readonly property bool underCapsule: bar.shell && bar.shell.spotlightOpen
+                    && left.x + x + width > (bar.width - 600) / 2 - 6
+                opacity: underCapsule ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.ms(160) } }
+            }
         }
     }
 

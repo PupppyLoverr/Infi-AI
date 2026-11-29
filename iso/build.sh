@@ -16,7 +16,14 @@ prof=$work/profile
 
 pacman -Sy --noconfirm --needed archiso >/dev/null
 cp -r /usr/share/archiso/configs/releng "$prof"
+# The installed system is this same image, so leave out the releng live
+# medium's rescue/server tools (nexiloopOS uses none of them); keep everything
+# boot, accessibility (brltty, espeakup), root's shell and the live installer need.
+releng_drop="clonezilla partclone partimage fsarchiver irssi lynx mc nmap openconnect openvpn vpnc pptpclient xl2tpd ppp wvdial darkhttpd tcpdump testdisk ddrescue sequoia-sq openpgp-card-tools nbd open-iscsi nfs-utils cloud-init livecd-sounds b43-fwcutter bcachefs-tools nilfs-utils jfsutils hyperv virtualbox-guest-utils-nox kitty-terminfo rxvt-unicode-terminfo ghostty-terminfo kmscon-terminfo lftp ldns ndisc6 dnsmasq bind usbmuxd irssi wvdial"
+for p in $releng_drop; do sed -i "/^${p}$/d" "$prof/packages.x86_64"; done
 grep -v -e '^#' -e '^$' "$repo/iso/packages.solyra" >> "$prof/packages.x86_64"
+# No docs, man pages or translations other than English in the image.
+sed -i '/^\[options\]/a NoExtract = usr/share/doc/* usr/share/man/* usr/share/info/* usr/share/gtk-doc/* usr/share/help/*\nNoExtract = usr/share/locale/* !usr/share/locale/en* !usr/share/locale/locale.alias usr/share/qt6/translations/*' "$prof/pacman.conf"
 cp -r "$repo/iso/airootfs/." "$prof/airootfs/"
 
 # Keep /usr/share/solyra/packages.solyra identical to iso/packages.solyra
