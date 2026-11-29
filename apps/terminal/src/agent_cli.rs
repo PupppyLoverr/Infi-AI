@@ -47,10 +47,6 @@ impl AgentRuntime {
         next
     }
 
-    pub fn current_generation(&self) -> u64 {
-        self.generation.load(Ordering::SeqCst)
-    }
-
     pub fn is_current(&self, gen_id: u64) -> bool {
         self.generation.load(Ordering::SeqCst) == gen_id
     }

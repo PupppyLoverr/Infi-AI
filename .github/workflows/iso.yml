@@ -42,15 +42,17 @@ jobs:
           restore-keys: |
             iso-cargo-v2-${{ hashFiles('apps/terminal/Cargo.lock', 'third-party/cupertino/Cargo.lock') }}-
             iso-cargo-v2-
+            apps-arch-v3-
+            apps-arch-v2-
             iso-term-
       - name: Build solyra-term, cupertino-files, and the Solyra ISO (Arch container)
         run: |
           mkdir -p out
-          docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -ec '
+          docker run --rm --privileged -v "$PWD:/repo" -w /repo -e CARGO_HOME=/repo/.cargo-home -e LUAU_CXXFLAGS=-DNDEBUG archlinux:latest bash -eo pipefail -c '
             if [ ! -x apps/terminal/target/release/solyra-term ] || [ ! -x third-party/cupertino/target/release/cupertino-files ]; then
               pacman -Syu --noconfirm --needed base-devel rust git pkgconf cmake clang dbus wayland libxkbcommon fontconfig mesa libglvnd >/dev/null
-              (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -5)
-              (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -5)
+              (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
+              (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
             fi
             bash iso/build.sh apps/terminal/target/release/solyra-term /repo/out third-party/cupertino/target/release/cupertino-files'
           ls -lh out

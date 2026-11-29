@@ -3,7 +3,7 @@
 # airootfs overlay + consolidated shell, Terminal, Cupertino Finder, Geist
 # fonts, 4K wallpapers, and Btrfs/Snapper disk installer (`solyra-install`).
 # Usage: iso/build.sh <solyra-term binary> <out dir> [cupertino-files binary]
-set -eu
+set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 term=$1
 out=$2

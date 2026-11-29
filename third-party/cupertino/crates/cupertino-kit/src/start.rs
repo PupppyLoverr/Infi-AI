@@ -87,7 +87,7 @@ pub fn run_on_with_appearance<A: Application>(
     let (mut options, theme) = options_and_theme(preferences(&first))?;
     renderers_on_gpu(&mut options, system.gpu_renderers());
     keep_caret(Arc::make_mut(&mut options.theme), &first);
-    let mut personal = Personal::follow(system.waker(), theme, &options.theme, first);
+    let mut personal = Personal::follow(system.waker(), theme, &options.theme, first, false);
     options.theme = personal.theme();
     let follow = mapped(personal.theme_for(), appearance);
     options.accessibility = Some(Box::new(AtspiAdapter::muted(system.waker())));

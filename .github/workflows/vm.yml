@@ -60,10 +60,12 @@ jobs:
             apps-arch-
       - name: Build Solyra Terminal (LUAU_CXXFLAGS=-DNDEBUG) and Cupertino Finder (release)
         if: steps.bin-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: |
-          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -5)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -5)
-          (cd apps && cargo build --locked --release -p solyra-term-classic 2>&1 | tail -5)
+          set -euo pipefail
+          (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release 2>&1 | tail -25)
+          (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app 2>&1 | tail -25)
+          (cd apps && cargo build --locked --release -p solyra-term-classic 2>&1 | tail -25)
       - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, classic fallback)
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |

@@ -415,10 +415,7 @@ impl<M: 'static> Widget<M> for SidebarTop {
         cx: &mut EventCx<'_, M>,
     ) -> Propagation {
         if !cx.app_effects() && cx.phase() != Phase::Capture {
-            let origin = cx
-                .bounds()
-                .map(|r| Point::new(r.x, r.y))
-                .unwrap_or(Point::new(0.0, 0.0));
+            let origin = cx.bounds().map(|r| r.origin).unwrap_or(Point::ZERO);
             let to_local = |p: Point| Point::new(p.x - origin.x, p.y - origin.y);
             match *event {
                 Event::Pointer(PointerEvent::Enter { position }, _)
