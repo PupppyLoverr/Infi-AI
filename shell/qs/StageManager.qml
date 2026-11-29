@@ -84,7 +84,7 @@ Scope {
                     Item {
                         id: card
                         required property string modelData
-                        readonly property var top: sm.toplevel(modelData)
+                        readonly property var tl: sm.toplevel(modelData)
                         width: 152; height: 112
                         // slight macOS-style perspective lean
                         transform: Rotation {
@@ -107,7 +107,7 @@ Scope {
                             width: sourceSize.width > 0 ? sourceSize.width * k : card.width
                             height: sourceSize.height > 0 ? sourceSize.height * k : card.height - 22
                             anchors.horizontalCenter: parent.horizontalCenter
-                            captureSource: card.top ? card.top.wayland : null
+                            captureSource: card.tl ? card.tl.wayland : null
                             live: false
                             layer.enabled: true
                             layer.effect: MultiEffect {
@@ -121,7 +121,7 @@ Scope {
                         Text {
                             anchors { top: thumb.bottom; topMargin: 6; horizontalCenter: parent.horizontalCenter }
                             width: card.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                            text: card.top ? (card.top.title || "") : ""
+                            text: card.tl ? (card.tl.title || "") : ""
                             color: "white"; font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
                             style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.5)
                         }
