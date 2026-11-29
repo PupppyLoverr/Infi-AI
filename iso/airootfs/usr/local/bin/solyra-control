@@ -9,15 +9,32 @@ Modes:
 import base64
 import json
 import os
+import re
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
-import time
 
-SOCK_PATH = os.path.join(
-    os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "solyra-control.sock"
-)
+GEOM_RE = re.compile(r"^\d+,\d+\s+\d+x\d+$")
+ADDR_RE = re.compile(r"^(?:0x)?[0-9a-fA-F]{1,16}$")
+CLASS_RE = re.compile(r"^[A-Za-z0-9._:@/+ -]{1,128}$")
+
+
+def default_sock_path():
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg and os.path.isdir(xdg):
+        return os.path.join(xdg, "solyra-control.sock")
+    base = os.path.join(os.path.expanduser("~"), ".cache", "solyra")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(base, 0o700)
+    except OSError:
+        pass
+    return os.path.join(base, "solyra-control.sock")
+
+
+SOCK_PATH = default_sock_path()
 
 
 def run_cmd(cmd, timeout=5):
@@ -28,6 +45,21 @@ def run_cmd(cmd, timeout=5):
         return 1, "", str(exc)
 
 
+def parse_json(raw, fallback):
+    raw = (raw or "").strip()
+    if not raw:
+        return fallback
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return fallback
+
+
+def lua_quote(value):
+    cleaned = re.sub(r"[\x00-\x1f\x7f]", "", str(value))
+    return "'" + cleaned.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def handle_action(method, params):
     params = params or {}
     if method == "desktop_observe":
@@ -35,45 +67,101 @@ def handle_action(method, params):
         _, active_raw, _ = run_cmd(["hyprctl", "-j", "activewindow"])
         _, mons_raw, _ = run_cmd(["hyprctl", "-j", "monitors"])
         return {
-            "windows": json.loads(wins_raw) if wins_raw.strip() else [],
-            "active": json.loads(active_raw) if active_raw.strip() else {},
-            "monitors": json.loads(mons_raw) if mons_raw.strip() else [],
+            "windows": parse_json(wins_raw, []),
+            "active": parse_json(active_raw, {}),
+            "monitors": parse_json(mons_raw, []),
         }
     if method == "desktop_capture":
+        geom = params.get("geometry")
+        if geom is not None:
+            geom = str(geom).strip()
+            if geom and not GEOM_RE.match(geom):
+                return {"ok": False, "error": "invalid geometry (expected 'X,Y WxH')"}
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
             out_path = tf.name
         try:
             cmd = ["grim"]
-            if params.get("geometry"):
-                cmd += ["-g", str(params["geometry"])]
+            if geom:
+                cmd += ["-g", geom]
             cmd.append(out_path)
             rc, _, err = run_cmd(cmd)
             if rc != 0:
-                return {"error": err or "grim failed"}
+                return {"ok": False, "error": err or "grim failed"}
             with open(out_path, "rb") as fh:
                 b64 = base64.b64encode(fh.read()).decode("ascii")
-            return {"mime": "image/png", "base64": b64}
+            return {"ok": True, "mime": "image/png", "base64": b64}
         finally:
             try:
                 os.unlink(out_path)
             except OSError:
                 pass
     if method == "desktop_type":
-        text = str(params.get("text", ""))
-        rc, _, err = run_cmd(["wtype", "--", text])
+        if "text" not in params or not isinstance(params["text"], str):
+            return {"ok": False, "error": "text must be a string"}
+        rc, _, err = run_cmd(["wtype", "--", params["text"]])
         return {"ok": rc == 0, "error": err if rc != 0 else ""}
     if method == "desktop_click":
-        x = int(params.get("x", 0))
-        y = int(params.get("y", 0))
-        run_cmd(["hyprctl", "dispatch", "movecursor", str(x), str(y)])
-        return {"ok": True, "x": x, "y": y}
+        try:
+            if isinstance(params.get("x"), bool) or isinstance(params.get("y"), bool):
+                raise ValueError("bool not allowed")
+            x = int(params["x"])
+            y = int(params["y"])
+            if x < 0 or y < 0 or x > 32768 or y > 32768:
+                raise ValueError("coordinates out of bounds")
+        except (KeyError, TypeError, ValueError):
+            return {"ok": False, "moved": False, "clicked": False, "error": "x and y must be non-negative integers"}
+        ydotool = shutil.which("ydotool")
+        if not ydotool:
+            return {
+                "ok": False,
+                "moved": False,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": "ydotool is not installed; cannot deliver synthetic click",
+            }
+        # Move pointer via ydotool absolute positioning (falls back to Hyprland cursor move if needed)
+        mrc, _, merr = run_cmd([ydotool, "mousemove", "--absolute", "-x", str(x), "-y", str(y)])
+        if mrc != 0:
+            mrc, _, merr = run_cmd(["hyprctl", "dispatch", "movecursor", str(x), str(y)])
+        if mrc != 0:
+            return {
+                "ok": False,
+                "moved": False,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": merr.strip() or "cursor move failed",
+            }
+        crc, _, cerr = run_cmd([ydotool, "click", "0xC0"])
+        if crc != 0:
+            return {
+                "ok": False,
+                "moved": True,
+                "clicked": False,
+                "x": x,
+                "y": y,
+                "error": cerr.strip() or "ydotool click failed (check ydotoold / /dev/uinput permissions)",
+            }
+        return {"ok": True, "moved": True, "clicked": True, "x": x, "y": y, "error": ""}
     if method == "desktop_focus":
-        addr = str(params.get("address", ""))
-        cls = str(params.get("class", ""))
-        sel = f"address:{addr}" if addr else f"class:{cls}"
-        rc, _, err = run_cmd(["hyprctl", "dispatch", "focuswindow", sel])
+        addr = str(params.get("address", "")).strip()
+        cls = str(params.get("class", "")).strip()
+        if addr:
+            if not ADDR_RE.match(addr):
+                return {"ok": False, "error": "invalid window address"}
+            hex_addr = addr if addr.startswith("0x") else f"0x{addr}"
+            sel = f"address:{hex_addr}"
+        elif cls:
+            if not CLASS_RE.match(cls):
+                return {"ok": False, "error": "invalid window class"}
+            sel = f"class:{cls}"
+        else:
+            return {"ok": False, "error": "address or class is required"}
+        lua_expr = f"hl.dsp.focus({{ window = {lua_quote(sel)} }})"
+        rc, _, err = run_cmd(["hyprctl", "dispatch", lua_expr])
         return {"ok": rc == 0, "error": err if rc != 0 else ""}
-    return {"error": f"unknown method: {method}"}
+    return {"ok": False, "error": f"unknown method: {method}"}
 
 
 MCP_TOOLS = [
@@ -84,7 +172,7 @@ MCP_TOOLS = [
     },
     {
         "name": "desktop_capture",
-        "description": "Capture the screen (or optional WxH+X+Y geometry) as PNG.",
+        "description": "Capture the screen (or optional 'X,Y WxH' geometry) as PNG.",
         "inputSchema": {
             "type": "object",
             "properties": {"geometry": {"type": "string"}},
@@ -101,7 +189,7 @@ MCP_TOOLS = [
     },
     {
         "name": "desktop_click",
-        "description": "Move the pointer to (x, y) on the active output.",
+        "description": "Move the pointer to (x, y) and deliver a real left-click via ydotool.",
         "inputSchema": {
             "type": "object",
             "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}},
@@ -110,7 +198,7 @@ MCP_TOOLS = [
     },
     {
         "name": "desktop_focus",
-        "description": "Focus a window by Hyprland address or class.",
+        "description": "Focus a window by Hyprland address or class using Hyprland 0.57 Lua dispatch.",
         "inputSchema": {
             "type": "object",
             "properties": {"address": {"type": "string"}, "class": {"type": "string"}},
@@ -119,14 +207,15 @@ MCP_TOOLS = [
 ]
 
 
-def serve_socket():
+def serve_socket(sock_path=None):
+    path = sock_path or default_sock_path()
     try:
-        os.unlink(SOCK_PATH)
+        os.unlink(path)
     except OSError:
         pass
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(SOCK_PATH)
-    os.chmod(SOCK_PATH, 0o600)
+    srv.bind(path)
+    os.chmod(path, 0o600)
     srv.listen(8)
     while True:
         conn, _ = srv.accept()
@@ -138,7 +227,7 @@ def serve_socket():
                 req = json.loads(data)
                 res = handle_action(req.get("method", ""), req.get("params", {}))
             except Exception as exc:
-                res = {"error": str(exc)}
+                res = {"ok": False, "error": str(exc)}
             conn.sendall((json.dumps(res) + "\n").encode("utf-8"))
 
 
@@ -160,7 +249,7 @@ def serve_mcp():
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "solyra-control", "version": "0.1.0"},
+                    "serverInfo": {"name": "solyra-control", "version": "0.2.0"},
                 },
             }
         elif method == "tools/list":
@@ -198,8 +287,12 @@ def main():
             line = line.strip()
             if not line:
                 continue
-            req = json.loads(line)
-            print(json.dumps(handle_action(req.get("method", ""), req.get("params", {}))), flush=True)
+            try:
+                req = json.loads(line)
+                res = handle_action(req.get("method", ""), req.get("params", {}))
+            except Exception as exc:
+                res = {"ok": False, "error": str(exc)}
+            print(json.dumps(res), flush=True)
     else:
         print(json.dumps(handle_action("desktop_observe", {})))
 
