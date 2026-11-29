@@ -348,6 +348,7 @@ pub(crate) struct PaintInput<'a> {
     pub(crate) focus: Option<NodeId>,
     pub(crate) focus_visible: bool,
     pub(crate) window_active: bool,
+    pub(crate) app_effects: bool,
     pub(crate) background: WindowBackground,
     /// The window system shows the material of a [`WindowBackground::Surface`], so nothing stands in for it.
     pub(crate) backdrop: bool,
@@ -805,6 +806,7 @@ impl Painter {
                         focused,
                         focus_visible: focused && input.focus_visible,
                         window_active: input.window_active,
+                        app_effects: input.app_effects,
                         on_glass: inherited.is_some(),
                         backdrop: input.backdrop,
                         now: input.now,

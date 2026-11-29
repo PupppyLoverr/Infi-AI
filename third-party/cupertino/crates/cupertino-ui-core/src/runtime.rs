@@ -343,6 +343,8 @@ struct WindowState<M> {
     clipboard_text: bool,
     /// A control of the window has a popup of its own open.
     owned_popup: bool,
+    /// The window system provides `cupertino_app_effects_v1`.
+    app_effects: bool,
 }
 
 /// A frame the window system took ([`WindowSystem::submit`]): what the window shows once it says the frame was shown.

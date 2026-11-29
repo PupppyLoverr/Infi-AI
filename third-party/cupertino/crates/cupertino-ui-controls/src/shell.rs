@@ -7,16 +7,17 @@ use crate::split::{split_element, DividerLook, DIVIDER};
 use crate::toolbar::TOOLBAR_ROW;
 use crate::window_drag::DragState;
 use crate::{Handler, SplitLayout, SplitView};
-use cupertino_geometry::{Insets, Rect, Size};
-use cupertino_theme::ui::{ColorRole, StateVariant, Surface};
+use cupertino_geometry::{Insets, Point, Rect, Size};
+use cupertino_theme::ui::{Color, ColorRole, StateVariant, Surface};
 use cupertino_ui_core::layout::{
     Align, Axis, Constraints, ContainerKind, Flex, Justify, LayoutSpec, Measured, SizeSpec,
 };
+use cupertino_ui_core::platform::{CursorShape, MouseButton, PointerEvent};
 use cupertino_ui_core::{
-    Change, Element, Event, EventCx, Glass, GlassVariant, MeasureCx, PaintCx, Propagation,
+    Change, Element, Event, EventCx, Glass, GlassVariant, MeasureCx, PaintCx, Phase, Propagation,
     SemanticsCx, Widget, WindowBackground,
 };
-use cupertino_ui_render::{Paint, PaintOp, Shape};
+use cupertino_ui_render::{FillRule, Paint, PaintOp, PathVerb, Shape};
 
 /// The window's corner radius, which the sidebar panel's corners follow: the theme's, the one the compositor shapes
 /// the window with.
@@ -263,11 +264,129 @@ impl<M: 'static> Widget<M> for PanelBody<M> {
     fn semantics(&self, _: &(), _: &mut SemanticsCx<'_>) {}
 }
 
+/// Fallback CSD traffic light button (rendered only when the compositor does
+/// not supply `cupertino_app_effects_v1`, e.g. on Hyprland).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TrafficButton {
+    Close,
+    Minimize,
+    Maximize,
+}
+
+#[derive(Debug, Default)]
+struct SidebarTopState {
+    drag: DragState,
+    hovered_cluster: bool,
+    pressed: Option<TrafficButton>,
+}
+
+const TL_Y: f64 = 20.0;
+const TL_R: f64 = 6.0;
+const TL_HIT_R: f64 = 7.5;
+const TL_BUTTONS: [(TrafficButton, f64); 3] = [
+    (TrafficButton::Close, 20.0),
+    (TrafficButton::Minimize, 40.0),
+    (TrafficButton::Maximize, 60.0),
+];
+
+fn hit_traffic_cluster(local: Point) -> bool {
+    local.x >= 11.0 && local.x <= 69.0 && local.y >= 11.0 && local.y <= 29.0
+}
+
+fn hit_traffic_button(local: Point) -> Option<TrafficButton> {
+    for (btn, cx_x) in TL_BUTTONS {
+        let dx = local.x - cx_x;
+        let dy = local.y - TL_Y;
+        if dx * dx + dy * dy <= TL_HIT_R * TL_HIT_R {
+            return Some(btn);
+        }
+    }
+    None
+}
+
+fn paint_traffic_lights(state: &SidebarTopState, cx: &mut PaintCx<'_>) {
+    let dark = cx.env().theme.preferences.appearance.is_dark();
+    let active = cx.window_active() || state.hovered_cluster;
+    let inactive_fill = if dark {
+        Color::from_rgba8([255, 255, 255, 52])
+    } else {
+        Color::from_rgba8([0, 0, 0, 38])
+    };
+    let rim = Color::from_rgba8([0, 0, 0, if dark { 72 } else { 42 }]);
+
+    for (btn, x) in TL_BUTTONS {
+        let is_pressed = state.pressed == Some(btn);
+        let fill = if !active {
+            inactive_fill
+        } else {
+            match (btn, is_pressed) {
+                (TrafficButton::Close, false) => Color::from_rgba8([0xFF, 0x5F, 0x57, 0xFF]),
+                (TrafficButton::Close, true) => Color::from_rgba8([0xDF, 0x41, 0x3A, 0xFF]),
+                (TrafficButton::Minimize, false) => Color::from_rgba8([0xFE, 0xBC, 0x2E, 0xFF]),
+                (TrafficButton::Minimize, true) => Color::from_rgba8([0xD9, 0x9B, 0x1E, 0xFF]),
+                (TrafficButton::Maximize, false) => Color::from_rgba8([0x28, 0xC8, 0x40, 0xFF]),
+                (TrafficButton::Maximize, true) => Color::from_rgba8([0x1B, 0xA6, 0x30, 0xFF]),
+            }
+        };
+        let circle = Shape::RoundedRect {
+            rect: Rect::new(x - TL_R, TL_Y - TL_R, TL_R * 2.0, TL_R * 2.0),
+            radius: TL_R,
+        };
+        cx.push(PaintOp::Fill {
+            shape: circle.clone(),
+            paint: Paint::Solid(fill),
+        });
+        cx.push(PaintOp::Stroke {
+            shape: circle,
+            width: 0.5,
+            paint: Paint::Solid(rim),
+        });
+
+        if state.hovered_cluster {
+            let (glyph_color, verbs) = match btn {
+                TrafficButton::Close => (
+                    Color::from_rgba8([0x4D, 0x00, 0x00, 0xE8]),
+                    vec![
+                        PathVerb::MoveTo(Point::new(x - 2.6, TL_Y - 2.6)),
+                        PathVerb::LineTo(Point::new(x + 2.6, TL_Y + 2.6)),
+                        PathVerb::MoveTo(Point::new(x + 2.6, TL_Y - 2.6)),
+                        PathVerb::LineTo(Point::new(x - 2.6, TL_Y + 2.6)),
+                    ],
+                ),
+                TrafficButton::Minimize => (
+                    Color::from_rgba8([0x80, 0x4B, 0x00, 0xE8]),
+                    vec![
+                        PathVerb::MoveTo(Point::new(x - 3.0, TL_Y)),
+                        PathVerb::LineTo(Point::new(x + 3.0, TL_Y)),
+                    ],
+                ),
+                TrafficButton::Maximize => (
+                    Color::from_rgba8([0x00, 0x57, 0x00, 0xE8]),
+                    vec![
+                        PathVerb::MoveTo(Point::new(x - 2.8, TL_Y)),
+                        PathVerb::LineTo(Point::new(x + 2.8, TL_Y)),
+                        PathVerb::MoveTo(Point::new(x, TL_Y - 2.8)),
+                        PathVerb::LineTo(Point::new(x, TL_Y + 2.8)),
+                    ],
+                ),
+            };
+            cx.push(PaintOp::Stroke {
+                shape: Shape::Path {
+                    verbs,
+                    fill_rule: FillRule::NonZero,
+                },
+                width: 1.25,
+                paint: Paint::Solid(glyph_color),
+            });
+        }
+    }
+}
+
 /// The top of the sidebar panel: room for the window control buttons, and the window's drag region.
 struct SidebarTop;
 
 impl<M: 'static> Widget<M> for SidebarTop {
-    type State = DragState;
+    type State = SidebarTopState;
 
     fn layout(&self) -> LayoutSpec {
         LayoutSpec {
@@ -277,25 +396,117 @@ impl<M: 'static> Widget<M> for SidebarTop {
         }
     }
 
-    fn state(&self) -> DragState {
-        DragState::default()
+    fn state(&self) -> SidebarTopState {
+        SidebarTopState::default()
     }
 
-    fn update(&self, _: &Self, _: &mut DragState) -> Change {
+    fn update(&self, _: &Self, _: &mut SidebarTopState) -> Change {
         Change::None
     }
 
-    fn measure(&self, _: &DragState, _: Constraints, _: &mut MeasureCx<'_>) -> Measured {
+    fn measure(&self, _: &SidebarTopState, _: Constraints, _: &mut MeasureCx<'_>) -> Measured {
         no_measure()
     }
 
-    fn event(&self, drag: &mut DragState, event: &Event, cx: &mut EventCx<'_, M>) -> Propagation {
-        drag.event(event, cx)
+    fn event(
+        &self,
+        state: &mut SidebarTopState,
+        event: &Event,
+        cx: &mut EventCx<'_, M>,
+    ) -> Propagation {
+        if !cx.app_effects() && cx.phase() != Phase::Capture {
+            let origin = cx
+                .bounds()
+                .map(|r| Point::new(r.x, r.y))
+                .unwrap_or(Point::new(0.0, 0.0));
+            let to_local = |p: Point| Point::new(p.x - origin.x, p.y - origin.y);
+            match *event {
+                Event::Pointer(PointerEvent::Enter { position }, _)
+                | Event::Pointer(PointerEvent::Motion { position }, _) => {
+                    let local = to_local(position);
+                    let hovered = hit_traffic_cluster(local);
+                    if hovered != state.hovered_cluster {
+                        state.hovered_cluster = hovered;
+                        cx.request_paint();
+                    }
+                    if hovered {
+                        cx.set_cursor(Some(CursorShape::Default));
+                    }
+                    if state.pressed.is_some() {
+                        return Propagation::Stop;
+                    }
+                }
+                Event::Pointer(PointerEvent::Leave, _) => {
+                    if state.hovered_cluster || state.pressed.is_some() {
+                        state.hovered_cluster = false;
+                        state.pressed = None;
+                        cx.release_pointer();
+                        cx.request_paint();
+                    }
+                }
+                Event::Pointer(
+                    PointerEvent::Button {
+                        button: MouseButton::Left,
+                        pressed: true,
+                        position,
+                        ..
+                    },
+                    _,
+                ) => {
+                    let local = to_local(position);
+                    if let Some(btn) = hit_traffic_button(local) {
+                        state.hovered_cluster = true;
+                        state.pressed = Some(btn);
+                        cx.capture_pointer();
+                        cx.request_paint();
+                        return Propagation::Stop;
+                    }
+                }
+                Event::Pointer(
+                    PointerEvent::Button {
+                        button: MouseButton::Left,
+                        pressed: false,
+                        position,
+                        ..
+                    },
+                    _,
+                ) if state.pressed.is_some() => {
+                    let pressed_btn = state.pressed.take();
+                    cx.release_pointer();
+                    cx.request_paint();
+                    let local = to_local(position);
+                    if let (Some(btn), Some(released_btn)) = (pressed_btn, hit_traffic_button(local))
+                    {
+                        if btn == released_btn {
+                            match btn {
+                                TrafficButton::Close => cx.close_window(),
+                                TrafficButton::Minimize => cx.minimize_window(),
+                                TrafficButton::Maximize => cx.maximize_window(),
+                            }
+                        }
+                    }
+                    return Propagation::Stop;
+                }
+                Event::Cancel => {
+                    if state.pressed.is_some() || state.hovered_cluster {
+                        state.pressed = None;
+                        state.hovered_cluster = false;
+                        cx.request_paint();
+                    }
+                }
+                _ => {}
+            }
+        }
+        state.drag.event(event, cx)
     }
 
-    fn paint(&self, _: &DragState, _: &mut PaintCx<'_>) {}
+    fn paint(&self, state: &SidebarTopState, cx: &mut PaintCx<'_>) {
+        if !cx.app_effects() {
+            paint_traffic_lights(state, cx);
+        }
+    }
 
-    fn semantics(&self, _: &DragState, _: &mut SemanticsCx<'_>) {}
+    fn semantics(&self, _: &SidebarTopState, _: &mut SemanticsCx<'_>) {}
 }
 
 /// The room under the divider's line at the content pane's leading edge, which the line covers.
@@ -405,4 +616,20 @@ impl<M: 'static> Widget<M> for ContentPane<M> {
     }
 
     fn semantics(&self, _: &(), _: &mut SemanticsCx<'_>) {}
+}
+
+
+#[cfg(test)]
+mod traffic_light_tests {
+    use super::*;
+
+    #[test]
+    fn traffic_light_hit_targets_match_mac_cluster() {
+        assert_eq!(hit_traffic_button(Point::new(20.0, 20.0)), Some(TrafficButton::Close));
+        assert_eq!(hit_traffic_button(Point::new(40.0, 20.0)), Some(TrafficButton::Minimize));
+        assert_eq!(hit_traffic_button(Point::new(60.0, 20.0)), Some(TrafficButton::Maximize));
+        assert_eq!(hit_traffic_button(Point::new(100.0, 20.0)), None);
+        assert!(hit_traffic_cluster(Point::new(40.0, 20.0)));
+        assert!(!hit_traffic_cluster(Point::new(100.0, 20.0)));
+    }
 }

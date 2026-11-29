@@ -417,6 +417,7 @@ impl<A: Application, W: WindowSystem> Runtime<A, W> {
                     focus: w.focus.node(),
                     focus_visible: w.focus.visible(),
                     window_active: w.active || w.keyboard_in_popup,
+                    app_effects: effects,
                     background: w.background,
                     backdrop: w.backdrop.is_some(),
                     materials: effects && !w.materials_refused,

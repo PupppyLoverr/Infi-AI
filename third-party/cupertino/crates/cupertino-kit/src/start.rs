@@ -150,14 +150,18 @@ fn run_shell<A: Application>(
     until: Option<ExitWhen>,
 ) -> Result<(), AppError> {
     let _instance = instance();
-    // the first frame already has the session's appearance
-    let (mut options, theme) = options_and_theme(start_preferences(system.appearance()))?;
+    // the first frame already has the session's appearance (falling back to Solyra's
+    // look.json / CUPERTINO_APPEARANCE when running on compositors without app_effects)
+    let compositor_appearance = system.appearance();
+    let follow_solyra = compositor_appearance.is_none();
+    let initial = compositor_appearance.or_else(solyra_appearance);
+    let (mut options, theme) = options_and_theme(start_preferences(initial))?;
     if !lock_screen {
         renderers_on_gpu(&mut options, system.gpu_renderers());
     }
-    let first = system.appearance().unwrap_or_default();
+    let first = initial.unwrap_or_default();
     keep_caret(Arc::make_mut(&mut options.theme), &first);
-    let mut personal = Personal::follow(system.waker(), theme, &options.theme, first);
+    let mut personal = Personal::follow(system.waker(), theme, &options.theme, first, follow_solyra);
     options.theme = personal.theme();
     let follow = personal.theme_for();
     let adapter = if lock_screen {
@@ -383,6 +387,64 @@ pub fn system_color(name: &str, appearance: Appearance) -> Option<Color> {
         .color(appearance, name)
 }
 
+/// Path to Solyra's live appearance configuration (`~/.config/solyra/look.json`).
+fn solyra_look_path() -> Option<std::path::PathBuf> {
+    if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+        if !xdg.is_empty() {
+            return Some(std::path::PathBuf::from(xdg).join("solyra").join("look.json"));
+        }
+    }
+    std::env::var_os("HOME").map(|h| {
+        std::path::PathBuf::from(h)
+            .join(".config")
+            .join("solyra")
+            .join("look.json")
+    })
+}
+
+/// Parse Solyra's `look.json` boolean fields (`dark`, `reduceMotion`, `reduceTransparency`).
+fn parse_solyra_look_json(json: &str) -> SystemAppearance {
+    let mut app = SystemAppearance::default();
+    let has_bool = |key: &str, value: bool| -> bool {
+        let needle = format!("\"{key}\"");
+        if let Some(pos) = json.find(&needle) {
+            let rest = &json[pos + needle.len()..];
+            if let Some(colon) = rest.find(':') {
+                let tail = rest[colon + 1..].trim_start();
+                return tail.starts_with(if value { "true" } else { "false" });
+            }
+        }
+        false
+    };
+    app.dark = !has_bool("dark", false);
+    app.reduce_motion = has_bool("reduceMotion", true);
+    app.reduce_transparency = has_bool("reduceTransparency", true);
+    app
+}
+
+/// Appearance fallback for compositors without `cupertino_app_effects_v1` (e.g. Hyprland):
+/// reads `$CUPERTINO_APPEARANCE` (`dark` / `light`) and `~/.config/solyra/look.json`.
+fn solyra_appearance() -> Option<SystemAppearance> {
+    let env_val = std::env::var("CUPERTINO_APPEARANCE").ok();
+    let file_json = solyra_look_path().and_then(|p| std::fs::read_to_string(p).ok());
+    if env_val.is_none() && file_json.is_none() {
+        return None;
+    }
+    let mut app = file_json
+        .as_deref()
+        .map(parse_solyra_look_json)
+        .unwrap_or_default();
+    if let Some(v) = env_val {
+        let lower = v.trim().to_ascii_lowercase();
+        if lower == "dark" {
+            app.dark = true;
+        } else if lower == "light" {
+            app.dark = false;
+        }
+    }
+    Some(app)
+}
+
 /// The theme preferences an application starts with: the session's when the window system knows them, else light with
 /// motion on.
 fn start_preferences(appearance: Option<SystemAppearance>) -> ThemePreferences {
@@ -434,6 +496,8 @@ struct PersonalInner {
     settings: Cell<AppearanceSettings>,
     /// The session's appearance the theme was last made for.
     last: Cell<SystemAppearance>,
+    /// Re-read Solyra's `look.json` when the compositor does not report appearance.
+    follow_solyra: bool,
     /// The file changed since it was last read.
     changed: Arc<AtomicBool>,
 }
@@ -491,16 +555,29 @@ impl Personal {
         theme: Option<Arc<Theme>>,
         start: &Arc<ThemeTokens>,
         first: SystemAppearance,
+        follow_solyra: bool,
     ) -> Self {
         let settings = AppearanceSettings::current();
         apply_personal(&settings);
-        let watch = AppearanceSettings::path().and_then(|path| ConfigWatcher::new(vec![path]).ok());
+        let mut watch_paths = Vec::new();
+        if let Some(path) = AppearanceSettings::path() {
+            watch_paths.push(path);
+        }
+        if follow_solyra {
+            if let Some(look_path) = solyra_look_path() {
+                watch_paths.push(look_path);
+            }
+        }
+        let watch = (!watch_paths.is_empty())
+            .then(|| ConfigWatcher::new(watch_paths).ok())
+            .flatten();
         Personal {
             inner: Rc::new(PersonalInner {
                 theme,
                 start: Arc::clone(start),
                 settings: Cell::new(settings),
                 last: Cell::new(first),
+                follow_solyra,
                 changed: Arc::new(AtomicBool::new(false)),
             }),
             watch,
@@ -536,7 +613,7 @@ impl Personal {
         Box::new(move |appearance| inner.make(appearance))
     }
 
-    /// The theme again when `appearance.conf` changed since the last time.
+    /// The theme again when `appearance.conf` or Solyra's `look.json` changed since the last time.
     fn refresh(&self) -> cupertino_ui_core::PersonalRefresh {
         let inner = Rc::clone(&self.inner);
         Box::new(move || {
@@ -546,6 +623,14 @@ impl Personal {
             let settings = AppearanceSettings::current();
             inner.settings.set(settings);
             apply_personal(&settings);
+            if inner.follow_solyra {
+                if let Some(look) = solyra_look_path()
+                    .and_then(|p| std::fs::read_to_string(p).ok())
+                    .map(|s| parse_solyra_look_json(&s))
+                {
+                    inner.last.set(look);
+                }
+            }
             Some(inner.make(&inner.last.get()))
         })
     }
@@ -640,4 +725,22 @@ fn options_and_theme(
         })),
     };
     Ok((options, data))
+}
+
+#[cfg(test)]
+mod solyra_appearance_tests {
+    use super::*;
+
+    #[test]
+    fn parses_solyra_look_json_dark_and_light() {
+        let dark = parse_solyra_look_json(r#"{"dark": true, "reduceMotion": true}"#);
+        assert!(dark.dark);
+        assert!(dark.reduce_motion);
+        assert!(!dark.reduce_transparency);
+
+        let light = parse_solyra_look_json(r#"{"dark": false, "reduceTransparency": true}"#);
+        assert!(!light.dark);
+        assert!(!light.reduce_motion);
+        assert!(light.reduce_transparency);
+    }
 }

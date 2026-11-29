@@ -106,8 +106,14 @@ pub enum FocusTarget {
 pub(crate) enum WindowGesture {
     /// An interactive move, answering the pointer press being handled.
     Move,
-    /// Maximize, or restore a maximized window.
+    /// Double-click titlebar zoom (follows user's `titlebar_double_click` preference).
     Zoom,
+    /// Explicit maximize / restore (green window button).
+    Maximize,
+    /// Minimize the window (yellow window button).
+    Minimize,
+    /// Close the window (red window button).
+    Close,
 }
 
 /// What widgets asked for while one event was routed.
@@ -210,6 +216,8 @@ pub(crate) struct Status {
     pub(crate) clipboard_text: bool,
     /// A control of this window has a popup of its own open.
     pub(crate) owned_popup: bool,
+    /// The window system provides compositor-side app effects & window controls.
+    pub(crate) app_effects: bool,
 }
 
 pub struct EventCx<'a, M> {
@@ -300,6 +308,13 @@ impl<M> EventCx<'_, M> {
 
     pub fn window_active(&self) -> bool {
         self.status.window_active
+    }
+
+    /// Whether the compositor provides `cupertino_app_effects_v1` (including
+    /// compositor-drawn window control buttons). False on standard Wayland
+    /// compositors such as Hyprland, where controls render fallback CSD buttons.
+    pub fn app_effects(&self) -> bool {
+        self.status.app_effects
     }
 
     /// Sends `message` to the application's `update`.
@@ -416,6 +431,21 @@ impl<M> EventCx<'_, M> {
         self.effects.window.push(WindowGesture::Zoom);
     }
 
+    /// Explicitly toggles maximize / restore (independent of the titlebar double-click preference).
+    pub fn maximize_window(&mut self) {
+        self.effects.window.push(WindowGesture::Maximize);
+    }
+
+    /// Minimizes the window.
+    pub fn minimize_window(&mut self) {
+        self.effects.window.push(WindowGesture::Minimize);
+    }
+
+    /// Requests closing the window (invokes `on_close`, or exits if none is set).
+    pub fn close_window(&mut self) {
+        self.effects.window.push(WindowGesture::Close);
+    }
+
     /// Delivers [`Event::AnimationFrame`](crate::Event::AnimationFrame) to this node on the next frame.
     pub fn request_animation_frame(&mut self) {
         self.effects.animate.insert(self.node);
@@ -440,6 +470,8 @@ pub struct PaintCx<'a> {
     pub(crate) focused: bool,
     pub(crate) focus_visible: bool,
     pub(crate) window_active: bool,
+    /// The window system provides `cupertino_app_effects_v1` (and compositor window buttons).
+    pub(crate) app_effects: bool,
     /// The node lies on glass shown by an ancestor, an earlier node that holds it, or the window's background.
     pub(crate) on_glass: bool,
     /// The window system shows the material of the window's [`WindowBackground::Surface`](crate::WindowBackground).
@@ -510,6 +542,12 @@ impl PaintCx<'_> {
 
     pub fn window_active(&self) -> bool {
         self.window_active
+    }
+
+    /// Whether the compositor provides `cupertino_app_effects_v1` (including
+    /// compositor-drawn window control buttons).
+    pub fn app_effects(&self) -> bool {
+        self.app_effects
     }
 
     /// Whether the node lies on glass the window shows: an ancestor's, the glass of an earlier node that holds it

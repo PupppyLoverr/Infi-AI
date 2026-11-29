@@ -927,22 +927,38 @@ impl<A: Application, W: WindowSystem> Runtime<A, W> {
         if let Some(cursor) = effects.cursor {
             self.system.set_cursor(w.id, cursor);
         }
-        // a fullscreen window stays where it is: a maximize request would take it out of fullscreen
-        for gesture in effects.window.into_iter().filter(|_| !w.fullscreen) {
-            let request = match gesture {
-                WindowGesture::Move => WindowRequest::Move,
-                WindowGesture::Zoom => match crate::personal().titlebar_double_click {
-                    cupertino_defaults::appearance::TitlebarAction::Zoom => {
-                        WindowRequest::Maximize(!w.maximized)
-                    }
-                    cupertino_defaults::appearance::TitlebarAction::Minimize => {
-                        WindowRequest::Minimize
-                    }
-                    cupertino_defaults::appearance::TitlebarAction::None => continue,
+        // a fullscreen window ignores move/maximize gestures, while close and minimize always work
+        for gesture in effects.window {
+            match gesture {
+                WindowGesture::Close => match w.on_close.clone() {
+                    Some(message) => self.messages.push_back(message),
+                    None => self.exit = true,
                 },
-            };
-            // a platform without the request, or a press the compositor no longer holds, leaves the window where it is
-            let _ = self.system.request(w.id, request);
+                WindowGesture::Minimize => {
+                    let _ = self.system.request(w.id, WindowRequest::Minimize);
+                }
+                WindowGesture::Maximize if !w.fullscreen => {
+                    let _ = self
+                        .system
+                        .request(w.id, WindowRequest::Maximize(!w.maximized));
+                }
+                WindowGesture::Move if !w.fullscreen => {
+                    let _ = self.system.request(w.id, WindowRequest::Move);
+                }
+                WindowGesture::Zoom if !w.fullscreen => {
+                    let request = match crate::personal().titlebar_double_click {
+                        cupertino_defaults::appearance::TitlebarAction::Zoom => {
+                            WindowRequest::Maximize(!w.maximized)
+                        }
+                        cupertino_defaults::appearance::TitlebarAction::Minimize => {
+                            WindowRequest::Minimize
+                        }
+                        cupertino_defaults::appearance::TitlebarAction::None => continue,
+                    };
+                    let _ = self.system.request(w.id, request);
+                }
+                WindowGesture::Maximize | WindowGesture::Move | WindowGesture::Zoom => {}
+            }
         }
         w.wakes.extend(effects.wakes);
         // the overlays draw again over the paint the window keeps
