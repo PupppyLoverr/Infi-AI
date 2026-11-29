@@ -47,37 +47,24 @@ Item {
     readonly property bool isSmoke: kind === "smoke"
 
     readonly property color body: {
-        // 1. NORMAL MODE: opaque / high-contrast clean surfaces, no backdrop blur.
+        // 1. NORMAL MODE (macOS "Reduce Transparency"): calm opaque greys,
+        //    no blur, no sheen. Panels #1c1c1e, modules/cards #2c2c2e (dark);
+        //    #f2f2f7 / #ffffff (light).
         if (isNormal) {
-            if (isObsidian) return "#f8101216"
-            if (isSmoke) return "#f714161c"
-            if (isModule || isElevated) {
-                return dark ? "#f51c1f26" : "#f7eef0f5"
-            }
-            if (isDock) {
-                return dark ? "#f21a1d24" : "#f5eceef4"
-            }
-            return (dark || isFrosted) ? "#f5181b22" : "#f7f3f4f8"
+            if (isObsidian || isSmoke) return dark ? "#ff1c1c1e" : "#fff2f2f7"
+            if (isModule || isElevated) return dark ? "#ff2c2c2e" : "#ffffffff"
+            if (isDock) return dark ? "#fa2c2c2e" : "#faf2f2f7"
+            return dark ? "#fa1e1e20" : "#faf5f5f7"
         }
 
-        // 2. ACRYLIC MODE: denser frosted luminosity layer separating content from backdrop.
+        // 2. ACRYLIC MODE: an even, milky frost (strong compositor blur, fine
+        //    grain, wallpaper colour seeping through). No lens and no specular
+        //    rim, so it reads clearly different from Glass.
         if (isAcrylic) {
-            if (isObsidian) return Qt.rgba(0.03, 0.034, 0.044, 0.94)
-            if (isSmoke) return Qt.rgba(0.05, 0.055, 0.072, Math.min(0.94, 0.84 + slider * 0.08 + contrastLift))
-            if (isModule) return Qt.rgba(0.085, 0.095, 0.125, Math.min(0.92, 0.74 + slider * 0.12 + contrastLift))
-            if (isElevated) {
-                return dark
-                    ? Qt.rgba(0.095, 0.106, 0.138, Math.min(0.94, 0.80 + slider * 0.10 + contrastLift))
-                    : Qt.rgba(0.94, 0.95, 0.97, Math.min(0.95, 0.84 + slider * 0.08 + contrastLift))
-            }
-            if (isDock) {
-                return dark
-                    ? Qt.rgba(0.11, 0.12, 0.155, Math.min(0.90, 0.72 + slider * 0.12 + contrastLift))
-                    : Qt.rgba(0.93, 0.945, 0.975, Math.min(0.92, 0.78 + slider * 0.10 + contrastLift))
-            }
-            return dark
-                ? Qt.rgba(0.095, 0.105, 0.135, Math.min(0.92, 0.76 + slider * 0.12 + contrastLift))
-                : Qt.rgba(0.95, 0.96, 0.98, Math.min(0.94, 0.80 + slider * 0.10 + contrastLift))
+            if (isObsidian || isSmoke) return dark ? Qt.rgba(0.10, 0.10, 0.11, 0.80) : Qt.rgba(0.95, 0.95, 0.96, 0.82)
+            if (isModule || isElevated) return dark ? Qt.rgba(0.20, 0.20, 0.22, Math.min(0.80, 0.58 + contrastLift)) : Qt.rgba(0.98, 0.98, 0.99, Math.min(0.84, 0.64 + contrastLift))
+            if (isDock) return dark ? Qt.rgba(0.20, 0.20, 0.22, 0.52) : Qt.rgba(0.97, 0.97, 0.98, 0.58)
+            return dark ? Qt.rgba(0.15, 0.15, 0.17, Math.min(0.82, 0.62 + contrastLift)) : Qt.rgba(0.97, 0.97, 0.98, Math.min(0.86, 0.66 + contrastLift))
         }
 
         // 3. GLASS MODE: Cupertino / macOS 27 translucent Liquid Glass with WCAG AA floor.
@@ -89,10 +76,13 @@ Item {
                 : Qt.rgba(0.95, 0.96, 0.985, Math.min(0.94, 0.80 + slider * 0.10 + contrastLift))
         }
         if (isModule) {
-            // Cupertino Control Center glass: vivid refracted backdrop colour with
-            // adaptive dark scrim floor guaranteeing >=4.5:1 WCAG AA contrast even
-            // over pure-white 4K skies while letting orbital highlights breathe through.
-            return Qt.rgba(0.042, 0.048, 0.068, Math.min(0.92, 0.68 + slider * 0.14 + contrastLift))
+            // Control Center glass, tuned to sit halfway between the two
+            // audited branches: antigravity (rgba .042/.048/.068 @ .73, too
+            // dark) and consolidation (rgba .075/.085/.115 @ .40, too light).
+            // tools/vm/glass_probe.py checks the result in the VM.
+            return dark
+                ? Qt.rgba(0.058, 0.066, 0.092, Math.min(0.88, 0.50 + slider * 0.18 + contrastLift))
+                : Qt.rgba(0.95, 0.955, 0.975, Math.min(0.90, 0.56 + slider * 0.16 + contrastLift))
         }
         if (isDock) {
             return dark
@@ -132,18 +122,23 @@ Item {
             : Theme.rim
     }
 
-    // ACRYLIC MODE: luminosity top wash + subtle frosted grain texture overlay.
+    // ACRYLIC MODE: fine film grain over a flat frost, with a quiet 1 px rim.
     Rectangle {
         anchors.fill: parent
         radius: g.r
-        visible: g.isAcrylic && !g.isObsidian
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.dark ? 0.08 : 0.22) }
-            GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, g.dark ? 0.02 : 0.06) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, g.dark ? 0.06 : 0.02) }
-        }
+        visible: g.isAcrylic
+        color: "transparent"
         border.width: 1
-        border.color: g.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.10)
+        border.color: g.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
+        clip: true
+        Image {
+            anchors.fill: parent
+            anchors.margins: 1
+            source: Qt.resolvedUrl("textures/grain.png")
+            fillMode: Image.Tile
+            opacity: g.dark ? 0.045 : 0.035
+            smooth: false
+        }
     }
 
     // GLASS MODE: Upper optical sheen dome + curved specular lip glow.

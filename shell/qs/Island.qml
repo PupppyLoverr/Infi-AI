@@ -350,7 +350,7 @@ PanelWindow {
             : win.frostedBottom ? "transparent"
             : win.notchMaterial === "normal" ? "#111216"
             : win.notchMaterial === "acrylic" ? Qt.rgba(0.06, 0.07, 0.09, win.mode === "expanded" || win.mode === "approval" ? 0.84 : 0.90)
-            : Qt.rgba(0.03, 0.04, 0.06, win.mode === "expanded" || win.mode === "approval" || win.mode === "reply" ? 0.74 : 0.92)
+            : "#000000" // Glass: pure black like Apple's Dynamic Island; the rim and sheen carry the glass
         Behavior on color { ColorAnimation { duration: Theme.ms(220) } }
         opacity: Theme.hideNotch && win.mode === "idle" && !hoverIdle.hovered ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.ms(220) } }

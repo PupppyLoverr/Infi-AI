@@ -36,7 +36,8 @@ Singleton {
     property bool hotCorners: true          // bottom-left: Mission Control; bottom-right: desktop widgets peek
     property bool widgets: false            // desktop widgets (clock, calendar, weather)
     property bool nightShift: false         // warm display (hyprsunset)
-    property bool dockMagnify: true         // Cutefish/macOS spring-damped Dock magnification
+    property bool dockMagnify: false        // off by default, as macOS ships it
+    property real dockScale: 1.0            // Settings slider: 0.75 .. 1.5 of the macOS size
     property bool dockAutohide: false       // auto-hide Dock when pointer leaves
     property string barStyle: "menubar"     // "menubar" (32px) | "compact" (26px) | "hidden"
     property bool clock24h: false
@@ -111,7 +112,11 @@ Singleton {
     }
     readonly property color fill: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06)
     readonly property int radius: 16          // one window radius everywhere
-    readonly property string font: "Geist"
+    // Apple's San Francisco cannot be shipped; Inter is the closest open
+    // face (same proportions and grotesque shapes). Display sizes (>= 20 px)
+    // use Inter's display cut when installed, otherwise Inter.
+    readonly property string font: "Inter"
+    readonly property string fontDisplay: Qt.fontFamilies().indexOf("Inter Display") >= 0 ? "Inter Display" : "Inter"
     readonly property string mono: "Geist Mono"
     readonly property int wBody: Font.Medium
     readonly property int wTitle: Font.DemiBold
@@ -164,6 +169,7 @@ Singleton {
                 if (j.widgets !== undefined) root.widgets = !!j.widgets
                 if (j.nightShift !== undefined) root.nightShift = !!j.nightShift
                 if (j.dockMagnify !== undefined) root.dockMagnify = !!j.dockMagnify
+                if (typeof j.dockScale === "number") root.dockScale = Math.max(0.75, Math.min(1.5, j.dockScale))
                 if (j.dockAutohide !== undefined) root.dockAutohide = !!j.dockAutohide
                 else if (j.dockAutoHide !== undefined) root.dockAutohide = !!j.dockAutoHide
                 if (j.barStyle !== undefined) {
@@ -208,6 +214,7 @@ Singleton {
             widgets: widgets,
             nightShift: nightShift,
             dockMagnify: dockMagnify,
+            dockScale: dockScale,
             dockAutohide: dockAutohide,
             barStyle: barStyle,
             clock24h: clock24h,

@@ -123,7 +123,7 @@ PanelWindow {
         anchors.fill: parent
         visible: bar.isGlass
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, Theme.increasedContrast ? 0.34 : 0.20) }
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, Theme.increasedContrast ? 0.30 : 0.08) }
             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
         }
     }

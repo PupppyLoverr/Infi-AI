@@ -222,31 +222,25 @@ Scope {
                 // Neat single-line Vision Clock Depth header (Branch D win) with
                 // full-bleed motion art and zero login clutter until swipe-up.
                 // ================================================================
-                Row {
+                // macOS 27 lock clock: the date above a large time, centred.
+                Column {
                     visible: stage.isDepth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 44
-                    spacing: 12
+                    y: 38
+                    spacing: -6
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.formatDateTime(clk.date, "HH:mm")
-                        color: "white"
-                        font.family: Theme.font; font.pixelSize: 28; font.weight: Font.Bold; font.features: { "tnum": 1 }
-                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
-                    }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 28; height: 28; radius: 8
-                        color: Qt.rgba(1, 1, 1, 0.18)
-                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.28)
-                        Icon { anchors.centerIn: parent; name: "depth"; size: 15; color: "white" }
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(clk.date, "dddd, d MMMM")
+                        color: Qt.rgba(1, 1, 1, 0.88)
+                        font.family: Theme.font; font.pixelSize: 21; font.weight: Font.DemiBold
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.25)
                     }
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.formatDateTime(clk.date, "ddd, d MMM")
-                        color: Qt.rgba(1, 1, 1, 0.92)
-                        font.family: Theme.font; font.pixelSize: 26; font.weight: Font.Medium
-                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(clk.date, Theme.clock24h ? "H:mm" : "h:mm")
+                        color: Qt.rgba(1, 1, 1, 0.94)
+                        font.family: Theme.fontDisplay; font.pixelSize: 96; font.weight: Font.Bold; font.features: { "tnum": 1 }
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.22)
                     }
                 }
 
@@ -710,7 +704,7 @@ Scope {
                         y: parent.height * 0.14
                         spacing: 0
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "dddd, d MMMM"); color: Qt.rgba(1, 1, 1, 0.85); font.family: Theme.font; font.pixelSize: 22; font.weight: Font.DemiBold }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "H:mm"); color: "white"; font.family: Theme.font; font.pixelSize: 112; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, Theme.clock24h ? "H:mm" : "h:mm"); color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 112; font.weight: Font.Bold; font.features: { "tnum": 1 } }
                     }
 
                     // Centered PAM Password Unlock

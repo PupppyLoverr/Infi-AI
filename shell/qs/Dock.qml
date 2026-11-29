@@ -27,17 +27,18 @@ Scope {
     readonly property var pinned: ["solyra-files", "firefox", "solyra-term", "org.gnome.TextEditor", "mpv", "solyra-settings"]
     readonly property var bundled: ({ "solyra-files": "Finder", "solyra-term": "Terminal", "solyra-settings": "Settings" })
 
-    // Cutefish DockMetrics proportional geometry scaled for 1x desktop clarity:
-    // iconSize=48, iconGap=10, lengthPadding=14, outerPadding=10,
-    // dotArea = edgePadding(4) + dotSize(4) + dotGap(4) = 12 => thickness=70, concentric r=22.
-    readonly property int cell: isMinimal ? 42 : 48
-    readonly property int gap: isMinimal ? 8 : 10
-    readonly property int lengthPadding: 14
-    readonly property int outerPadding: 8
-    readonly property int dotAreaSize: 10
-    readonly property int separatorExtent: 14
-    readonly property int cardThickness: dotAreaSize + cell + outerPadding // 66 px (60 px minimal)
-    readonly property real cardRadius: isMinimal ? 18 : 22
+    // macOS 27 dock proportions (measured from the reference photos): icons
+    // about 3.2 % of the screen width, a slim clear shelf with small even
+    // gaps, tiny running dots and continuous 18 px corners.
+    readonly property real screenW: screenModel ? screenModel.width : 1280
+    readonly property int cell: isMinimal ? 40 : Math.max(36, Math.min(72, Math.round(screenW * 0.032 * Theme.dockScale)))
+    readonly property int gap: isMinimal ? 6 : 4
+    readonly property int lengthPadding: 6
+    readonly property int outerPadding: 6
+    readonly property int dotAreaSize: 7
+    readonly property int separatorExtent: 13
+    readonly property int cardThickness: dotAreaSize + cell + outerPadding
+    readonly property real cardRadius: 18
 
     // Recently used apps that are not pinned: newest first, three kept.
     property var recent: []

@@ -680,15 +680,6 @@ Scope {
             Behavior on opacity { NumberAnimation { duration: Theme.reduceMotion ? 0 : (cc.open ? 220 : 160) } }
             Behavior on scale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 220; easing.type: Easing.OutCubic } }
 
-            // Cupertino GROUP_RADIUS (40 pt) grouped container shown only in Normal mode.
-            Rectangle {
-                visible: cc.isNormal && cc.detail === ""
-                x: 0; y: 0; width: 308; height: 460 + cc.yOff; radius: 40
-                color: Theme.dark ? "#eb12141a" : "#ebe7eaf0"
-                border.width: 1
-                border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
-            }
-
             TileFrame {
                 controlId: "wifi"; x: 8; y: 8; available: cc.wifiAvailable
                 onActivated: cc.showDetail("wifi")

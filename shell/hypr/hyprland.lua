@@ -37,7 +37,7 @@ local refraction_pct = tonumber(look_json:match('"refractionIntensity"%s*:%s*(%d
 local blur_pct = tonumber(look_json:match('"blurIntensity"%s*:%s*(%d+)')) or 100
 if reduce_transparency then appearance_mode = "normal" end
 local is_acrylic = (appearance_mode == "acrylic")
-local blur_size = math.max(4, math.min(20, math.floor(12 * (blur_pct / 100.0) + 0.5)))
+local blur_size = math.max(4, math.min(24, math.floor((is_acrylic and 20 or 12) * (blur_pct / 100.0) + 0.5)))
 local acrylic_refraction = is_acrylic and 0 or math.max(0, math.min(36, math.floor(18 * (refraction_pct / 100.0) + 0.5)))
 local blur_noise = is_acrylic and 0.032 or 0.01
 
@@ -72,7 +72,7 @@ hl.config({
         blur = {
             enabled = true,
             size = blur_size,
-            passes = 3,
+            passes = is_acrylic and 4 or 3,
             noise = blur_noise,
             vibrancy = is_acrylic and 0.18 or 0.32,
             vibrancy_darkness = 0.08,

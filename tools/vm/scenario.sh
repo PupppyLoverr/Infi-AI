@@ -309,7 +309,7 @@ fi
 sleep 0.8
 q hud volume 0.75; sleep 0.5
 shot 27g-notch-priority5-approval 0.8
-q approvalDecision false; sleep 0.6
+q approvalDecision false; sleep 4.6  # let the "Denied" toast finish before the Settings shots
 
 # 5. Cupertino System Settings (Appearance + Desktop & Dock pages)
 if command -v solyra-settings >/dev/null 2>&1; then
