@@ -65,6 +65,21 @@ shot 26b-layout-taskbar
 shot 26c-layout-return-macos
 ASSERT: dock_pillar_free=PASS
 shot 23b-terminal-agent
+shot 27a-mode-normal-desktop
+shot 27b-mode-normal-control-center
+shot 27c-mode-acrylic-desktop
+shot 27d-mode-acrylic-control-center
+shot 27e-cc-appearance-detail
+shot 27f-cutefish-bar-compact
+ASSERT: ai_consequential_approval_gated=PASS
+shot 27g-notch-priority5-approval
+shot 27h-settings-appearance
+shot 27i-settings-desktop
+ASSERT: solyra_settings_launch=PASS
+shot 27j-spotlight-single-terminal
+ASSERT: opencode_installed=PASS (1.19.6)
+ASSERT: opencode_live_customise=PASS (OpenCode free model modified desktop via solyra-control MCP)
+shot 27k-opencode-ai-customise-after
 shot 17-web-song-playing
 shot 17b-web-song-notch
 shot 17e-web-song-notch-lyrics

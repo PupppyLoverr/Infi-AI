@@ -1,0 +1,34 @@
+=== OpenCode Installation & Free Model Live Customisation Test ===
+opencode_path=/usr/local/bin/opencode
+1.19.6
+--- opencode mcp list ---
+[0m
+T  MCP Servers
+|
+•  ✓ solyra-control [90mconnected
+|      [90msolyra-control --mcp
+|
+—  1 server(s)
+
+--- opencode models ---
+opencode/beam-free
+opencode/big-pickle
+opencode/deepseek-v4.1-flash-free
+opencode/flint-40b-free
+opencode/glm-5.3-flash-free
+opencode/hy4-flash-free
+opencode/iceman-free
+opencode/inkling-2-small-free
+opencode/longcat-2.5-free
+opencode/mimo-v2.6-flash-free
+opencode/nemotron-3.5-lightning-free
+opencode/nemotron-3.5-super-vl-free
+selected_free_model=opencode/beam-free
+--- running opencode live custom interface prompt ---
+[0m
+> build · beam-free
+[0m
+[0m⚙ [0msolyra-control_desktop_customize_apply {"prompt":"Use Acrylic for the Control Center"}
+[0m⚙ [0msolyra-control_desktop_customize_apply {"prompt":"Make the top bar more compact"}
+[0m⚙ [0msolyra-control_desktop_get_appearance Unknown
+Both changes applied and verified: Control Center set to acrylic, top bar switched to compact.

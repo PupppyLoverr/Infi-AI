@@ -96,6 +96,28 @@ ipc layout macos
 ipc layout unity
 ipc layout taskbar
 ipc layout macos
+ipc setAppearance normal
+ipc control
+ipc control
+ipc setAppearance acrylic
+ipc control
+ipc ccDetail appearance
+ipc ccEscape
+ipc ccEscape
+ipc setAppearance glass
+ipc setBarStyle compact
+ipc triActivity true
+ipc triActivity false
+ipc setBarStyle standard
+ipc hud volume 0.75
+ipc approvalDecision false
+ipc query terminal
+ipc spotlight
+ipc control
+ipc control
+ipc setAppearance glass
+ipc setComponentAppearance controlCenter inherit
+ipc setBarStyle standard
 ipc island media
 ipc island lyrics
 ipc island queue
