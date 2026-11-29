@@ -118,8 +118,88 @@ class TestSolyraControl(unittest.TestCase):
                 "desktop_customize_apply",
                 "desktop_customize_undo",
                 "desktop_customize_history",
+                "look_schema",
+                "look_get",
+                "look_set_tokens",
+                "look_hide",
+                "look_show",
+                "look_set_decoration",
+                "look_clear_decoration",
+                "look_list_skins",
+                "look_apply_skin",
+                "look_reset",
+                "ask_user",
+                "agent_desktop_start",
+                "agent_desktop_stop",
+                "agent_desktop_status",
+                "desktop_key",
+                "desktop_launch",
             ],
         )
+
+    def _cfg(self, tmp):
+        env = dict(os.environ)
+        env["XDG_CONFIG_HOME"] = os.path.join(tmp, "cfg")
+        env["XDG_DATA_HOME"] = os.path.join(tmp, "data")
+        env["XDG_RUNTIME_DIR"] = os.path.join(tmp, "run")
+        os.makedirs(env["XDG_RUNTIME_DIR"], exist_ok=True)
+        return env
+
+    def _call(self, env, name, args):
+        req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}) + "\n"
+        proc = subprocess.run([sys.executable, str(SCRIPT_PATH), "--mcp"], input=req, capture_output=True, text=True, timeout=20, env=env)
+        reply = json.loads(proc.stdout.strip().splitlines()[0])
+        return json.loads(reply["result"]["content"][0]["text"])
+
+    def test_look_tokens_hidden_and_critical(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._cfg(tmp)
+            r = self._call(env, "look_set_tokens", {"surface": "notch", "tokens": {"tint": "#ff112233"}, "actor": "user"})
+            self.assertTrue(r["ok"], r)
+            r = self._call(env, "look_set_tokens", {"surface": "notch", "tokens": {"tint": "red"}, "actor": "user"})
+            self.assertFalse(r["ok"])
+            r = self._call(env, "look_hide", {"surface": "topBar", "element": "clock", "actor": "agent"})
+            self.assertIn("critical", r["error"])
+            r = self._call(env, "look_hide", {"surface": "dock", "element": "trash", "actor": "agent"})
+            self.assertEqual(r.get("status"), "approval_required")
+            r = self._call(env, "look_hide", {"surface": "dock", "element": "trash", "actor": "user"})
+            self.assertTrue(r["ok"], r)
+            look = json.loads(pathlib.Path(env["XDG_CONFIG_HOME"], "solyra", "look.json").read_text())
+            self.assertEqual(look["surfaces"]["notch"]["tint"], "#ff112233")
+            self.assertIn("trash", look["hidden"]["dock"])
+
+    def test_decoration_rejects_unsafe_qml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._cfg(tmp)
+            r = self._call(env, "look_set_decoration", {"surface": "notch", "qml": "import QtQuick\nimport Quickshell.Io\nItem {}", "actor": "user"})
+            self.assertFalse(r["ok"])
+            r = self._call(env, "look_set_decoration", {"surface": "notch", "qml": "import QtQuick\nItem { Component.onCompleted: Qt.openUrlExternally('x') }", "actor": "user"})
+            self.assertFalse(r["ok"])
+
+    def test_forest_skin_apply_and_undo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._cfg(tmp)
+            skins = pathlib.Path(env["XDG_CONFIG_HOME"], "solyra", "skins")
+            skins.mkdir(parents=True)
+            import shutil
+            shutil.copytree(REPO_ROOT / "iso" / "airootfs" / "usr" / "share" / "solyra" / "skins" / "forest", skins / "forest")
+            r = self._call(env, "look_apply_skin", {"name": "forest", "surfaces": ["notch"], "actor": "user"})
+            self.assertTrue(r["ok"], r)
+            decor = pathlib.Path(env["XDG_CONFIG_HOME"], "solyra", "decor")
+            self.assertEqual(sorted(p.name for p in decor.iterdir()), ["notch.qml"])
+            r = self._call(env, "desktop_customize_undo", {"actor": "user"})
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(list(decor.iterdir()), [])
+
+    def test_policy_blocks_shared_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._cfg(tmp)
+            pol = pathlib.Path(env["XDG_CONFIG_HOME"], "solyra", "agent-policy.json")
+            pol.parent.mkdir(parents=True)
+            pol.write_text(json.dumps({"allowDesktopControl": False}))
+            r = self._call(env, "desktop_type", {"text": "x"})
+            self.assertFalse(r["ok"])
+            self.assertIn("not allowed", r["error"])
 
 
 if __name__ == "__main__":
