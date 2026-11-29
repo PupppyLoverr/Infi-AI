@@ -10,6 +10,7 @@ Item {
     id: v
     property var history
     property string activeCategory: "all"
+    property bool expanded: false
     property string menuItemText: ""
     property bool menuPinned: false
     property bool menuFav: false
@@ -89,8 +90,10 @@ Item {
         }
         Rectangle {
             width: 24; height: 24; radius: 12
-            color: Qt.rgba(1, 1, 1, 0.12)
-            Icon { anchors.centerIn: parent; name: "expand"; size: 12; color: Qt.rgba(1, 1, 1, 0.85) }
+            color: v.expanded ? Theme.accent : (expClipHov.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12))
+            Icon { anchors.centerIn: parent; name: "expand"; size: 12; color: "white" }
+            HoverHandler { id: expClipHov }
+            TapHandler { onTapped: v.expanded = !v.expanded }
         }
     }
 

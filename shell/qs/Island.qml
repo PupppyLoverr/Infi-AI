@@ -237,17 +237,26 @@ PanelWindow {
     }
 
     // Tracked Folders: new files in Downloads land on the File Tray automatically.
+    // Ignores hidden/temp/partial files so in-flight writes never add phantom cards.
     Process {
         running: true
         command: ["sh", "-c", "command -v inotifywait >/dev/null || exit 0; inotifywait -m -q -e close_write -e moved_to --format '%w%f' \"$HOME/Downloads\""]
-        stdout: SplitParser { onRead: f => { if (f && !/\.(part|crdownload|tmp)$/.test(f) && win.shelf) win.shelf.add("file://" + f, false) } }
+        stdout: SplitParser {
+            onRead: f => {
+                if (!f) return
+                const base = f.split("/").pop() || ""
+                if (!base || base.startsWith(".") || /\.(part|crdownload|tmp|swp)$/i.test(base) || /\.min\.[^.]+$/i.test(base)) return
+                if (win.shelf) win.shelf.add("file://" + f, false)
+            }
+        }
     }
 
     // ------------------------------------------------------------ geometry
     readonly property bool isAirpodsHud: mode === "hud" && (hudKind === "bluetooth" || hudKind === "airpods")
-    // Floating Dynamic Island pill with neat top gap in both idle and expanded
-    // states (matching Image 2: clean floating rounded black island with top gap).
-    readonly property bool flushNotch: false
+    // Floating Dynamic Island pill with neat top gap in idle/expanded states
+    // (notch-floating-gap-ref), and flush top-bezel concave ears for AirPods HUD
+    // (Branch D win, references/07 & 16).
+    readonly property bool flushNotch: isAirpodsHud
     readonly property bool frostedBottom: mode === "expanded" && tab === "cal" && !Theme.reduceTransparency
 
     readonly property var d: mode === "reply" ? { w: 432, h: 98, r: 24 }
@@ -261,15 +270,15 @@ PanelWindow {
             h: mediaView.queueOpen ? 364 : (mediaView.lyricsOpen ? 324 : 164),
             r: 28
         }
-        : mode === "expanded" && tab === "clip" ? { w: 664, h: 228, r: 26 }
+        : mode === "expanded" && tab === "clip" ? { w: 664, h: clipView.expanded ? 372 : 228, r: 26 }
         : mode === "expanded" && tab === "shelf" ? { w: 580, h: 204, r: 26 }
-        : mode === "expanded" && tab === "cal" ? { w: 510, h: 196, r: 26 }
+        : mode === "expanded" && tab === "cal" ? { w: 510, h: calGlance.expanded ? 320 : 196, r: 26 }
         : mode === "expanded" && tab === "widgets" ? { w: 720, h: widgetsDash.customizing ? 286 : 216, r: 28 }
         : mode === "expanded" && tab === "pomodoro" ? { w: 410, h: 176, r: 26 }
         : mode === "expanded" && tab === "cleaner" ? { w: 446, h: 226, r: 26 }
         : mode === "expanded" && tab === "mixer" ? { w: 420, h: Math.min(312, Math.max(176, 86 + audioMixer.streams.length * 45)), r: 26 }
-        : mode === "expanded" && tab === "usage" ? { w: 396, h: 184, r: 26 }
-        : mode === "expanded" && tab === "tools" ? { w: 540, h: 256, r: 28 }
+        : mode === "expanded" && tab === "usage" ? { w: 396, h: usageWidget.compactMode ? 124 : 184, r: 26 }
+        : mode === "expanded" && tab === "tools" ? { w: 540, h: 282, r: 28 }
         : mode === "expanded" ? { w: 480, h: 196, r: 28 }
         : { w: hoverIdle.hovered ? 100 : 88, h: hoverIdle.hovered ? 22 : 20, r: hoverIdle.hovered ? 11 : 10 }
 
@@ -307,7 +316,16 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.ms(220) } }
         HoverHandler { id: hoverIdle }
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (win.mode === "expanded" || win.mode === "reply") ? 10 : 8
+        y: win.flushNotch ? 0 : ((win.mode === "expanded" || win.mode === "reply") ? 10 : 8)
+
+        // Square top edge when flush to top bezel so concave ears join seamlessly.
+        Rectangle {
+            visible: win.flushNotch
+            x: 0; y: 0
+            width: parent.width
+            height: Math.min(parent.height / 2, shape.radius)
+            color: "#000000"
+        }
         Behavior on y { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(200); easing.type: Easing.OutCubic } }
         width: win.d.w
         height: win.d.h
@@ -675,8 +693,8 @@ PanelWindow {
                 shell: win.shell
                 dropping: win.dropping
             }
-            ClipView { anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : null }
-            CalendarGlance { anchors.fill: parent; visible: win.tab === "cal"; shell: win.shell }
+            ClipView { id: clipView; anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : null }
+            CalendarGlance { id: calGlance; anchors.fill: parent; visible: win.tab === "cal"; shell: win.shell }
             WidgetsDashboard {
                 id: widgetsDash
                 anchors.fill: parent
@@ -687,6 +705,7 @@ PanelWindow {
             }
             PomodoroWidget { anchors.fill: parent; visible: win.tab === "pomodoro"; shell: win.shell }
             StorageCleanerWidget {
+                id: cleanerWidget
                 anchors.fill: parent
                 visible: win.tab === "cleaner"
                 onToast: (t, d) => win.showToast(t, d)
@@ -696,7 +715,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: win.tab === "mixer"
             }
-            UsageWidget { anchors.fill: parent; visible: win.tab === "usage" }
+            UsageWidget { id: usageWidget; anchors.fill: parent; visible: win.tab === "usage" }
             Loader {
                 anchors.fill: parent
                 active: win.tab === "face"
@@ -725,6 +744,9 @@ PanelWindow {
                         Pill { text: "Notchface"; onClicked: win.tab = "face" }
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
                         Pill { text: "Screenshot"; onClicked: { win.collapse(); if (win.shell) win.shell.openScreenshot() } }
+                        Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
+                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | wl-copy --type image/png && notify-send -a Solyra 'Area copied' 'The capture is on the clipboard.'"]) } }
+                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a Solyra 'Text copied' \"$t\""]) } }
                     }
                     Rectangle {
                         width: parent.width; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
@@ -1047,6 +1069,10 @@ PanelWindow {
         }
         hovering = true; mode = "expanded"; closeTimer.stop()
     }
+    function triggerCleanerDrop(path) { expand("cleaner"); cleanerWidget.requestDropPath(path) }
+    function triggerCleanerConfirm() { cleanerWidget.confirmPendingTrash() }
+    function triggerCleanerCancel() { cleanerWidget.cancelPendingTrash() }
+    function setUsageCompact(on) { usageWidget.compactMode = !!on }
     function collapse() {
         if (mode === "reply") { if (shell) shell.replyBanner = null; mode = "idle" }
         peekOpen = false

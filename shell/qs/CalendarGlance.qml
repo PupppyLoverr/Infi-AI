@@ -11,6 +11,7 @@ Item {
     id: c
     property var shell
     property bool addingEvent: false
+    property bool expanded: false
     readonly property date now: new Date()
     readonly property int first: new Date(now.getFullYear(), now.getMonth(), 1).getDay()
     readonly property int days: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
@@ -60,8 +61,10 @@ Item {
                     }
                     Rectangle {
                         width: 22; height: 22; radius: 11
-                        color: Qt.rgba(1, 1, 1, 0.14)
-                        Icon { anchors.centerIn: parent; name: "expand"; size: 11; color: Qt.rgba(1, 1, 1, 0.85) }
+                        color: c.expanded ? Theme.accent : (expCalHov.hovered ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.14))
+                        Icon { anchors.centerIn: parent; name: "expand"; size: 11; color: "white" }
+                        HoverHandler { id: expCalHov }
+                        TapHandler { onTapped: c.expanded = !c.expanded }
                     }
                 }
             }
@@ -92,7 +95,7 @@ Item {
                 width: parent.width
                 spacing: 8
                 Repeater {
-                    model: c.shell ? c.shell.calendarEvents.slice(0, c.addingEvent ? 2 : 3) : []
+                    model: c.shell ? c.shell.calendarEvents.slice(0, c.expanded ? 6 : (c.addingEvent ? 2 : 3)) : []
                     Rectangle {
                         required property var modelData
                         width: parent.width

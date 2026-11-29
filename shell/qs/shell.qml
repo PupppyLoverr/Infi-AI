@@ -331,6 +331,14 @@ ShellRoot {
                     if (act === "compress") island.triggerShelfCompress()
                     else if (act === "selectAll") island.triggerShelfSelectFirst()
                 }
+                function onCleanerActionRequested(act, payload) {
+                    const focused = Hyprland.focusedMonitor
+                    if (focused && focused.name !== perScreen.modelData.name) return
+                    if (act === "drop") island.triggerCleanerDrop(payload)
+                    else if (act === "confirm") island.triggerCleanerConfirm()
+                    else if (act === "cancel") island.triggerCleanerCancel()
+                }
+                function onUsageCompactRequested(on) { island.setUsageCompact(on) }
             }
         }
     }
@@ -374,6 +382,8 @@ ShellRoot {
         signal replyRequested()
         signal toastRequested(string payload)
         signal shelfActionRequested(string act)
+        signal cleanerActionRequested(string act, string payload)
+        signal usageCompactRequested(bool on)
         function spotlight(): void { root.spotlight("") }
         function query(text: string): void { root.spotlight(text) }
         function control(): void { root.control() }
@@ -403,6 +413,10 @@ ShellRoot {
         function shelfCompress(): void { shelfActionRequested("compress") }
         function shelfSelect(): void { shelfActionRequested("selectAll") }
         function shelfAdd(path: string): void { sharedShelf.add("file://" + path, false) }
+        function cleanerDrop(path: string): void { cleanerActionRequested("drop", path) }
+        function cleanerConfirm(): void { cleanerActionRequested("confirm", "") }
+        function cleanerCancel(): void { cleanerActionRequested("cancel", "") }
+        function usageCompact(on: bool): void { usageCompactRequested(on) }
         function basket(): void { root.basketOpen = !root.basketOpen }
         function record(): void { root.toggleRecording() }
         function notifications(): void { root.notificationCenter() }
