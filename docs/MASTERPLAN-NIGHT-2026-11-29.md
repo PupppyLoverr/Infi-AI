@@ -475,9 +475,37 @@ Settings):
 7. **Create Your Account**: full name, account name, password + hint,
    picture (camera via Notchface or a set of original avatars). Uses the
    existing polkit-gated helper; password never stored in plain text.
-8. **Sign in to AI (optional)**: connect Claude (claude CLI login), ChatGPT
-   (codex login), or skip; choose whether agents may control the desktop and
-   whether they use the isolated desktop by default.
+8. **AI tools (every part skippable)**: two pages, each a grid of cards
+   with the tool's name, a one-line description, size and a checkbox;
+   "Skip" and "Continue" at the bottom. Choices are installed after Setup
+   finishes (in the background, progress in the notch), so Setup itself
+   stays instant, and everything can be added or removed later in Settings
+   → AI & Agents.
+   - **8a. Agentic development environments (ADEs)**: zeron.sh, Claude
+     Desktop, Codex, Antigravity, OpenCode (desktop), Cursor, Zed, Windsurf,
+     VS Code, Kiro, Warp, and other popular ones.
+   - **8b. Terminal harnesses / agent CLIs** (they appear in the Terminal's
+     Agents sidebar and chat view): Antigravity CLI, Claude Code, Codex CLI,
+     omp, OpenCode, fx, pi, Gemini CLI, Amp, Crush, Aider, Goose, Cursor
+     Agent, Factory Droid, GitHub Copilot CLI, Qwen Code, Kimi CLI, Cline
+     CLI, and other popular ones.
+   - Then, for each chosen tool, an optional **sign-in** step using the
+     tool's own official login (no passwords stored by Solyra), and the
+     agent permission choices: may agents control the desktop, and do they
+     use the isolated Agent Desktop by default.
+   - Rules: only official sources (each project's own Linux release,
+     package repository, npm/pip package or install script), checksums
+     verified, nothing installed without the box ticked. A catalogue file
+     (`/usr/share/solyra/ai-tools.json`) lists each tool's source, install
+     and uninstall commands and its sign-in command, so new tools are a
+     data change, not a code change. A CI job checks every catalogue entry
+     still installs on Linux.
+   - Honest labels: a tool with no Linux build (for example, if Claude
+     Desktop or the Codex desktop app have none) is shown greyed with
+     "Not available for Linux yet" and, where one exists, the official web
+     or CLI alternative offered instead. Names in the list that I could not
+     identify for certain (omp, fx, pi) are confirmed with the user before
+     their catalogue entries are written.
 9. **Location Services and Time Zone**: automatic time zone (geoclue) or a
    map/city picker; Melbourne pre-filled when detected.
 10. **Analytics**: off by default, explained plainly.
@@ -485,7 +513,7 @@ Settings):
 12. **Choose Your Look**: Light / Dark / Auto, and the material (Normal,
     Acrylic, Glass) with a live preview of the dock, top bar and notch.
 13. **Default browser**: Ask (if installed) or Firefox, plus optional
-    components (extra wallpapers, agent CLIs) installed on demand.
+    components (extra wallpapers) installed on demand.
 14. **Setting Up Solyra**: progress ring while settings are
     applied, then a welcome animation into the desktop.
 
