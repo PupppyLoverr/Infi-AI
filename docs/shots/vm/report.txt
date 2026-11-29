@@ -1,35 +1,35 @@
 === solyra-vm report ===
 VM: 2 vCPU, 4 GiB RAM, virtio-vga (llvmpipe)
                total        used        free      shared  buff/cache   available
-Mem:            3906        1294        1546         413        1674        2611
+Mem:            3906        1039        1823         273        1508        2866
 Swap:            511           0         511
-Startup finished in 313ms (kernel) + 2.248s (initrd) + 8.161s (userspace) = 10.723s 
-graphical.target reached after 8.158s in userspace.
-root_used_mb= 2931
+Startup finished in 444ms (kernel) + 2.322s (initrd) + 10.358s (userspace) = 13.125s 
+graphical.target reached after 10.351s in userspace.
+root_used_mb= 2961
 packages=516
 --- top RSS (KiB)
   RSS COMMAND
-330032 quickshell
-157280 Hyprland
-27864 xdg-desktop-por
-26968 NetworkManager
-18312 wireplumber
-16896 systemd
-16252 xdg-desktop-por
-13828 systemd-journal
-13256 systemd
-12500 systemd-udevd
-12060 solyra-term
-11536 pipewire
-10928 systemd-network
-10680 upowerd
- 9388 pipewire-pulse
- 8504 systemd-homed
- 8488 systemd-resolve
- 8368 polkitd
- 8300 login
-total_rss_kib=955516
+292860 Hyprland
+27740 xdg-desktop-por
+27068 NetworkManager
+18364 wireplumber
+17268 systemd
+16328 xdg-desktop-por
+13716 systemd-journal
+13328 pipewire-pulse
+13308 systemd
+12504 systemd-udevd
+11848 solyra-term
+11404 pipewire
+10812 systemd-network
+10572 upowerd
+ 8412 systemd-homed
+ 8376 systemd-resolve
+ 8288 login
+ 8268 polkitd
+ 7600 sshd
+total_rss_kib=730528
 Hyprland 0.57.2 built from branch v0.57.2 at commit 11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947 clean (VERSION: bump to 0.57.2).
 Date: Mon Nov 9 11:05:46 2026
 Quickshell 0.3.2 (revision , distributed by Arch Linux)
-budget_ram_llvmpipe_mb=1294 budget_disk_mb=2931
+budget_ram_llvmpipe_mb=1039 budget_disk_mb=2961
