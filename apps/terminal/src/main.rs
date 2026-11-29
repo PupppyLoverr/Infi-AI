@@ -15,6 +15,8 @@
 
 mod activity;
 
+mod agent_cli;
+
 mod plugins;
 
 mod program_status;
@@ -212,47 +214,62 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Value::Bool(std::env::var("SOLYRA_TERM_AGENT").as_deref() == Ok("1")),
             );
             let agent_reply = host.shared("agent_reply", "");
-            let (agent_tx, mut agent_rx) = zgx::task::latest::<String>();
-            cx.tasks.spawn(async move {
-                while let Some(text) = agent_rx.recv().await {
-                    agent_reply.set(text.as_str().into());
-                }
-            });
-            host.action("agent_run", move |req| {
-                let prompt = match req.field("prompt") {
-                    Some(Value::Str(s)) => s.to_string(),
-                    _ => return,
-                };
-                let tx = agent_tx.clone();
-                std::thread::spawn(move || {
-                    let out = std::process::Command::new("sh")
-                        .arg("-lc")
-                        .arg(
-                            "if command -v claude >/dev/null 2>&1; then claude -p \"$1\"; \
-                             elif command -v codex >/dev/null 2>&1; then codex exec \"$1\"; \
-                             else printf 'Ready in local mode (install claude or codex CLI for live model replies). Prompt: %s\\n' \"$1\"; fi",
-                        )
-                        .arg("_")
-                        .arg(&prompt)
-                        .output();
-                    let text = match out {
-                        Ok(o) => {
-                            let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                            if s.is_empty() {
-                                String::from_utf8_lossy(&o.stderr).trim().to_string()
-                            } else {
-                                s
-                            }
+            let agent_reply_seq = host.shared("agent_reply_seq", "");
+            let agent_runtime = agent_cli::AgentRuntime::new();
+            let (agent_tx, mut agent_rx) = zgx::task::latest::<(u64, String)>();
+            {
+                let rt = agent_runtime.clone();
+                cx.tasks.spawn(async move {
+                    while let Some((gen_id, text)) = agent_rx.recv().await {
+                        if rt.is_current(gen_id) {
+                            agent_reply.set(text.as_str().into());
+                            let seq = gen_id.to_string();
+                            agent_reply_seq.set(seq.as_str().into());
                         }
-                        Err(e) => format!("Agent error: {e}"),
+                    }
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_stop", move |_| {
+                    rt.cancel_current();
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_run", move |req| {
+                    let prompt = match req.field("prompt") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => return,
                     };
-                    tx.send(if text.is_empty() {
-                        "Done.".to_string()
-                    } else {
-                        text
+                    let model = match req.field("model") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Opus 5.5".to_string(),
+                    };
+                    let effort = match req.field("effort") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Medium".to_string(),
+                    };
+                    let auto = match req.field("auto") {
+                        Some(Value::Bool(b)) => *b,
+                        _ => true,
+                    };
+                    let gen_id = rt.cancel_current();
+                    let tx = agent_tx.clone();
+                    let rt_thread = rt.clone();
+                    let agent_req = agent_cli::AgentRequest {
+                        prompt,
+                        model,
+                        effort,
+                        auto,
+                    };
+                    std::thread::spawn(move || {
+                        if let Some(text) = agent_cli::run_request(&rt_thread, gen_id, &agent_req) {
+                            tx.send((gen_id, text));
+                        }
                     });
                 });
-            });
+            }
 
             // Plugins (terminal/plugins.rs): found in the plugins directory
             // when the app starts and when ⌘K opens, and run once the user

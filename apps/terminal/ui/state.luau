@@ -106,6 +106,7 @@ M.panel_focus = ui.state("panel_focus", "")
 -- with the `>_` / Agent button in the titlebar.
 M.start_agent_mode = ui.shared("start_agent_mode", false)
 M.agent_reply = ui.shared("agent_reply", "")
+M.agent_reply_seq = ui.shared("agent_reply_seq", "")
 M.agent_mode = ui.state("agent_mode", false)
 M.agent_title = ui.state("agent_title", "write a 500 word story")
 M.agent_workspace = ui.state("agent_workspace", "work")
