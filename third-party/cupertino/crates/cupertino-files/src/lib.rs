@@ -49,3 +49,21 @@ pub mod window_prefs;
 pub use browser::{Activation, Browser};
 pub use selection::{Modifiers, Selection};
 pub use settings::{FolderKey, SettingsStore, ViewSettings, ViewStyle};
+
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
+
+    #[test]
+    fn view_style_codes_and_selection_work() {
+        assert_eq!(ViewStyle::from_code("icnv"), Some(ViewStyle::Icon));
+        assert_eq!(ViewStyle::from_code("Nlsv"), Some(ViewStyle::List));
+        assert_eq!(ViewStyle::from_code("clmv"), Some(ViewStyle::Column));
+        assert_eq!(ViewStyle::from_code("glyv"), Some(ViewStyle::Gallery));
+        let mut sel = Selection::new();
+        assert!(sel.is_empty());
+        sel.set_single(0);
+        assert!(sel.contains(0));
+        assert_eq!(sel.len(), 1);
+    }
+}

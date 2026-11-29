@@ -70,7 +70,7 @@ jobs:
         if: steps.bin-cache.outputs.cache-hit != 'true'
         run: |
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo test --locked --release)
-          (cd third-party/cupertino && cargo test --locked --release -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
+          (cd third-party/cupertino && cargo test --locked --release --lib -p cupertino-files -p cupertino-ui-controls -p cupertino-kit)
           (cd apps && cargo test --locked --release -p solyra-term-classic -p solyra-files)
       - name: Build the Arch packages (makepkg, reusing warm binaries)
         run: |
