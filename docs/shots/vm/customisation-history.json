@@ -1,7 +1,7 @@
 [
   {
-    "id": "tx-0dfe1a674f",
-    "timestamp": "2026-11-29T10:17:54.672737+00:00",
+    "id": "tx-f20d1ad0a3",
+    "timestamp": "2026-11-29T14:46:27.983529+00:00",
     "actor": "agent",
     "prompt": "Use Acrylic for the Control Center",
     "summary": "Set controlCenter to acrylic",
@@ -24,7 +24,7 @@
       "barStyle": "menubar",
       "dockPosition": "bottom",
       "dockAutoHide": false,
-      "dockMagnify": true,
+      "dockMagnify": false,
       "reduceTransparency": false,
       "reduceMotion": false,
       "increasedContrast": false,
@@ -39,6 +39,7 @@
       "showBorders": false,
       "accent": "blue",
       "hotCorners": true,
+      "dockScale": 1,
       "dockAutohide": false,
       "wallpaperPath": ""
     },
@@ -60,7 +61,7 @@
       "barStyle": "menubar",
       "dockPosition": "bottom",
       "dockAutoHide": false,
-      "dockMagnify": true,
+      "dockMagnify": false,
       "reduceTransparency": false,
       "reduceMotion": false,
       "increasedContrast": false,
@@ -75,13 +76,14 @@
       "showBorders": false,
       "accent": "blue",
       "hotCorners": true,
+      "dockScale": 1,
       "dockAutohide": false,
       "wallpaperPath": ""
     }
   },
   {
-    "id": "tx-021caaf5b9",
-    "timestamp": "2026-11-29T10:17:55.021508+00:00",
+    "id": "tx-03e5cfa72b",
+    "timestamp": "2026-11-29T14:46:43.211794+00:00",
     "actor": "agent",
     "prompt": "Make the top bar more compact",
     "summary": "Switch top bar to compact style",
@@ -104,7 +106,7 @@
       "barStyle": "menubar",
       "dockPosition": "bottom",
       "dockAutoHide": false,
-      "dockMagnify": true,
+      "dockMagnify": false,
       "reduceTransparency": false,
       "reduceMotion": false,
       "increasedContrast": false,
@@ -119,6 +121,7 @@
       "showBorders": false,
       "accent": "blue",
       "hotCorners": true,
+      "dockScale": 1,
       "dockAutohide": false,
       "wallpaperPath": ""
     },
@@ -140,7 +143,7 @@
       "barStyle": "compact",
       "dockPosition": "bottom",
       "dockAutoHide": false,
-      "dockMagnify": true,
+      "dockMagnify": false,
       "reduceTransparency": false,
       "reduceMotion": false,
       "increasedContrast": false,
@@ -155,6 +158,7 @@
       "showBorders": false,
       "accent": "blue",
       "hotCorners": true,
+      "dockScale": 1,
       "dockAutohide": false,
       "wallpaperPath": ""
     }

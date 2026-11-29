@@ -2,7 +2,7 @@
 
 [32m  INFO[0m: Launching config: "/home/solyra/.config/quickshell/shell.qml"
 [32m  INFO[0m: Shell ID: "1f23d0f74c6cc23f920c90fb6c35d007" Path ID "1f23d0f74c6cc23f920c90fb6c35d007"
-[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/cgrnd9pt/log.qslog"
+[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/uf52q9pt/log.qslog"
 [33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[417:5]: Signal detected: "islandRequested"
 [33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[417:5]: Signal detected: "hudRequested"
 [33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[417:5]: Signal detected: "downloadsRequested"
@@ -15,8 +15,8 @@
 [33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[417:5]: Signal detected: "cleanerActionRequested"
 [33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[417:5]: Signal detected: "usageCompactRequested"
 [32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[136:5]: Read of /home/solyra/.config/solyra/look.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @SessionAgent.qml[29:5]: Read of /home/solyra/.local/share/solyra/reopen-windows.json failed: File does not exist.
-[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[131:5]: Read of /home/solyra/.config/solyra/look.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @ClipHistory.qml[150:29]: Read of /home/solyra/.local/share/solyra/clipboard.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @ControlCenter.qml[263:5]: Read of /home/solyra/.config/solyra/controlcenter.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @Island.qml[917:25]: Read of /home/solyra/.local/share/solyra/quicknote.txt failed: File does not exist.
@@ -126,7 +126,7 @@
 [33m  WARN[0m: ShaderEffect: 'blurSrc2' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc3' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc4' does not have a matching property
-[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-zIYEgAbD/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
-[33m  WARN[97m quickshell.dbus.properties[0m: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name is not activatable")
-[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-zIYEgAbD/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
+[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-WUdlvhqo/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
+[33m  WARN[97m quickshell.dbus.properties[0m: QDBusError("org.freedesktop.DBus.Error.NoReply", "Remote peer disconnected")
+[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-WUdlvhqo/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
 [33m  WARN[97m quickshell.dbus.properties[0m: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name is not activatable")

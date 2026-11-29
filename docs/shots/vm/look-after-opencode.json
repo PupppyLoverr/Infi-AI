@@ -16,7 +16,7 @@
   "barStyle": "compact",
   "dockPosition": "bottom",
   "dockAutoHide": false,
-  "dockMagnify": true,
+  "dockMagnify": false,
   "reduceTransparency": false,
   "reduceMotion": false,
   "increasedContrast": false,
@@ -31,6 +31,7 @@
   "showBorders": false,
   "accent": "blue",
   "hotCorners": true,
+  "dockScale": 1,
   "dockAutohide": false,
   "wallpaperPath": ""
 }

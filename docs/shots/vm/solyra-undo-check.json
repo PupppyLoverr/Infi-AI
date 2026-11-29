@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "transactionId": "tx-7273e24368",
+  "transactionId": "tx-08b91cbbb4",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Switch top bar to compact style",
@@ -23,7 +23,7 @@
     "barStyle": "menubar",
     "dockPosition": "bottom",
     "dockAutoHide": false,
-    "dockMagnify": true,
+    "dockMagnify": false,
     "reduceTransparency": false,
     "reduceMotion": false,
     "increasedContrast": false,
@@ -38,15 +38,16 @@
     "showBorders": false,
     "accent": "blue",
     "hotCorners": true,
+    "dockScale": 1,
     "dockAutohide": false,
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-021caaf5b9",
+  "undoneTransactionId": "tx-03e5cfa72b",
   "remainingHistory": 1
 }
 {
   "ok": true,
-  "transactionId": "tx-49ead5c212",
+  "transactionId": "tx-a9d0942b73",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Set controlCenter to acrylic",
@@ -69,7 +70,7 @@
     "barStyle": "menubar",
     "dockPosition": "bottom",
     "dockAutoHide": false,
-    "dockMagnify": true,
+    "dockMagnify": false,
     "reduceTransparency": false,
     "reduceMotion": false,
     "increasedContrast": false,
@@ -84,9 +85,10 @@
     "showBorders": false,
     "accent": "blue",
     "hotCorners": true,
+    "dockScale": 1,
     "dockAutohide": false,
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-0dfe1a674f",
+  "undoneTransactionId": "tx-f20d1ad0a3",
   "remainingHistory": 0
 }
