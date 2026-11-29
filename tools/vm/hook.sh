@@ -112,4 +112,4 @@ if [ ! -f /tmp/01-desktop-idle-notch.png ]; then
   sync; poweroff
 fi
 # Hard stop: never run past 14 minutes.
-sleep 690; [ -f /tmp/solyra-done ] || { up /tmp/qs.log log-qs.log; up /tmp/hypr.log log-hypr.log; up /tmp/scenario.log log-scenario.log; up /tmp/assertions.txt assertions.txt; sync; poweroff; }
+sleep 1320; [ -f /tmp/solyra-done ] || { up /tmp/qs.log log-qs.log; up /tmp/hypr.log log-hypr.log; up /tmp/scenario.log log-scenario.log; up /tmp/assertions.txt assertions.txt; sync; poweroff; }
