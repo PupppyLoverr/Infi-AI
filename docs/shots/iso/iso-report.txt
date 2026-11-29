@@ -1,3 +1,5 @@
 iso_mib=1762
-install_ms=22106
+install_ms=17688
 boot_to_desktop_s=not reached in the recorded window
+boot_to_setup_s=47.3
+first_setup_frame=f091.ppm
