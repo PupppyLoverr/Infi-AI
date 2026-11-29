@@ -552,10 +552,10 @@ mod agent_tests {
 
     #[test]
     fn stale_generation_reply_is_suppressed() {
-        let gen = AtomicU64::new(1);
-        let req_gen = gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let generation = AtomicU64::new(1);
+        let req_gen = generation.fetch_add(1, Ordering::SeqCst) + 1;
         // Stop increments generation before old worker finishes
-        gen.fetch_add(1, Ordering::SeqCst);
-        assert_ne!(gen.load(Ordering::SeqCst), req_gen);
+        generation.fetch_add(1, Ordering::SeqCst);
+        assert_ne!(generation.load(Ordering::SeqCst), req_gen);
     }
 }

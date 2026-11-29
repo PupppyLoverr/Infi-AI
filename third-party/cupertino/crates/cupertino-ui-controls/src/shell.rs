@@ -8,8 +8,7 @@ use crate::toolbar::TOOLBAR_ROW;
 use crate::window_drag::DragState;
 use crate::{Handler, SplitLayout, SplitView};
 use cupertino_geometry::{Insets, Rect, Size};
-use cupertino_theme::color::Color;
-use cupertino_theme::ui::{ColorRole, StateVariant, Surface};
+use cupertino_theme::ui::{Color, ColorRole, StateVariant, Surface};
 use cupertino_ui_core::layout::{
     Align, Axis, Constraints, ContainerKind, Flex, Justify, LayoutSpec, Measured, SizeSpec,
 };
@@ -341,12 +340,12 @@ impl<M: 'static> Widget<M> for SidebarTop {
         let active = cx.window_active();
         let colors = if active {
             [
-                Color::from_srgb8(0xFF, 0x5F, 0x57),
-                Color::from_srgb8(0xFE, 0xBC, 0x2E),
-                Color::from_srgb8(0x28, 0xC8, 0x40),
+                Color::from_rgba8([0xFF, 0x5F, 0x57, 255]),
+                Color::from_rgba8([0xFE, 0xBC, 0x2E, 255]),
+                Color::from_rgba8([0x28, 0xC8, 0x40, 255]),
             ]
         } else {
-            let inactive = Color::from_srgb8(0x63, 0x63, 0x66);
+            let inactive = Color::from_rgba8([0x63, 0x63, 0x66, 255]);
             [inactive, inactive, inactive]
         };
         for (cx_pos, color) in [18.0_f64, 38.0, 58.0].into_iter().zip(colors) {
