@@ -1,45 +1,45 @@
 === memory snapshot: clean-idle-60s (t+61s) ===
                total        used        free      shared  buff/cache   available
-Mem:            3906        1703        1435         397        1376        2203
+Mem:            3906        1109        2053         423        1378        2796
 Swap:            511           0         511
 --- /proc/meminfo (key fields) ---
 MemTotal:        4000128 kB
-MemFree:         1470400 kB
-MemAvailable:    2255928 kB
+MemFree:         2102476 kB
+MemAvailable:    2863512 kB
 Buffers:            3532 kB
-Cached:          1380792 kB
-AnonPages:        883756 kB
-Shmem:            407068 kB
-SReclaimable:      25684 kB
+Cached:          1382204 kB
+AnonPages:        311520 kB
+Shmem:            433200 kB
+SReclaimable:      26148 kB
 --- smaps_rollup RSS & PSS (quickshell & Hyprland) ---
-PID=591 COMM=quickshell
-Rss:              814472 kB
-Pss:              729556 kB
-Shared_Clean:     119256 kB
-Shared_Dirty:      10348 kB
-Private_Dirty:    637096 kB
-PID=541 COMM=Hyprland
-Rss:              299560 kB
-Pss:              248118 kB
-Shared_Clean:      82316 kB
-Shared_Dirty:      10352 kB
-Private_Dirty:    183096 kB
+PID=576 COMM=quickshell
+Rss:              297940 kB
+Pss:              233177 kB
+Shared_Clean:      86808 kB
+Shared_Dirty:         44 kB
+Private_Dirty:    163700 kB
+PID=546 COMM=Hyprland
+Rss:              156336 kB
+Pss:              127397 kB
+Shared_Clean:      47580 kB
+Shared_Dirty:         20 kB
+Private_Dirty:     85368 kB
 --- top 15 RSS (KiB) ---
   RSS COMMAND
-814472 quickshell
-299560 Hyprland
-27688 xdg-desktop-por
-27192 NetworkManager
-18332 wireplumber
-17388 systemd
-16272 xdg-desktop-por
-13868 systemd-journal
-13168 systemd
-12644 systemd-udevd
-10948 systemd-network
-10748 upowerd
- 9876 pipewire
- 8936 pipewire-pulse
- 8452 systemd-homed
-total_rss_kib=1573088
+297940 quickshell
+156336 Hyprland
+27740 xdg-desktop-por
+27272 NetworkManager
+18192 wireplumber
+17004 systemd
+16408 xdg-desktop-por
+13876 systemd-journal
+12840 systemd
+12652 systemd-udevd
+10860 systemd-network
+10772 upowerd
+ 9872 pipewire
+ 8816 pipewire-pulse
+ 8472 polkitd
+total_rss_kib=906540
 layer_surfaces=-1

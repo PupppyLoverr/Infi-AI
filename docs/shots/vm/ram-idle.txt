@@ -1,8 +1,8 @@
 === idle memory (PSS, KiB) ===
-quickshell 745272
-Hyprland 251634
-pipewire 3974
-wireplumber 8944
-pipewire-pulse 2259
-user_session_pss_kib=1049904
-mem_used_mib=1714
+quickshell 234695
+Hyprland 127336
+pipewire 4043
+wireplumber 8936
+pipewire-pulse 2249
+user_session_pss_kib=415332
+mem_used_mib=1121
