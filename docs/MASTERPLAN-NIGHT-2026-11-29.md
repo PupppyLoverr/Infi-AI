@@ -1,4 +1,4 @@
-# Solyra one-shot master plan: night of 29–30 Nov 2026 (Melbourne)
+# nexiloopOS (formerly Solyra) one-shot master plan: night of 29–30 Nov 2026 (Melbourne)
 
 Owner: Claude. Working branch: **`Claude-consolidation-branch`**, based on
 **antigravity** (`antigravity-masterplan-implementation`). Waiting for the
@@ -521,6 +521,93 @@ Verification: CI boots the fresh ISO image, drives Setup end to end with a
 scripted keyboard, screenshots every page in light and dark, and checks the
 account, time zone, look and browser were applied.
 
+## 19. Rename: Solyra becomes nexiloopOS, with the pixel nL logo
+
+### Name
+- Product name everywhere the user sees it: **nexiloopOS** (wordmark),
+  "nexiloop OS" in running text where a space reads better, `NEXILOOP_OS` only
+  in terminal/boot styling.
+- Scope: About, Setup, installer, boot splash, lock screen, Settings, menus
+  ("About nexiloopOS"), Spotlight, notifications ("nexiloopOS"), the
+  `/etc/os-release` `NAME`/`PRETTY_NAME`, hostname default, the ISO volume
+  label, the GRUB/systemd-boot entry, docs and README.
+- Internal names (`solyra-*` binaries, `~/.config/solyra`, D-Bus names,
+  layer namespaces) are renamed to `nexiloop-*` with compatibility: old
+  command names stay as symlinks for one release, and the first start moves
+  `~/.config/solyra` and `~/.local/share/solyra` to the new paths (keeping a
+  symlink back). Nothing the user has set is lost.
+
+### Logo: nL in pixel style
+- **The mark**: lowercase `n` + uppercase `L` drawn on a pixel grid (square
+  pixels, no anti-aliasing, 1-pixel gap between letters), in the spirit of
+  `𝚗𝙻`. Drawn as an original SVG/PNG set (16, 24, 32, 64, 128, 256, 512 px)
+  plus a QML/SVG version for the shell, so it stays crisp at every size.
+- Where it appears: the top-left menu-bar mark (replacing the current
+  Solyra mark), boot splash, installer, Setup, lock screen, About, Settings
+  sidebar header, Spotlight's empty state, dock's Finder-equivalent badge,
+  and the default user avatar fallback.
+- Draft of the mark (final drawn as vector pixels):
+
+```
+           ██
+           ██
+████████   ██
+██      ██ ██
+██      ██ ██
+██      ██ ██
+██      ██ ██████████
+```
+
+### Text-style variants (the user's list plus more to choose from)
+User's: `ɴL` · `𝚗𝙻` · `𝗻𝗟` · `𝙣𝙇` · `𝓷𝓛` · `ｎＬ` · `ⓝⓛ` · `NΛL` · `nŁ` ·
+`⟦ nL ⟧` · `『nL』` · `⌬ nL` · `nL.exe` · `nL_01` · `N E X U S // nL`
+
+More: `▚nL` · `[nL]` · `‹nL›` · `◖nL◗` · `▣ nL` · `nL∞` (the loop) ·
+`↻ nL` · `nL▮` (blinking cursor) · `n̲L̲` · `nL/` · `░▒▓ nL` · `nL·os` ·
+`⌁ nL` · `{nL}` · `nL::loop`
+
+**Finalised (recommended)**: the pixel mark as the logo, with **`𝚗𝙻`** as its
+text form (monospace, matches the pixel mark and the user's favourite).
+Wordmark next to it: `nexiloopOS` in Inter SemiBold, all lowercase except
+`OS`. Shown to the user for approval before it is applied everywhere.
+
+### Welcome text (install and Setup)
+The user's favourite combination is the final one:
+
+```
+𝚗𝙻
+hello, welcome to
+nexiloopOS.
+INITIALIZING A NEW EXPERIENCE...
+```
+
+- Setup page 1 ("Hello"): the pixel nL fades in pixel by pixel, then the
+  three lines type in; the last line types with a blinking block cursor and
+  a subtle scan shimmer, then "press any key".
+- The other eight styles (minimal, cyberpunk, premium, terminal boot, clean,
+  sci-fi, hacker, sleek) are kept as selectable "boot greeting" themes in
+  Settings → General → Startup, and the terminal-boot one is used on the
+  boot splash: `[nL] SYSTEM INITIALIZED`.
+
+### Install / Setup banner (ASCII + dither)
+A dithered pixel banner for the installer (TTY and graphical) and the top of
+Setup, rendered with a 5×7 pixel font and ░▒▓█ dithering that darkens left
+to right. Draft:
+
+```
+█   █ █▓█▓█ █   █ █▓█▓█ █      ▓▓▓   ▓▓▓  ▓▓▓▓       ███   ████
+▓█  ▓ ▓     ▓   ▓   ▓   ▓     ▓   ▓ ▓   ▓ ▓   █     █   █ █
+█ █ █ █      ▓ ▓    █   ▓     ▓   ▓ ▓   ▓ █   █     █   █ █
+▓  █▓ ▓█▓█    ▓     ▓   ▓     ▓   ▓ ▓   █ ████      █   █  ███
+█   █ █      ▓ ▓    ▓   ▓     ▓   ▓ █   █ █         █   █     █
+▓   ▓ ▓     ▓   ▓   ▓   ▓     ▓   █ █   █ █         █   █     █
+█   █ █▓█▓█ ▓   ▓ ▓▓▓▓▓ ▓▓▓▓▓  ███   ███  █          ███  ████```
+
+- The graphical installer and Setup draw the same banner as real pixels with
+  an animated ordered-dither (Bayer 4×4) wipe; the TTY installer prints the
+  text version above, and `nexiloop --banner` prints it in the terminal.
+- All logo and banner art is original and committed with the source.
+
 ## Order of work (after approval)
 
 1. Merge and ports (§1) → push → CI run A.
@@ -531,7 +618,9 @@ account, time zone, look and browser were applied.
 5. Terminal (§10), audit fixes (§14) → push → CI run D.
 6. Performance and size work (§17), measured each run.
 7. First-run Setup (§18), driven end to end in CI on a fresh ISO.
-8. Fix everything the screenshots show wrong; final ISO + disk run; report.
+8. Rename to nexiloopOS and the nL logo across the system (§19), after the
+   user approves the final logo.
+9. Fix everything the screenshots show wrong; final ISO + disk run; report.
 
 ## Decisions (user, 29 Nov)
 - Q1: `main` reverted to its pre-night state (9553c43) with a normal revert
