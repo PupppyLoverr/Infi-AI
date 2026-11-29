@@ -1,55 +1,55 @@
 === solyra-vm report ===
 VM: 2 vCPU, 4 GiB RAM, virtio-vga (llvmpipe)
                total        used        free      shared  buff/cache   available
-Mem:            3906        2027         870         421        1645        1878
-Swap:            511          63         448
-Startup finished in 352ms (kernel) + 2.256s (initrd) + 10.474s (userspace) = 13.083s 
-graphical.target reached after 10.470s in userspace.
-root_used_mb= 3100
+Mem:            3906        1968         930         423        1647        1938
+Swap:            511          70         441
+Startup finished in 420ms (kernel) + 2.305s (initrd) + 11.893s (userspace) = 14.619s 
+graphical.target reached after 11.890s in userspace.
+root_used_mb= 3131
 packages=522
 --- /proc/meminfo ---
 MemTotal:        4000128 kB
-MemFree:          889752 kB
-MemAvailable:    1923448 kB
-Buffers:             120 kB
-Cached:          1653560 kB
-AnonPages:       1050000 kB
-Shmem:            432120 kB
-SReclaimable:      33300 kB
+MemFree:          952472 kB
+MemAvailable:    1985192 kB
+Buffers:              64 kB
+Cached:          1653940 kB
+AnonPages:        973788 kB
+Shmem:            433408 kB
+SReclaimable:      33292 kB
 --- smaps_rollup RSS & PSS (post-workload recovery) ---
-PID=590 COMM=quickshell
-Rss:             1059580 kB
-Pss:              939126 kB
-Private_Dirty:    825780 kB
-PID=540 COMM=Hyprland
-Rss:              283688 kB
-Pss:              224285 kB
-Private_Dirty:    152928 kB
+PID=579 COMM=quickshell
+Rss:              984904 kB
+Pss:              863647 kB
+Private_Dirty:    750676 kB
+PID=545 COMM=Hyprland
+Rss:              280568 kB
+Pss:              221068 kB
+Private_Dirty:    151608 kB
 --- top RSS (KiB)
   RSS COMMAND
-1059580 quickshell
-283688 Hyprland
-27440 xdg-desktop-por
-27088 NetworkManager
-18300 wireplumber
-16964 systemd
-16804 xdg-desktop-por
-13944 systemd-journal
-12992 systemd
-12584 systemd-udevd
-11520 pipewire
-10964 systemd-network
-10628 upowerd
- 9240 pipewire-pulse
- 8556 systemd-resolve
- 8476 systemd-homed
- 8312 polkitd
- 8196 login
- 7672 at-spi-bus-laun
-total_rss_kib=1871052
+984904 quickshell
+280568 Hyprland
+27260 xdg-desktop-por
+26940 NetworkManager
+18100 wireplumber
+17012 systemd
+16544 xdg-desktop-por
+13948 systemd-journal
+12776 systemd
+12588 systemd-udevd
+11360 pipewire
+10816 systemd-network
+10412 upowerd
+ 9200 pipewire-pulse
+ 8488 systemd-resolve
+ 8344 systemd-homed
+ 8320 polkitd
+ 8308 login
+ 7592 at-spi-bus-laun
+total_rss_kib=1788504
 Hyprland 0.57.2 built from branch v0.57.2 at commit 11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947 clean (VERSION: bump to 0.57.2).
 Date: Mon Nov 9 11:05:46 2026
 Quickshell 0.3.2 (revision , distributed by Arch Linux)
 glass_luma_ours=60.5 dark_ref=44.0 light_ref=78.7 position=0.48
 glass_midpoint=PASS
-budget_ram_llvmpipe_mb=2027 budget_disk_mb=3100
+budget_ram_llvmpipe_mb=1968 budget_disk_mb=3131
