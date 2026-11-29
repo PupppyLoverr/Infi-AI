@@ -61,12 +61,23 @@ sys_mib=$(( $(stat -c %s "$sfs") / 1048576 + 96 ))
 
 # 1. Partitions: EFI (boot files), SYSTEM (the image), DATA (your changes).
 wipefs -aq "$disk"
-sgdisk -Z -q \
+sgdisk -Z -q "$disk" >/dev/null 2>&1 || true
+sgdisk -q \
   -n1:0:+512M -t1:ef00 -c1:NEXILOOP_EFI \
   -n2:0:+${sys_mib}M -t2:8300 -c2:NEXILOOP_SYSTEM \
   -n3:0:0 -t3:8300 -c3:NEXILOOP_DATA "$disk"
-partprobe "$disk" 2>/dev/null || true
+partprobe "$disk" 2>/dev/null || blockdev --rereadpt "$disk" 2>/dev/null || partx -u "$disk" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
+# Loop devices and containers can lag (or lack) udev: wait for each partition
+# node, and create it from sysfs if the kernel knows it but /dev does not.
+for n in 1 2 3; do
+  p=$(part "$n"); b=${p#/dev/}
+  for _ in $(seq 50); do [ -b "$p" ] && break; sleep 0.1; done
+  if [ ! -b "$p" ] && [ -r "/sys/class/block/$b/dev" ]; then
+    IFS=: read -r ma mi < "/sys/class/block/$b/dev"; mknod "$p" b "$ma" "$mi"
+  fi
+  [ -b "$p" ] || { echo "nexiloop-install: partition $p did not appear" >&2; exit 1; }
+done
 efi=$(part 1) sys=$(part 2) data=$(part 3)
 for p in "$efi" "$sys" "$data"; do for _ in $(seq 50); do [ -b "$p" ] && break; sleep 0.02; done; done
 mkfs.fat -F32 -n NLEFI "$efi" >/dev/null
