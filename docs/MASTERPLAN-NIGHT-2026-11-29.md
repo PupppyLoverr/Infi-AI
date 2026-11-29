@@ -361,6 +361,8 @@ come from how it is built, loaded and packaged.
 | Shell start to first frame | not measured | < 400 ms | < 200 ms |
 | Open any surface (notch, CC, Spotlight, menus) | not measured | < 16 ms to first frame, 60/120 Hz | no dropped frames |
 | Idle CPU | low | 0 % (no timers faster than 1 s while nothing moves) | |
+| Install time (NVMe) | not measured | **1.8 s** | lower |
+| Boot to usable desktop | not measured | **2–3 s** | under 2 s |
 
 ### How RAM comes down (without removing anything)
 1. **Load on demand, free on close.** Every overlay (Control Center, Spotlight,
@@ -408,6 +410,40 @@ come from how it is built, loaded and packaged.
    on first use or offered in Setup, still all available.
 6. CI reports the installed size (`du` and `btrfs filesystem du`) and fails
    above 1.5 GB.
+
+### Install in 1.8 s, boot in 2–3 s
+User target: beat Omarchy's 2.8 s install record with **1.8 s**, and boot in
+**2–3 s**. Same rule: nothing is removed to get there.
+
+**Install (target 1.8 s, from pressing Install to "ready to restart",
+measured on an NVMe SSD):**
+1. The ISO carries the finished system as one pre-built, zstd-compressed
+   btrfs image (built once in CI), not packages to install. The installer
+   partitions (GPT: EFI + root), streams the image to the root partition at
+   disk speed, and grows it to fill the partition.
+2. Everything personal (account, language, time zone, look) moves to the
+   first-run Setup (§18), so the installer has nothing else to do.
+3. Bootloader: systemd-boot with a signed-ready Unified Kernel Image copied
+   in one step; no `mkinitcpio` or GRUB generation at install time.
+4. `fsync` once at the end, not per file.
+5. A 1.5 GB image at about 3 GB/s is about 0.5 s of copying; partitioning,
+   resizing and bootloader leave headroom inside 1.8 s. The installer's own
+   timer prints the measured time; CI measures it in the VM too (a VM disk is
+   slower, so the report shows both the VM number and the throughput-based
+   estimate for NVMe, clearly labelled).
+
+**Boot (target 2–3 s, firmware handoff to a usable desktop):**
+1. systemd-boot + UKI, `quiet`, no boot menu timeout.
+2. Minimal initramfs (systemd-based, only the drivers for the root disk),
+   zstd-compressed kernel and modules.
+3. `systemd-analyze` driven: every service on the critical path is
+   socket/D-Bus activated or ordered after the desktop; no
+   `NetworkManager-wait-online`, no `systemd-udev-settle`.
+4. Auto-login straight into Hyprland after Setup is done (with the lock screen
+   on top when the user wants a password at boot), shell first frame
+   < 200 ms (§17).
+5. CI records `systemd-analyze` (kernel, initrd, userspace) and the time to
+   the first shell frame on every run and fails if it regresses.
 
 ### Beautiful, snappy, fast
 - One spring motion system (§16.14) with Apple-like curves; every animation
