@@ -63,8 +63,49 @@ def command_for(tool):
     if m == "pacman":
         return sudo(["pacman", "-S", "--needed", "--noconfirm", spec])
     if m == "script":
-        return ["bash", "-c", spec]
+        # pipefail: a failed download must not count as an install.
+        return ["bash", "-o", "pipefail", "-c", spec]
+    if m == "pacman-url":
+        return ["bash", "-o", "pipefail", "-c",
+                f"curl -fsSL '{spec}' -o /tmp/nexiloop-tool.pkg.tar.zst && " + " ".join(sudo(["pacman", "-U", "--noconfirm", "/tmp/nexiloop-tool.pkg.tar.zst"]))]
+    if m == "page":
+        return [sys.executable, os.path.abspath(__file__), "_page", tool["id"]]
     return None
+
+
+def install_from_page(tool):
+    """Find the Linux tarball on the vendor's download page, unpack it to
+    ~/.local/opt/<id>, link its program into ~/.local/bin."""
+    import re
+    import tarfile
+    import urllib.request
+    req = urllib.request.Request(tool["page"], headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+    html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    m = re.search(tool["pattern"], html)
+    if not m:
+        print("no Linux tarball link found on", tool["page"])
+        return 3
+    url = m.group(0)
+    dest = os.path.join(HOME, ".local", "opt", tool["id"])
+    os.makedirs(dest, exist_ok=True)
+    tmp = os.path.join("/tmp", tool["id"] + ".tar.gz")
+    urllib.request.urlretrieve(url, tmp)
+    with tarfile.open(tmp) as tf:
+        tf.extractall(dest, filter="data")
+    exe = None
+    for root, _dirs, files in os.walk(dest):
+        if tool.get("bin") in files:
+            exe = os.path.join(root, tool["bin"])
+            break
+    if not exe:
+        print("unpacked, but", tool.get("bin"), "was not found")
+        return 4
+    os.makedirs(os.path.join(HOME, ".local", "bin"), exist_ok=True)
+    link = os.path.join(HOME, ".local", "bin", tool["bin"])
+    if os.path.lexists(link):
+        os.unlink(link)
+    os.symlink(exe, link)
+    return 0
 
 
 def install(ids, dry=False):
@@ -127,6 +168,8 @@ def main():
         with open(CHOICES, "w", encoding="utf-8") as fh:
             json.dump({"install": [], "results": res}, fh, indent=2)
         return 0
+    if args[0] == "_page":
+        return install_from_page(catalogue()[args[1]])
     if args[0] == "check":
         dry = "--dry-run" in args
         ids = [a for a in args[1:] if not a.startswith("--")] or list(catalogue())
