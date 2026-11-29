@@ -559,6 +559,10 @@ cp "${XDG_RUNTIME_DIR}/solyra-agent-desktop.log" /tmp/log-agent-desktop.log 2>/d
 
 # §16 Every remaining surface: each menu-bar menu, desktop widgets, split view,
 # window resizing, Stage Manager and the terminal's modes.
+# Firefox and mpv from the music tests are not needed any more; on a VM
+# without a GPU they can push the compositor out of memory.
+pkill -x firefox 2>/dev/null; pkill -x mpv 2>/dev/null; sleep 1.5
+free -m > /tmp/mem-before-16.txt; up /tmp/mem-before-16.txt
 for m in logo app File Edit View Go Window Help battery; do
   q menu "$m"; shot "35m-menu-$(printf '%s' "$m" | tr 'A-Z' 'a-z')" 1.0
   q menu "$m"; sleep 0.3
@@ -588,6 +592,7 @@ solyra-files >/tmp/files2.log 2>&1 &
 sleep 4.5
 place $((W - 8 - HW))
 shot 35s1-split-view-snapped 1.5
+{ free -m; hyprctl clients 2>&1 | grep -c 'class:'; pgrep -a Hyprland; dmesg 2>/dev/null | grep -i -m3 'killed process'; } > /tmp/mem-split.txt 2>&1; up /tmp/mem-split.txt
 # The same two windows tiled by Auto-arrange.
 q arrange true; shot 35s2-split-view-tiled 2.0
 q arrange false; sleep 1.5
