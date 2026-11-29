@@ -379,6 +379,7 @@ ShellRoot {
         function control(): void { root.control() }
         function ccDetail(name: string): void { cc.showDetail(name) }
         function ccEdit(on: bool): void { if (on) cc.startEdit(); else cc.finishEdit() }
+        function ccEscape(): void { cc.handleEscape() }
         function lock(): void { root.lock() }
         function lockMode(mode: string): void { root.setLockMode(mode) }
         function lockSignIn(open: bool): void { root.setLockSignIn(open) }

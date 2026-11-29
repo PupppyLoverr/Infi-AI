@@ -2,22 +2,20 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 
-// Exact Cupertino (orafaelfragoso/cupertino) + macOS 27 Golden Gate Liquid Glass.
+// Unified Solyra Liquid Glass material system (macOS 27 Golden Gate + Cupertino).
 // Hyprland's acrylic lens bends the backdrop at each surface's curved edge
-// (ignore_alpha 0.16, so only the card's own shape is glass). This implements
-// Cupertino's five optical material recipes from cupertino-theme/src/glass/:
-//  - "module"  Control Center tiles (fitted.rs::control_center): mid-tone luma
-//              compression face, equal top+bottom bright Line of Light, 6px inner
-//              diffuse glow, and dark side edge hairlines (zero on top/bottom).
-//  - "dock"    Dock bar (fitted.rs::dock_bar + clear.rs::dock): vibrant clear
-//              face with dark luma cap, 1.5px top+bottom specular light + 8px
-//              diffuse glow, and dark curved-end outer rim.
-//  - "clear"   Floating capsules & pills (clear.rs::clear_base).
-//  - "frosted" Spotlight results, notifications, menus (regular.rs::regular_base):
-//              denser face, inner top ring shadow, key+fill specular arcs.
-//  - "smoke"   Spotlight search capsule: dark smoked glass.
-// Bodies stay strictly above ignore_alpha (0.16) so they are always blurred;
-// shadows stay below it so they never turn into blurred boxes.
+// (ignore_alpha 0.08, so only the card's own shape is glass).
+// Five optical tiers ensure WCAG AA (>=4.5:1) contrast even over bright 4K
+// wallpapers while preserving vivid refracted backdrop colour:
+//  - "obsidian" Dynamic Island & Tri-Island pills: deep OLED black.
+//  - "module"   Control Center tiles & dark-ink glass cards: dark adaptive scrim
+//               (alpha >= 0.58 at glass=0, ~0.64 at glass=35) + crisp Line of Light.
+//  - "elevated" Detail popovers, edit chips, dialogs, OSD: high-contrast glass.
+//  - "dock"     Dock shelf & Taskbar strip: frosted glass shelf with bright specular top.
+//  - "frosted"  Spotlight results, notifications, menus: dense adaptive frosted glass.
+//  - "smoke"    Spotlight search capsule: smoked dark glass.
+//  - "clear"    Subtle capsules & pills.
+// Integer rim widths prevent fractional-pixel edge hairlines under llvmpipe.
 Item {
     id: g
     property real r: Theme.radius
@@ -27,47 +25,55 @@ Item {
     default property alias content: holder.data
 
     readonly property real slider: Theme.glass / 100
+    readonly property bool isObsidian: kind === "obsidian"
     readonly property bool isModule: kind === "module"
+    readonly property bool isElevated: kind === "elevated"
     readonly property bool isDock: kind === "dock"
     readonly property bool isFrosted: kind === "frosted"
     readonly property bool isSmoke: kind === "smoke"
 
-    // Stage 2: Face fill + luma compression (matches Cupertino's MODULE_WHITE=0.685,
-    // MODULE_BLACK=0.107, DOCK_BAR_MAX_LUMA_DARK=0.75, REGULAR_FILL_LIGHT=0.20).
     readonly property color body: {
-        if (Theme.reduceTransparency) return dark ? "#f21c1c1f" : "#f6f6f6f8"
-        if (isSmoke) return Qt.rgba(0.02, 0.02, 0.04, 0.78 + slider * 0.16)
+        if (Theme.reduceTransparency) return (dark || isModule || isObsidian || isSmoke) ? "#f516181d" : "#f7f5f6f8"
+        if (isObsidian) return Qt.rgba(0.025, 0.028, 0.036, 0.94)
+        if (isSmoke) return Qt.rgba(0.02, 0.024, 0.038, 0.80 + slider * 0.14)
+        if (isElevated) {
+            return dark
+                ? Qt.rgba(0.068, 0.076, 0.102, 0.74 + slider * 0.14)
+                : Qt.rgba(0.95, 0.96, 0.98, 0.82 + slider * 0.10)
+        }
         if (isModule) {
-            // Exact Cupertino Control Panel (Image 1): crystal-clear dark-adaptive glass
-            // letting wallpaper colour shine vividly through every rounded tile.
-            return Qt.rgba(0.10, 0.11, 0.15, 0.18 + slider * 0.06)
+            // Adaptive dark frosted scrim guarantees >=4.5:1 WCAG AA contrast
+            // for white Control Center glyphs even over pure-white 4K wallpapers
+            // while letting Hyprland acrylic vibrancy shine cleanly through.
+            return Qt.rgba(0.063, 0.071, 0.094, 0.58 + slider * 0.16)
         }
         if (isDock) {
-            // Exact xnulinux / macOS 27 Golden Gate Dock: soft frosted translucent glass
-            return Qt.rgba(0.92, 0.94, 0.97, 0.22)
+            return dark
+                ? Qt.rgba(0.11, 0.125, 0.165, 0.48 + slider * 0.16)
+                : Qt.rgba(0.94, 0.955, 0.985, 0.62 + slider * 0.16)
         }
         if (isFrosted) {
             return dark
-                ? Qt.rgba(0.105, 0.11, 0.135, 0.29 + slider * 0.36)
-                : Qt.rgba(1, 1, 1, 0.34 + slider * 0.36)
+                ? Qt.rgba(0.078, 0.086, 0.112, 0.60 + slider * 0.24)
+                : Qt.rgba(0.96, 0.97, 0.985, 0.72 + slider * 0.20)
         }
         return dark
-            ? Qt.rgba(0.13, 0.14, 0.17, 0.17 + slider * 0.18)
-            : Qt.rgba(1, 1, 1, 0.19 + slider * 0.22)
+            ? Qt.rgba(0.09, 0.10, 0.13, 0.44 + slider * 0.24)
+            : Qt.rgba(0.96, 0.97, 0.99, 0.58 + slider * 0.22)
     }
 
-    // Stage 8a: Soft ambient drop shadow (stays below ignore_alpha=0.16).
+    // Soft ambient drop shadow (stays below ignore_alpha so shadow never blurs into a box).
     RectangularShadow {
         anchors.fill: body
         visible: g.shadow && !Theme.reduceTransparency
         radius: g.r
-        blur: 42
+        blur: 40
         spread: -6
         offset.y: 10
-        color: Qt.rgba(0, 0, 0, 0.15)
+        color: Qt.rgba(0, 0, 0, 0.18)
     }
 
-    // Stage 1-2: Base refracted glass body.
+    // Base refracted glass body.
     Rectangle {
         id: body
         anchors.fill: parent
@@ -77,16 +83,15 @@ Item {
         border.color: Theme.rim
     }
 
-    // Stage 5b: Cupertino inner diffuse glow (MODULE_LINE_DIFFUSE height_scale=6,
-    // amount_scale=0.2; DOCK_BAR_LIGHT_DIFFUSE 8px deep; SPECULAR_DIFFUSE 0.15).
+    // Inner diffuse specular glow along top and bottom curved lips.
     Rectangle {
         anchors.fill: parent
         radius: g.r
-        visible: !Theme.reduceTransparency
+        visible: !Theme.reduceTransparency && !g.isObsidian
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: Qt.rgba(1, 1, 1, g.isSmoke ? 0.06 : (g.isModule ? 0.06 : (g.isDock ? 0.08 : (g.dark ? 0.08 : 0.10))))
+                color: Qt.rgba(1, 1, 1, g.isSmoke ? 0.06 : (g.isModule || g.isElevated ? 0.09 : (g.isDock ? 0.12 : (g.dark ? 0.08 : 0.12))))
             }
             GradientStop {
                 position: Math.min(0.24, (g.isDock ? 9 : 7) / Math.max(1, g.height))
@@ -98,13 +103,12 @@ Item {
             }
             GradientStop {
                 position: 1.0
-                color: Qt.rgba(1, 1, 1, g.isSmoke ? 0.04 : (g.isModule ? 0.04 : (g.isDock ? 0.05 : (g.dark ? 0.05 : 0.06))))
+                color: Qt.rgba(1, 1, 1, g.isSmoke ? 0.04 : (g.isModule || g.isElevated ? 0.05 : (g.isDock ? 0.06 : (g.dark ? 0.05 : 0.07))))
             }
         }
     }
 
-    // Stage 7: Cupertino inner ring shadow (REGULAR_RING_OPACITY=0.06, offset=8px)
-    // softly shades just below the top edge on frosted panels.
+    // Subtle inner top ring shading on frosted panels.
     Rectangle {
         anchors.fill: parent
         radius: g.r
@@ -116,14 +120,14 @@ Item {
         }
     }
 
-    // Stage 5a: Cupertino Top & Bottom Line of Light (MODULE_LINE=0.65 top & bottom,
-    // curvature=0.5 wrapping corners; DOCK_BAR_LIGHT=1.0 at 1.5px depth; quiet sides).
+    // Single-pass integer-width Top & Bottom Line of Light (prevents fractional-px
+    // left-edge hairline artifacts on curved corners under llvmpipe).
     Shape {
         id: rimShape
         anchors.fill: parent
-        visible: !Theme.reduceTransparency
+        visible: !Theme.reduceTransparency && g.width > 4 && g.height > 4
         preferredRendererType: Shape.CurveRenderer
-        readonly property real rimW: g.isModule ? 1.25 : 1.0
+        readonly property int rimW: 1
         ShapePath {
             strokeWidth: 0
             fillRule: ShapePath.OddEvenFill
@@ -131,74 +135,51 @@ Item {
                 x1: 0; y1: 0; x2: 0; y2: g.height
                 GradientStop {
                     position: 0.0
-                    color: Qt.rgba(1, 1, 1, g.isModule ? 0.55 : (g.isDock ? 0.28 : 0.18))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.14 : (g.isModule ? 0.42 : (g.isElevated ? 0.34 : (g.isDock ? 0.36 : 0.22))))
                 }
                 GradientStop {
                     position: Math.min(0.38, 18 / Math.max(1, g.height))
-                    color: Qt.rgba(1, 1, 1, g.isModule ? 0.22 : (g.isDock ? 0.14 : (g.dark ? 0.09 : 0.14)))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.08 : (g.isModule ? 0.18 : (g.isElevated ? 0.20 : (g.isDock ? 0.16 : (g.dark ? 0.10 : 0.14)))))
                 }
                 GradientStop {
                     position: 0.5
-                    color: Qt.rgba(1, 1, 1, g.isModule ? 0.08 : (g.isDock ? 0.06 : (g.dark ? 0.04 : 0.07)))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.06 : (g.isModule ? 0.10 : (g.isElevated ? 0.14 : (g.isDock ? 0.08 : (g.dark ? 0.05 : 0.08)))))
                 }
                 GradientStop {
                     position: Math.max(0.62, 1 - 18 / Math.max(1, g.height))
-                    color: Qt.rgba(1, 1, 1, g.isModule ? 0.20 : (g.isDock ? 0.10 : (g.dark ? 0.07 : 0.11)))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.08 : (g.isModule ? 0.16 : (g.isElevated ? 0.18 : (g.isDock ? 0.12 : (g.dark ? 0.08 : 0.12)))))
                 }
                 GradientStop {
                     position: 1.0
-                    color: Qt.rgba(1, 1, 1, g.isModule ? 0.34 : (g.isDock ? 0.16 : 0.10))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.12 : (g.isModule ? 0.28 : (g.isElevated ? 0.24 : (g.isDock ? 0.20 : 0.12))))
                 }
             }
-            PathRectangle { x: 0; y: 0; width: g.width; height: g.height; radius: g.r }
+            PathRectangle { x: 0; y: 0; width: Math.round(g.width); height: Math.round(g.height); radius: g.r }
             PathRectangle {
                 x: rimShape.rimW; y: rimShape.rimW
-                width: Math.max(0, g.width - 2 * rimShape.rimW)
-                height: Math.max(0, g.height - 2 * rimShape.rimW)
+                width: Math.max(0, Math.round(g.width) - 2 * rimShape.rimW)
+                height: Math.max(0, Math.round(g.height) - 2 * rimShape.rimW)
                 radius: Math.max(0, g.r - rimShape.rimW)
             }
         }
     }
 
-    // Stage 8b: Cupertino Signature Dark Side Edge Hairline (MODULE_EDGE_LINE=0.64,
-    // MODULE_EDGE_LINE_SIDES=PI/2; DOCK_BAR_RIM_SPREAD=120°): dark ONLY on the
-    // left/right vertical arcs, zero along the top/bottom specular lines.
+    // Subtle inner refractive counter-rim for physical glass-wall depth.
     Shape {
         anchors.fill: parent
-        visible: !Theme.reduceTransparency && g.isModule && g.width > 12 && g.height > 12
+        visible: !Theme.reduceTransparency && !g.isObsidian && g.width > 8 && g.height > 8
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0
             fillRule: ShapePath.OddEvenFill
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: g.height
-                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.0) }
-                GradientStop { position: Math.min(0.28, 14 / Math.max(1, g.height)); color: Qt.rgba(0, 0, 0, 0.12) }
-                GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, 0.21) }
-                GradientStop { position: Math.max(0.72, 1 - 14 / Math.max(1, g.height)); color: Qt.rgba(0, 0, 0, 0.12) }
-                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.isModule ? 0.08 : (g.dark ? 0.06 : 0.12)) }
+                GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, g.dark ? 0.03 : 0.02) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, g.isModule ? 0.06 : (g.dark ? 0.05 : 0.09)) }
             }
-            PathRectangle { x: 0; y: 0; width: g.width; height: g.height; radius: g.r }
-            PathRectangle { x: 1; y: 1; width: Math.max(0, g.width - 2); height: Math.max(0, g.height - 2); radius: Math.max(0, g.r - 1) }
-        }
-    }
-
-    // Stage 4: Delicate inner refractive counter-rim for physical glass-wall depth.
-    Shape {
-        anchors.fill: parent
-        visible: !Theme.reduceTransparency && g.width > 8 && g.height > 8
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeWidth: 0
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: g.height
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.isModule ? 0.09 : (g.dark ? 0.07 : 0.13)) }
-                GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, g.dark ? 0.04 : 0.02) }
-                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, g.isModule ? 0.07 : (g.dark ? 0.05 : 0.09)) }
-            }
-            PathRectangle { x: 1; y: 1; width: Math.max(0, g.width - 2); height: Math.max(0, g.height - 2); radius: Math.max(0, g.r - 1) }
-            PathRectangle { x: 2; y: 2; width: Math.max(0, g.width - 4); height: Math.max(0, g.height - 4); radius: Math.max(0, g.r - 2) }
+            PathRectangle { x: 1; y: 1; width: Math.max(0, Math.round(g.width) - 2); height: Math.max(0, Math.round(g.height) - 2); radius: Math.max(0, g.r - 1) }
+            PathRectangle { x: 2; y: 2; width: Math.max(0, Math.round(g.width) - 4); height: Math.max(0, Math.round(g.height) - 4); radius: Math.max(0, g.r - 2) }
         }
     }
 
