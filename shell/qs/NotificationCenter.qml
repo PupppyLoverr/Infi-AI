@@ -57,7 +57,7 @@ Scope {
                     }
                     Glass {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        surface: "overlays"
+                        surface: "overlays"; decorSurface: "notifications"
                         r: 16; kind: "elevated"; dark: true; shadow: false
                         width: ew.implicitWidth + 32; height: 32
                         Text { id: ew; anchors.centerIn: parent; text: "Edit Widgets"; color: "white"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Medium }
@@ -71,7 +71,7 @@ Scope {
                     Text { width: parent.width - clearAll.width; anchors.verticalCenter: parent.verticalCenter
                         text: "Notifications"; color: "white"; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.Bold
                         style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.25) }
-                    Glass { id: clearAll; surface: "overlays"; r: 14; kind: "elevated"; dark: true; shadow: false; width: ca.implicitWidth + 26; height: 28
+                    Glass { id: clearAll; surface: "overlays"; decorSurface: "notifications"; r: 14; kind: "elevated"; dark: true; shadow: false; width: ca.implicitWidth + 26; height: 28
                         Text { id: ca; anchors.centerIn: parent; text: "Clear All"; color: "white"; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Medium }
                         TapHandler { onTapped: nc.shell.clearHistory() } }
                 }
@@ -103,7 +103,7 @@ Scope {
                                     Glass {
                                         required property var modelData
                                         readonly property var note: modelData
-                                        surface: "overlays"
+                                        surface: "overlays"; decorSurface: "notifications"
                                         width: groupsCol.width; height: body.height + 24; r: 20
                                         kind: "frosted"; dark: true; shadow: false
                                         Column {

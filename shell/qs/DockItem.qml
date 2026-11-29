@@ -135,7 +135,7 @@ Item {
         width: tip.implicitWidth + 24
         height: 34
         Glass {
-            surface: "dock"
+            surface: "dock"; decorSurface: ""
             kind: "module"
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
@@ -211,7 +211,7 @@ Item {
         color: "transparent"
         visible: false
         Glass {
-            surface: "dock"
+            surface: "dock"; decorSurface: ""
             kind: "elevated"
             anchors.fill: parent; r: 20
             Column {
@@ -332,7 +332,7 @@ Item {
         implicitWidth: 236; implicitHeight: menuCol.implicitHeight + 12
         color: "transparent"
         Glass {
-            surface: "dock"
+            surface: "dock"; decorSurface: ""
             kind: "elevated"
             anchors.fill: parent; r: 12
             Column {

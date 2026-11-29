@@ -43,7 +43,7 @@ Item {
         implicitHeight: col.height + 12
         color: "transparent"
         Glass {
-            anchors.fill: parent; surface: "overlays"; r: 14; kind: "clear"
+            anchors.fill: parent; surface: "overlays"; decorSurface: "menus"; r: 14; kind: "clear"
             Column {
                 id: col
                 x: 6; y: 6; width: parent.width - 12

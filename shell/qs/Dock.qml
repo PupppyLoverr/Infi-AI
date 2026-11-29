@@ -110,14 +110,14 @@ Scope {
             seen[w.appId] = true
             middle.push({ kind: "app", id: w.appId, entry: entryFor(w.appId), appId: w.appId })
         }
-        for (const id of recent) {
+        for (const id of (Theme.isHidden("dock", "recent") ? [] : recent)) {
             if (seen[id]) continue
             const e = entryFor(id)
             if (!e) continue
             seen[id] = true
             middle.push({ kind: "app", id: id, entry: e, appId: id })
         }
-        for (const t of SystemTray.items.values) {
+        for (const t of (Theme.isHidden("dock", "background") ? [] : SystemTray.items.values)) {
             const id = (t.id || "").toLowerCase()
             if (!id || seen[id] || windowsOf(id).length) continue
             seen[id] = true
@@ -130,8 +130,9 @@ Scope {
             const appId = t.wayland ? t.wayland.appId : ""
             out.push({ kind: "min", id: "min-" + t.address, appId: appId, entry: entryFor(appId), title: t.title, address: t.address })
         }
-        out.push({ kind: "downloads", id: "downloads" })
-        out.push({ kind: "trash", id: "trash" })
+        if (!Theme.isHidden("dock", "downloads")) out.push({ kind: "downloads", id: "downloads" })
+        if (!Theme.isHidden("dock", "trash")) out.push({ kind: "trash", id: "trash" })
+        if (out.length && out[out.length - 1].kind === "sep") out.pop()
         return out
     }
 

@@ -46,6 +46,41 @@ Singleton {
     property string layoutStyle: "macos"    // "macos" (default) | "unity" (left dock) | "taskbar" (bottom unified) | "minimal"
     property string wallpaperPath: ""       // empty = ~/.config/solyra/wallpaper.jpg (fallback .png)
 
+    // ---- Live restyling (look.json v2), written by Settings or by AI agents
+    // through solyra-control; Quickshell reloads it without a rebuild.
+    //  surfaces: { "<surface>": { tint, ink, radius, accent, opacity, decorOpacity } }
+    //  hidden:   { "<surface>": ["<element>", ...] }  (critical ones are ignored)
+    //  decor:    { "<surface>": <revision> }  -> ~/.config/solyra/decor/<surface>.qml
+    // Surfaces: topBar, dock, notch, controlCenter, notifications, spotlight,
+    // lockScreen, desktop, snapLayouts, missionControl, menus, overlays.
+    property var surfaces: ({})
+    property var hidden: ({ topBar: ["search"] })
+    property var decor: ({})
+    property string skin: ""
+    readonly property var criticalElements: ({
+        topBar: ["clock", "controlCenter", "menu"],
+        dock: ["apps"],
+        notch: ["approval"],
+        lockScreen: ["unlock", "clock"],
+        controlCenter: ["wifi", "sound"],
+        spotlight: ["search"]
+    })
+    function tok(surface, key, fallback) {
+        const t = (surfaces || {})[surface]
+        return t && t[key] !== undefined && t[key] !== null ? t[key] : fallback
+    }
+    function isHidden(surface, element) {
+        const crit = criticalElements[surface] || []
+        if (crit.indexOf(element) >= 0) return false
+        const h = (hidden || {})[surface] || []
+        return h.indexOf(element) >= 0
+    }
+    function decorUrl(surface) {
+        const rev = (decor || {})[surface]
+        if (!rev) return ""
+        return "file://" + home + "/.config/solyra/decor/" + surface + ".qml?rev=" + rev
+    }
+
     function normalizeMode(v, fallback) {
         const s = String(v || "").trim().toLowerCase()
         if (s === "normal" || s === "solid") return "normal"
@@ -185,6 +220,10 @@ Singleton {
                     if (ls === "macos" || ls === "unity" || ls === "taskbar" || ls === "minimal") root.layoutStyle = ls
                 }
                 if (j.wallpaperPath !== undefined) root.wallpaperPath = String(j.wallpaperPath || "")
+                root.surfaces = (j.surfaces && typeof j.surfaces === "object") ? j.surfaces : ({})
+                root.hidden = (j.hidden && typeof j.hidden === "object") ? j.hidden : ({ topBar: ["search"] })
+                root.decor = (j.decor && typeof j.decor === "object") ? j.decor : ({})
+                root.skin = typeof j.skin === "string" ? j.skin : ""
             } catch (e) {
                 // Malformed look.json falls back cleanly to current validated state.
             }
@@ -221,7 +260,11 @@ Singleton {
             showDate: showDate,
             showSeconds: showSeconds,
             layoutStyle: layoutStyle,
-            wallpaperPath: wallpaperPath
+            wallpaperPath: wallpaperPath,
+            surfaces: surfaces,
+            hidden: hidden,
+            decor: decor,
+            skin: skin
         }, null, 2))
     }
 }

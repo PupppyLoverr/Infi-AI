@@ -109,7 +109,7 @@ Scope {
                     }
                 }
 
-                Glass { anchors.fill: parent; surface: "overlays"; kind: "dock"; r: 24 }
+                Glass { anchors.fill: parent; surface: "overlays"; decorSurface: "switcher"; kind: "dock"; r: 24 }
 
                 Row {
                     id: row

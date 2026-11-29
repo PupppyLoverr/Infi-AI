@@ -347,6 +347,7 @@ PanelWindow {
         // - Acrylic: smoked translucent matte tint.
         // - Glass: Cupertino/macOS 27 deep Liquid Glass with subtle optical sheen & top specular line.
         color: win.flushNotch ? "#000000"
+            : Theme.tok("notch", "tint", "") !== "" ? Theme.tok("notch", "tint", "")
             : win.frostedBottom ? "transparent"
             : win.notchMaterial === "normal" ? "#111216"
             : win.notchMaterial === "acrylic" ? Qt.rgba(0.06, 0.07, 0.09, win.mode === "expanded" || win.mode === "approval" ? 0.84 : 0.90)
@@ -380,6 +381,9 @@ PanelWindow {
         Behavior on width { enabled: !Theme.reduceMotion; SpringAnimation { spring: (win.mode === "expanded" || win.mode === "approval") ? Theme.springOpen : Theme.springClose; damping: (win.mode === "expanded" || win.mode === "approval") ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
         Behavior on height { enabled: !Theme.reduceMotion; SpringAnimation { spring: (win.mode === "expanded" || win.mode === "approval") ? Theme.springOpen : Theme.springClose; damping: (win.mode === "expanded" || win.mode === "approval") ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
         Behavior on radius { NumberAnimation { duration: Theme.ms(240); easing.type: Easing.OutCubic } }
+
+        // Decoration layer for the notch (an animated forest, snow, …).
+        DecorLayer { surface: "notch"; r: shape.radius }
 
         // Liquid Glass upper optical sheen (Glass mode only, never in Normal or flush bezel mode)
         Rectangle {

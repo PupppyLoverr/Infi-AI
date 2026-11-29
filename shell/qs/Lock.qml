@@ -174,6 +174,9 @@ Scope {
                     saturation: 0.45
                 }
 
+                // Decoration layer for the lock screen (skins, animated scenes).
+                DecorLayer { surface: "lockScreen" }
+
                 // Mode 1 ("Full Art & Vision Clock Depth"): seamless edge-to-edge full-bleed artwork
                 Image {
                     visible: stage.isDepth && root.player && root.player.trackArtUrl

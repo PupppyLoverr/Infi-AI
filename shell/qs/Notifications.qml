@@ -55,7 +55,7 @@ PanelWindow {
 
                 Glass {
                     id: card
-                    surface: "overlays"
+                    surface: "overlays"; decorSurface: "notifications"
                     x: banner.slide + drag.offset
                     opacity: 1 - Math.max(0, drag.offset) / (stack.width * 0.9)
                     width: parent.width; height: col.height + 24; r: 20

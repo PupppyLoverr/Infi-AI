@@ -30,6 +30,8 @@ Item {
     property string surface: "overlays"
     // Optional explicit mode override ("normal" | "acrylic" | "glass"); empty = resolve from Theme
     property string modeOverride: ""
+    // Which surface's decoration layer this glass shows ("" for none).
+    property string decorSurface: surface
     default property alias content: holder.data
 
     readonly property string mode: modeOverride !== "" ? modeOverride : Theme.effectiveAppearance(surface)
@@ -46,7 +48,12 @@ Item {
     readonly property bool isFrosted: kind === "frosted"
     readonly property bool isSmoke: kind === "smoke"
 
+    // Live tokens from look.json (Settings or an agent): a custom tint for this
+    // surface replaces the material's tint; reduce transparency still wins.
+    readonly property string tokenSurface: decorSurface !== "" ? decorSurface : surface
+    readonly property string tokenTint: Theme.tok(tokenSurface, "tint", "")
     readonly property color body: {
+        if (tokenTint !== "" && !Theme.reduceTransparency) return tokenTint
         // 1. NORMAL MODE (macOS "Reduce Transparency"): calm opaque greys,
         //    no blur, no sheen. Panels #1c1c1e, modules/cards #2c2c2e (dark);
         //    #f2f2f7 / #ffffff (light).
@@ -241,5 +248,6 @@ Item {
         }
     }
 
+    DecorLayer { surface: g.decorSurface; r: g.r }
     Item { id: holder; anchors.fill: parent }
 }

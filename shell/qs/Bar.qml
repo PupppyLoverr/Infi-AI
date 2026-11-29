@@ -42,7 +42,7 @@ PanelWindow {
         const e = DesktopEntries.heuristicLookup(appId)
         return e ? e.name : (appId || "Solyra")
     }
-    readonly property color barInk: (isNormal && !Theme.dark) ? "#1d1d1f" : "#ffffff"
+    readonly property color barInk: Theme.tok("topBar", "ink", (isNormal && !Theme.dark) ? "#1d1d1f" : "#ffffff")
     readonly property color pillHover: (isNormal && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.14)
     readonly property color pillActive: (isNormal && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.22)
     readonly property int pillH: Math.max(20, barH - 6)
@@ -128,6 +128,9 @@ PanelWindow {
         }
     }
 
+    // Decoration layer for the top bar (agent or Settings skins).
+    DecorLayer { surface: "topBar" }
+
     // Legible drop shadow for Glass mode so white glyphs pop even over bright 4K skies.
     component Shadowed: MultiEffect {
         shadowEnabled: bar.isGlass
@@ -203,7 +206,7 @@ PanelWindow {
         }
 
         Repeater {
-            model: SystemTray.items
+            model: Theme.isHidden("topBar", "tray") ? [] : SystemTray.items
             Item {
                 required property SystemTrayItem modelData
                 width: 28; height: bar.pillH
@@ -216,12 +219,14 @@ PanelWindow {
             }
         }
 
-        FocusMenu { id: focusMenu; shell: bar.shell }
-        WifiMenu { id: wifiMenu; shell: bar.shell }
-        BatteryMenu { id: batteryMenu; visible: UPower.displayDevice.isLaptopBattery; shell: bar.shell }
+        // macOS 27 order: battery, Wi-Fi, Focus, (Spotlight), Control Center, clock.
+        BatteryMenu { id: batteryMenu; visible: UPower.displayDevice.isLaptopBattery && !Theme.isHidden("topBar", "battery"); shell: bar.shell }
+        WifiMenu { id: wifiMenu; visible: !Theme.isHidden("topBar", "wifi"); shell: bar.shell }
+        FocusMenu { id: focusMenu; visible: !Theme.isHidden("topBar", "focus"); shell: bar.shell }
 
-        // Spotlight search button (Cutefish status pill proportions).
+        // Spotlight search button (hidden by default, as on macOS 27; ⌘Space opens it).
         Item {
+            visible: !Theme.isHidden("topBar", "search")
             width: 28; height: bar.pillH
             anchors.verticalCenter: parent.verticalCenter
             Rectangle {

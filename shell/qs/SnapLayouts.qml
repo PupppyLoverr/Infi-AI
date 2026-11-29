@@ -53,7 +53,7 @@ Scope {
                 Keys.onEscapePressed: s.open = false
 
                 Glass {
-                    anchors.fill: parent; surface: "overlays"; kind: "elevated"; r: 20
+                    anchors.fill: parent; surface: "overlays"; decorSurface: "snapLayouts"; kind: "elevated"; r: 20
                     Text { x: 16; y: 12; text: "Snap Layouts"; color: Theme.ink2; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Grid {
                         x: 16; y: 36; columns: 3; spacing: 12

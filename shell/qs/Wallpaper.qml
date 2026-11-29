@@ -29,4 +29,6 @@ PanelWindow {
             if (status === Image.Error && Theme.wallpaperPath === "" && !fallbackPng) fallbackPng = true
         }
     }
+    // Decoration layer over the wallpaper (an animated forest across the desktop…).
+    DecorLayer { surface: "desktop" }
 }

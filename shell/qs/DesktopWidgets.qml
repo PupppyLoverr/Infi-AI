@@ -80,7 +80,7 @@ Scope {
                 Row {
                     spacing: 14
                     Glass {
-                        surface: "overlays"
+                        surface: "overlays"; decorSurface: "widgets"
                         kind: "frosted"
                         width: 158; height: 158; r: 22
                         Column {
@@ -112,7 +112,7 @@ Scope {
                         }
                     }
                     Glass {
-                        surface: "overlays"
+                        surface: "overlays"; decorSurface: "widgets"
                         kind: "frosted"
                         width: 158; height: 158; r: 22
                         Column {

@@ -1,10 +1,24 @@
 # Solyra one-shot master plan: night of 29–30 Nov 2026 (Melbourne)
 
-Owner: Claude, branch `claude/charming-goodall-iuca3o` (also pushed to `main`).
-Goal: one single branch with the best of both audited branches, everything the
-user asked for tonight fully implemented with no stubs, verified in the VM
+Owner: Claude. Working branch: **`Claude-consolidation-branch`**, based on
+**antigravity** (`antigravity-masterplan-implementation`). Waiting for the
+user's go-ahead to implement; decisions are recorded at the end.
+
+Goal: one single branch that (1) consolidates the best of antigravity and
+consolidation, and (2) **revamps and improves every area** (§16), not only
+merges them. Everything fully implemented with no stubs, verified in the VM
 against the references, and delivered with a report, every screenshot and an
-installable disk image by morning.
+installable disk image.
+
+### Already done before the user paused the run (needs a decision, Q1–Q2)
+- Pushed to `claude/charming-goodall-iuca3o` **and `main`**: the antigravity
+  merge (89bb0d57) and a first batch (0974e465): Normal/Acrylic/Glass fixes,
+  Control Center glass midpoint, macOS dock proportions, Inter font, big lock
+  clock, black expanded notch, lighter top-bar veil, toast timing in the
+  screenshot script. One VM run was started by that push.
+- Local only, not committed: the start of §12 (look.json v2 tokens, hidden
+  elements, `DecorLayer` decoration layers on every surface, top-bar icons in
+  the macOS order).
 
 Status markers: ☐ to do, ◐ in progress, ☑ done and verified in a VM screenshot,
 ⚠ done with an honest limitation (written next to it).
@@ -13,12 +27,13 @@ Status markers: ☐ to do, ◐ in progress, ☑ done and verified in a VM screen
 
 ## 0. Ground rules (from the user, binding)
 
-- Base: **antigravity** (`antigravity-masterplan-implementation`, 3c180805).
+- Branch: `Claude-consolidation-branch`, created from antigravity
+  (`antigravity-masterplan-implementation`, 3c180805).
   Take named pieces from **consolidation** (`consolidation/solyra-master`,
   112c3b08). Keep my own branch's per-card glass (GlassWindow), Finder status
   line and dock fixes where antigravity has nothing better.
-- Push to this branch and to `main`. Never force-push. Pull CI shot commits
-  with fetch + merge first.
+- Push to `Claude-consolidation-branch` (and to `main` only if the user says
+  so, Q1). Never force-push. Pull CI shot commits with fetch + merge first.
 - No Apple, Microsoft or pearOS images or code in the repo. The user's photos
   stay in the private scratchpad. Cupertino (GPL-3) and other open-source code
   are fine with licence notices.
@@ -268,7 +283,71 @@ How it works (Quickshell reloads QML and JSON live, so no build is needed):
   why, every screenshot grouped by surface, how to install the disk image in
   VMware / QEMU and on hardware.
 
-## Order of work tonight
+## 16. Revamp and improve, area by area (not just consolidate)
+
+Each area: what is wrong today (from the audit screenshots) → what it becomes.
+Every item gets before/after VM screenshots and is checked against the
+user's macOS 27 photos (private) and the repo references.
+
+1. **Liquid Glass (all surfaces).** Today: mostly blur and tint; lensing is
+   not visible on bright wallpapers; three materials feel similar. → Real
+   edge refraction visible on every card (probe-verified), specular rim that
+   follows the light, tuned per surface (CC midpoint, dock clearer, menus
+   denser), and three clearly different materials (§2). Smooth material
+   switching animation.
+2. **Top bar.** Today: close but generic spacing, Spotlight icon that macOS
+   does not show, dark veil. → Exact macOS 27 spacing and order, app name
+   bold, menu cards in glass with keyboard navigation, divider only with a
+   window under it, notch-aware layout (titles never under the notch or the
+   Spotlight capsule), per-app menus for every installed app (from the app's
+   own D-Bus menu where it publishes one).
+3. **Dock.** Today: oversized icons, heavy shelf. → macOS 27 metrics (§4),
+   real magnification curve when on, smooth reorder by drag, drag files onto
+   app icons, right-click menus (Options, Show in Finder, Quit), stacks for
+   Downloads as fan/grid, minimise "genie-lite" animation, recent apps
+   section, bounce on attention.
+4. **Notch / Dynamic Island.** Today: works, but the tab strip floats under
+   it, expanded state is grey glass. → Pure black island, tabs inside it,
+   Apple-like spring morphs between states, multiple live activities
+   (split pill like iPhone), approvals at top priority, Droppy parity
+   features kept and polished, and agent questions answered in the notch.
+5. **Control Center.** Today: right layout, wrong glass, some tiles fake in a
+   VM. → Midpoint glass, Edit Controls that actually rearranges and adds
+   tiles, detail views for Wi-Fi/Bluetooth/Sound/Display that match the photos,
+   honest states, material switcher.
+6. **Spotlight ("Search or Ask").** Today: good. → Results with previews,
+   app/file/action/clipboard categories with ⌘1–4, calculator and unit
+   conversion, "Ask" answered by the signed-in Claude/ChatGPT CLI, and agent
+   actions ("change the dock to…") routed to the look tools (§12).
+7. **Notification Center and banners.** → Grouping by app, swipe to dismiss,
+   actions, widgets area with Edit Widgets (calendar, weather, reminders,
+   battery), Focus filtering.
+8. **Lock screen.** Today: small one-line clock. → macOS 27 large clock,
+   full-art now playing, notch lock animation, Touch-ID-like ring for the
+   password field, widgets row.
+9. **Finder.** Keep antigravity's Cupertino Finder; improve: status line,
+   toolbar matching macOS 27, tags, Quick Look (space), path bar, drag and
+   drop with the dock and shelf, sidebar edits.
+10. **Settings.** Cupertino's Settings app, exactly its look (§6), with
+    Solyra panes added in the same style; every pane live (no restart).
+11. **Terminal.** One app (§10), matching both recordings, plus speed (GPU
+    text, instant start), tabs/splits persistence, agent chat view polish.
+12. **Window management.** Snap layouts and drag-to-snap with live preview,
+    tiling that feels like macOS (centre, halves, quarters), Mission Control
+    with desktops strip, smooth app switcher (⌘Tab) with live thumbnails,
+    traffic-light title bars for every app (§8).
+13. **Browser.** Ask as the default browser (§9), with traffic-light title bar
+    and media in the notch.
+14. **Motion.** One spring system for the whole shell (open/close, morph,
+    dock bounce, menus), 60/120 Hz, Reduce Motion honoured.
+15. **Performance and memory.** Today ~500 MB for shell + compositor in the
+    VM, over the 250 MB budget. → Lazy-load overlays, share image caches,
+    measure and report; target under budget.
+16. **Agents.** Desktop control in shared or isolated desktop (§11) and live
+    restyling of every surface with skins and decorations (§12), with a
+    Settings pane to see and undo every change.
+
+## Order of work (after approval)
 
 1. Merge and ports (§1) → push → CI run A.
 2. Materials and Control Center glass (§2) + menu bar (§3) + dock (§4) +
@@ -277,3 +356,26 @@ How it works (Quickshell reloads QML and JSON live, so no build is needed):
 4. Cupertino Settings (§6), title bars (§8), browser (§9) → push → CI run C.
 5. Terminal (§10), audit fixes (§14) → push → CI run D.
 6. Fix everything the screenshots show wrong; final ISO + disk run; report.
+
+## Decisions (user, 29 Nov)
+- Q1: `main` reverted to its pre-night state (9553c43) with a normal revert
+  commit; all work stays on `Claude-consolidation-branch` until approved.
+- Q2: the branch starts from antigravity + batch 1 + the local §12 start.
+- Q3: CI finds the Ask browser's Linux build; Firefox stays default if not.
+- Q4: Cupertino's Settings app is vendored as is; only backends swapped and
+  Solyra panes added in its style.
+
+## Questions as asked
+
+- **Q1.** `main` already has the antigravity merge and the first batch
+  (pushed before the pause). Keep it on `main`, or put `main` back to what
+  it was before (9553c43) and keep all of this only on
+  `Claude-consolidation-branch`?
+- **Q2.** Start `Claude-consolidation-branch` from antigravity plus the work
+  already done (batch 1 + the local §12 start), or from antigravity only?
+- **Q3.** Ask browser: thisisask.com cannot be reached from my sandbox. Can
+  you paste the Linux download link (or the file name/format)? Otherwise CI
+  tries to find it, and Firefox stays default until it works.
+- **Q4.** Settings: replace ours entirely with Cupertino's Settings app
+  (exact look, our panes added in its style), or keep our pane list and copy
+  Cupertino's look onto it?
