@@ -14,15 +14,18 @@ Item {
     property var item
     property var dock
     property real centre
+    property real cardHeight: 62
+    property real rowY: 8
     readonly property bool sep: item.kind === "sep"
+    readonly property bool isVert: !!dock.isUnity
     readonly property var wins: item.kind === "app" ? dock.windowsOf(item.appId) : []
     readonly property real scaleF: {
-        if (sep || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
+        if (sep || isVert || !!dock.isTaskbar || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
         const d = (dock.mx - centre) / (dock.cell + dock.gap)
         return 1 + 0.56 * Math.exp(-(d * d) / (2 * 1.35 * 1.35))
     }
-    width: sep ? 9 : dock.cell * scaleF
-    height: sep ? 48 : dock.cell * scaleF
+    width: sep ? (isVert ? dock.cell : 9) : dock.cell * scaleF
+    height: sep ? (isVert ? 9 : 48) : dock.cell * scaleF
     Behavior on width {
         enabled: !Theme.reduceMotion
         SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
@@ -32,12 +35,23 @@ Item {
         SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
     }
 
-    // Tapered hairline glass divider
+    // Tapered hairline glass divider (vertical on horizontal dock, horizontal on Unity rail)
     Rectangle {
-        visible: it.sep
+        visible: it.sep && !it.isVert
         anchors.centerIn: parent
         width: 1; height: 36
         gradient: Gradient {
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
+    Rectangle {
+        visible: it.sep && it.isVert
+        anchors.centerIn: parent
+        width: 34; height: 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "transparent" }
             GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
             GradientStop { position: 1.0; color: "transparent" }
@@ -87,8 +101,8 @@ Item {
     // Luminous running indicator dot (solid = running window, hollow = background tray app)
     Item {
         visible: it.wins.length > 0 || it.item.kind === "bg"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: dock.dockCard.height - dock.dockRow.y - it.y - 5
+        x: it.isVert ? -6 : Math.round((parent.width - width) / 2)
+        y: it.isVert ? Math.round((parent.height - height) / 2) : (it.cardHeight - it.rowY - it.y - 5)
         width: 4; height: 4
         Rectangle {
             visible: it.item.kind !== "bg"
@@ -183,8 +197,8 @@ Item {
     PopupWindow {
         id: downloadsPop
         anchor.item: it
-        anchor.rect.x: it.width / 2 - implicitWidth / 2
-        anchor.rect.y: -dock.dockRow.y - it.y - implicitHeight - 14
+        anchor.rect.x: it.isVert ? it.width + 14 : (it.width / 2 - implicitWidth / 2)
+        anchor.rect.y: it.isVert ? (it.height / 2 - implicitHeight / 2) : (-it.rowY - it.y - implicitHeight - 14)
         implicitWidth: 312
         implicitHeight: 268
         color: "transparent"

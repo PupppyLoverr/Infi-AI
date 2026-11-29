@@ -19,7 +19,7 @@ Singleton {
     property bool hotCorners: true         // bottom-left: Mission Control; bottom-right: desktop widgets peek
     property bool widgets: false            // desktop widgets (clock, calendar, weather)
     property bool nightShift: false        // warm display (hyprsunset)
-    property bool dockMagnify: false       // macOS spring-damped Dock wave magnification
+    property bool dockMagnify: true        // macOS spring-damped Dock wave magnification
     property bool dockAutohide: false      // auto-hide Dock when pointer leaves
     property string layoutStyle: "macos"   // "macos" (default) | "unity" (left dock) | "taskbar" (bottom unified) | "minimal"
     property string wallpaperPath: ""      // empty = ~/.config/solyra/wallpaper.jpg (fallback .png)
