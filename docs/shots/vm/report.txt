@@ -1,0 +1,53 @@
+=== solyra-vm report ===
+VM: 2 vCPU, 4 GiB RAM, virtio-vga (llvmpipe)
+               total        used        free      shared  buff/cache   available
+Mem:            3906        1805        1066         150        1405        2100
+Swap:            511           0         511
+Startup finished in 377ms (kernel) + 2.315s (initrd) + 9.014s (userspace) = 11.707s 
+graphical.target reached after 9.011s in userspace.
+root_used_mb= 2930
+packages=517
+--- /proc/meminfo ---
+MemTotal:        4000136 kB
+MemFree:         1091800 kB
+MemAvailable:    2151508 kB
+Buffers:            3516 kB
+Cached:          1409368 kB
+AnonPages:       1090648 kB
+Shmem:            154284 kB
+SReclaimable:      27372 kB
+--- smaps_rollup RSS & PSS (post-workload recovery) ---
+PID=573 COMM=quickshell
+Rss:             1003776 kB
+Pss:              938857 kB
+Private_Dirty:    828716 kB
+PID=521 COMM=Hyprland
+Rss:              329328 kB
+Pss:              270017 kB
+Private_Dirty:    198264 kB
+--- top RSS (KiB)
+  RSS COMMAND
+1003776 quickshell
+329328 Hyprland
+27800 xdg-desktop-por
+27012 NetworkManager
+18128 wireplumber
+16992 systemd
+16368 xdg-desktop-por
+13948 systemd-journal
+13000 systemd
+12732 systemd-udevd
+11360 pipewire
+10964 systemd-network
+10680 upowerd
+ 9412 pipewire-pulse
+ 8500 systemd-homed
+ 8492 systemd-resolve
+ 8428 login
+ 8392 polkitd
+ 7640 systemd-logind
+total_rss_kib=1782540
+Hyprland 0.57.2 built from branch v0.57.2 at commit 11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947 clean (VERSION: bump to 0.57.2).
+Date: Mon Nov 9 11:05:46 2026
+Quickshell 0.3.2 (revision , distributed by Arch Linux)
+budget_ram_llvmpipe_mb=1805 budget_disk_mb=2930

@@ -1,0 +1,11 @@
+=== Solyra WCAG AA Contrast Report (Control Center white text >= 4.5:1) ===
+  09-control-center            L_p75=0.0491  contrast=10.60:1  [PASS]
+  19a-glass-alpine-4k          L_p75=0.0821  contrast= 7.95:1  [PASS]
+  19b-glass-liquid-4k          L_p75=0.0532  contrast=10.17:1  [PASS]
+  19c-glass-golden-4k          L_p75=0.1133  contrast= 6.43:1  [PASS]
+  19d-glass-light-arch-4k      L_p75=0.1318  contrast= 5.78:1  [PASS]
+  19e-glass-galaxy             L_p75=0.0077  contrast=18.19:1  [PASS]
+  19f-glass-cupertino-orb      L_p75=0.0088  contrast=17.85:1  [PASS]
+  19g-glass-cupertino-lake     L_p75=0.1090  contrast= 6.60:1  [PASS]
+  21b-cc-wifi-detail           L_p75=0.0253  contrast=13.94:1  [PASS]
+  21c-cc-edit                  L_p75=0.1205  contrast= 6.16:1  [PASS]

@@ -1,0 +1,82 @@
+{
+"Virtual-1": {
+    "levels": {
+
+        "0": [
+                {
+                    "address": "0x55f0680f01f0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 800,
+                    "alpha": 1,
+                    "namespace": "solyra-wallpaper",
+                    "pid": 573
+                }
+        ],
+        "1": [
+],
+        "2": [
+                {
+                    "address": "0x55f06cde2e40",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 28,
+                    "alpha": 1,
+                    "namespace": "solyra-bar",
+                    "pid": 573
+                },                {
+                    "address": "0x55f06cf7e900",
+                    "x": 446,
+                    "y": 734,
+                    "w": 389,
+                    "h": 66,
+                    "alpha": 1,
+                    "namespace": "solyra-dock",
+                    "pid": 573
+                }
+        ],
+        "3": [
+                {
+                    "address": "0x55f068a17020",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 800,
+                    "alpha": 1,
+                    "namespace": "solyra-corners",
+                    "pid": 573
+                },                {
+                    "address": "0x55f068005ee0",
+                    "x": 0,
+                    "y": 797,
+                    "w": 3,
+                    "h": 3,
+                    "alpha": 1,
+                    "namespace": "solyra-hotcorner",
+                    "pid": 573
+                },                {
+                    "address": "0x55f068e74910",
+                    "x": 1277,
+                    "y": 797,
+                    "w": 3,
+                    "h": 3,
+                    "alpha": 1,
+                    "namespace": "solyra-hotcorner",
+                    "pid": 573
+                },                {
+                    "address": "0x55f069147030",
+                    "x": 210,
+                    "y": 0,
+                    "w": 860,
+                    "h": 540,
+                    "alpha": 1,
+                    "namespace": "solyra-island",
+                    "pid": 573
+                }
+        ]
+    }
+}
+}
+

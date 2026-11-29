@@ -1,0 +1,7 @@
+wl_paste_count=PASS (count=1)
+home_drop_refused_ok=PASS
+trash_confirm_ok=PASS (moved to Trash after confirmation)
+cc_escape_ok=PASS (detail -> grid -> edit -> cancel -> close)
+solyra_control_mcp_ok=PASS
+tesseract_ocr_ok=PASS (tesseract 5.5.5)
+dock_pillar_free=PASS
