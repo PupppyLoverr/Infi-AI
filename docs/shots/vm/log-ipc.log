@@ -130,6 +130,43 @@ ipc lockMode lyrics
 ipc lockMode queue
 ipc lockSignIn true
 ipc lockSignIn false
+ipc greet 0
+ipc greet 1
+ipc greet 2
+ipc greet 3
+ipc greet 4
+ipc greet 5
+ipc greet 6
+ipc greet 7
+ipc greet 8
+ipc greet 9
+ipc greet 10
+ipc greet 11
+ipc greet 12
+ipc greet 13
+ipc greet 14
+ipc greet 15
+ipc greet 16
+ipc greet 17
+ipc greet 18
+ipc setup demo
+ipc setupFill
+ipc setupPage language
+ipc setupPage accessibility
+ipc setupPage wifi
+ipc setupPage migrate
+ipc setupPage terms
+ipc setupPage account
+ipc setupPage ade
+ipc setupPage cli
+ipc setupPage timezone
+ipc setupPage analytics
+ipc setupPage focus
+ipc setupPage look
+ipc setupPage browser
+ipc setupPage finish
+ipc setupFinish
+ipc setupPage hello
 ipc island media
 ipc island close
 ipc control

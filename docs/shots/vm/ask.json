@@ -1,0 +1,32 @@
+{
+  "site": "https://thisisask.com",
+  "checked": [
+    {
+      "url": "https://thisisask.com/",
+      "ok": true
+    },
+    {
+      "url": "https://thisisask.com/download",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://thisisask.com/downloads",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://thisisask.com/linux",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://thisisask.com/download/linux",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://thisisask.com/get",
+      "error": "HTTP Error 404: Not Found"
+    }
+  ],
+  "found": null,
+  "error": "no Linux build found on https://thisisask.com (see checked pages and candidates)",
+  "candidates": []
+}
