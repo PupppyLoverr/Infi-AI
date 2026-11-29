@@ -44,7 +44,7 @@ if [ -z "$disk" ]; then
   lsblk -dno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk"{print "  /dev/"$1"  "$2"  "$3}'
   read -r -p "Install to which disk? " disk
 fi
-[ -b "$disk" ] || { echo "nexiloop-install: '$disk' is not a block device" >&2; exit 2; }
+[ -b "$disk" ] || [ -f "$disk" ] || { echo "nexiloop-install: '$disk' is not a disk or a disk image file" >&2; exit 2; }
 sfs=$src/arch/x86_64/airootfs.sfs
 kernel=$src/arch/boot/x86_64/vmlinuz-linux
 initrd=$src/arch/boot/x86_64/initramfs-linux.img
@@ -61,25 +61,36 @@ sys_mib=$(( $(stat -c %s "$sfs") / 1048576 + 96 ))
 
 # 1. Partitions: EFI (boot files), SYSTEM (the image), DATA (your changes).
 wipefs -aq "$disk"
-sgdisk -Z -q "$disk" >/dev/null 2>&1 || true
-sgdisk -q \
+sgdisk -Z "$disk" >/dev/null 2>&1 || true
+sgdisk \
   -n1:0:+512M -t1:ef00 -c1:NEXILOOP_EFI \
   -n2:0:+${sys_mib}M -t2:8300 -c2:NEXILOOP_SYSTEM \
-  -n3:0:0 -t3:8300 -c3:NEXILOOP_DATA "$disk"
-partprobe "$disk" 2>/dev/null || blockdev --rereadpt "$disk" 2>/dev/null || partx -u "$disk" 2>/dev/null || true
+  -n3:0:0 -t3:8300 -c3:NEXILOOP_DATA "$disk" >/dev/null
+sync; blockdev --flushbufs "$disk" 2>/dev/null || true
+partprobe "$disk" 2>/dev/null || true
+blockdev --rereadpt "$disk" 2>/dev/null || partx -a "$disk" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
-# Loop devices and containers can lag (or lack) udev: wait for each partition
-# node, and create it from sysfs if the kernel knows it but /dev does not.
-for n in 1 2 3; do
-  p=$(part "$n"); b=${p#/dev/}
-  for _ in $(seq 50); do [ -b "$p" ] && break; sleep 0.1; done
-  if [ ! -b "$p" ] && [ -r "/sys/class/block/$b/dev" ]; then
-    IFS=: read -r ma mi < "/sys/class/block/$b/dev"; mknod "$p" b "$ma" "$mi"
-  fi
-  [ -b "$p" ] || { echo "nexiloop-install: partition $p did not appear" >&2; exit 1; }
-done
-efi=$(part 1) sys=$(part 2) data=$(part 3)
-for p in "$efi" "$sys" "$data"; do for _ in $(seq 50); do [ -b "$p" ] && break; sleep 0.02; done; done
+# Each partition's device. When the kernel does not expose a partition node
+# (loop devices without partition scanning, containers without udev), map the
+# partition with its own loop device at the offset the GPT gives.
+extra_loops=() m=""
+cleanup() {
+  [ -n "$m" ] && { umount -q "$m/sys" "$m/efi" "$m/data" 2>/dev/null || true; }
+  for l in "${extra_loops[@]}"; do losetup -d "$l" 2>/dev/null || true; done
+}
+trap cleanup EXIT
+partdev() {
+  local n=$1 p; p=$(part "$n")
+  for _ in $(seq 30); do [ -b "$p" ] && { echo "$p"; return; }; sleep 0.1; done
+  local line start size
+  line=$(sfdisk -d "$disk" 2>/dev/null | grep -E "^[^ ]*${n} : ") || true
+  start=$(sed -n 's/.*start= *\([0-9]*\).*/\1/p' <<<"$line")
+  size=$(sed -n 's/.*size= *\([0-9]*\).*/\1/p' <<<"$line")
+  [ -n "$start" ] && [ -n "$size" ] || { echo "nexiloop-install: partition $n not found on $disk" >&2; exit 1; }
+  losetup -f --show -o $((start * 512)) --sizelimit $((size * 512)) "$disk"
+}
+efi=$(partdev 1); sys=$(partdev 2); data=$(partdev 3)
+n=0; for p in "$efi" "$sys" "$data"; do n=$((n + 1)); [ "$p" = "$(part "$n")" ] || extra_loops+=("$p"); done
 mkfs.fat -F32 -n NLEFI "$efi" >/dev/null
 mkfs.ext4 -q -F -L NEXILOOP_SYS -O ^has_journal "$sys"
 mkfs.btrfs -q -f -L NEXILOOP_DATA "$data"
@@ -115,6 +126,7 @@ date -u +%FT%TZ > "$m/data/nexiloop/upperdir/var/lib/nexiloop/installed"
 
 sync
 umount "$m/sys" "$m/efi" "$m/data"; rmdir "$m/sys" "$m/efi" "$m/data" "$m"
+for l in "${extra_loops[@]}"; do losetup -d "$l" 2>/dev/null || true; done
 t1=$(date +%s%N)
 ms=$(( (t1 - t0) / 1000000 ))
 printf 'nexiloopOS installed on %s in %d.%03d s. Remove the install medium and restart.\n' "$disk" $((ms / 1000)) $((ms % 1000))

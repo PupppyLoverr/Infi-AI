@@ -88,14 +88,13 @@ jobs:
           cp out/iso-report.txt docs/shots/iso/
       - name: Install to a virtual disk with nexiloop-install (timed), boot it with UEFI, screenshot first boot
         run: |
-          sudo apt-get -qq install -y gdisk dosfstools btrfs-progs systemd-boot-efi ovmf qemu-utils zstd python3-pil >/dev/null
+          sudo apt-get -qq install -y gdisk fdisk dosfstools btrfs-progs systemd-boot-efi ovmf qemu-utils zstd python3-pil >/dev/null
           iso=$(ls out/*.iso)
           sudo mkdir -p /mnt/nliso && sudo mount -o loop,ro "$iso" /mnt/nliso
           truncate -s 8G out/nexiloopOS-disk.img
-          dev=$(sudo losetup -fP --show out/nexiloopOS-disk.img)
-          sudo bash iso/airootfs/usr/local/bin/nexiloop-install "$dev" --yes --source /mnt/nliso | tee out/install.log
+          sudo bash iso/airootfs/usr/local/bin/nexiloop-install "$PWD/out/nexiloopOS-disk.img" --yes --source /mnt/nliso | tee out/install.log
           sudo cp /tmp/nexiloop-install-time.txt out/ 2>/dev/null || true
-          sudo losetup -d "$dev"; sudo umount /mnt/nliso
+          sudo umount /mnt/nliso
           cat out/nexiloop-install-time.txt
           ovmf=$(ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -1)
           cp "$(ls /usr/share/OVMF/OVMF_VARS*.fd 2>/dev/null | head -1)" out/vars.fd 2>/dev/null || true
