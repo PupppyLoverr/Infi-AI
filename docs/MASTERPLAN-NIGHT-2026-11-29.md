@@ -1,8 +1,27 @@
 # nexiloopOS (formerly Solyra) one-shot master plan: night of 29–30 Nov 2026 (Melbourne)
 
 Owner: Claude. Working branch: **`Claude-consolidation-branch`**, based on
-**antigravity** (`antigravity-masterplan-implementation`). Waiting for the
-user's go-ahead to implement; decisions are recorded at the end.
+**antigravity** (`antigravity-masterplan-implementation`). Implementation
+started 29 Nov (user's go-ahead); progress below, verification by VM runs.
+
+### Progress (code written and pushed; ☑ only after a VM screenshot confirms)
+- §1 merge ◐ (antigravity merged; black notch, big lock clock ported; consolidation's
+  bug list not yet diffed hunk by hunk)
+- §2 materials ◐ (Normal/Acrylic/Glass redefined; CC glass midpoint; probe in CI)
+- §3 menu bar ◐ (macOS order, search hidden, lighter veil, titles step aside for Spotlight)
+- §4 dock ◐ (macOS 27 metrics, scale slider, hideable sections)
+- §5 fonts ◐ (Inter / Inter Display, fontconfig)
+- §6 Settings ◐ (Cupertino Settings vendored, Material/Notch/AI Agents rows,
+  nexiloop-settingsd bridge; every pane screenshotted in CI)
+- §8 title bars ◐ (GTK 3/4 + libadwaita traffic lights; Qt and SSD-only apps ⚠ not yet)
+- §9 browser ◐ (CI finds Ask's Linux build; default if found)
+- §10 terminal ◐ (Agents sidebar open, lighter tinted glass)
+- §11 agents ◐ (MCP tools, isolated nested Agent Desktop, own virtual pointer)
+- §12 restyling ◐ (tokens, hidden elements, decorations, Forest skin, undo)
+- §14 ◐ (Spotlight/menu overlap fixed; Droppy's detached tab pill kept on purpose)
+- §17 ◐ (image trimmed; install and boot timed in CI; RAM measured, not yet reduced)
+- §18 Setup ◐ (all pages, root helper, AI tools catalogue + installer + CI check)
+- §19 brand ◐ (pixel nL, 19 rotating greetings, rename in shell and ISO)
 
 Goal: one single branch that (1) consolidates the best of antigravity and
 consolidation, and (2) **revamps and improves every area** (§16), not only
