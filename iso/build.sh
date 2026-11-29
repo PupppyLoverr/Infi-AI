@@ -60,6 +60,7 @@ if [ -x "$csettings" ]; then
   install -Dm755 "$csettings" "$prof/airootfs/usr/lib/solyra/cupertino/cupertino-settings"
   install -Dm755 "$repo/pkg/solyra-files/solyra-settings" "$prof/airootfs/usr/local/bin/solyra-settings"
   [ -x "$settingsd" ] && install -Dm755 "$settingsd" "$prof/airootfs/usr/local/bin/nexiloop-settingsd"
+  [ -x "$(dirname "$files")/nexiloop-vpointer" ] && install -Dm755 "$(dirname "$files")/nexiloop-vpointer" "$prof/airootfs/usr/local/bin/nexiloop-vpointer"
   install -Dm644 /dev/stdin "$prof/airootfs/usr/share/applications/solyra-settings.desktop" <<'D'
 [Desktop Entry]
 Name=System Settings

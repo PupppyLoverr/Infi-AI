@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/nexiloop-vpointer",
     "crates/nexiloop-settingsd",
     "crates/cupertino-settings",
     "crates/cupertino-radios",

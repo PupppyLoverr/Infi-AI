@@ -82,7 +82,7 @@ fi
     pacman -Sy --noconfirm --needed ydotool >/dev/null 2>&1 || true
   fi
   # Agent Desktop input (virtual keyboard/pointer inside the nested session).
-  pacman -S --noconfirm --needed wtype wlrctl gnome-text-editor >/dev/null 2>&1 || true
+  pacman -S --noconfirm --needed wtype gnome-text-editor >/dev/null 2>&1 || true
   if command -v ydotoold >/dev/null 2>&1; then
     input_gid=$(getent group input | cut -d: -f3 || echo 0)
     systemd-run --unit=solyra-ydotoold --no-block ydotoold --socket-path=/run/ydotoold.socket --socket-perm=0660 --socket-own="0:${input_gid}" >/dev/null 2>&1 || true

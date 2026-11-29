@@ -13,7 +13,6 @@ grim
 slurp
 wl-clipboard
 wtype
-wlrctl
 ydotool
 brightnessctl
 networkmanager

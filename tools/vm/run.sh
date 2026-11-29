@@ -50,6 +50,8 @@ if [ -f "$csettings_bin" ]; then
   cp "$csettings_bin" $P/lib/cupertino/cupertino-settings
   cp "$repo/pkg/solyra-files/solyra-settings" $P/bin/solyra-settings
   [ -f "$settingsd_bin" ] && cp "$settingsd_bin" $P/bin/nexiloop-settingsd
+  vp_bin="${VPOINTER_BIN:-$repo/third-party/cupertino/target/release/nexiloop-vpointer}"
+  [ -f "$vp_bin" ] && cp "$vp_bin" $P/bin/nexiloop-vpointer && chmod +x $P/bin/nexiloop-vpointer
   chmod +x $P/lib/cupertino/cupertino-settings $P/bin/solyra-settings $P/bin/nexiloop-settingsd 2>/dev/null
   printf '[Desktop Entry]\nName=System Settings\nComment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays and more\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=cupertino-settings\n' > $P/share/applications/solyra-settings.desktop
   if [ -f "$settings_bin" ]; then

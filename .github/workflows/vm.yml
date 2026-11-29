@@ -39,6 +39,7 @@ jobs:
             third-party/cupertino/target/release/cupertino-files
             third-party/cupertino/target/release/cupertino-settings
             third-party/cupertino/target/release/nexiloop-settingsd
+            third-party/cupertino/target/release/nexiloop-vpointer
             apps/target/release/solyra-term-classic
             apps/target/release/solyra-settings
           key: solyra-bins-arch-v4-${{ hashFiles('apps/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**') }}
@@ -68,7 +69,7 @@ jobs:
           set -euo pipefail
           (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
           (cd third-party/cupertino && cargo build --locked --release -p cupertino-files --features app)
-          (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd)
+          (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd -p nexiloop-vpointer)
           (cd apps && cargo build --locked --release -p solyra-term-classic -p solyra-settings)
       - name: Rust unit tests (Terminal, Cupertino Finder/Controls/Kit, Settings, Conf, Tokens)
         if: steps.bin-cache.outputs.cache-hit != 'true'
@@ -100,6 +101,7 @@ jobs:
             third-party/cupertino/target/release/cupertino-files
             third-party/cupertino/target/release/cupertino-settings
             third-party/cupertino/target/release/nexiloop-settingsd
+            third-party/cupertino/target/release/nexiloop-vpointer
             apps/target/release/solyra-settings
   vm:
     needs: term
@@ -119,7 +121,7 @@ jobs:
           path: out/base.qcow2
           key: solyra-vm-base-${{ hashFiles('tools/vm/setup.sh', 'tools/vm/sync.sh') }}
       - name: Boot, scenario, measure
-        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) CSETTINGS_BIN=$(find $PWD/bin -name cupertino-settings -type f | head -1) SETTINGSD_BIN=$(find $PWD/bin -name nexiloop-settingsd -type f | head -1) OUT=$PWD/out tools/vm/run.sh
+        run: chmod -R +x bin && TERM_BIN=$(find $PWD/bin -name solyra-term -type f | head -1) FILES_BIN=$(find $PWD/bin -name cupertino-files -o -name solyra-files -type f | head -1) SETTINGS_BIN=$(find $PWD/bin -name solyra-settings -type f | head -1) CSETTINGS_BIN=$(find $PWD/bin -name cupertino-settings -type f | head -1) SETTINGSD_BIN=$(find $PWD/bin -name nexiloop-settingsd -type f | head -1) VPOINTER_BIN=$(find $PWD/bin -name nexiloop-vpointer -type f | head -1) OUT=$PWD/out tools/vm/run.sh
       - name: Verification gates (budget, zero QML/Hypr errors, behavioral assertions, WCAG contrast)
         run: |
           r=out/shots/report.txt

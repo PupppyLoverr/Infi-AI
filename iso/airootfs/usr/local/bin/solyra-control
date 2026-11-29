@@ -1280,14 +1280,17 @@ def handle_isolated(method, params):
         x, y = int(params.get("x", -1)), int(params.get("y", -1))
         if x < 0 or y < 0:
             return {"ok": False, "error": "x and y are required"}
-        rc, _, err = run_env(["hyprctl", "dispatch", f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})"], env)
-        if rc != 0:
-            rc, _, err = run_env(["hyprctl", "dispatch", "movecursor", str(x), str(y)], env)
-        if shutil.which("wlrctl"):
-            rc2, _, err2 = run_env(["wlrctl", "pointer", "click", "left"], env)
-        else:
-            return {"ok": False, "error": "wlrctl is not installed; cannot click inside the Agent Desktop"}
-        return {"ok": rc2 == 0, "error": err2 if rc2 else "", "desktop": "isolated"}
+        tool = shutil.which("nexiloop-vpointer")
+        if not tool:
+            return {"ok": False, "error": "nexiloop-vpointer is not installed; cannot click inside the Agent Desktop"}
+        _, mons, _ = run_env(["hyprctl", "-j", "monitors"], env)
+        mon = (parse_json(mons, []) or [{}])[0]
+        w, h = int(mon.get("width") or 1280), int(mon.get("height") or 800)
+        button = str(params.get("button") or "left")
+        if button not in ("left", "right", "middle"):
+            return {"ok": False, "error": "button must be left, right or middle"}
+        rc, _, err = run_env([tool, "click", str(x), str(y), button, str(w), str(h)], env)
+        return {"ok": rc == 0, "error": err if rc else "", "desktop": "isolated"}
     if method == "desktop_observe":
         _, wins, _ = run_env(["hyprctl", "-j", "clients"], env)
         return {"ok": True, "windows": parse_json(wins, []), "desktop": "isolated"}
