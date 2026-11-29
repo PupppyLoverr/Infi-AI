@@ -2,7 +2,7 @@
 # Solyra OS Zero-Stub & Line-Ending CI Gate
 set -euo pipefail
 
-ROOT="${1:-$(git rev-parse --show-toplevel)}"
+ROOT="${1:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 cd "$ROOT"
 
 fail=0
@@ -51,9 +51,16 @@ fi
 
 echo "[gate] Checking for CRLF line endings in tracked text & script files..."
 crlf_files=$(python3 - <<'PY'
-import subprocess, sys
+import os, subprocess, sys
 exts = (".qml", ".lua", ".luau", ".rs", ".sh", ".py", ".toml", ".json", ".md", ".yml", ".yaml", ".conf")
-out = subprocess.check_output(["git", "ls-files"]).decode("utf-8").splitlines()
+try:
+    out = subprocess.check_output(["git", "ls-files"], stderr=subprocess.DEVNULL).decode("utf-8").splitlines()
+except Exception:
+    out = []
+    for root, dirs, files in os.walk("."):
+        dirs[:] = [d for d in dirs if d not in (".git", "target", "refs-research", "third-party")]
+        for f in files:
+            out.append(os.path.relpath(os.path.join(root, f), "."))
 bad = []
 for p in out:
     if p.startswith("docs/shots/") or p.startswith("references/"):

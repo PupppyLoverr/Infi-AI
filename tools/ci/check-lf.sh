@@ -3,6 +3,11 @@ set -euo pipefail
 # Enforce strict LF line endings across all tracked text/source files.
 
 bad=0
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  FILES_CMD="git ls-files"
+else
+  FILES_CMD="find shell apps pkg iso tools docs -type f"
+fi
 while IFS= read -r f; do
   [ -f "$f" ] || continue
   case "$f" in
@@ -13,7 +18,7 @@ while IFS= read -r f; do
     echo "CRLF_FOUND: $f"
     bad=1
   fi
-done < <(git ls-files)
+done < <($FILES_CMD)
 
 if [ "$bad" -ne 0 ]; then
   echo "check-lf: FAILED — convert CRLF files to LF."
