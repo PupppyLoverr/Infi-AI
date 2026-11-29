@@ -19,7 +19,9 @@ jobs:
           pacman -Syu --noconfirm --needed nodejs npm python python-pipx curl unzip which >/dev/null
           export HOME=/tmp/aihome PATH=/tmp/aihome/.local/bin:/tmp/aihome/.bun/bin:$PATH
           mkdir -p $HOME
-          NEXILOOP_AI_TOOLS=iso/airootfs/usr/share/solyra/ai-tools.json python3 iso/airootfs/usr/local/bin/nexiloop-ai-tools check | tee ai-tools-results.json || true
+          NEXILOOP_AI_TOOLS=iso/airootfs/usr/share/solyra/ai-tools.json python3 iso/airootfs/usr/local/bin/nexiloop-ai-tools check > ai-tools-run.log 2>&1 || true
+          cp $HOME/.local/state/nexiloop/ai-tools-results.json ai-tools-results.json
+          cat ai-tools-results.json
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           r = json.load(open("ai-tools-results.json"))
@@ -28,4 +30,9 @@ jobs:
               print(f"| {k} | {v} |")
           PY
       - uses: actions/upload-artifact@v4
-        with: { name: ai-tools-results, path: ai-tools-results.json }
+        with:
+          name: ai-tools-results
+          path: |
+            ai-tools-results.json
+            ai-tools-run.log
+            /tmp/aihome/.local/state/nexiloop/ai-tools.log

@@ -39,15 +39,15 @@ def sudo(cmd):
     return cmd if os.geteuid() == 0 else ["pkexec"] + cmd
 
 
-def ensure(program, packages):
+def ensure(program, packages, log=None):
     """Make sure a runtime (npm, bun, pipx) exists; installs it with the user's consent via polkit."""
     if shutil.which(program):
         return True
     if program == "bun":
-        r = subprocess.run("curl -fsSL https://bun.sh/install | bash", shell=True, check=False)
+        r = subprocess.run("curl -fsSL https://bun.sh/install | bash", shell=True, check=False, stdout=log, stderr=log)
         os.environ["PATH"] = os.path.join(HOME, ".bun", "bin") + os.pathsep + os.environ["PATH"]
         return r.returncode == 0 and shutil.which("bun") is not None
-    r = subprocess.run(sudo(["pacman", "-S", "--needed", "--noconfirm"] + packages), check=False)
+    r = subprocess.run(sudo(["pacman", "-S", "--needed", "--noconfirm"] + packages), check=False, stdout=log, stderr=log)
     return r.returncode == 0 and shutil.which(program) is not None
 
 
@@ -90,11 +90,13 @@ def install(ids, dry=False):
             continue
         notify(f"Installing {tool['name']} ({i}/{len(ids)})", tool.get("desc", ""))
         need = {"npm": ("npm", ["nodejs", "npm"]), "bun": ("bun", []), "pip": ("pipx", ["python-pipx"])}.get(tool["method"])
-        if need and not ensure(*need):
+        if need and not ensure(*need, log=log):
             results[tid] = f"could not set up {need[0]}"
             continue
         r = subprocess.run(cmd, stdout=log, stderr=log, check=False, timeout=1800)
         results[tid] = "installed" if r.returncode == 0 else f"failed (exit {r.returncode})"
+    with open(os.path.join(STATE, "ai-tools-results.json"), "w", encoding="utf-8") as fh:
+        json.dump(results, fh, indent=2)
     ok = [t for t, v in results.items() if v == "installed"]
     bad = {t: v for t, v in results.items() if v not in ("installed", "dry-run")}
     if not dry:
