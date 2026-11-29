@@ -81,6 +81,28 @@ Scope {
         }
     }
 
+    // macOS-style pill switch for settings rows (the shell's Toggle.qml is a
+    // Control Center tile with different semantics, so we use a dedicated type).
+    component CupertinoSwitch: Item {
+        id: sw
+        property bool checked: false
+        signal toggled
+        width: 42; height: 26
+        Rectangle {
+            anchors.fill: parent
+            radius: 13
+            color: sw.checked ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Rectangle {
+                width: 22; height: 22; radius: 11; color: "white"
+                anchors.verticalCenter: parent.verticalCenter
+                x: sw.checked ? parent.width - width - 2 : 2
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+        }
+        TapHandler { onTapped: sw.toggled() }
+    }
+
     component SegChoice: Rectangle {
         id: seg
         property var options: []
@@ -352,19 +374,19 @@ Scope {
                                         SettingRow {
                                             title: "Dark Appearance"
                                             subtitle: "Synchronizes Shell, Finder, and Terminal theme"
-                                            Toggle { checked: Theme.dark; onToggled: { Theme.dark = !Theme.dark; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.dark; onToggled: { Theme.dark = !Theme.dark; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Reduce Transparency"
                                             subtitle: "Accessibility high-contrast opaque surfaces"
-                                            Toggle { checked: Theme.reduceTransparency; onToggled: { Theme.reduceTransparency = !Theme.reduceTransparency; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.reduceTransparency; onToggled: { Theme.reduceTransparency = !Theme.reduceTransparency; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Reduce Motion"
                                             subtitle: "Disables springs, Dock wave magnification, and Notch shimmer"
-                                            Toggle { checked: Theme.reduceMotion; onToggled: { Theme.reduceMotion = !Theme.reduceMotion; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.reduceMotion; onToggled: { Theme.reduceMotion = !Theme.reduceMotion; Theme.save() } }
                                         }
                                     }
 
@@ -453,27 +475,27 @@ Scope {
                                         RowDivider {}
                                         SettingRow {
                                             title: "Show Top Bar"
-                                            Toggle { checked: Theme.topBarVisible; onToggled: { Theme.topBarVisible = !Theme.topBarVisible; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.topBarVisible; onToggled: { Theme.topBarVisible = !Theme.topBarVisible; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Dock Magnification"
-                                            Toggle { checked: Theme.dockMagnify; onToggled: { Theme.dockMagnify = !Theme.dockMagnify; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.dockMagnify; onToggled: { Theme.dockMagnify = !Theme.dockMagnify; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Automatically Hide Dock"
-                                            Toggle { checked: Theme.dockAutohide; onToggled: { Theme.dockAutohide = !Theme.dockAutohide; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.dockAutohide; onToggled: { Theme.dockAutohide = !Theme.dockAutohide; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Desktop Widgets"
-                                            Toggle { checked: Theme.widgets; onToggled: { Theme.widgets = !Theme.widgets; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.widgets; onToggled: { Theme.widgets = !Theme.widgets; Theme.save() } }
                                         }
                                         RowDivider {}
                                         SettingRow {
                                             title: "Hot Corners"
-                                            Toggle { checked: Theme.hotCorners; onToggled: { Theme.hotCorners = !Theme.hotCorners; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.hotCorners; onToggled: { Theme.hotCorners = !Theme.hotCorners; Theme.save() } }
                                         }
                                     }
                                 }
@@ -503,7 +525,7 @@ Scope {
                                         SettingRow {
                                             title: "Hide Idle Notch"
                                             subtitle: "Reveals on hover or live activity"
-                                            Toggle { checked: Theme.hideNotch; onToggled: { Theme.hideNotch = !Theme.hideNotch; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.hideNotch; onToggled: { Theme.hideNotch = !Theme.hideNotch; Theme.save() } }
                                         }
                                     }
                                 }
@@ -566,7 +588,7 @@ Scope {
                                         SettingRow {
                                             title: "Night Shift"
                                             subtitle: "Warm display color temperature"
-                                            Toggle { checked: Theme.nightShift; onToggled: { Theme.nightShift = !Theme.nightShift; Theme.save() } }
+                                            CupertinoSwitch { checked: Theme.nightShift; onToggled: { Theme.nightShift = !Theme.nightShift; Theme.save() } }
                                         }
                                     }
                                 }
