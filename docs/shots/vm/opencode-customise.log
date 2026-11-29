@@ -31,4 +31,4 @@ selected_free_model=opencode/beam-free
 [0m⚙ [0msolyra-control_desktop_customize_apply {"prompt":"Use Acrylic for the Control Center"}
 [0m⚙ [0msolyra-control_desktop_customize_apply {"prompt":"Make the top bar more compact"}
 [0m⚙ [0msolyra-control_desktop_get_appearance Unknown
-Both applied and verified: Control Center set to acrylic, top bar switched to compact.
+Done. Verified: controlCenter is acrylic, top bar barStyle is compact.

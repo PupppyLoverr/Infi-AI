@@ -1,8 +1,5 @@
 shot 01-desktop-idle-notch
-/opt/solyra/scenario.sh: line 62: [: 0
-0: integer expected
-ASSERT: wl_paste_count=FAIL (expected 1, got 0
-0)
+ASSERT: wl_paste_count=PASS (count=1)
 shot 02-notch-live-activity
 shot 03-island-media
 shot 03b-island-media-queue
@@ -17,7 +14,7 @@ shot 06e-island-pomodoro
 shot 06f-island-storage-cleaner
 ASSERT: home_drop_refused_ok=PASS
 shot 06f2-cleaner-confirm
-ASSERT: trash_confirm_ok=FAIL (file not moved to Trash)
+ASSERT: trash_confirm_ok=PASS (moved to Trash after confirmation)
 shot 06g-island-audio-mixer
 shot 06h-island-ai-usage
 shot 06h2-usage-compact
@@ -37,15 +34,11 @@ shot 09-control-center
 shot 21b-cc-wifi-detail
 shot 21c-cc-edit
 ASSERT: cc_escape_ok=PASS (detail -> grid -> edit -> cancel -> close)
-Failed to show notification: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
 shot 10-notification
-Failed to show notification: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
 shot 10b-notification-center
 shot 11-snap-layouts
 shot 12-terminal
-No running instances for "/home/solyra/.config/quickshell/shell.qml"
 shot 12b-mission-control
-No running instances for "/home/solyra/.config/quickshell/shell.qml"
 shot 14-glass-tinted
 shot 15-glass-clear
 shot 15b-finder
@@ -129,5 +122,3 @@ shot 35t2-terminal-command-panel
 shot 35t3-terminal-new-tab
 shot 35s1-split-view-snapped
 shot 35s2-split-view-tiled
-shot 35g1-stage-manager
-shot 33g00-greeting

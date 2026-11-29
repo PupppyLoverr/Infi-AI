@@ -1,0 +1,34 @@
+[
+  {
+    "text": "showcase-clip.mp4",
+    "kind": "video",
+    "pinned": false,
+    "favorite": false,
+    "category": "all",
+    "ts": 1795976256542
+  },
+  {
+    "text": "#FF9F43",
+    "kind": "color",
+    "pinned": false,
+    "favorite": false,
+    "category": "work",
+    "ts": 1795976254750
+  },
+  {
+    "text": "https://getdroppy.app/blog",
+    "kind": "link",
+    "pinned": false,
+    "favorite": false,
+    "category": "personal",
+    "ts": 1795976252973
+  },
+  {
+    "text": "Launch review moved to 10:00. Same room.",
+    "kind": "text",
+    "pinned": false,
+    "favorite": false,
+    "category": "all",
+    "ts": 1795976251150
+  }
+]
