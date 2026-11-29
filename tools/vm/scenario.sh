@@ -37,6 +37,18 @@ capture_mem() {
 
 sleep 14
 shot 01-desktop-idle-notch 0
+# Idle memory right after login, before any workload (§17 target 200-300 MB).
+{
+  echo "=== idle memory (PSS, KiB) ==="
+  for comm in quickshell Hyprland pipewire wireplumber pipewire-pulse xdg-desktop-portal xdg-desktop-portal-hyprland; do
+    for pid in $(pgrep -x "$comm" 2>/dev/null); do
+      printf '%s %s\n' "$comm" "$(awk '/^Pss:/{print $2}' /proc/$pid/smaps_rollup 2>/dev/null)"
+    done
+  done
+  echo "user_session_pss_kib=$(for pid in $(pgrep -u "$(id -u)"); do awk '/^Pss:/{print $2}' /proc/$pid/smaps_rollup 2>/dev/null; done | awk '{s+=$1} END{print s}')"
+  echo "mem_used_mib=$(free -m | awk '/^Mem:/{print $3}')"
+} > /tmp/ram-idle.txt 2>&1
+up /tmp/ram-idle.txt
 
 # === CONTROLLED BENCHMARK STEP 1: Clean Idle Baseline (60s post-login, zero apps launched) ===
 while [ $(( $(date +%s) - T0 )) -lt 60 ]; do sleep 2; done
@@ -433,6 +445,60 @@ pkill -x firefox 2>/dev/null || true
 pkill -x solyra-term 2>/dev/null || true
 pkill -x cupertino-files 2>/dev/null || true
 qs ipc call shell island close 2>/dev/null || true
+
+# ---------------------------------------------------------------- §11-12
+# Live restyling by an agent (no rebuild) and the isolated Agent Desktop.
+mcp() { printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | solyra-control --mcp 2>&1 | head -c 600; echo; }
+{
+  echo "== schema"; mcp look_schema '{}'
+  echo "== forest on the notch only"; mcp look_apply_skin '{"name":"forest","surfaces":["notch"],"actor":"user"}'
+} > /tmp/look-agent.txt 2>&1
+sleep 1.5
+q island media; shot 29a-forest-notch-only 2.5
+q island close; sleep 0.5
+{ echo "== forest everywhere"; mcp look_apply_skin '{"name":"forest","actor":"user"}'; } >> /tmp/look-agent.txt 2>&1
+shot 29b-forest-everywhere 3
+q control; shot 29c-forest-control-center 1.5; q control
+{
+  echo "== hide critical clock (must be refused)"; mcp look_hide '{"surface":"topBar","element":"clock","actor":"agent"}'
+  echo "== hide dock trash as agent (must need approval)"; mcp look_hide '{"surface":"dock","element":"trash","actor":"agent"}'
+  echo "== hide dock trash as user"; mcp look_hide '{"surface":"dock","element":"trash","actor":"user"}'
+  echo "== tint the dock"; mcp look_set_tokens '{"surface":"dock","tokens":{"tint":"#7a3a1f5c"},"actor":"user"}'
+} >> /tmp/look-agent.txt 2>&1
+shot 29d-dock-trash-hidden-tinted 1.5
+{ echo "== undo"; mcp desktop_customize_undo '{"actor":"user"}'; echo "== reset"; mcp look_reset '{"actor":"user"}'; } >> /tmp/look-agent.txt 2>&1
+shot 29e-look-reset 1.5
+grep -q 'critical and cannot be hidden' /tmp/look-agent.txt && assert_log "look_critical_refused=PASS" || assert_log "look_critical_refused=FAIL"
+grep -q 'approval_required' /tmp/look-agent.txt && assert_log "look_hide_needs_approval=PASS" || assert_log "look_hide_needs_approval=FAIL"
+grep -q 'Applied skin forest' /tmp/look-agent.txt && assert_log "look_skin_applied=PASS" || assert_log "look_skin_applied=FAIL"
+up /tmp/look-agent.txt
+
+# Isolated Agent Desktop: the agent works in a nested session; the user's
+# pointer must not move.
+before=$(hyprctl cursorpos 2>/dev/null)
+{
+  echo "== start"; mcp agent_desktop_start '{}'
+  sleep 2
+  echo "== launch foot inside"; mcp desktop_launch '{"app":"foot","desktop":"isolated"}'
+  sleep 2.5
+  echo "== type inside"; mcp desktop_type '{"text":"echo hello from the Agent Desktop","desktop":"isolated"}'
+  mcp desktop_key '{"keys":"Return","desktop":"isolated"}'
+  sleep 1
+  echo "== click inside"; mcp desktop_click '{"x":300,"y":200,"desktop":"isolated"}'
+  echo "== observe inside"; mcp desktop_observe '{"desktop":"isolated"}'
+} > /tmp/agent-desktop.txt 2>&1
+after=$(hyprctl cursorpos 2>/dev/null)
+echo "user_cursor_before=$before user_cursor_after=$after" >> /tmp/agent-desktop.txt
+[ -n "$before" ] && [ "$before" = "$after" ] && assert_log "agent_desktop_user_cursor_untouched=PASS" || assert_log "agent_desktop_user_cursor_untouched=FAIL"
+grep -q '"running": true\|"display": "wayland' /tmp/agent-desktop.txt && assert_log "agent_desktop_started=PASS" || assert_log "agent_desktop_started=FAIL"
+st=$(cat "${XDG_RUNTIME_DIR}/solyra-agent-desktop.json" 2>/dev/null)
+disp=$(printf '%s' "$st" | sed -n 's/.*"display": "\([^"]*\)".*/\1/p')
+[ -n "$disp" ] && WAYLAND_DISPLAY="$disp" grim /tmp/30b-agent-desktop-inside.png && up /tmp/30b-agent-desktop-inside.png
+shot 30a-agent-desktop-window 1
+mcp agent_desktop_stop '{}' >> /tmp/agent-desktop.txt 2>&1
+up /tmp/agent-desktop.txt
+cp "${XDG_RUNTIME_DIR}/solyra-agent-desktop.log" /tmp/log-agent-desktop.log 2>/dev/null && up /tmp/log-agent-desktop.log
+
 rm -f /tmp/*.png
 rm -rf /tmp/ffp
 sleep 30

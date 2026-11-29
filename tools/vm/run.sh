@@ -38,6 +38,7 @@ fi
 cp "$repo/iso/airootfs/usr/local/bin/solyra-app" $P/bin/solyra-app
 cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
+mkdir -p $P/skins && cp -r "$repo/iso/airootfs/usr/share/solyra/skins/." $P/skins/
 settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
 if [ -f "$settings_bin" ]; then
   cp "$settings_bin" $P/bin/solyra-settings

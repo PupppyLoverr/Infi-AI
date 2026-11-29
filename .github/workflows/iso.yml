@@ -7,7 +7,7 @@ name: solyra-iso
 on:
   workflow_dispatch:
   push:
-    branches: [claude/charming-goodall-iuca3o, antigravity-masterplan-implementation]
+    branches: [Claude-consolidation-branch, claude/charming-goodall-iuca3o, antigravity-masterplan-implementation]
     paths: ['iso/**', 'shell/**', 'apps/terminal/**', 'apps/solyra-settings/**', 'apps/solyra-ui/**', 'crates/solyra-conf/**', 'crates/solyra-tokens/**', 'third-party/cupertino/**', 'pkg/**', 'assets/fonts/**', '.github/workflows/iso.yml']
 concurrency:
   group: solyra-iso-${{ github.ref }}

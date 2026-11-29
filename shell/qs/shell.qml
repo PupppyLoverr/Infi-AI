@@ -503,5 +503,10 @@ ShellRoot {
             Theme.reloadFromDisk()
             reloadTimer.restart()
         }
+        // The isolated Agent Desktop started or stopped (from solyra-control).
+        function agentDesktop(state: string): void {
+            toastRequested((state === "started" ? "Agent Desktop opened|" : "Agent Desktop closed|")
+                + (state === "started" ? "The agent works in its own desktop; your pointer and keyboard stay yours." : "Back to your desktop only."))
+        }
     }
 }

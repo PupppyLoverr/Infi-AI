@@ -49,12 +49,15 @@ if [ -f /opt/solyra/udev/80-uinput-solyra.rules ]; then
 fi
 
 fc-cache /usr/share/fonts/TTF >/dev/null 2>&1 || true
+[ -d /opt/solyra/skins ] && { mkdir -p /usr/share/solyra/skins; cp -r /opt/solyra/skins/. /usr/share/solyra/skins/; }
 
 # 4. Install lightweight ydotool in the background (never blocks tty1 Hyprland boot!)
 (
   if ! command -v ydotool >/dev/null 2>&1; then
     pacman -Sy --noconfirm --needed ydotool >/dev/null 2>&1 || true
   fi
+  # Agent Desktop input (virtual keyboard/pointer inside the nested session).
+  pacman -S --noconfirm --needed wtype wlrctl >/dev/null 2>&1 || true
   if command -v ydotoold >/dev/null 2>&1; then
     input_gid=$(getent group input | cut -d: -f3 || echo 0)
     systemd-run --unit=solyra-ydotoold --no-block ydotoold --socket-path=/run/ydotoold.socket --socket-perm=0660 --socket-own="0:${input_gid}" >/dev/null 2>&1 || true

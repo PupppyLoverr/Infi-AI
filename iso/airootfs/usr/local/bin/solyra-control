@@ -726,6 +726,8 @@ def handle_customize_undo(params):
         record_history=False,
     )
     if res.get("ok"):
+        if isinstance(last.get("decorBefore"), dict):
+            write_decor_files(last["decorBefore"])
         atomic_write_bytes(history_path(), (json.dumps(hist, indent=2) + "\n").encode("utf-8"))
         res["undoneTransactionId"] = last.get("id", "")
         res["remainingHistory"] = len(hist)
@@ -798,8 +800,564 @@ def handle_customize_apply(params):
     )
 
 
+# ---------------------------------------------------------------------------
+# Live restyling (look.json v2): per-surface tokens, hidden elements,
+# decoration layers and skins. Quickshell reloads look.json and the decor
+# files live, so nothing needs a rebuild.
+# ---------------------------------------------------------------------------
+SURFACES = (
+    "topBar", "dock", "notch", "controlCenter", "notifications", "spotlight",
+    "lockScreen", "desktop", "widgets", "snapLayouts", "missionControl",
+    "menus", "switcher", "hud", "overlays",
+)
+HIDEABLE = {
+    "topBar": ["battery", "wifi", "focus", "search", "tray", "clock", "controlCenter", "menu"],
+    "dock": ["recent", "background", "downloads", "trash", "apps"],
+    "notch": ["idle", "approval"],
+    "lockScreen": ["media", "clock", "unlock"],
+    "controlCenter": ["wifi", "sound"],
+    "spotlight": ["search"],
+}
+CRITICAL = {
+    "topBar": ["clock", "controlCenter", "menu"],
+    "dock": ["apps"],
+    "notch": ["approval"],
+    "lockScreen": ["unlock", "clock"],
+    "controlCenter": ["wifi", "sound"],
+    "spotlight": ["search"],
+}
+TOKEN_KEYS = {
+    "tint": "colour #RRGGBB or #AARRGGBB (replaces the material tint)",
+    "ink": "text/icon colour #RRGGBB",
+    "radius": "corner radius in px, 0-60",
+    "decorOpacity": "decoration layer opacity 0-1",
+}
+COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+DECOR_ALLOWED_IMPORTS = ("QtQuick", "QtQuick.Shapes", "QtQuick.Particles", "QtQuick.Effects", "QtQuick.Layouts")
+DECOR_FORBIDDEN = (
+    "Process", "Quickshell", "XMLHttpRequest", "FileView", "execDetached",
+    "openUrlExternally", "Qt.include", "import \"", "import '", "WebSocket",
+    "WebEngine", "LocalStorage", "Loader {", "source: \"http", "source: 'http",
+)
+DECOR_MAX_BYTES = 64 * 1024
+
+
+def decor_dir():
+    return os.path.join(config_dir(), "decor")
+
+
+def skins_dirs():
+    return [os.path.join(config_dir(), "skins"), "/usr/share/solyra/skins"]
+
+
+def look_schema():
+    return {
+        "surfaces": list(SURFACES),
+        "tokens": TOKEN_KEYS,
+        "hideable": HIDEABLE,
+        "critical": CRITICAL,
+        "decorations": {
+            "where": "~/.config/solyra/decor/<surface>.qml, loaded live under the surface's content, clipped to its shape, no input",
+            "allowedImports": list(DECOR_ALLOWED_IMPORTS),
+            "forbidden": list(DECOR_FORBIDDEN),
+            "maxBytes": DECOR_MAX_BYTES,
+            "rootItem": "an Item that fills its parent (anchors.fill: parent)",
+        },
+        "materials": list(APPEARANCE_MODES),
+        "skins": list_skins(),
+    }
+
+
+def validate_tokens(tokens):
+    if not isinstance(tokens, dict) or not tokens:
+        return False, None, "tokens must be a non-empty object"
+    clean = {}
+    for k, v in tokens.items():
+        if k not in TOKEN_KEYS:
+            return False, None, f"unknown token {k!r}; allowed: {sorted(TOKEN_KEYS)}"
+        if v is None:
+            clean[k] = None
+        elif k in ("tint", "ink"):
+            if not isinstance(v, str) or not COLOR_RE.match(v):
+                return False, None, f"{k} must be #RRGGBB or #AARRGGBB"
+            clean[k] = v
+        elif k == "radius":
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 60:
+                return False, None, "radius must be 0-60"
+            clean[k] = int(v)
+        elif k == "decorOpacity":
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
+                return False, None, "decorOpacity must be 0-1"
+            clean[k] = float(v)
+    return True, clean, ""
+
+
+def validate_decor_qml(src):
+    if not isinstance(src, str) or not src.strip():
+        return False, "decoration QML must be a non-empty string"
+    if len(src.encode("utf-8")) > DECOR_MAX_BYTES:
+        return False, f"decoration larger than {DECOR_MAX_BYTES} bytes"
+    for frag in DECOR_FORBIDDEN:
+        if frag in src:
+            return False, f"decoration uses a forbidden feature: {frag!r}"
+    imports = re.findall(r"^\s*import\s+([A-Za-z0-9_.]+)", src, re.M)
+    if not imports:
+        return False, "decoration must import QtQuick"
+    for mod in imports:
+        if mod not in DECOR_ALLOWED_IMPORTS:
+            return False, f"import {mod} is not allowed (allowed: {', '.join(DECOR_ALLOWED_IMPORTS)})"
+    fmt = shutil.which("qmlformat") or shutil.which("qmlformat6") or (
+        "/usr/lib/qt6/bin/qmlformat" if os.path.exists("/usr/lib/qt6/bin/qmlformat") else None)
+    if fmt:
+        with tempfile.NamedTemporaryFile("w", suffix=".qml", delete=False) as tf:
+            tf.write(src)
+            tmp = tf.name
+        try:
+            rc, _, err = run_cmd([fmt, tmp], timeout=10)
+        finally:
+            os.unlink(tmp)
+        if rc != 0:
+            return False, f"decoration does not parse: {err.strip()[:400]}"
+    return True, ""
+
+
+def read_decor_files():
+    out = {}
+    d = decor_dir()
+    if os.path.isdir(d):
+        for name in os.listdir(d):
+            if name.endswith(".qml"):
+                try:
+                    with open(os.path.join(d, name), "r", encoding="utf-8") as fh:
+                        out[name[:-4]] = fh.read()
+                except OSError:
+                    pass
+    return out
+
+
+def write_decor_files(files):
+    """Make ~/.config/solyra/decor match `files` exactly (used by undo)."""
+    d = decor_dir()
+    os.makedirs(d, exist_ok=True)
+    for name in os.listdir(d):
+        if name.endswith(".qml") and name[:-4] not in files:
+            os.unlink(os.path.join(d, name))
+    for surface, src in files.items():
+        atomic_write_bytes(os.path.join(d, surface + ".qml"), src.encode("utf-8"))
+
+
+def list_skins():
+    seen = {}
+    for base in skins_dirs():
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            mf = os.path.join(base, name, "skin.json")
+            if name not in seen and os.path.isfile(mf):
+                meta = parse_json(open(mf, encoding="utf-8").read(), {})
+                seen[name] = {"name": name, "title": meta.get("title", name), "description": meta.get("description", ""), "path": os.path.join(base, name)}
+    return list(seen.values())
+
+
+def gate(params, summary, detail, consequential=False):
+    """Policy + approval gate shared by the look tools. Returns an error dict or None."""
+    actor = str(params.get("actor") or "agent")
+    policy = load_policy()
+    if actor != "user" and not policy.get("allowAiCustomisation", True):
+        return {"ok": False, "error": "AI desktop customisation is disabled by user policy"}
+    if consequential and actor != "user" and policy.get("requireApprovalForConsequential", True):
+        approval_id = str(params.get("approvalId") or "")
+        if not approval_id:
+            approval_id = f"ap-{uuid.uuid4().hex[:10]}"
+            token = request_notch_approval(approval_id, actor, summary, detail)
+            return {"ok": False, "status": "approval_required", "approvalId": approval_id, "tokenFile": token,
+                    "summary": summary, "detail": detail}
+        ok, err = verify_approval_token(approval_id)
+        if not ok:
+            return {"ok": False, "status": "approval_required", "error": err, "approvalId": approval_id}
+    return None
+
+
+def commit_v2(target_state, params, summary, decor_after=None):
+    """Transaction for look v2: look.json (+ decor files), history with decor snapshot."""
+    decor_before = read_decor_files()
+    if decor_after is not None:
+        write_decor_files(decor_after)
+    res = commit_look_transaction(target_state, str(params.get("actor") or "agent"),
+                                  str(params.get("prompt") or summary), summary, "appearance")
+    if not res.get("ok"):
+        if decor_after is not None:
+            write_decor_files(decor_before)
+        return res
+    hist = load_history()
+    if hist and hist[-1].get("id") == res.get("transactionId"):
+        hist[-1]["decorBefore"] = decor_before
+        hist[-1]["decorAfter"] = read_decor_files()
+        atomic_write_bytes(history_path(), (json.dumps(hist, indent=2) + "\n").encode("utf-8"))
+    return res
+
+
+def handle_look_set_tokens(params):
+    surface = params.get("surface")
+    if surface not in SURFACES:
+        return {"ok": False, "error": f"surface must be one of {SURFACES}"}
+    ok, clean, err = validate_tokens(params.get("tokens"))
+    if not ok:
+        return {"ok": False, "error": err}
+    g = gate(params, f"Restyle the {surface}", json.dumps(clean))
+    if g:
+        return g
+    state = load_look_state()
+    surfaces = copy.deepcopy(state.get("surfaces") or {})
+    cur = dict(surfaces.get(surface) or {})
+    for k, v in clean.items():
+        if v is None:
+            cur.pop(k, None)
+        else:
+            cur[k] = v
+    surfaces[surface] = cur
+    state["surfaces"] = surfaces
+    return commit_v2(state, params, f"Restyled {surface}: " + ", ".join(f"{k}={v}" for k, v in clean.items()))
+
+
+def handle_look_hide(params, hide=True):
+    surface = params.get("surface")
+    element = params.get("element")
+    if surface not in HIDEABLE or element not in HIDEABLE[surface]:
+        return {"ok": False, "error": f"unknown element; hideable: {HIDEABLE}"}
+    if hide and element in CRITICAL.get(surface, []):
+        return {"ok": False, "error": f"{surface}.{element} is critical and cannot be hidden (it is how the user gets around or stays in control)"}
+    verb = "Hide" if hide else "Show"
+    g = gate(params, f"{verb} {surface} {element}", f"{verb} the {element} in the {surface}", consequential=hide)
+    if g:
+        return g
+    state = load_look_state()
+    hidden = copy.deepcopy(state.get("hidden") or {"topBar": ["search"]})
+    lst = [x for x in (hidden.get(surface) or []) if x != element]
+    if hide:
+        lst.append(element)
+    hidden[surface] = lst
+    state["hidden"] = hidden
+    return commit_v2(state, params, f"{verb} {surface}.{element}")
+
+
+def handle_look_set_decoration(params):
+    surfaces = params.get("surfaces") or ([params.get("surface")] if params.get("surface") else [])
+    if not surfaces or any(s not in SURFACES for s in surfaces):
+        return {"ok": False, "error": f"surface(s) must be in {SURFACES}"}
+    qml = params.get("qml")
+    ok, err = validate_decor_qml(qml)
+    if not ok:
+        return {"ok": False, "error": err}
+    g = gate(params, "Add a decoration to " + ", ".join(surfaces), (params.get("prompt") or "")[:200])
+    if g:
+        return g
+    files = read_decor_files()
+    for s in surfaces:
+        files[s] = qml
+    state = load_look_state()
+    decor = copy.deepcopy(state.get("decor") or {})
+    for s in surfaces:
+        decor[s] = int(decor.get(s, 0)) + 1
+    state["decor"] = decor
+    return commit_v2(state, params, "Decoration on " + ", ".join(surfaces), decor_after=files)
+
+
+def handle_look_clear_decoration(params):
+    surfaces = params.get("surfaces") or ([params.get("surface")] if params.get("surface") else list(SURFACES))
+    files = read_decor_files()
+    state = load_look_state()
+    decor = copy.deepcopy(state.get("decor") or {})
+    for s in surfaces:
+        files.pop(s, None)
+        decor.pop(s, None)
+    state["decor"] = decor
+    g = gate(params, "Remove decorations", ", ".join(surfaces))
+    if g:
+        return g
+    return commit_v2(state, params, "Removed decoration from " + ", ".join(surfaces), decor_after=files)
+
+
+def handle_look_apply_skin(params):
+    name = str(params.get("name") or "")
+    skin = next((s for s in list_skins() if s["name"] == name), None)
+    if not skin:
+        return {"ok": False, "error": f"unknown skin {name!r}; available: {[s['name'] for s in list_skins()]}"}
+    meta = parse_json(open(os.path.join(skin["path"], "skin.json"), encoding="utf-8").read(), {})
+    only = params.get("surfaces")
+    state = load_look_state()
+    surfaces = copy.deepcopy(state.get("surfaces") or {})
+    for s, toks in (meta.get("surfaces") or {}).items():
+        if s in SURFACES and (not only or s in only):
+            ok, clean, err = validate_tokens(toks)
+            if not ok:
+                return {"ok": False, "error": f"skin token error on {s}: {err}"}
+            surfaces[s] = {k: v for k, v in clean.items() if v is not None}
+    files = read_decor_files()
+    decor = copy.deepcopy(state.get("decor") or {})
+    ddir = os.path.join(skin["path"], "decor")
+    if os.path.isdir(ddir):
+        for fn in os.listdir(ddir):
+            s = fn[:-4]
+            if not fn.endswith(".qml") or s not in SURFACES or (only and s not in only):
+                continue
+            src = open(os.path.join(ddir, fn), encoding="utf-8").read()
+            ok, err = validate_decor_qml(src)
+            if not ok:
+                return {"ok": False, "error": f"skin decoration {fn}: {err}"}
+            files[s] = src
+            decor[s] = int(decor.get(s, 0)) + 1
+    for k in ("appearanceMode", "accentName", "dark"):
+        if k in meta:
+            state[k] = meta[k]
+    state["surfaces"] = surfaces
+    state["decor"] = decor
+    state["skin"] = name
+    g = gate(params, f"Apply the {meta.get('title', name)} skin", meta.get("description", ""))
+    if g:
+        return g
+    return commit_v2(state, params, f"Applied skin {name}" + (f" to {', '.join(only)}" if only else ""), decor_after=files)
+
+
+def handle_look_reset(params):
+    state = load_look_state()
+    state["surfaces"] = {}
+    state["decor"] = {}
+    state["hidden"] = {"topBar": ["search"]}
+    state["skin"] = ""
+    g = gate(params, "Reset the look", "Remove every skin, decoration, token and hidden element")
+    if g:
+        return g
+    return commit_v2(state, params, "Reset look to defaults", decor_after={})
+
+
+def handle_ask_user(params):
+    """Ask the user a question in a notification with buttons; waits for the answer."""
+    question = str(params.get("question") or "").strip()
+    options = [str(o) for o in (params.get("options") or ["Yes", "No"])][:4]
+    if not question:
+        return {"ok": False, "error": "question is required"}
+    cmd = ["notify-send", "-a", "Agent", "--wait", "-u", "critical"]
+    for i, o in enumerate(options):
+        cmd += ["-A", f"opt{i}={o}"]
+    cmd += [str(params.get("actor") or "Agent") + " asks", question]
+    rc, out, err = run_cmd(cmd, timeout=int(params.get("timeout", 300)))
+    key = out.strip()
+    if key.startswith("opt") and key[3:].isdigit() and int(key[3:]) < len(options):
+        return {"ok": True, "answer": options[int(key[3:])]}
+    return {"ok": False, "error": "no answer (dismissed or timed out)", "detail": err.strip()}
+
+
+# ---------------------------------------------------------------------------
+# Agent Desktop: an isolated, nested Hyprland session for agents, so they
+# never touch the user's pointer or keyboard. Shown as a normal window the
+# user can watch, take over or close.
+# ---------------------------------------------------------------------------
+def agent_desktop_state_path():
+    xdg = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    return os.path.join(xdg, "solyra-agent-desktop.json")
+
+
+def agent_desktop_state():
+    st = parse_json(open(agent_desktop_state_path()).read(), {}) if os.path.exists(agent_desktop_state_path()) else {}
+    if st.get("pid"):
+        try:
+            os.kill(int(st["pid"]), 0)
+        except OSError:
+            return {}
+    return st
+
+
+AGENT_DESKTOP_CONFIG = """-- Agent Desktop: an isolated nested session for AI agents.
+hl.monitor({ output = "", mode = "1280x800", position = "auto", scale = 1 })
+hl.config({
+    general = { gaps_in = 6, gaps_out = 12, border_size = 0 },
+    decoration = { rounding = 14 },
+    misc = { disable_hyprland_logo = true, disable_splash_rendering = true, background_color = 0x1b1d24 },
+    animations = { enabled = true },
+})
+"""
+
+
+def handle_agent_desktop_start(params):
+    st = agent_desktop_state()
+    if st:
+        return {"ok": True, "already": True, **st}
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime or not shutil.which("Hyprland"):
+        return {"ok": False, "error": "needs a running Wayland session with Hyprland installed"}
+    cfg = os.path.join(config_dir(), "agent-desktop.lua")
+    atomic_write_bytes(cfg, AGENT_DESKTOP_CONFIG.encode())
+    before_sock = set(os.listdir(runtime))
+    hypr_dir = os.path.join(runtime, "hypr")
+    before_sig = set(os.listdir(hypr_dir)) if os.path.isdir(hypr_dir) else set()
+    log = open(os.path.join(runtime, "solyra-agent-desktop.log"), "w")
+    env = dict(os.environ)
+    proc = subprocess.Popen(["Hyprland", "-c", cfg], env=env, stdout=log, stderr=log, start_new_session=True)
+    display, sig = "", ""
+    import time
+    for _ in range(100):
+        time.sleep(0.1)
+        new = [x for x in set(os.listdir(runtime)) - before_sock if x.startswith("wayland-") and not x.endswith(".lock")]
+        sigs = set(os.listdir(hypr_dir)) - before_sig if os.path.isdir(hypr_dir) else set()
+        if new and sigs:
+            display, sig = sorted(new)[-1], sorted(sigs)[-1]
+            break
+        if proc.poll() is not None:
+            return {"ok": False, "error": "Agent Desktop compositor exited at start; see solyra-agent-desktop.log"}
+    if not display:
+        proc.terminate()
+        return {"ok": False, "error": "Agent Desktop did not come up within 10 s"}
+    st = {"pid": proc.pid, "display": display, "signature": sig}
+    atomic_write_bytes(agent_desktop_state_path(), json.dumps(st).encode())
+    if shutil.which("qs"):
+        run_cmd(["qs", "ipc", "call", "shell", "agentDesktop", "started"], timeout=2)
+    return {"ok": True, **st}
+
+
+def handle_agent_desktop_stop(params):
+    st = agent_desktop_state()
+    if not st:
+        return {"ok": True, "already": True}
+    try:
+        os.kill(int(st["pid"]), 15)
+    except OSError:
+        pass
+    try:
+        os.unlink(agent_desktop_state_path())
+    except OSError:
+        pass
+    if shutil.which("qs"):
+        run_cmd(["qs", "ipc", "call", "shell", "agentDesktop", "stopped"], timeout=2)
+    return {"ok": True}
+
+
+def isolated_env():
+    st = agent_desktop_state()
+    if not st:
+        return None
+    env = dict(os.environ)
+    env["WAYLAND_DISPLAY"] = st["display"]
+    env["HYPRLAND_INSTANCE_SIGNATURE"] = st["signature"]
+    return env
+
+
+def run_env(cmd, env, timeout=5):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+def handle_isolated(method, params):
+    """desktop_* actions routed into the Agent Desktop (never the user's session)."""
+    env = isolated_env()
+    if env is None:
+        return {"ok": False, "error": "Agent Desktop is not running; call agent_desktop_start first"}
+    if method == "desktop_capture":
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            out_path = tf.name
+        rc, _, err = run_env(["grim", out_path], env)
+        if rc != 0:
+            return {"ok": False, "error": err or "grim failed"}
+        with open(out_path, "rb") as fh:
+            b64 = base64.b64encode(fh.read()).decode("ascii")
+        os.unlink(out_path)
+        return {"ok": True, "mime": "image/png", "base64": b64, "desktop": "isolated"}
+    if method == "desktop_type":
+        rc, _, err = run_env(["wtype", "--", str(params.get("text", ""))], env)
+        return {"ok": rc == 0, "error": err if rc else "", "desktop": "isolated"}
+    if method == "desktop_key":
+        keys = str(params.get("keys", "")).split("+")
+        rc, _, err = run_env(["wtype"] + [a for k in keys[:-1] for a in ("-M", k)] + ["-k", keys[-1]] + [a for k in keys[:-1] for a in ("-m", k)], env)
+        return {"ok": rc == 0, "error": err if rc else "", "desktop": "isolated"}
+    if method == "desktop_click":
+        x, y = int(params.get("x", -1)), int(params.get("y", -1))
+        if x < 0 or y < 0:
+            return {"ok": False, "error": "x and y are required"}
+        rc, _, err = run_env(["hyprctl", "dispatch", f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})"], env)
+        if rc != 0:
+            rc, _, err = run_env(["hyprctl", "dispatch", "movecursor", str(x), str(y)], env)
+        if shutil.which("wlrctl"):
+            rc2, _, err2 = run_env(["wlrctl", "pointer", "click", "left"], env)
+        else:
+            return {"ok": False, "error": "wlrctl is not installed; cannot click inside the Agent Desktop"}
+        return {"ok": rc2 == 0, "error": err2 if rc2 else "", "desktop": "isolated"}
+    if method == "desktop_observe":
+        _, wins, _ = run_env(["hyprctl", "-j", "clients"], env)
+        return {"ok": True, "windows": parse_json(wins, []), "desktop": "isolated"}
+    if method == "desktop_launch":
+        app = str(params.get("app", ""))
+        if not CLASS_RE.match(app):
+            return {"ok": False, "error": "invalid app id"}
+        subprocess.Popen(["gtk-launch", app] if not shutil.which(app) else [app], env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {"ok": True, "desktop": "isolated"}
+    return {"ok": False, "error": f"{method} is not available in the Agent Desktop"}
+
+
+def handle_look_v2(method, params):
+    if method == "look_schema":
+        return {"ok": True, "schema": look_schema()}
+    if method == "look_get":
+        st = load_look_state()
+        return {"ok": True, "state": st, "decorations": sorted(read_decor_files())}
+    if method == "look_set_tokens":
+        return handle_look_set_tokens(params)
+    if method == "look_hide":
+        return handle_look_hide(params, True)
+    if method == "look_show":
+        return handle_look_hide(params, False)
+    if method == "look_set_decoration":
+        return handle_look_set_decoration(params)
+    if method == "look_clear_decoration":
+        return handle_look_clear_decoration(params)
+    if method == "look_apply_skin":
+        return handle_look_apply_skin(params)
+    if method == "look_list_skins":
+        return {"ok": True, "skins": list_skins()}
+    if method == "look_reset":
+        return handle_look_reset(params)
+    if method == "ask_user":
+        return handle_ask_user(params)
+    if method == "agent_desktop_start":
+        return handle_agent_desktop_start(params)
+    if method == "agent_desktop_stop":
+        return handle_agent_desktop_stop(params)
+    if method == "agent_desktop_status":
+        st = agent_desktop_state()
+        return {"ok": True, "running": bool(st), **st}
+    return None
+
+
+MCP_TOOLS_V2 = [
+    {"name": "look_schema", "description": "Everything that can be restyled: surfaces, tokens, hideable and critical elements, decoration rules, skins.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "look_get", "description": "Current look state (materials, tokens, hidden elements, decorations, skin).", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "look_set_tokens", "description": "Set style tokens (tint, ink, radius, decorOpacity) on one surface, live. null removes a token.", "inputSchema": {"type": "object", "properties": {"surface": {"type": "string"}, "tokens": {"type": "object"}, "actor": {"type": "string"}, "prompt": {"type": "string"}}, "required": ["surface", "tokens"]}},
+    {"name": "look_hide", "description": "Hide an element of a surface (critical elements are refused). Needs the user's approval in the notch.", "inputSchema": {"type": "object", "properties": {"surface": {"type": "string"}, "element": {"type": "string"}, "approvalId": {"type": "string"}, "actor": {"type": "string"}}, "required": ["surface", "element"]}},
+    {"name": "look_show", "description": "Show a hidden element again.", "inputSchema": {"type": "object", "properties": {"surface": {"type": "string"}, "element": {"type": "string"}, "actor": {"type": "string"}}, "required": ["surface", "element"]}},
+    {"name": "look_set_decoration", "description": "Add a live QML decoration (e.g. an animated forest) under one or more surfaces. QtQuick/Shapes/Particles/Effects only; validated and parsed before it is applied.", "inputSchema": {"type": "object", "properties": {"surface": {"type": "string"}, "surfaces": {"type": "array", "items": {"type": "string"}}, "qml": {"type": "string"}, "actor": {"type": "string"}, "prompt": {"type": "string"}}, "required": ["qml"]}},
+    {"name": "look_clear_decoration", "description": "Remove decorations from the given surfaces (all if none given).", "inputSchema": {"type": "object", "properties": {"surfaces": {"type": "array", "items": {"type": "string"}}, "actor": {"type": "string"}}}},
+    {"name": "look_list_skins", "description": "List installed skins.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "look_apply_skin", "description": "Apply a skin to every surface or only the listed ones.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "surfaces": {"type": "array", "items": {"type": "string"}}, "actor": {"type": "string"}}, "required": ["name"]}},
+    {"name": "look_reset", "description": "Remove every skin, decoration, token and hidden element.", "inputSchema": {"type": "object", "properties": {"actor": {"type": "string"}}}},
+    {"name": "ask_user", "description": "Ask the user a question (shown as a notification with up to 4 buttons) and wait for the answer.", "inputSchema": {"type": "object", "properties": {"question": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}, "timeout": {"type": "integer"}, "actor": {"type": "string"}}, "required": ["question"]}},
+    {"name": "agent_desktop_start", "description": "Start the isolated Agent Desktop (a nested session the user can watch). desktop_* tools with desktop='isolated' then act there, never on the user's pointer or keyboard.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "agent_desktop_stop", "description": "Close the Agent Desktop.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "agent_desktop_status", "description": "Whether the Agent Desktop is running.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "desktop_key", "description": "Press a key combination, e.g. 'ctrl+l' or 'Return' (desktop='isolated' for the Agent Desktop).", "inputSchema": {"type": "object", "properties": {"keys": {"type": "string"}, "desktop": {"type": "string"}}, "required": ["keys"]}},
+    {"name": "desktop_launch", "description": "Launch an app by desktop id or command (desktop='isolated' for the Agent Desktop).", "inputSchema": {"type": "object", "properties": {"app": {"type": "string"}, "desktop": {"type": "string"}}, "required": ["app"]}},
+]
+
+
 def handle_action(method, params):
     params = params or {}
+    if params.get("desktop") == "isolated" and method.startswith("desktop_") and not method.startswith("desktop_customize") and method != "desktop_get_appearance":
+        return handle_isolated(method, params)
+    v2 = handle_look_v2(method, params)
+    if v2 is not None:
+        return v2
     if method == "desktop_observe":
         _, wins_raw, _ = run_cmd(["hyprctl", "-j", "clients"])
         _, active_raw, _ = run_cmd(["hyprctl", "-j", "activewindow"])
@@ -908,6 +1466,20 @@ def handle_action(method, params):
         return handle_customize_undo(params)
     if method == "desktop_customize_history":
         return {"ok": True, "history": load_history()}
+    if method == "desktop_key":
+        keys = str(params.get("keys", "")).split("+")
+        if not keys or not keys[-1]:
+            return {"ok": False, "error": "keys is required, e.g. 'ctrl+l'"}
+        cmd = ["wtype"] + [a for k in keys[:-1] for a in ("-M", k)] + ["-k", keys[-1]] + [a for k in keys[:-1] for a in ("-m", k)]
+        rc, _, err = run_cmd(cmd)
+        return {"ok": rc == 0, "error": err if rc else ""}
+    if method == "desktop_launch":
+        app = str(params.get("app", ""))
+        if not CLASS_RE.match(app):
+            return {"ok": False, "error": "invalid app id"}
+        cmd = [app] if shutil.which(app) else ["gtk-launch", app]
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {"ok": True}
     return {"ok": False, "error": f"unknown method: {method}"}
 
 
@@ -994,6 +1566,9 @@ MCP_TOOLS = [
         "inputSchema": {"type": "object", "properties": {}},
     },
 ]
+
+
+MCP_TOOLS = MCP_TOOLS + MCP_TOOLS_V2
 
 
 def serve_socket(sock_path=None):
