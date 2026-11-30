@@ -39,8 +39,77 @@ pss idle
 # The session's environment, taken from the compositor, lets us open apps.
 envs=()
 while IFS= read -r -d '' kv; do
-    case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*) envs+=("$kv");; esac
+    case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
 done < /proc/"$comp"/environ
+as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
+bg_user() { as_user "$@" >/dev/null 2>&1 & }
+call() {   # call DEST PATH METHOD [ARGS...]
+    local dest="$1" path="$2" method="$3"; shift 3
+    as_user gdbus call --session --dest "$dest" --object-path "$path" --method "$method" "$@" >/dev/null 2>&1 || true
+}
+shot() { say shot "$1"; sleep 1.5; }
+click() { say click "$1" "$2"; sleep 1.2; }
+key() { say key "$1"; sleep 0.8; }
+LOOK_MATERIAL=glass
+LOOK_LOCK=classic
+look() {   # look material|lock VALUE: rewrites the user's look.conf
+    case "$1" in material) LOOK_MATERIAL="$2" ;; lock) LOOK_LOCK="$2" ;; esac
+    as_user sh -c 'd="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop"; mkdir -p "$d"; printf "[Look]\nMaterial=%s\n\n[Lock]\nLayout=%s\n" "$1" "$2" > "$d/look.conf"' \
+        sh "$LOOK_MATERIAL" "$LOOK_LOCK"
+    sleep 1
+}
+
+# Every surface, one screenshot each (the host's vm-driver takes them).
+say scenario start
+shot 01-desktop
+call org.nexiloop.Island /Island org.nexiloop.Island.Post demo "Building nexiloopOS" "Step 5 of 12: the Dynamic Island"
+shot 02-island-activity
+call org.nexiloop.Island /Island org.nexiloop.Island.Open
+shot 03-island-open
+call org.nexiloop.Island /Island org.nexiloop.Island.Close
+call org.nexiloop.Island /Island org.nexiloop.Island.Clear demo
+call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.show
+shot 04-launchpad
+call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.hide
+call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
+shot 05-clipboard
+call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
+call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Notify \
+    nexiloopOS 0 "" "Welcome to nexiloopOS" "Debian 13 with the Cutefish stack" "[]" "{}" 8000
+shot 06-notification
+click 1097 16
+shot 07-control-center-glass
+look material acrylic
+shot 08-control-center-acrylic
+look material normal
+shot 09-control-center-normal
+look material glass
+key esc
+click 26 16
+shot 10-menu-nl
+key esc
+bg_user cutefish-text-editor
+sleep 4
+shot 11-window
+key meta_l+left
+shot 12-snap-left
+key meta_l+up
+shot 13-maximised
+if command -v cupertino-settings >/dev/null; then bg_user cupertino-settings; else bg_user cutefish-settings; fi
+sleep 5
+shot 14-settings
+if command -v nexiloop-terminal >/dev/null; then bg_user nexiloop-terminal; sleep 5; shot 15-nexiloop-terminal; fi
+bg_user cutefish-terminal
+sleep 3
+shot 16-terminal-basic
+bg_user cutefish-filemanager
+sleep 3
+shot 17-files
+call org.cutefish.Screenshot /Screenshot org.cutefish.Screenshot.startCaptureMode
+shot 18-screenshot-tool
+key esc
+say scenario end
+
 for pkg in filemanager terminal settings text-editor preview calendar calculator clock system-monitor disk-utility; do
     desk="$(dpkg -L "cutefish-$pkg" 2>/dev/null | grep -m1 '/usr/share/applications/.*\.desktop$')" || true
     [[ -n "$desk" ]] || { say apps-missing 0 "$pkg"; continue; }
@@ -51,5 +120,11 @@ for pkg in filemanager terminal settings text-editor preview calendar calculator
 done
 sleep 45
 pss apps
+# The lock screen last: it stays up.
+look lock editorial
+loginctl lock-sessions 2>/dev/null || true
+sleep 5
+key shift
+shot 19-lock-editorial
 say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB
 say done

@@ -12,7 +12,7 @@ on:
     branches: [nexiloop-debian-cutefish]
   push:
     branches: [nexiloop-debian-cutefish]
-    paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
+    paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', 'tools/ci/vm-driver.py', '.github/workflows/debian.yml']
 
 concurrency:
   group: debian-${{ github.ref }}
@@ -119,11 +119,15 @@ jobs:
             qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "$@" \
               -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" \
               -cdrom "out/$NAME.iso" -serial file:serial-$label.log \
+              -device qemu-xhci -device usb-tablet -device usb-kbd \
+              -qmp unix:qmp-$label.sock,server,nowait \
               -monitor unix:mon-$label.sock,server,nowait -nic user,model=virtio-net-pci &
             local pid=$! t=0
+            # Answers the probe's shot / click / key requests (every surface).
+            python3 tools/ci/vm-driver.py serial-$label.log qmp-$label.sock /tmp/surfaces-$label > driver-$label.log 2>&1 &
             sleep 2; kill -0 $pid 2>/dev/null || { echo "qemu ($label) exited at start"; return 1; }
             sleep 3
-            while kill -0 $pid 2>/dev/null && [ $t -lt 420 ]; do
+            while kill -0 $pid 2>/dev/null && [ $t -lt 720 ]; do
               echo "screendump /tmp/$label-$t.ppm" | socat - UNIX-CONNECT:mon-$label.sock >/dev/null 2>&1 || true
               grep -q 'NXP done' serial-$label.log 2>/dev/null && break
               sleep 15; t=$((t + 15))
@@ -131,6 +135,9 @@ jobs:
             echo "screendump /tmp/$label-final.ppm" | socat - UNIX-CONNECT:mon-$label.sock >/dev/null 2>&1 || true
             sleep 2; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true
             for f in /tmp/$label-*.ppm; do [ -s "$f" ] && convert "$f" -quality 85 "shots/$(basename "${f%.ppm}").jpg"; done
+            mkdir -p "shots/surfaces-$label"
+            for f in /tmp/surfaces-$label/*.ppm; do [ -s "$f" ] && convert "$f" -quality 88 "shots/surfaces-$label/$(basename "${f%.ppm}").jpg"; done
+            echo "surfaces ($label): $(ls shots/surfaces-$label | wc -l)"; cat driver-$label.log | tail -40
             grep -a '^NXP' serial-$label.log > nxp-$label.txt || true
             echo "--- $label"; cat nxp-$label.txt
           }
