@@ -2,20 +2,20 @@
 
 [32m  INFO[0m: Launching config: "/home/solyra/.config/quickshell/shell.qml"
 [32m  INFO[0m: Shell ID: "1f23d0f74c6cc23f920c90fb6c35d007" Path ID "1f23d0f74c6cc23f920c90fb6c35d007"
-[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/jhu8japt/log.qslog"
+[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/lgpvjapt/log.qslog"
 MESA-EGL: warning: egl: failed to create dri2 screen
 MESA-EGL: warning: egl: failed to create dri2 screen
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "islandRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "hudRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "downloadsRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "dockHoverRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "peekRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "replyRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "approvalRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "toastRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "shelfActionRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "cleanerActionRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "usageCompactRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "islandRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "hudRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "downloadsRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "dockHoverRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "peekRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "replyRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "approvalRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "toastRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "shelfActionRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "cleanerActionRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "usageCompactRequested"
 [32m  INFO[0m: Configuration Loaded
 [33m  WARN[97m scene[0m: QML FileView at @Theme.qml[179:5]: Read of /home/solyra/.config/solyra/look.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @SessionAgent.qml[29:5]: Read of /home/solyra/.local/share/solyra/reopen-windows.json failed: File does not exist.
@@ -32,24 +32,24 @@ MESA-EGL: warning: egl: failed to create dri2 screen
 [33m  WARN[0m: Qt.atob(string): This method is deprecated. Its output differs from the common Web API. Use the overloads that take array-likes.
 [33m  WARN[0m: Qt.atob(string): This method is deprecated. Its output differs from the common Web API. Use the overloads that take array-likes.
 [32m  INFO[97m qt.multimedia.ffmpeg[0m: Using Qt multimedia with FFmpeg version n9.1 GPL version 3 or later
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635294032:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635293872:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800445952:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800445792:-1]: RangeError: Maximum call stack size exceeded.
 [31m ERROR[97m quickshell.wayland.buffer.dmabuf[0m: Failed to find render device: no render or primary node found.
 [33m  WARN[97m quickshell.wayland.buffer[0m: Render format initialization failed. All buffers will fall back to SHM.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635295280:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635295120:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800447200:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800447040:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
 [33m  WARN[0m: ShaderEffect: 'blurSrc1' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc2' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc3' does not have a matching property
@@ -158,15 +158,13 @@ MESA-EGL: warning: egl: failed to create dri2 screen
 [33m  WARN[0m: ShaderEffect: 'blurSrc2' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc3' does not have a matching property
 [33m  WARN[0m: ShaderEffect: 'blurSrc4' does not have a matching property
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-gKDGNHpo/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-EVXnYMie/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
 [33m  WARN[97m quickshell.dbus.properties[0m: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name is not activatable")
-[33m  WARN[97m quickshell.dbus.properties[0m: Error updating property org.mpris.MediaPlayer2.mpv.instance-gKDGNHpo/org/mpris/MediaPlayer2/org.mpris.MediaPlayer2.Player:Position
-[33m  WARN[97m quickshell.dbus.properties[0m: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name is not activatable")
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296240:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[635296080:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448160:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[1800448000:-1]: RangeError: Maximum call stack size exceeded.
