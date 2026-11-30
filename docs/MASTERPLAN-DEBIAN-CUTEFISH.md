@@ -172,7 +172,18 @@ Working in `nexiloop-compositor/src/shell` and `nexiloop-toolkit`:
 5. A compatibility list page in Settings (works / partly / fails) and a clear message when an app needs iCloud, the App Store, Metal or an architecture the backend cannot run.
 6. **Backend interface** (`macapps-backend`: mount, install, run, icon) so **Reef** can replace Darling if Cutefish releases it under a shippable licence.
 
-**Gate:** in CI, a sample `.dmg` mounts, its `.app` installs, appears in Launchpad and launches; one GUI app is screenshotted running.
+7. **Every `.dmg` opens and does something useful**: three outcomes, decided automatically when a `.dmg` is opened:
+   - **Runs natively through the Mac layer** (Darling, later Reef): installed and launched as above.
+   - **Has an official Linux build**: a catalogue maps the app's bundle ID (from `Info.plist`) to its official Linux package (Debian/Flatpak/AppImage from the vendor), e.g. VS Code, Chrome, Firefox, Spotify, Discord, Slack, Zoom, Obsidian, Telegram, Signal, Steam, Blender, OBS, VLC, LibreOffice, GIMP, Audacity, Notion/Figma web wrappers. The user is offered "Install the Linux version (recommended)" or "Try the Mac version". The catalogue is a data file, updated without an OS update.
+   - **Neither**: the app is still installed and listed, with a clear reason (missing framework, iCloud/App Store, Metal, architecture) and a link to report it, which feeds the compatibility work below.
+8. **Mac compatibility engineering track** (continuous, in parallel with Phases 5–7):
+   - Package Darling from our fork, rebased on upstream; contribute fixes upstream.
+   - Pick a target list of popular Mac-only and Mac-first apps; each CI run downloads their `.dmg`s (where licences allow), installs and launches them under Darling, screenshots the result and records works / partly / fails.
+   - Work the failures by framework: AppKit (windows, controls, menus), Core Graphics and Core Text (drawing, text), Core Animation, Foundation gaps, Metal-to-Vulkan where feasible.
+   - The compatibility list in Settings is generated from these CI results.
+   - Intel `.app`s run on amd64 and Arm `.app`s on arm64; universal binaries pick the matching slice. Cross-architecture translation is out of scope at first.
+
+**Gate:** in CI, a sample `.dmg` mounts, its `.app` installs, appears in Launchpad and launches; one GUI app is screenshotted running; a `.dmg` of an app with a Linux build offers and installs the Linux version.
 
 ### Phase 5 — Agents, Setup, greetings
 
