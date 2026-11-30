@@ -95,7 +95,7 @@ public:
         m_fromH = m_height;
         m_toW = width;
         m_toH = height;
-        if (!window()) {
+        if (!window() || !m_island->window() || !m_island->window()->isShown()) {
             setSizeNow(width, height);
             return;
         }
@@ -273,6 +273,7 @@ Island::Island(Shell *shell, base::dbus::Connection *bus)
     m_view = view.get();
     m_view->onBodyChanged = [this] { applyMaterial(); };
     m_window->setContentView(std::move(view));
+    m_window->setSize(base::Size(int(kOpenWidth), int(kOpenHeight)));
 
     m_hoverTimer.setSingleShot(true);
     m_hoverTimer.setInterval(kHoverDelay);
@@ -293,6 +294,7 @@ Island::Island(Shell *shell, base::dbus::Connection *bus)
     };
     m_subscriptions.push_back(m_players->currentChanged.connect(follow));
     m_subscriptions.push_back(m_players->currentPlayerChanged.connect(follow));
+    // Shown once there is a display to place it on.
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { place(); }));
     m_subscriptions.push_back(nexiloop::changed().connect([this] {
         applyMaterial();
@@ -300,7 +302,6 @@ Island::Island(Shell *shell, base::dbus::Connection *bus)
     }));
 
     place();
-    m_window->show();
     follow();
 }
 
@@ -409,14 +410,19 @@ base::Rect Island::bodyRect(double width, double height) const
 void Island::place()
 {
     const Shell::Output *output = m_shell->output({});
-    if (!output)
+    if (!output) {
+        if (m_window->isShown())
+            m_window->hide();
         return;
+    }
     const int width = int(kOpenWidth);
     const int height = int(kOpenHeight);
     const base::Rect bounds = output->bounds;
     m_window->setGeometry(base::Rect(bounds.x() + (bounds.width() - width) / 2, bounds.y() + int(kTopGap), width,
                                      height));
     applyMaterial();
+    if (!m_window->isShown())
+        m_window->show();
 }
 
 void Island::applyMaterial()
