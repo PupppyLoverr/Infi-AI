@@ -33,7 +33,7 @@ done
 if [[ -z "$comp" ]]; then say error no-compositor; say done; exit 0; fi
 LIVEUSER="$(stat -c %U /proc/"$comp")"
 say compositor "$comp" "$LIVEUSER"
-sleep 60
+sleep 30
 # Diagnostics: what the session is doing (the log is read in CI).
 diag() {
     loginctl list-sessions --no-legend 2>/dev/null | while read -r l; do say diag 0 "session: $l"; done
@@ -141,9 +141,9 @@ for pkg in filemanager terminal settings text-editor preview calendar calculator
     exe="$(awk -F= '/^Exec=/ {print $2; exit}' "$desk" | sed 's/ %[a-zA-Z]//g')"
     say open 0 "$pkg:$exe"
     runuser -u "$LIVEUSER" -- env "${envs[@]}" sh -c "$exe" >/dev/null 2>&1 &
-    sleep 2
+    sleep 1
 done
-sleep 45
+sleep 25
 pss apps
 # The lock screen last: it stays up.
 look lock editorial
