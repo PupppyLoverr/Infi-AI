@@ -584,7 +584,7 @@ void IslandWindow::applyMaterial()
     const ui::GlassMaterial gm = ui::nexiloopGlassMaterial(ui::SurfaceRole::Notch, ui::Theme::current().darkMode, look);
     const base::Size sz = m_window->size();
     const int radius = m_state.priority() == IslandPriority::Idle || m_state.priority() == IslandPriority::Compact
-            ? sz.height / 2
+            ? sz.height() / 2
             : 24;
     if (mode == ui::MaterialMode::Normal) {
         m_window->setBackgroundBlur(base::Rect(), 0, {});

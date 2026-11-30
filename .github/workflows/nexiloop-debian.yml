@@ -151,16 +151,17 @@ jobs:
             out-gui-bins
           key: nxp-debs-v1-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/**', 'os/cutefish/compositor/**', 'os/cutefish/dm/**', 'os/cutefish/installer/**', 'os/cutefish/filemanager/**', 'os/nexiloop/setup/**', 'os/nexiloop/ask-browser/**', 'os/nexiloop/packaging/**') }}
 
-      - name: Cache Skia checkout
+      - name: Restore Skia checkout cache
+        id: skia-cache
         if: steps.debs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /tmp/skia-cache
           key: nxp-skia-v1-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
 
-      - name: Cache ccache
+      - name: Restore ccache
         if: steps.debs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /tmp/ccache
           key: nxp-ccache-v1-${{ matrix.arch }}-${{ github.run_id }}
@@ -180,6 +181,22 @@ jobs:
             bash /src/os/nexiloop/packaging/build-forked-debs.sh /src/out-debs /src/out-gui-bins /skia-cache
           sudo chown -R "$(id -u):$(id -g)" out-debs out-gui-bins /tmp/skia-cache /tmp/ccache
           ls -lh out-debs/ out-gui-bins/
+
+      - name: Save Skia checkout cache
+        if: always() && steps.debs-cache.outputs.cache-hit != 'true' && steps.skia-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: /tmp/skia-cache
+          key: nxp-skia-v1-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
+
+      - name: Save ccache
+        if: always() && steps.debs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: /tmp/ccache
+          key: nxp-ccache-v1-${{ matrix.arch }}-${{ github.run_id }}
 
       - name: Upload forked .deb packages & GUI binaries (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
