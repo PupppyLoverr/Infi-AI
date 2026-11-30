@@ -1,0 +1,12 @@
+[Unit]
+Description=nexiloopOS Cupertino-to-Cutefish Settings Bridge
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nexiloop-settingsd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

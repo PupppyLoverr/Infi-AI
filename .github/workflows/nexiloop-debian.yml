@@ -62,6 +62,7 @@ jobs:
             g++ -std=c++20 -O2 -Wall -Wextra -Werror -DNEXILOOP_SCENE_HEADLESS_TEST \
               -Ios/cutefish/compositor/src \
               -Ios/cutefish/toolkit/src \
+              os/cutefish/toolkit/src/base/geometry.cpp \
               os/cutefish/compositor/src/shell/island/island_state.cpp \
               os/cutefish/compositor/src/shell/scene/decoration_scene.cpp \
               os/cutefish/compositor/src/wm/stage_manager.cpp \
@@ -84,18 +85,18 @@ jobs:
             /tmp/build-ask/nexiloop-ask --print-url "nexiloopOS debian cutefish" | grep -q "duckduckgo.com"
           '
 
-      - name: Verify Debian 13 Wine / DXVK / icoutils / squashfs-tools availability
+      - name: Verify Debian 13 Wine / DXVK / fonts-inter / wayvnc / icoutils / squashfs-tools availability
         run: |
           docker run --rm debian:trixie bash -euo pipefail -c '
             apt-get update -qq
-            apt-cache policy wine wine64 dxvk icoutils squashfs-tools dmg2img p7zip-full
+            apt-cache policy wine wine64 dxvk fonts-inter wayvnc icoutils squashfs-tools dmg2img p7zip-full
           '
 
   build-bins:
     name: Build nexiloopOS Native Binaries (${{ matrix.arch }})
     needs: checks
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -112,26 +113,32 @@ jobs:
         with:
           path: |
             /tmp/cargo-cache
-          key: nxp-cargo-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/Cargo.toml', 'os/cutefish/computer-use/Cargo.toml') }}
-          restore-keys: nxp-cargo-${{ matrix.arch }}-
+          key: nxp-cargo-v2-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/Cargo.toml', 'os/cutefish/computer-use/Cargo.toml', 'third-party/cupertino/Cargo.lock', 'apps/terminal/Cargo.lock') }}
+          restore-keys: nxp-cargo-v2-${{ matrix.arch }}-
 
       - name: Build release binaries on Debian 13 (${{ matrix.arch }})
         run: |
           mkdir -p out-bins /tmp/cargo-cache
-          docker run --rm -v "$PWD:/src" -v /tmp/cargo-cache:/usr/local/cargo/registry -w /src rust:1-trixie \
+          docker run --rm -v "$PWD:/src" -v /tmp/cargo-cache:/usr/local/cargo/registry -w /src -e LUAU_CXXFLAGS=-DNDEBUG rust:1-trixie \
             bash -euxo pipefail -c '
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends \
-                build-essential cmake ninja-build pkg-config libwayland-dev libdbus-1-dev >/dev/null
+                build-essential clang cmake ninja-build pkg-config git ca-certificates \
+                libwayland-dev libdbus-1-dev libxkbcommon-dev libfontconfig1-dev libgl-dev >/dev/null
+              rustc --version
               cargo build --release --manifest-path os/nexiloop/settingsd/Cargo.toml
               rm -f os/cutefish/computer-use/.cargo/config.toml
               cargo build --release --manifest-path os/cutefish/computer-use/Cargo.toml
+              (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings)
+              (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
               cmake -S os/nexiloop/setup -B /tmp/b-setup -G Ninja -DCMAKE_BUILD_TYPE=Release
               cmake --build /tmp/b-setup
               cmake -S os/nexiloop/ask-browser -B /tmp/b-ask -G Ninja -DCMAKE_BUILD_TYPE=Release
               cmake --build /tmp/b-ask
               install -Dm755 os/nexiloop/settingsd/target/release/nexiloop-settingsd /src/out-bins/nexiloop-settingsd
               install -Dm755 os/cutefish/computer-use/target/release/cutefish-computer-use /src/out-bins/cutefish-computer-use
+              install -Dm755 third-party/cupertino/target/release/cupertino-settings /src/out-bins/cupertino-settings
+              install -Dm755 apps/terminal/target/release/solyra-term /src/out-bins/solyra-term
               install -Dm755 /tmp/b-setup/nexiloop-setup /src/out-bins/nexiloop-setup
               install -Dm755 /tmp/b-ask/nexiloop-ask /src/out-bins/nexiloop-ask
             '
@@ -178,9 +185,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: os/nexiloop/iso/work/cache
-          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
+          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
           restore-keys: |
-            lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-
+            lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-
             lb-${{ matrix.arch }}-
 
       - name: Build Debian 13 + Cutefish ISO (${{ matrix.arch }})
@@ -189,6 +196,7 @@ jobs:
             os/nexiloop/iso/config/hooks/normal/0900-nexiloop-branding.hook.chroot \
             os/nexiloop/iso/config/includes.chroot/usr/local/sbin/nexiloop-probe \
             os/nexiloop/remote/nexiloop-remote-server \
+            os/nexiloop/settingsd/nexiloop-settings \
             os/nexiloop/macapps/nexiloop-macapps \
             os/nexiloop/winapps/nexiloop-winapps \
             os/nexiloop/bins/*

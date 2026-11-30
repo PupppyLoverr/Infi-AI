@@ -50,7 +50,7 @@ if [[ -f "$root/os/cutefish/plymouth-theme/cutefish-logo/logo.png" ]]; then
 fi
 
 # Original nexiloopOS wallpapers (zero Apple/pearOS assets).
-for wp in macos27-golden-gate-4k.jpg forest-1920x1080.png solyra-dusk-1920x1200.png; do
+for wp in macos27-golden-gate-4k.jpg forest-1920x1080.png solyra-dusk-1920x1200.png cupertino-lake-4k.jpg; do
   if [[ -f "$root/assets/wallpapers/$wp" ]]; then
     install -Dm644 "$root/assets/wallpapers/$wp" "$inc/usr/share/backgrounds/nexiloop/$wp"
   fi
@@ -61,6 +61,10 @@ install -Dm755 "$root/os/nexiloop/remote/nexiloop-remote-server" "$inc/usr/local
 cp -a "$root/os/nexiloop/remote/www/." "$inc/usr/share/nexiloop/remote/www/"
 install -Dm644 "$root/os/nexiloop/remote/nexiloop-remote.service" "$inc/etc/systemd/user/nexiloop-remote.service"
 ln -sf ../nexiloop-remote.service "$inc/etc/systemd/user/default.target.wants/nexiloop-remote.service"
+
+# Cupertino-to-Cutefish Settings bridge daemon (Decision D6).
+install -Dm644 "$root/os/nexiloop/settingsd/nexiloop-settingsd.service" "$inc/etc/systemd/user/nexiloop-settingsd.service"
+ln -sf ../nexiloop-settingsd.service "$inc/etc/systemd/user/default.target.wants/nexiloop-settingsd.service"
 
 # Mac (.dmg/.app/.pkg) and Windows (.exe/.msi) compatibility layers.
 install -d "$inc/usr/share/nexiloop/macapps" "$inc/usr/share/nexiloop/winapps" "$inc/usr/local/share/applications"
@@ -76,13 +80,55 @@ fi
 install -Dm644 "$root/os/nexiloop/setup/nexiloop-setup.desktop" "$inc/usr/local/share/applications/nexiloop-setup.desktop"
 install -Dm644 "$root/os/nexiloop/ask-browser/nexiloop-ask.desktop" "$inc/usr/local/share/applications/nexiloop-ask.desktop"
 
-# Stage compiled native binaries from CI (cutefish-computer-use fork, nexiloop-settingsd, nexiloop-setup, nexiloop-ask).
+# Stage compiled native binaries from CI (cutefish-computer-use fork, nexiloop-settingsd,
+# cupertino-settings, nexiloop-terminal [solyra-term], nexiloop-setup, nexiloop-ask).
 bins_dir="${NEXILOOP_BINS_DIR:-$root/os/nexiloop/bins}"
 if [[ -d "$bins_dir" ]]; then
   [ -x "$bins_dir/cutefish-computer-use" ] && install -Dm755 "$bins_dir/cutefish-computer-use" "$inc/usr/local/bin/cutefish-computer-use"
   [ -x "$bins_dir/nexiloop-settingsd" ]    && install -Dm755 "$bins_dir/nexiloop-settingsd"    "$inc/usr/local/bin/nexiloop-settingsd"
   [ -x "$bins_dir/nexiloop-setup" ]        && install -Dm755 "$bins_dir/nexiloop-setup"        "$inc/usr/local/bin/nexiloop-setup"
   [ -x "$bins_dir/nexiloop-ask" ]          && install -Dm755 "$bins_dir/nexiloop-ask"          "$inc/usr/local/bin/nexiloop-ask"
+
+  if [ -x "$bins_dir/solyra-term" ]; then
+    install -Dm755 "$bins_dir/solyra-term" "$inc/usr/local/bin/nexiloop-terminal"
+    ln -sf nexiloop-terminal "$inc/usr/local/bin/solyra-term"
+    cat > "$inc/usr/local/share/applications/nexiloop-terminal.desktop" <<'DT'
+[Desktop Entry]
+Name=Terminal
+Comment=nexiloop Terminal (zgx + Luau, splits, agent sidebar, glass)
+Exec=nexiloop-terminal
+Icon=utilities-terminal
+Type=Application
+Categories=System;TerminalEmulator;
+StartupWMClass=solyra-term
+DT
+  fi
+
+  if [ -x "$bins_dir/cupertino-settings" ]; then
+    install -Dm755 "$bins_dir/cupertino-settings" "$inc/usr/lib/nexiloop/cupertino/cupertino-settings"
+    install -Dm755 "$root/os/nexiloop/settingsd/nexiloop-settings" "$inc/usr/local/bin/nexiloop-settings"
+    ln -sf nexiloop-settings "$inc/usr/local/bin/solyra-settings"
+    install -d "$inc/usr/share/nexiloop/cupertino/assets" "$inc/usr/share/nexiloop/cupertino/theme"
+    cp -a "$root/third-party/cupertino/data/assets/." "$inc/usr/share/nexiloop/cupertino/assets/"
+    cp -a "$root/third-party/cupertino/data/theme/." "$inc/usr/share/nexiloop/cupertino/theme/"
+    cat > "$inc/usr/local/share/applications/nexiloop-settings.desktop" <<'DS'
+[Desktop Entry]
+Name=System Settings
+Comment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays, Mac & Windows Apps
+Exec=nexiloop-settings
+Icon=preferences-system
+Type=Application
+Categories=Settings;System;
+StartupWMClass=cupertino-settings
+DS
+    cat > "$inc/usr/local/share/applications/cutefish-settings.desktop" <<'DCS'
+[Desktop Entry]
+Name=Cutefish Settings
+Exec=cutefish-settings
+Type=Application
+NoDisplay=true
+DCS
+  fi
 fi
 
 # Default OpenCode MCP configuration wired to cutefish-computer-use (+ nexiloop tools).

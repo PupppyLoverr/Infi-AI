@@ -1,0 +1,35 @@
+#!/bin/sh
+# System Settings: Cupertino Settings app on Debian 13 + Cutefish, with
+# nexiloop-settingsd bridging choices into Cutefish shell.conf/services.conf
+# and ~/.config/nexiloop/look.json.
+
+: "${CUPERTINO_ASSET_SEARCH_PATH:=/usr/share/nexiloop/cupertino/assets/solyra:/usr/share/nexiloop/cupertino/assets/cupertino}"
+: "${CUPERTINO_SPEC_DIR:=/usr/share/nexiloop/cupertino/theme}"
+export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR
+
+if [ -z "${CUPERTINO_APPEARANCE:-}" ]; then
+  _cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+  _look="$_cfg/nexiloop/look.json"
+  [ -f "$_look" ] || _look="$_cfg/solyra/look.json"
+  if [ -f "$_look" ] && grep -Eq '"dark"[[:space:]]*:[[:space:]]*false' "$_look" 2>/dev/null; then
+    CUPERTINO_APPEARANCE="light"
+  else
+    CUPERTINO_APPEARANCE="dark"
+  fi
+  export CUPERTINO_APPEARANCE
+fi
+
+if ! pgrep -u "$(id -u)" -x nexiloop-settingsd >/dev/null 2>&1 && command -v nexiloop-settingsd >/dev/null 2>&1; then
+  nexiloop-settingsd >/dev/null 2>&1 &
+fi
+
+if [ "${1:-}" = "--page" ]; then
+  case "${2:-}" in
+    desktop) set -- --pane desktop-dock ;;
+    notch|ai|agents|materials) set -- --pane appearance ;;
+    "") set -- ;;
+    *) set -- --pane "$2" ;;
+  esac
+fi
+
+exec /usr/lib/nexiloop/cupertino/cupertino-settings "$@"

@@ -61,14 +61,18 @@ done
 pkg_count=$(dpkg-query -f '.\n' -W 2>/dev/null | wc -l)
 emit "disk root_used_mb=$root_mb squashfs_mb=$sq_mb packages=$pkg_count"
 
-# Check key installed tools, MCP server, Setup Assistant, Remote PWA & GPU driver.
+# Check key installed tools, MCP server, Setup Assistant, Settings, Terminal, Remote PWA & GPU driver.
 gpu_info=$(ls -la /dev/dri 2>/dev/null | tr '\n' '; ' || echo "none")
 oc_ver=$(/usr/local/bin/opencode --version 2>/dev/null || echo "missing")
 setup_pages=$(/usr/local/bin/nexiloop-setup --list-pages 2>/dev/null | wc -l || echo 0)
 mcp_tools=$(printf '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\n' | timeout 10 /usr/local/bin/cutefish-computer-use 2>/dev/null | grep -o '"desktop_apply_skin"' | wc -l || echo 0)
 mac_compat=$(/usr/local/bin/nexiloop-macapps list-compat 2>/dev/null | grep -c '"compatibilityList"' || echo 0)
 win_compat=$(/usr/local/bin/nexiloop-winapps list-compat 2>/dev/null | grep -c '"compatibilityList"' || echo 0)
-emit "env opencode=$oc_ver setup_pages=$setup_pages mcp_nexiloop=$mcp_tools macapps=$mac_compat winapps=$win_compat dri=$gpu_info"
+has_csettings=$([ -x /usr/lib/nexiloop/cupertino/cupertino-settings ] && echo 1 || echo 0)
+has_term=$([ -x /usr/local/bin/nexiloop-terminal ] && echo 1 || echo 0)
+has_settingsd=$([ -x /usr/local/bin/nexiloop-settingsd ] && echo 1 || echo 0)
+has_wayvnc=$(command -v wayvnc >/dev/null 2>&1 && echo 1 || echo 0)
+emit "env opencode=$oc_ver setup_pages=$setup_pages mcp_nexiloop=$mcp_tools macapps=$mac_compat winapps=$win_compat cupertino_settings=$has_csettings nexiloop_term=$has_term settingsd=$has_settingsd wayvnc=$has_wayvnc dri=$gpu_info"
 
 # Wait 60s for clean idle steady-state measurement.
 sleep 60
