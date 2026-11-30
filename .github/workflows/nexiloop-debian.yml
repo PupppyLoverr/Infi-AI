@@ -100,10 +100,10 @@ jobs:
             xpid=$!
             sleep 2
             export DISPLAY=:99
-            wine64 cmd /c "echo NEXILOOP_WINAPPS_RUNTIME_OK" | tr -d "\r" | tee /src/compat-out/wine-cli.txt
+            wine cmd /c "echo NEXILOOP_WINAPPS_RUNTIME_OK" | tr -d "\r" | tee /src/compat-out/wine-cli.txt
             grep -q "NEXILOOP_WINAPPS_RUNTIME_OK" /src/compat-out/wine-cli.txt
 
-            wine64 notepad >/dev/null 2>&1 &
+            wine notepad >/dev/null 2>&1 &
             wpid=$!
             sleep 5
             import -window root -quality 88 /src/compat-out/winapps-wine-gui.jpg || true
