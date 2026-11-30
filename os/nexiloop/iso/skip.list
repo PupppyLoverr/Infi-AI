@@ -1,3 +1,16 @@
-# A/B: none of our packages (cleared one by one: compositor, splash, dm, core,
-# VM USB devices). Is the failure in the test or upstream?
-ALL
+# A/B bisect: none of ours starts the session; all of ours does not.
+# This half: leave out the apps and our extra packages (keep the core stack ours).
+cutefish-calculator
+cutefish-calendar
+cutefish-clock
+cutefish-disk-utility
+cutefish-preview
+cutefish-system-monitor
+cutefish-terminal
+cutefish-text-editor
+cutefish-video-player
+cutefish-settings
+cutefish-computer-use
+nexiloop-settings
+nexiloop-terminal
+nexiloop-winapps
