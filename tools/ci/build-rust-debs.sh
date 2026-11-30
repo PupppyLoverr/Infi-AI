@@ -14,6 +14,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git pkg-config cmake clang \
     libwayland-dev libxkbcommon-dev libfontconfig-dev libdbus-1-dev libegl-dev libgl-dev dpkg-dev >/dev/null
+git config --global --add safe.directory "*"
 export CARGO_HOME="$root/.cargo-home" RUSTUP_HOME="$root/.rustup-home"
 if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
     curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable --no-modify-path
