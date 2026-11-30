@@ -525,6 +525,7 @@ render::GlassParams DockWindow::glass() const
     const double value = (dark ? blend(0.046, 0.110, 0.190) : blend(0.060, 0.150, 0.530)) / alpha;
     glass.tintRed = glass.tintGreen = glass.tintBlue = component(value);
     glass.tintAlpha = component(alpha);
+    nexiloop::applyLook(glass, nexiloop::Surface::Dock, dark);
     return glass;
 }
 

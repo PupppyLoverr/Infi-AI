@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "render/glass.h"
+#include "shell/nexiloop/look.h"
 
 namespace cutefish::shell {
 
@@ -21,7 +22,9 @@ float glassFixed(double value);
 
 render::GlassParams fishuiGlass();
 // `tint` is premultiplied, from rgba components rounded to 16 bits each.
-render::GlassParams popupGlass(double red, double green, double blue, double alpha);
+// nexiloop: the result is nexiloop's material for `surface` (shell/nexiloop/look.h).
+render::GlassParams popupGlass(double red, double green, double blue, double alpha,
+                               nexiloop::Surface surface = nexiloop::Surface::Popup);
 
 } // namespace cutefish::shell
 

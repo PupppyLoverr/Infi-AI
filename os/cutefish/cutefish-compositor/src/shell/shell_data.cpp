@@ -61,7 +61,7 @@ render::GlassParams fishuiGlass()
     return glass;
 }
 
-render::GlassParams popupGlass(double red, double green, double blue, double alpha)
+render::GlassParams popupGlass(double red, double green, double blue, double alpha, nexiloop::Surface surface)
 {
     render::GlassParams glass = fishuiGlass();
     glass.blurSigma = glassFixed(6.0);
@@ -72,6 +72,8 @@ render::GlassParams popupGlass(double red, double green, double blue, double alp
     glass.tintGreen = glassFixed(colorComponent(green));
     glass.tintBlue = glassFixed(colorComponent(blue));
     glass.tintAlpha = glassFixed(colorComponent(alpha));
+    // nexiloop: dark popups are tinted near-black; anything else is light.
+    nexiloop::applyLook(glass, surface, red + green + blue < 1.5);
     return glass;
 }
 
