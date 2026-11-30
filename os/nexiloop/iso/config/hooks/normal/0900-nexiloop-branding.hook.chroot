@@ -9,6 +9,30 @@ fi
 
 echo "nexiloop" > /etc/hostname
 
+# Set original nexiloopOS Golden Gate wallpaper and Inter default typography (Rule D11).
+if [[ -f /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg ]]; then
+  mkdir -p /usr/share/backgrounds/cutefishos
+  ln -sf /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg /usr/share/backgrounds/cutefishos/default.jpg
+fi
+mkdir -p /etc/skel/.config/nexiloop /etc/skel/.config/cutefish
+cat > /etc/skel/.config/nexiloop/look.json <<'LOOK'
+{
+  "dark": true,
+  "material": "glass",
+  "notchMaterial": "inherit",
+  "accent": "#007AFF",
+  "fontFamily": "Inter",
+  "wallpaper": "/usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg"
+}
+LOOK
+cat > /etc/skel/.config/cutefish/shell.conf <<'SCONF'
+[Appearance]
+darkMode=true
+fontFamily=Inter
+material=glass
+wallpaper=/usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg
+SCONF
+
 if command -v plymouth-set-default-theme >/dev/null 2>&1 && [[ -d /usr/share/plymouth/themes/nexiloop-logo ]]; then
   plymouth-set-default-theme nexiloop-logo || true
 fi

@@ -2,11 +2,12 @@
 # Step 0 / CI live VM probe for nexiloopOS (Debian 13 + Cutefish).
 # Runs only when kernel cmdline contains "nexiloop.probe".
 # Emits structured "NXP ..." lines to /dev/ttyS0 (and stdout) measuring:
-#   - boot timing (systemd-analyze)
-#   - rootfs / squashfs disk usage
-#   - idle PSS & RSS of cutefish-compositor + session daemons 60s after graphical session start
-#   - 10-app PSS & RSS after launching 10 Cutefish/nexiloop applications
-#   - installed stack versions (cutefish-compositor, opencode, wine, darling, wayvnc)
+#   - real boot time to compositor ready (systemd-analyze + compositor wait)
+#   - rootfs / squashfs disk usage & package count
+#   - installed stack verification (OpenCode, 16-page Setup, MCP fork, Mac/Win compat,
+#     Cupertino Settings, nexiloop Terminal, settingsd, Remote PWA HTTP API, wayvnc)
+#   - idle PSS 60s after graphical session start
+#   - staged live surface showcase (desktop, Cupertino Settings, nexiloop Terminal, 10-app session PSS)
 set -u
 
 grep -qw 'nexiloop\.probe' /proc/cmdline || exit 0
@@ -40,15 +41,15 @@ all_user_pss_kb() {
 emit "start arch=$(uname -m) kernel=$(uname -r)"
 emit "os $(grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release | tr '\n' ' ')"
 
-# Wait up to 90s for cutefish-compositor to appear.
+# Wait up to 90s for cutefish-compositor (use -f: /proc/<pid>/comm truncates at 15 chars).
 waited=0
-while ! pgrep -x cutefish-compositor >/dev/null 2>&1 && [ "$waited" -lt 90 ]; do
-  sleep 2
-  waited=$((waited + 2))
+while ! pgrep -f 'cutefish-compositor' >/dev/null 2>&1 && [ "$waited" -lt 90 ]; do
+  sleep 1
+  waited=$((waited + 1))
 done
-
-boot_line=$(systemd-analyze 2>/dev/null | tr '\n' ' ' || echo "unknown")
-emit "boot_wait_s=$waited systemd_analyze=$boot_line"
+uptime_s=$(awk '{printf "%.1f", $1}' /proc/uptime 2>/dev/null || echo "$waited")
+boot_line=$(systemd-analyze 2>/dev/null | tr '\n' ' ' || echo "in-progress")
+emit "boot_wait_s=$uptime_s compositor_poll_s=$waited systemd_analyze=$boot_line"
 
 root_mb=$(df -Pm / | awk 'NR==2{print $3}')
 sq_mb=0
@@ -61,7 +62,7 @@ done
 pkg_count=$(dpkg-query -f '.\n' -W 2>/dev/null | wc -l)
 emit "disk root_used_mb=$root_mb squashfs_mb=$sq_mb packages=$pkg_count"
 
-# Check key installed tools, MCP server, Setup Assistant, Settings, Terminal, Remote PWA & GPU driver.
+# Verify installed tools, MCP server, Setup Assistant, Settings, Terminal, Remote PWA & GPU driver.
 gpu_info=$(ls -la /dev/dri 2>/dev/null | tr '\n' '; ' || echo "none")
 oc_ver=$(/usr/local/bin/opencode --version 2>/dev/null || echo "missing")
 setup_pages=$(/usr/local/bin/nexiloop-setup --list-pages 2>/dev/null | wc -l || echo 0)
@@ -72,7 +73,18 @@ has_csettings=$([ -x /usr/lib/nexiloop/cupertino/cupertino-settings ] && echo 1 
 has_term=$([ -x /usr/local/bin/nexiloop-terminal ] && echo 1 || echo 0)
 has_settingsd=$([ -x /usr/local/bin/nexiloop-settingsd ] && echo 1 || echo 0)
 has_wayvnc=$(command -v wayvnc >/dev/null 2>&1 && echo 1 || echo 0)
-emit "env opencode=$oc_ver setup_pages=$setup_pages mcp_nexiloop=$mcp_tools macapps=$mac_compat winapps=$win_compat cupertino_settings=$has_csettings nexiloop_term=$has_term settingsd=$has_settingsd wayvnc=$has_wayvnc dri=$gpu_info"
+
+# Live smoke test of nexiloop-remote-server HTTP PWA endpoint (works for iPhone/iPad/any browser).
+remote_ok=0
+/usr/local/bin/nexiloop-remote-server --port 6089 --no-wayvnc >/tmp/remote-probe.log 2>&1 &
+rpid=$!
+sleep 2
+if curl -fsS http://127.0.0.1:6089/api/status 2>/dev/null | grep -q '"ok"'; then
+  remote_ok=1
+fi
+kill "$rpid" 2>/dev/null || true
+
+emit "env opencode=$oc_ver setup_pages=$setup_pages mcp_nexiloop=$mcp_tools macapps=$mac_compat winapps=$win_compat cupertino_settings=$has_csettings nexiloop_term=$has_term settingsd=$has_settingsd wayvnc=$has_wayvnc remote_pwa=$remote_ok dri=$gpu_info"
 
 # Wait 60s for clean idle steady-state measurement.
 sleep 60
@@ -82,21 +94,74 @@ mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
 mem_avail_mb=$(free -m | awk '/^Mem:/{print $7}')
 emit "idle60 compositor_pss_mb=$((comp_pss_kb / 1024)) cutefish_stack_pss_mb=$((sess_pss_kb / 1024)) mem_used_mb=$mem_used_mb mem_avail_mb=$mem_avail_mb"
 
-# Launch up to 10 real desktop apps inside the live user session (if graphical user exists) and measure 10-app PSS.
-u=$(id -un 1000 2>/dev/null || echo nexiloop)
-uid=$(id -u "$u" 2>/dev/null || echo 1000)
-wdisp=$(ls "/run/user/$uid"/wayland-* 2>/dev/null | head -n1 | xargs -r basename 2>/dev/null || true)
+# Discover live graphical session user & Wayland environment directly from running session processes.
+sess_pid=$(pgrep -f 'cutefish-installer|cutefish-session|cutefish-compositor' | tail -n1 || true)
+uid=1000
+u=nexiloop
+wdisp=""
+xrd=""
+dbus_addr=""
+if [ -n "$sess_pid" ] && [ -r "/proc/$sess_pid/status" ]; then
+  uid=$(awk '/^Uid:/{print $2}' "/proc/$sess_pid/status" 2>/dev/null || echo 1000)
+  u=$(id -un "$uid" 2>/dev/null || echo nexiloop)
+  if [ -r "/proc/$sess_pid/environ" ]; then
+    xrd=$(tr '\0' '\n' < "/proc/$sess_pid/environ" | awk -F= '$1=="XDG_RUNTIME_DIR"{print $2; exit}')
+    wdisp=$(tr '\0' '\n' < "/proc/$sess_pid/environ" | awk -F= '$1=="WAYLAND_DISPLAY"{print $2; exit}')
+    dbus_addr=$(tr '\0' '\n' < "/proc/$sess_pid/environ" | awk -F= '$1=="DBUS_SESSION_BUS_ADDRESS"{print substr($0, index($0,"=")+1); exit}')
+  fi
+fi
+[ -n "$xrd" ] || xrd="/run/user/$uid"
+if [ -z "$wdisp" ]; then
+  wdisp=$(find "$xrd" -maxdepth 1 -type s \( -name 'wayland-*' -o -name 'cutefish-*' \) ! -name '*.lock' 2>/dev/null | head -n1 | xargs -r basename 2>/dev/null || true)
+fi
+[ -n "$dbus_addr" ] || dbus_addr="unix:path=$xrd/bus"
+emit "session user=$u uid=$uid xrd=$xrd wayland=${wdisp:-none}"
+
+launch_as_user() {
+  local cmd="$1"
+  su - "$u" -c "XDG_RUNTIME_DIR=$xrd WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS='$dbus_addr' nohup $cmd >/tmp/app-$(echo "$cmd" | tr -cd 'a-zA-Z0-9_-').log 2>&1 &" || true
+}
+
 launched=0
 if [ -n "$wdisp" ]; then
-  for app in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-preview cutefish-calendar cutefish-calculator cutefish-clock cutefish-system-monitor cutefish-disk-utility cutefish-settings; do
+  # 1) Dismiss live installer to showcase clean nexiloopOS desktop on Golden Gate wallpaper.
+  pkill -f cutefish-installer 2>/dev/null || true
+  sleep 4
+  emit "stage=desktop"
+  sleep 4
+
+  # 2) Showcase Cupertino System Settings live on Cutefish compositor.
+  if [ -x /usr/local/bin/nexiloop-settings ]; then
+    launch_as_user "nexiloop-settings"
+    launched=$((launched + 1))
+    sleep 6
+    emit "stage=settings"
+    sleep 4
+  fi
+
+  # 3) Showcase nexiloop Terminal (zgx + Luau) live on Cutefish compositor.
+  if [ -x /usr/local/bin/nexiloop-terminal ]; then
+    launch_as_user "nexiloop-terminal"
+    launched=$((launched + 1))
+    sleep 6
+    emit "stage=terminal"
+    sleep 4
+  fi
+
+  # 4) Launch remaining desktop apps to reach full 10-app multi-window workload.
+  for app in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-preview cutefish-calendar cutefish-calculator cutefish-clock cutefish-system-monitor cutefish-disk-utility; do
+    if [ "$launched" -ge 10 ]; then break; fi
     if command -v "$app" >/dev/null 2>&1; then
-      su - "$u" -c "XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus nohup $app >/dev/null 2>&1 &" || true
+      launch_as_user "$app"
       launched=$((launched + 1))
       sleep 1
     fi
   done
-  sleep 10
+  sleep 8
+  emit "stage=tenapps"
+  sleep 4
 fi
+
 ten_user_pss_kb=$(all_user_pss_kb "$uid")
 ten_mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
 emit "ten_apps launched=$launched session_pss_mb=$((ten_user_pss_kb / 1024)) mem_used_mb=$ten_mem_used_mb"
