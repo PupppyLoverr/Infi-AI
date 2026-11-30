@@ -69,6 +69,7 @@
 #include "shell/launchpad/launchpad.h"
 #include "shell/launchpad/launchpad_window.h"
 #include "shell/menubar/app_menus_view.h"
+#include "shell/island/island.h"
 #include "shell/osd/osd.h"
 #include "shell/screenshot/screen_capture.h"
 #include "shell/screenshot/screen_grabber.h"
@@ -756,6 +757,9 @@ void CompositorShell::initShell()
     auto *bar = m_shell->addComponent(
             std::make_unique<shell::MenuBarWindow>(m_shell.get(), std::move(menuBar)));
     bar->setWallpaper(wallpaper);
+    // nexiloop: the notch / Dynamic Island, over the bar's centre (created
+    // after the bar so it stacks above it).
+    auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), environment.bus));
     if (m_computerControl) {
         bar->setAgentControl(m_computerControl->isActive());
         bar->onStopAgentControl = [this] { m_computerControl->stop(); };
@@ -787,6 +791,7 @@ void CompositorShell::initShell()
     bar->addPanels(notifications);
     if (!m_options.noDrm) {
         osd->registerService();
+        island->registerService();
         dockService->registerService();
         clipboard->history().registerService();
         screenshot->registerService();

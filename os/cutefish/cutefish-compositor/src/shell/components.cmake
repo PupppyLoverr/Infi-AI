@@ -21,6 +21,14 @@ target_link_libraries(cutefish-shell-osd PUBLIC cutefish-shell cutefish-shell-me
     Cutefish::AudioClient)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-osd)
 
+# nexiloop: the notch / Dynamic Island.
+add_library(cutefish-shell-island STATIC
+    src/shell/island/island.cpp
+    src/shell/island/island.h
+)
+target_link_libraries(cutefish-shell-island PUBLIC cutefish-shell cutefish-shell-menubar)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island)
+
 add_library(cutefish-shell-dock-view STATIC
     src/shell/dock/dock_icon.cpp
     src/shell/dock/dock_icon.h
