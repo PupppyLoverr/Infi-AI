@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
+import Qt5Compat.GraphicalEffects as GE
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -404,17 +405,16 @@ Scope {
                             }
                         }
                     }
-                    MultiEffect {
+                    // A soft alpha fade (MultiEffect's mask is a hard threshold).
+                    GE.OpacityMask {
                         anchors.fill: parent
                         source: splitArtImg
-                        maskEnabled: true
                         maskSource: splitArtMask
-                        maskThresholdMin: 0.0
-                        maskSpreadAtMin: 1.0
                     }
-                    // Darken the lower third so the title and controls read.
+                    // Darken the lower third so the title and controls read
+                    // (full width, so it leaves no seam where the art fades).
                     Rectangle {
-                        anchors.fill: parent
+                        x: 0; y: 0; width: stage.width; height: parent.height
                         gradient: Gradient {
                             GradientStop { position: 0.55; color: "transparent" }
                             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.55) }
@@ -809,14 +809,15 @@ Scope {
                             }
                         }
                         Glass {
+                            id: battCard
                             anchors.verticalCenter: parent.verticalCenter
                             width: 132; height: 132; r: 30; kind: "module"; surface: "overlays"; decorSurface: ""
                             readonly property real pct: UPower.displayDevice.isLaptopBattery ? Math.round(UPower.displayDevice.percentage * (UPower.displayDevice.percentage > 1 ? 1 : 100)) : -1
                             Column {
                                 anchors.centerIn: parent; spacing: 6
-                                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: UPower.displayDevice.state === UPowerDeviceState.Charging ? "charging" : (parent.parent.pct < 0 ? "bolt" : "battery"); size: 30; color: "white" }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.pct < 0 ? "Power" : parent.parent.pct + "%"; color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 26; font.weight: Font.Bold }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.pct < 0 ? "Adapter" : "Battery"; color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Medium }
+                                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: UPower.displayDevice.state === UPowerDeviceState.Charging ? "charging" : (battCard.pct < 0 ? "bolt" : "battery"); size: 30; color: "white" }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: battCard.pct < 0 ? "Power" : battCard.pct + "%"; color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 26; font.weight: Font.Bold }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: battCard.pct < 0 ? "Adapter" : "Battery"; color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Medium }
                             }
                         }
                     }
