@@ -44,6 +44,11 @@ diag() {
         | while read -r l; do say diag 0 "ps: $l"; done
     journalctl -b --no-pager -o cat -p warning 2>/dev/null | tail -60 | while read -r l; do say diag 0 "journal: $l"; done
     coredumpctl list --no-pager 2>/dev/null | tail -5 | while read -r l; do say diag 0 "core: $l"; done
+    journalctl -b --no-pager -o cat -u cutefish-dm 2>/dev/null | tail -40 | while read -r l; do say diag 0 "dm: $l"; done
+    while read -r l; do say diag 0 "dm.conf: $l"; done < /etc/cutefish-dm.conf
+    ls /usr/share/wayland-sessions 2>/dev/null | while read -r l; do say diag 0 "sessions: $l"; done
+    dpkg-query -W -f '${Package} ${Version}\n' 'cutefish-*' 'nexiloop-*' 2>/dev/null | while read -r l; do say diag 0 "pkg: $l"; done
+    ls /var/lib/live/config 2>/dev/null | tr '\n' ' ' | while read -r l; do say diag 0 "live-config: $l"; done
 }
 diag
 # A live session has no password: unlock it so the surfaces can be seen.
