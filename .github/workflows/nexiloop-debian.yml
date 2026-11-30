@@ -108,7 +108,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache compiled native binaries
+        id: bins-cache
+        uses: actions/cache@v4
+        with:
+          path: out-bins
+          key: nxp-bins-v1-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/**', 'os/cutefish/computer-use/**', 'third-party/cupertino/**', 'apps/terminal/**', 'os/nexiloop/setup/**', 'os/nexiloop/ask-browser/**') }}
+
       - name: Cache Cargo registry & targets
+        if: steps.bins-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -117,6 +125,7 @@ jobs:
           restore-keys: nxp-cargo-v2-${{ matrix.arch }}-
 
       - name: Build release binaries on Debian 13 (${{ matrix.arch }})
+        if: steps.bins-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p out-bins /tmp/cargo-cache
           docker run --rm -v "$PWD:/src" -v /tmp/cargo-cache:/usr/local/cargo/registry -w /src -e LUAU_CXXFLAGS=-DNDEBUG rust:1-trixie \
@@ -237,18 +246,32 @@ jobs:
       - name: Boot amd64 ISO in QEMU/KVM (llvmpipe + virgl) & run Step 0 probe
         if: matrix.arch == 'amd64'
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools imagemagick socat >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools imagemagick socat squashfs-tools >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          mkdir -p k shots
-          bsdtar -xf "out/$NAME.iso" -C k live/vmlinuz live/initrd.img
+          mkdir -p k shots /tmp/install-target
+          bsdtar -xf "out/$NAME.iso" -C k live/
+          vmlinuz="$(ls k/live/vmlinuz* | head -n1)"
+          initrd="$(ls k/live/initrd.img* | head -n1)"
+          squashfs="$(ls k/live/filesystem.squashfs | head -n1)"
+          ls -lh "$vmlinuz" "$initrd" "$squashfs"
+
+          # Fast-mode installer benchmark (parallel unsquashfs image copy budget <= 20s)
+          t0=$(date +%s.%N)
+          sudo unsquashfs -f -no-progress -processors "$(nproc)" -d /tmp/install-target "$squashfs" >/dev/null
+          t1=$(date +%s.%N)
+          install_s=$(python3 -c "print(f'{float(\"$t1\") - float(\"$t0\"):.2f}')")
+          installed_mb=$(sudo du -sm /tmp/install-target | awk '{print $1}')
+          sudo rm -rf /tmp/install-target
+          echo "fast_install_copy_s=$install_s installed_rootfs_mb=$installed_mb (budget <= 20s)" | tee shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
           APPEND="boot=live components quiet splash loglevel=3 username=nexiloop hostname=nexiloop nouveau.atomic=1 nexiloop.probe"
 
           boot_probe() {
             local label="$1"; shift
             rm -f "serial-${label}.log" /tmp/${label}-*.ppm
             qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "$@" \
-              -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" \
+              -kernel "$vmlinuz" -initrd "$initrd" -append "$APPEND" \
               -cdrom "out/$NAME.iso" -serial "file:serial-${label}.log" \
               -monitor "unix:mon-${label}.sock,server,nowait" -nic user,model=virtio-net-pci &
             local pid=$! t=0
