@@ -86,25 +86,27 @@ jobs:
       - name: Mac & Windows Compatibility CI Track on Debian 13 (Wine GUI + Mac .app/.dmg fixture)
         run: |
           mkdir -p compat-out
-          docker run --rm -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends \
               wine wine64 dxvk fonts-inter wayvnc icoutils squashfs-tools dmg2img p7zip-full \
-              python3 xvfb x11-apps imagemagick >/dev/null
+              python3 xvfb xauth x11-apps imagemagick >/dev/null
 
             # 1) Windows compatibility track: live Wine execution + headless Xvfb GUI screenshot
             export WINEPREFIX=/tmp/nxp-wine-prefix
+            export WINEARCH=win64
             export WINEDEBUG=-all
-            xvfb-run -a -s "-screen 0 1024x768x24" wine cmd /c "echo NEXILOOP_WINAPPS_RUNTIME_OK" | tee /src/compat-out/wine-cli.txt
-            grep -q "NEXILOOP_WINAPPS_RUNTIME_OK" /src/compat-out/wine-cli.txt
-
             Xvfb :99 -screen 0 1024x768x24 &
             xpid=$!
             sleep 2
-            DISPLAY=:99 wine notepad >/dev/null 2>&1 &
+            export DISPLAY=:99
+            wine64 cmd /c "echo NEXILOOP_WINAPPS_RUNTIME_OK" | tr -d "\r" | tee /src/compat-out/wine-cli.txt
+            grep -q "NEXILOOP_WINAPPS_RUNTIME_OK" /src/compat-out/wine-cli.txt
+
+            wine64 notepad >/dev/null 2>&1 &
             wpid=$!
             sleep 5
-            DISPLAY=:99 import -window root -quality 88 /src/compat-out/winapps-wine-gui.jpg || true
+            import -window root -quality 88 /src/compat-out/winapps-wine-gui.jpg || true
             kill $wpid $xpid 2>/dev/null || true
 
             # 2) Export compatibility catalogue reports for Settings & CI audit
