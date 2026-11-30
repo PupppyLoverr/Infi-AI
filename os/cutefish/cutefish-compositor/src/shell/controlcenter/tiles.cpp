@@ -121,6 +121,7 @@ void CardItem::setChecked(bool checked)
         return;
     m_checked = checked;
     updateIcon();
+    requestLayout();
     requestPaint();
 }
 
@@ -152,8 +153,7 @@ void CardItem::setHasDetail(bool detail)
 
 ui::RectF CardItem::plateRect() const
 {
-    const double padding = ui::Theme::current().largeSpacing;
-    return {padding, (geometry().height - kPlateSize) / 2, kPlateSize, kPlateSize};
+    return {12, 12, kPlateSize, kPlateSize};
 }
 
 bool CardItem::onPlate(const ui::PointF &point) const
@@ -181,43 +181,45 @@ void CardItem::layout()
 {
     const ui::Theme &theme = ui::Theme::current();
     updateIcon();
-    const double padding = theme.largeSpacing;
     const double height = geometry().height;
+    const double width = geometry().width;
     const ui::RectF slot = plateRect();
     const ui::RectF icon {slot.x + (kPlateSize - kIconSize) / 2, slot.y + (kPlateSize - kIconSize) / 2, kIconSize,
                           kIconSize};
     m_svg->setGeometry(icon);
     m_glyph->setGeometry(icon);
 
+    m_title->setFontSize(theme.smallFontSize() + 2);
+    m_title->setColor(m_checked ? kWhite : panel::tileInkColor());
     m_status->setFontSize(theme.smallFontSize());
-    m_status->setColor(panel::secondaryTextColor());
+    m_status->setColor(m_checked ? kWhite.withAlpha(0.8) : panel::secondaryTextColor());
     m_status->setVisible(!m_status->text().empty());
-    double right = geometry().width - padding;
+    m_status->setGeometry({width - 76, 16, 60, 14});
+    m_status->setTextAlignment(ui::Label::TextAlignment::Right);
+
+    const double titleHeight = m_title->sizeHint().height;
+    m_title->setGeometry({12, height - titleHeight - 12, width - 24, titleHeight});
     if (m_hasDetail) {
         const double size = DetailChevron::kSize;
-        m_chevron->setColor(panel::secondaryTextColor());
-        m_chevron->setGeometry({right - size, (height - size) / 2, size, size});
-        right -= size + theme.smallSpacing;
+        m_chevron->setColor(m_checked ? kWhite.withAlpha(0.7) : panel::secondaryTextColor());
+        m_chevron->setGeometry({width - size - 12, height - size - 12, size, size});
     }
-    const double x = slot.x + kPlateSize + theme.smallSpacing * 1.5;
-    const double width = std::max(0.0, right - x);
-    const double titleHeight = m_title->sizeHint().height;
-    const double statusHeight = m_status->isVisible() ? m_status->sizeHint().height : 0;
-    const double top = (height - titleHeight - statusHeight) / 2;
-    m_title->setGeometry({x, top, width, titleHeight});
-    m_status->setGeometry({x, top + titleHeight, width, statusHeight});
 }
 
 void CardItem::paint(ui::Painter &painter)
 {
-    panel::paintTile(painter, localRect());
+    const ui::Color highlight = ui::Theme::current().highlight;
+    if (m_checked) {
+        painter.fillRoundedRect(localRect(), panel::kTileRadius, highlight);
+    } else {
+        panel::paintTile(painter, localRect());
+    }
     const ui::Color surface = panel::tileInkColor();
     const bool darkSurface = panel::isDark(surface);
-    const ui::Color highlight = ui::Theme::current().highlight;
     const bool pressed = m_pressed && m_platePressed;
     ui::Color plate;
     if (m_checked)
-        plate = pressed ? panel::shade(highlight, 0.2) : highlight;
+        plate = pressed ? kWhite.withAlpha(0.34) : kWhite.withAlpha(0.22);
     else
         plate = panel::on(surface, pressed ? (darkSurface ? 0.25 : 0.2) : (darkSurface ? 0.15 : 0.1));
     const ui::RectF rect = panel::parityPlate(plateRect(), kIconSize, painter.scale());

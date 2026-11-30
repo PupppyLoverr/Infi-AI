@@ -298,7 +298,9 @@ public:
         m_artist->setText(detail);
         m_compact->setText(state == Island::State::Activity ? title : std::string());
         m_art->setSource(art);
-        m_art->setVisible(state == Island::State::Open && m_island->tab() == Island::Tab::Media && !art.empty());
+        m_art->setVisible(!art.empty()
+                          && ((state == Island::State::Open && m_island->tab() == Island::Tab::Media)
+                              || (state == Island::State::Activity && m_showsPlayer)));
         m_showsPlayer = player && activities.empty();
 
         // Media times.
@@ -452,8 +454,16 @@ protected:
         }
 
         if (state == Island::State::Activity) {
-            m_compact->setGeometry({x0 + 34, y0 + (b.height - 18) / 2, std::max(0.0, b.width - 68), 18});
-            m_compact->setVisible(true);
+            if (m_showsPlayer && b.height > 48) {
+                m_art->setGeometry({x0 + 10, y0 + 12, 40, 40});
+                m_title->setGeometry({x0 + 60, y0 + 13, std::max(0.0, b.width - 122), 17});
+                m_artist->setGeometry({x0 + 60, y0 + 31, std::max(0.0, b.width - 122), 15});
+                m_title->setVisible(true);
+                m_artist->setVisible(true);
+            } else {
+                m_compact->setGeometry({x0 + 34, y0 + (b.height - 18) / 2, std::max(0.0, b.width - 68), 18});
+                m_compact->setVisible(true);
+            }
             return;
         }
 
@@ -530,6 +540,11 @@ protected:
             return;
 
         if (state == Island::State::Activity) {
+            if (m_showsPlayer && b.height > 48) {
+                painter.fillEllipse({b.x + 12, b.y + 50, 6, 6}, kGreen);
+                paintBars(painter, {b.x + b.width - 34, b.y + b.height / 2 - 8, 18, 16});
+                return;
+            }
             painter.fillEllipse({b.x + 14, b.y + b.height / 2 - 4, 8, 8},
                                 m_showsPlayer ? kGreen : kAccent);
             if (m_showsPlayer)
@@ -1130,7 +1145,10 @@ void Island::setState(State state)
         m_view->animateTo(kIdleWidth, kIdleHeight);
         break;
     case State::Activity:
-        m_view->animateTo(kActivityWidth, kIdleHeight);
+        if (playing(m_players->current()))
+            m_view->animateTo(kMediaActivityWidth, kMediaActivityHeight);
+        else
+            m_view->animateTo(kActivityWidth, kIdleHeight);
         break;
     case State::Peek:
         m_view->animateTo(kPeekWidth, kPeekHeight);

@@ -47,6 +47,10 @@ public:
     static constexpr double kIdleWidth = 176;
     static constexpr double kIdleHeight = 32;
     static constexpr double kActivityWidth = 300;
+    // While something plays, the resting pill becomes the compact media card
+    // of the references: art, title, a live equaliser.
+    static constexpr double kMediaActivityWidth = 228;
+    static constexpr double kMediaActivityHeight = 64;
     static constexpr double kPeekWidth = 392;
     static constexpr double kPeekHeight = 116;
     static constexpr double kOpenWidth = 560;

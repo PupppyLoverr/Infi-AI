@@ -56,9 +56,10 @@ private:
 class CardItem : public ui::View
 {
 public:
+    // A Control Center module: square-ish, icon plate top-left, label under it.
     static constexpr double kPlateSize = 36;
     static constexpr double kIconSize = 20;
-    static constexpr double kHeight = kPlateSize + 12 * 2 + 8;
+    static constexpr double kHeight = 88;
 
     CardItem();
     ~CardItem() override;
