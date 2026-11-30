@@ -9,9 +9,11 @@ on:
     branches: [nexiloop-debian-cutefish]
     paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', '.github/workflows/debs.yml']
 
+# Queued, never cancelled: a cold build takes hours, and each finished one
+# fills the ccache that makes the next one fast.
 concurrency:
   group: debs-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -49,8 +51,8 @@ jobs:
           path: os/cutefish/cutefish-framework/third_party
           key: pdfium-${{ matrix.arch }}-${{ hashFiles('os/cutefish/cutefish-framework/scripts/fetch-pdfium.sh') }}
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-${{ matrix.arch }}-${{ github.run_id }}
@@ -68,14 +70,23 @@ jobs:
             apt-get install -y -qq --no-install-recommends build-essential ca-certificates ccache curl \
               devscripts equivs git minisign xz-utils >/dev/null
             export PATH="$(os/cutefish/packaging/debian/cutefish-ghostty-vt/fetch-zig.sh /opt):/usr/lib/ccache:$PATH"
-            export CCACHE_DIR=/work/.ccache CCACHE_BASEDIR=/work CCACHE_COMPILERCHECK=content CCACHE_MAXSIZE=4G
+            export CCACHE_DIR=/work/.ccache CCACHE_BASEDIR=/work CCACHE_COMPILERCHECK=content CCACHE_MAXSIZE=4G CCACHE_NOHASHDIR=1
             export CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime,file_macro
             git config --global --add safe.directory "*"
             os/cutefish/packaging/debian/build.sh --install --snapshot --skip cutefish-webkit
             ccache -s
-          '
-          sudo chown -R "$(id -u):$(id -g)" os/cutefish/packaging/out .ccache
+          ' || status=$?
+          sudo chown -R "$(id -u):$(id -g)" os/cutefish/packaging/out .ccache 2>/dev/null || true
+          [ -z "${status:-}" ] || exit "$status"
           ls os/cutefish/packaging/out/debian/*.deb | wc -l
+
+      # Saved even when the build fails, so the next run resumes from here.
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.arch }}-${{ github.run_id }}
 
       - name: Upload packages
         uses: actions/upload-artifact@v4

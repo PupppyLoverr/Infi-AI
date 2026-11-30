@@ -23,6 +23,23 @@ if [[ -f "$here/remove.list" ]]; then
     done < "$here/remove.list"
 fi
 
+# Our own builds of the packages (os/nexiloop/iso/packages, filled by CI from
+# the package workflow) go into the image ahead of Cutefish's published ones:
+# live-build serves them from a local repository, and a local repository has
+# an empty origin, which the pin below prefers over any version number.
+if compgen -G "$here/packages/*.deb" >/dev/null; then
+    mkdir -p "$work/config/packages.chroot"
+    cp "$here"/packages/*.deb "$work/config/packages.chroot/"
+    # live-build installs every package here: leave out debug and build-only ones.
+    rm -f "$work"/config/packages.chroot/*-dbgsym_*.deb "$work"/config/packages.chroot/*-dev_*.deb
+    cat > "$work/config/archives/nexiloop-local.pref.chroot" <<'PREF'
+Package: *
+Pin: origin ""
+Pin-Priority: 1001
+PREF
+    echo "Using $(ls "$work"/config/packages.chroot/*.deb | wc -l) nexiloop-built packages"
+fi
+
 # Our live user and host name.
 sed -i 's/username=cutefish hostname=cutefish/username=nexiloop hostname=nexiloop/' "$work/build.sh"
 

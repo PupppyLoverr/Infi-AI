@@ -5,6 +5,11 @@ name: nexiloopOS Debian ISO
 # idle and ten-app memory and the root size, and publish screenshots.
 on:
   workflow_dispatch:
+  # A finished package build brings its packages into a new ISO.
+  workflow_run:
+    workflows: [nexiloopOS packages]
+    types: [completed]
+    branches: [nexiloop-debian-cutefish]
   push:
     branches: [nexiloop-debian-cutefish]
     paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
@@ -15,10 +20,12 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   iso:
     name: ISO ${{ matrix.arch }}
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -43,6 +50,20 @@ jobs:
           path: os/nexiloop/iso/work/cache
           key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
           restore-keys: lb-${{ matrix.arch }}-
+
+      - name: Our packages (newest successful package build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-debian-cutefish --status success \
+                 -L 1 --json databaseId -q '.[0].databaseId')
+          mkdir -p os/nexiloop/iso/packages
+          if [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-debs-${{ matrix.arch }}" \
+               -D os/nexiloop/iso/packages; then
+            echo "packages from run $id: $(ls os/nexiloop/iso/packages/*.deb | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No package build yet: the ISO uses Cutefish's published packages." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Build ISO
         run: |
@@ -69,7 +90,7 @@ jobs:
       - name: Boot and measure
         if: matrix.arch == 'amd64'
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools imagemagick socat >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-gui xvfb libarchive-tools imagemagick socat >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p k shots
@@ -83,6 +104,7 @@ jobs:
               -cdrom "out/$NAME.iso" -serial file:serial-$label.log \
               -monitor unix:mon-$label.sock,server,nowait -nic user,model=virtio-net-pci &
             local pid=$! t=0
+            sleep 2; kill -0 $pid 2>/dev/null || { echo "qemu ($label) exited at start"; return 1; }
             sleep 3
             while kill -0 $pid 2>/dev/null && [ $t -lt 420 ]; do
               echo "screendump /tmp/$label-$t.ppm" | socat - UNIX-CONNECT:mon-$label.sock >/dev/null 2>&1 || true
@@ -97,9 +119,12 @@ jobs:
           }
           # Software rendering in the guest (inflates the compositor's memory).
           boot llvmpipe -device virtio-vga -display none
-          # virgl: the guest gets a 3D GPU, rendered on the host by Mesa.
-          sudo modprobe vgem || true
-          boot virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot failed"
+          # virgl: the guest gets a 3D GPU (so its own memory is that of a GPU
+          # session); the runner has no GPU, so the host renders it with Mesa's
+          # software GL under a virtual X server.
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          export DISPLAY=:99 SDL_VIDEODRIVER=x11
+          boot virgl -device virtio-vga-gl -display sdl,gl=on || echo "virgl boot failed"
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
 
       - name: Upload screenshots and measurements

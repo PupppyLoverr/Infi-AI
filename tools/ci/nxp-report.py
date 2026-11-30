@@ -31,8 +31,12 @@ for path in sys.argv[1:]:
             continue
         d = {n: v for v, n in rows}
         user = int(d.get("USER", 0))
+        # The live ISO starts the installer for its user; an installed system
+        # has none, so the budget is judged without it.
+        live_only = int(d.get("cutefish-instal", 0))
+        user -= live_only
         ok = "PASS" if user <= BUDGET[stage] else "MISS"
-        print(f"**{stage}**: live user's processes {user} MB PSS (budget {BUDGET[stage]} MB: {ok}); "
+        print(f"**{stage}**: session {user} MB PSS (live user's processes, less the live-only installer's {live_only} MB) (budget {BUDGET[stage]} MB: {ok}); "
               f"all userspace {d.get('TOTAL', '?')} MB; `free` used {d.get('USED_FREE_M', '?')} MB\n")
         print("| MB | process |\n|---:|---|")
         for v, n in rows:
