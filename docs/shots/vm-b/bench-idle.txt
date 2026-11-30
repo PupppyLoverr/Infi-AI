@@ -1,45 +1,45 @@
 === memory snapshot: clean-idle-60s (t+61s) ===
                total        used        free      shared  buff/cache   available
-Mem:            3906        1744        1610         185         948        2161
+Mem:            3906        1565        1794         189         959        2340
 Swap:            511           0         511
 --- /proc/meminfo (key fields) ---
-MemTotal:        4000128 kB
-MemFree:         1649456 kB
-MemAvailable:    2213888 kB
+MemTotal:        4000136 kB
+MemFree:         1837448 kB
+MemAvailable:    2397112 kB
 Buffers:            3532 kB
-Cached:           943184 kB
-AnonPages:       1151728 kB
-Shmem:            190164 kB
-SReclaimable:      24928 kB
+Cached:           954432 kB
+AnonPages:        967756 kB
+Shmem:            194076 kB
+SReclaimable:      24904 kB
 --- smaps_rollup RSS & PSS (quickshell & Hyprland) ---
-PID=592 COMM=quickshell
-Rss:             1068512 kB
-Pss:              984035 kB
-Shared_Clean:     121468 kB
-Shared_Dirty:       5120 kB
-Private_Dirty:    894840 kB
-PID=539 COMM=Hyprland
-Rss:              307604 kB
-Pss:              258983 kB
-Shared_Clean:      82140 kB
-Shared_Dirty:       5124 kB
-Private_Dirty:    196612 kB
+PID=604 COMM=quickshell
+Rss:              914872 kB
+Pss:              830753 kB
+Shared_Clean:     119036 kB
+Shared_Dirty:       9200 kB
+Private_Dirty:    738156 kB
+PID=542 COMM=Hyprland
+Rss:              284696 kB
+Pss:              233973 kB
+Shared_Clean:      82180 kB
+Shared_Dirty:       9204 kB
+Private_Dirty:    169316 kB
 --- top 15 RSS (KiB) ---
   RSS COMMAND
-1068512 quickshell
-307604 Hyprland
-27772 xdg-desktop-por
-27064 NetworkManager
-18216 wireplumber
-16908 systemd
-16336 xdg-desktop-por
-13848 systemd-journal
-12940 systemd
-12572 systemd-udevd
-10812 systemd-network
-10628 upowerd
- 9100 pipewire
- 8420 systemd-homed
- 8356 polkitd
-total_rss_kib=1808564
+914872 quickshell
+284696 Hyprland
+27752 xdg-desktop-por
+27296 NetworkManager
+17940 wireplumber
+16828 systemd
+16360 xdg-desktop-por
+13860 systemd-journal
+13020 systemd
+12652 systemd-udevd
+10884 systemd-network
+10704 upowerd
+ 9124 pipewire
+ 8432 systemd-homed
+ 8364 polkitd
+total_rss_kib=1632860
 layer_surfaces=-1

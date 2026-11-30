@@ -6,4 +6,4 @@ look_skin_applied=PASS
 agent_desktop_user_cursor_untouched=PASS
 agent_desktop_started=PASS
 agent_desktop_click=PASS
-ten_apps_under_1gb=MISS (1581 MB)
+ten_apps_under_1gb=MISS (1336 MB)
