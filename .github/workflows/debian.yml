@@ -119,7 +119,7 @@ jobs:
             qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "$@" \
               -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" \
               -cdrom "out/$NAME.iso" -serial file:serial-$label.log \
-              -device qemu-xhci -device usb-tablet -device usb-kbd \
+              -device virtio-tablet-pci \
               -qmp unix:qmp-$label.sock,server,nowait \
               -monitor unix:mon-$label.sock,server,nowait -nic user,model=virtio-net-pci &
             local pid=$! t=0

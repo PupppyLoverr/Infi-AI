@@ -1,3 +1,2 @@
-# A/B: the live session does not start with our build. Cleared: compositor.
-# Testing: the boot splash theme (its script changed for the greetings).
-cutefish-plymouth-theme
+# Packages left to Cutefish published builds for A/B tests (none now).
+# Cleared as the cause of the live session not starting: compositor, splash theme.
