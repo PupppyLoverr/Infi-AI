@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [nexiloop-debian-cutefish]
-    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', 'apps/terminal/**', 'third-party/cupertino/**', 'tools/ci/build-rust-debs.sh', '.github/workflows/debs.yml']
+    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', 'apps/terminal/**', 'apps/nexiloop-notes/**', 'third-party/cupertino/**', 'tools/ci/build-rust-debs.sh', '.github/workflows/debs.yml']
 
 # Queued, never cancelled: a cold build takes hours, and each finished one
 # fills the ccache that makes the next one fast.
