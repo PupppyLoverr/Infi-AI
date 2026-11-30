@@ -340,11 +340,10 @@ ShellRoot {
             id: perScreen
             required property var modelData
             Wallpaper { screenModel: perScreen.modelData }
-            ScreenCorners { screenModel: perScreen.modelData }
+            ScreenCorners { screenModel: perScreen.modelData; shell: root }
             Bar { screenModel: perScreen.modelData; shell: root }
             Dock { id: dock; screenModel: perScreen.modelData; shell: root }
             DesktopWidgets { screenModel: perScreen.modelData }
-            HotCorners { screenModel: perScreen.modelData; shell: root }
             Island { id: island; screenModel: perScreen.modelData; shell: root; shelf: sharedShelf }
             Connections {
                 target: ipc
