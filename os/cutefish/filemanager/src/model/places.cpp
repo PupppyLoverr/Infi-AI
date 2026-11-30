@@ -100,7 +100,8 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         if (path.empty() || !isDirectory(path))
             continue;
         Place place;
-        place.name = standardFolderName(path);
+        const std::string stdName = standardFolderName(path);
+        place.name = stdName.empty() ? fileName(path) : stdName;
         place.url = base::url::fromLocalFile(path);
         place.iconName = icon;
         standard.push_back(place);

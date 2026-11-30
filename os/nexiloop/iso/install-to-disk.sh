@@ -93,11 +93,17 @@ initrd_rel="$(basename "$(ls "$root_mnt"/boot/initrd.img-* | head -n1)")"
 
 mkdir -p "$root_mnt/boot/efi/EFI/BOOT" "$root_mnt/boot/grub"
 cat > "$root_mnt/boot/grub/grub.cfg" <<EOF
+insmod part_gpt
+insmod ext2
+insmod fat
+insmod search_fs_uuid
+insmod all_video
+insmod linux
 set timeout=1
 set default=0
 menuentry "nexiloopOS 1.0 (Debian 13 + Cutefish)" {
     search --no-floppy --fs-uuid --set=root ${root_uuid}
-    linux /boot/${vmlinuz_rel} root=UUID=${root_uuid} rw quiet splash loglevel=3 nouveau.atomic=1
+    linux /boot/${vmlinuz_rel} root=UUID=${root_uuid} rw quiet splash loglevel=3 nouveau.atomic=1 console=ttyS0,115200 console=tty0
     initrd /boot/${initrd_rel}
 }
 EOF

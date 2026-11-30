@@ -395,18 +395,31 @@ jobs:
           cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
           ovmf=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
-          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none \
-            -bios "$ovmf" -drive "file=disk-out/$NAME-disk.img,format=raw,if=virtio" \
-            -serial "file:serial-installed.log" -monitor "unix:mon-inst.sock,server,nowait" -nic user,model=virtio-net-pci &
+          ovmf_vars=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n1 || true)
+          if [ -n "$ovmf_vars" ]; then
+            cp "$ovmf_vars" /tmp/ovmf-vars.fd
+            fw=(-drive "if=pflash,format=raw,readonly=on,file=$ovmf" -drive "if=pflash,format=raw,file=/tmp/ovmf-vars.fd")
+          else
+            fw=(-bios "$ovmf")
+          fi
+          qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none \
+            "${fw[@]}" -drive "file=disk-out/$NAME-disk.img,format=raw,if=virtio" \
+            -serial "file:serial-installed.log" -monitor "unix:mon-inst.sock,server,nowait" -nic user,model=virtio-net-pci \
+            2>qemu-installed-err.log &
           ipid=$!
-          for sec in 20 45 70; do
-            sleep $((sec - ${prev_sec:-0})); prev_sec=$sec
+          prev_sec=0
+          for sec in 20 45 75; do
+            sleep $((sec - prev_sec)); prev_sec=$sec
             echo "screendump /tmp/installed-boot-${sec}s.ppm" | socat - "UNIX-CONNECT:mon-inst.sock" >/dev/null 2>&1 || true
             sleep 1
             [ -s "/tmp/installed-boot-${sec}s.ppm" ] && convert "/tmp/installed-boot-${sec}s.ppm" -quality 85 "shots/installed-boot-${sec}s.jpg"
           done
           kill "$ipid" 2>/dev/null || true
           wait "$ipid" 2>/dev/null || true
+          echo "=== Installed UEFI Boot Check ===" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat qemu-installed-err.log 2>/dev/null || true
+          tail -n 25 serial-installed.log 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          ls -lh shots/installed-boot-*.jpg 2>/dev/null || true
 
           # Compress verified bootable disk image for artifact upload
           zstd -q -T0 -6 --rm "disk-out/$NAME-disk.img" -o "disk-out/$NAME-disk.img.zst"
@@ -431,7 +444,7 @@ jobs:
               if [ $((t % 20)) -eq 0 ]; then
                 echo "screendump /tmp/${label}-${t}.ppm" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
               fi
-              for st in desktop island_expanded island_approval forest_scene settings settings_macapps terminal setup ask files tenapps; do
+              for st in desktop controlcenter launchpad island_expanded island_approval forest_scene settings settings_macapps terminal setup ask files tenapps lockscreen; do
                 if grep -q "NXP stage=${st}" "serial-${label}.log" 2>/dev/null && [[ "$seen" != *":${st}:"* ]]; then
                   seen="${seen}:${st}:"
                   sleep 1

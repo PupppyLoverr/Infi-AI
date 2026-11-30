@@ -4,6 +4,7 @@
 #ifndef CUTEFISH_SHELL_ISLAND_ISLAND_WINDOW_H_
 #define CUTEFISH_SHELL_ISLAND_ISLAND_WINDOW_H_
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -46,6 +47,9 @@ public:
     bool applySceneFile(const std::string &path);
     void clearScene();
     void reloadLook();
+
+    std::function<void()> onToggleControlCenter;
+    std::function<void()> onClosePanels;
 
 private:
     class RootView;

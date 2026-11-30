@@ -136,6 +136,22 @@ if [ -n "$wdisp" ]; then
   emit "stage=desktop"
   sleep 4
 
+  # 1b) Liquid Glass Control Center toggled via org.nexiloop.Island.ToggleControlCenter.
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island ToggleControlCenter" >/dev/null 2>&1 || true
+  sleep 2
+  emit "stage=controlcenter"
+  sleep 4
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island ClosePanels" >/dev/null 2>&1 || true
+  sleep 1
+
+  # 1c) Launchpad / Search & App Drawer toggled via org.cutefish.Launchpad.show.
+  run_as_user "busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad show" >/dev/null 2>&1 || true
+  sleep 2
+  emit "stage=launchpad"
+  sleep 4
+  run_as_user "busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad hide" >/dev/null 2>&1 || true
+  sleep 1
+
   # 2) Dynamic Island Expanded Drawer via live D-Bus org.nexiloop.Island.
   run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island OpenTab s 'media'" >/dev/null 2>&1 || true
   sleep 2
@@ -148,7 +164,8 @@ if [ -n "$wdisp" ]; then
   emit "stage=island_approval"
   sleep 4
   run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island ResolveApproval b false" >/dev/null 2>&1 || true
-  sleep 1
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island Collapse" >/dev/null 2>&1 || true
+  sleep 2
 
   # 4) Live Forest Skin + Declarative Skia DecorationScene triggered via cutefish-computer-use MCP!
   run_as_user "printf '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"desktop_apply_skin\",\"arguments\":{\"skin\":\"forest\"}}}\n' | timeout 10 /usr/local/bin/cutefish-computer-use >/tmp/mcp-forest.json 2>&1 || true"
@@ -229,4 +246,12 @@ fi
 ten_user_pss_kb=$(all_user_pss_kb "$uid")
 ten_mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
 emit "ten_apps launched=$launched session_pss_mb=$((ten_user_pss_kb / 1024)) mem_used_mb=$ten_mem_used_mb"
+
+if [ -n "$wdisp" ]; then
+  # 12) Live Lock Screen via org.freedesktop.ScreenSaver.Lock.
+  run_as_user "busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock" >/dev/null 2>&1 || true
+  sleep 3
+  emit "stage=lockscreen"
+  sleep 4
+fi
 emit "done"

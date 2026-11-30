@@ -160,8 +160,8 @@ private:
         m_subtitleLabel->setText(p.subtitle);
 
         const std::string id = p.id;
-        const bool showAde = (id == "ai-dev");
-        const bool showCli = (id == "terminal-agents");
+        const bool showAde = (id == "ade");
+        const bool showCli = (id == "cli");
         for (auto& tb : m_toolBoxes) {
             tb.second->setVisible((showAde && tb.first == "ade") || (showCli && tb.first == "cli"));
         }
@@ -173,9 +173,9 @@ private:
                                  "Debian 13 Trixie · Cutefish Skia Compositor · Liquid Glass · "
                                  "Cupertino Settings · nexiloop Terminal (zgx + Luau) · "
                                  "Mac Apps (Darling / Reef-ready) · Windows Apps (Wine + DXVK / Proton).");
-        } else if (id == "ai-dev") {
+        } else if (id == "ade") {
             m_infoLabel->setText("Select AI development environments to install directly from their official sources:");
-        } else if (id == "terminal-agents") {
+        } else if (id == "cli") {
             m_infoLabel->setText("Select terminal AI agents pre-wired to cutefish-computer-use MCP:");
         } else if (id == "look") {
             m_infoLabel->setText("Choose your desktop glass material (Normal, Acrylic, or Liquid Glass — 1.4 px rim):");

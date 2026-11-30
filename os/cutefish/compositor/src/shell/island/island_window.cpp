@@ -178,6 +178,17 @@ public:
         m_allowLabel->setColor(ui::Color {255, 255, 255, 255});
         m_allowLabel->setTextAlignment(ui::Label::TextAlignment::Center);
         m_allowLabel->setVerticallyCentered(true);
+
+        for (const TabSpec &spec : kTabs) {
+            auto *tl = addChild<ui::Label>(spec.label);
+            tl->setFontSize(10.5);
+            tl->setWeight(600);
+            tl->setColor(ui::Color {242, 245, 250, 235});
+            tl->setTextAlignment(ui::Label::TextAlignment::Center);
+            tl->setVerticallyCentered(true);
+            tl->setVisible(false);
+            m_tabLabels.push_back(tl);
+        }
     }
 
     bool acceptsPointer() const override { return true; }
@@ -188,6 +199,8 @@ public:
         const IslandPriority prio = st.priority();
         m_denyLabel->setVisible(prio == IslandPriority::Approval);
         m_allowLabel->setVisible(prio == IslandPriority::Approval);
+        for (ui::Label *tl : m_tabLabels)
+            tl->setVisible(prio == IslandPriority::Expanded);
 
         if (prio == IslandPriority::Approval) {
             const ApprovalRequest &req = st.approval();
@@ -235,6 +248,9 @@ protected:
             m_denyLabel->setGeometry({b.width - 172, b.height - 40, 72, 28});
             m_allowLabel->setGeometry({b.width - 90, b.height - 40, 74, 28});
         } else if (prio == IslandPriority::Expanded) {
+            const double cellW = (b.width - 24.0) / double(kTabs.size());
+            for (size_t i = 0; i < m_tabLabels.size(); ++i)
+                m_tabLabels[i]->setGeometry({12.0 + double(i) * cellW + 2.0, 14.0, cellW - 4.0, 26.0});
             m_title->setGeometry({20, 56, std::max(40.0, b.width - 40), 22});
             m_subtitle->setGeometry({20, 86, std::max(40.0, b.width - 40), 48});
         } else if (prio == IslandPriority::Hud) {
@@ -345,6 +361,7 @@ private:
     ui::Label *m_subtitle = nullptr;
     ui::Label *m_denyLabel = nullptr;
     ui::Label *m_allowLabel = nullptr;
+    std::vector<ui::Label *> m_tabLabels;
 };
 
 IslandWindow::IslandWindow(Shell *shell)
@@ -443,8 +460,18 @@ bool IslandWindow::registerService()
     obj->addMethod("ReloadLook", [this] { reloadLook(); });
     obj->addMethod("Collapse", [this] {
         m_state.collapseExpanded();
+        m_state.clearToast();
+        m_state.clearHud();
         syncLabels();
         relayout();
+    });
+    obj->addMethod("ToggleControlCenter", [this] {
+        if (onToggleControlCenter)
+            onToggleControlCenter();
+    });
+    obj->addMethod("ClosePanels", [this] {
+        if (onClosePanels)
+            onClosePanels();
     });
     if (!obj->publish() || !bus->requestName("org.nexiloop.Island", base::dbus::Connection::DoNotQueue)) {
         CF_WARNING(cfIsland) << "Cannot own org.nexiloop.Island";

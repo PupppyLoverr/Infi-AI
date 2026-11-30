@@ -771,6 +771,8 @@ void CompositorShell::initShell()
     auto *controlCenter = m_shell->addComponent(
             shell::ControlCenter::create(m_shell.get(), bar->menuBar(), &notifications->notifications().settings()));
     auto *island = m_shell->addComponent(std::make_unique<shell::IslandWindow>(m_shell.get()));
+    island->onToggleControlCenter = [bar] { bar->togglePanel(shell::MenuBarPanels::Panel::ControlCenter); };
+    island->onClosePanels = [bar] { bar->closePanels(); };
     bar->addPanels(controlCenter);
     bar->setIndicators(controlCenter);
     m_shellSubscriptions.push_back(controlCenter->vpnFailed.connect(
