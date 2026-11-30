@@ -4,103 +4,76 @@
 
         "0": [
                 {
-                    "address": "0x565102c3a9d0",
+                    "address": "0x55bedab61400",
                     "x": 0,
                     "y": 0,
                     "w": 1280,
                     "h": 800,
                     "alpha": 1,
                     "namespace": "solyra-wallpaper",
-                    "pid": 591
+                    "pid": 631
                 }
         ],
         "1": [
 ],
         "2": [
                 {
-                    "address": "0x56510559c4d0",
+                    "address": "0x55bede7deb50",
                     "x": 0,
                     "y": 0,
                     "w": 1280,
                     "h": 32,
                     "alpha": 1,
                     "namespace": "solyra-bar-glass",
-                    "pid": 591
+                    "pid": 631
                 },                {
-                    "address": "0x565106bda930",
+                    "address": "0x55beddc6a860",
                     "x": 442,
                     "y": 736,
                     "w": 397,
                     "h": 64,
                     "alpha": 1,
                     "namespace": "solyra-dock-glass",
-                    "pid": 591
+                    "pid": 631
                 }
         ],
         "3": [
                 {
-                    "address": "0x565102c8c3e0",
+                    "address": "0x55bed5b19430",
                     "x": 0,
                     "y": 0,
-                    "w": 12,
-                    "h": 12,
+                    "w": 1280,
+                    "h": 800,
                     "alpha": 1,
                     "namespace": "solyra-corners",
-                    "pid": 591
+                    "pid": 631
                 },                {
-                    "address": "0x565102c17400",
-                    "x": 1268,
-                    "y": 0,
-                    "w": 12,
-                    "h": 12,
-                    "alpha": 1,
-                    "namespace": "solyra-corners",
-                    "pid": 591
-                },                {
-                    "address": "0x565102bb7170",
-                    "x": 1268,
-                    "y": 788,
-                    "w": 12,
-                    "h": 12,
-                    "alpha": 1,
-                    "namespace": "solyra-corners",
-                    "pid": 591
-                },                {
-                    "address": "0x565102bb0100",
-                    "x": 0,
-                    "y": 788,
-                    "w": 12,
-                    "h": 12,
-                    "alpha": 1,
-                    "namespace": "solyra-corners",
-                    "pid": 591
-                },                {
-                    "address": "0x5650ff2e7ef0",
+                    "address": "0x55beda995fe0",
                     "x": 0,
                     "y": 797,
                     "w": 3,
                     "h": 3,
                     "alpha": 1,
                     "namespace": "solyra-hotcorner",
-                    "pid": 591
+                    "pid": 631
                 },                {
-                    "address": "0x56510280f460",
+                    "address": "0x55beda9989d0",
                     "x": 1277,
                     "y": 797,
                     "w": 3,
                     "h": 3,
                     "alpha": 1,
                     "namespace": "solyra-hotcorner",
-                    "pid": 591
+                    "pid": 631
                 },                {
-                    "address": "0x5651054685d0",
+                    "address": "0x55bedabed9b0",
                     "x": 210,
                     "y": 0,
                     "w": 860,
                     "h": 200,
                     "alpha": 1,
                     "namespace": "solyra-island-glass",
-                    "pid": 591
+                    "pid": 631
                 }
         ]
     }
