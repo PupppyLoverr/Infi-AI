@@ -30,8 +30,13 @@ gen=/usr/lib/systemd/user-environment-generators/60-nexiloop-software-qt
 mkdir -p "$(dirname "$gen")"
 cat > "$gen" <<'GEN'
 #!/bin/sh
-# No render node, no GL for Qt Quick: fall back to the software scene graph.
-[ -e /dev/dri/renderD128 ] || echo QT_QUICK_BACKEND=software
+# A virtual GPU (virtio, and every other QEMU display device) hands Wayland
+# clients no dmabuf, so Mesa cannot give Qt Quick a GL context and the apps
+# come up as blank white windows. Qt's software scene graph only needs
+# wl_shm, so virtual machines and anything without a render node take it,
+# and hardware GPUs keep their own GL.
+[ -e /dev/dri/renderD128 ] || { echo QT_QUICK_BACKEND=software; exit 0; }
+grep -qs virtio /sys/class/drm/card*-*/uevent && echo QT_QUICK_BACKEND=software
 GEN
 chmod 0755 "$gen"
 

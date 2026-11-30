@@ -69,8 +69,12 @@ done < /proc/"$comp"/environ
 # The capture machine has no render node either, and the environment copied
 # from the compositor is what the apps start with, so take the software path
 # here too or every Qt window photographs as a blank white rectangle.
-[ -e /dev/dri/renderD128 ] || envs+=(QT_QUICK_BACKEND=software)
-say render "$( [ -e /dev/dri/renderD128 ] && echo node || echo none )"
+# The capture machine is QEMU: its virtio GPU gives Wayland clients no
+# dmabuf, so Mesa cannot make a GL context for them ("egl: failed to
+# create dri2 screen") and every Qt window photographs blank. Capture
+# with Qt's software scene graph, which only needs wl_shm.
+envs+=(QT_QUICK_BACKEND=software)
+say render soft
 as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
 bg_user() { as_user "$@" >/dev/null 2>&1 & }
 call() {   # call DEST PATH METHOD [ARGS...]
