@@ -12,8 +12,7 @@ root="$(pwd)"
 mkdir -p "$out"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git pkg-config cmake clang \
-    libwayland-dev libxkbcommon-dev libfontconfig-dev libdbus-1-dev libegl-dev libgl-dev dpkg-dev >/dev/null
+apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git pkg-config cmake clang libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libdbus-1-dev libegl-dev libgl-dev dpkg-dev libvulkan-dev libx11-xcb-dev libxcb1-dev >/dev/null
 git config --global --add safe.directory "*"
 export CARGO_HOME="$root/.cargo-home" RUSTUP_HOME="$root/.rustup-home"
 if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
