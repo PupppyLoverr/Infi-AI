@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "transactionId": "tx-1799337754",
+  "transactionId": "tx-aea09c2d64",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Switch top bar to compact style",
@@ -15,7 +15,7 @@
       "notch": "inherit",
       "overlays": "inherit"
     },
-    "glass": 35.0,
+    "glass": 35,
     "refractionIntensity": 100,
     "blurIntensity": 100,
     "dark": true,
@@ -35,29 +35,28 @@
     "nightShift": false,
     "widgets": false,
     "autoArrange": false,
+    "showBorders": false,
     "accent": "blue",
-    "decor": {},
-    "dockAutohide": false,
+    "hotCorners": true,
+    "lockLayout": "classic",
     "dockScale": 1,
+    "dockAutohide": false,
+    "wallpaperPath": "",
+    "surfaces": {},
     "hidden": {
-      "dock": [],
       "topBar": [
         "search"
       ]
     },
-    "hotCorners": true,
-    "lockLayout": "classic",
-    "showBorders": false,
-    "skin": "",
-    "surfaces": {},
-    "wallpaperPath": ""
+    "decor": {},
+    "skin": ""
   },
-  "undoneTransactionId": "tx-b1fbc275f5",
+  "undoneTransactionId": "tx-dbb071da23",
   "remainingHistory": 1
 }
 {
   "ok": true,
-  "transactionId": "tx-94ca6e333c",
+  "transactionId": "tx-b2e2fd220b",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Set controlCenter to acrylic",
@@ -72,7 +71,7 @@
       "notch": "inherit",
       "overlays": "inherit"
     },
-    "glass": 35.0,
+    "glass": 35,
     "refractionIntensity": 100,
     "blurIntensity": 100,
     "dark": true,
@@ -92,23 +91,22 @@
     "nightShift": false,
     "widgets": false,
     "autoArrange": false,
+    "showBorders": false,
     "accent": "blue",
-    "decor": {},
-    "dockAutohide": false,
+    "hotCorners": true,
+    "lockLayout": "classic",
     "dockScale": 1,
+    "dockAutohide": false,
+    "wallpaperPath": "",
+    "surfaces": {},
     "hidden": {
-      "dock": [],
       "topBar": [
         "search"
       ]
     },
-    "hotCorners": true,
-    "lockLayout": "classic",
-    "showBorders": false,
-    "skin": "",
-    "surfaces": {},
-    "wallpaperPath": ""
+    "decor": {},
+    "skin": ""
   },
-  "undoneTransactionId": "tx-4c1bc8a17b",
+  "undoneTransactionId": "tx-4d4b00bb94",
   "remainingHistory": 0
 }

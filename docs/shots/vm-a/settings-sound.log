@@ -1,5 +1,0 @@
-cupertino-settings: cannot list the displays: The display server does not answer
-renderer: cpu (warming up)
-cupertino-settings: org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
-renderer: cpu (a software rasterizer)
-renderer: fell back to the CPU (process): a software rasterizer

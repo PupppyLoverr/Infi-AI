@@ -1,7 +1,7 @@
 [
   {
-    "id": "tx-4c1bc8a17b",
-    "timestamp": "2026-11-30T01:30:35.642696+00:00",
+    "id": "tx-4d4b00bb94",
+    "timestamp": "2026-11-30T01:42:41.703832+00:00",
     "actor": "agent",
     "prompt": "Use Acrylic for the Control Center",
     "summary": "Set controlCenter to acrylic",
@@ -16,7 +16,7 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
+      "glass": 35,
       "refractionIntensity": 100,
       "blurIntensity": 100,
       "dark": true,
@@ -36,22 +36,21 @@
       "nightShift": false,
       "widgets": false,
       "autoArrange": false,
+      "showBorders": false,
       "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
+      "hotCorners": true,
+      "lockLayout": "classic",
       "dockScale": 1,
+      "dockAutohide": false,
+      "wallpaperPath": "",
+      "surfaces": {},
       "hidden": {
-        "dock": [],
         "topBar": [
           "search"
         ]
       },
-      "hotCorners": true,
-      "lockLayout": "classic",
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      "decor": {},
+      "skin": ""
     },
     "after": {
       "appearanceMode": "glass",
@@ -63,7 +62,7 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
+      "glass": 35,
       "refractionIntensity": 100,
       "blurIntensity": 100,
       "dark": true,
@@ -83,27 +82,26 @@
       "nightShift": false,
       "widgets": false,
       "autoArrange": false,
+      "showBorders": false,
       "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
+      "hotCorners": true,
+      "lockLayout": "classic",
       "dockScale": 1,
+      "dockAutohide": false,
+      "wallpaperPath": "",
+      "surfaces": {},
       "hidden": {
-        "dock": [],
         "topBar": [
           "search"
         ]
       },
-      "hotCorners": true,
-      "lockLayout": "classic",
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      "decor": {},
+      "skin": ""
     }
   },
   {
-    "id": "tx-b1fbc275f5",
-    "timestamp": "2026-11-30T01:30:36.842383+00:00",
+    "id": "tx-dbb071da23",
+    "timestamp": "2026-11-30T01:42:43.151902+00:00",
     "actor": "agent",
     "prompt": "Make the top bar more compact",
     "summary": "Switch top bar to compact style",
@@ -118,7 +116,7 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
+      "glass": 35,
       "refractionIntensity": 100,
       "blurIntensity": 100,
       "dark": true,
@@ -138,22 +136,21 @@
       "nightShift": false,
       "widgets": false,
       "autoArrange": false,
+      "showBorders": false,
       "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
+      "hotCorners": true,
+      "lockLayout": "classic",
       "dockScale": 1,
+      "dockAutohide": false,
+      "wallpaperPath": "",
+      "surfaces": {},
       "hidden": {
-        "dock": [],
         "topBar": [
           "search"
         ]
       },
-      "hotCorners": true,
-      "lockLayout": "classic",
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      "decor": {},
+      "skin": ""
     },
     "after": {
       "appearanceMode": "glass",
@@ -165,7 +162,7 @@
         "notch": "inherit",
         "overlays": "inherit"
       },
-      "glass": 35.0,
+      "glass": 35,
       "refractionIntensity": 100,
       "blurIntensity": 100,
       "dark": true,
@@ -185,22 +182,21 @@
       "nightShift": false,
       "widgets": false,
       "autoArrange": false,
+      "showBorders": false,
       "accent": "blue",
-      "decor": {},
-      "dockAutohide": false,
+      "hotCorners": true,
+      "lockLayout": "classic",
       "dockScale": 1,
+      "dockAutohide": false,
+      "wallpaperPath": "",
+      "surfaces": {},
       "hidden": {
-        "dock": [],
         "topBar": [
           "search"
         ]
       },
-      "hotCorners": true,
-      "lockLayout": "classic",
-      "showBorders": false,
-      "skin": "",
-      "surfaces": {},
-      "wallpaperPath": ""
+      "decor": {},
+      "skin": ""
     }
   }
 ]
