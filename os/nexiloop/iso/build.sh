@@ -40,8 +40,8 @@ if compgen -G "$here/packages/*.deb" >/dev/null; then
             # ALL-BUT name: only that one of ours stays.
             if [[ "$pkg" == ALL-BUT\ * ]]; then
                 for f in "$work"/config/packages.chroot/*.deb; do
-                    name="$(basename "$f")"; name="${name%%_*}"
-                    [[ " ${pkg#ALL-BUT } " == *" $name "* ]] || rm -f "$f"
+                    deb="$(basename "$f")"; deb="${deb%%_*}"
+                    [[ " ${pkg#ALL-BUT } " == *" $deb "* ]] || rm -f "$f"
                 done
                 continue
             fi
