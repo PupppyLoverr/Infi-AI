@@ -14,5 +14,11 @@ OS
 ln -sf ../usr/lib/os-release /etc/os-release
 echo "nexiloopOS 1.0 \\n \\l" > /etc/issue
 echo nexiloop > /etc/hostname
+# Sessions take the seat through systemd-logind. A seatd daemon (pulled in as a
+# dependency) would otherwise win libseat's backend choice; it keeps the VT to
+# itself, logind never hands VT 2 to the session, and cutefish-dm ends the
+# automatic login ("Cannot switch to the session on VT 2").
+grep -q '^LIBSEAT_BACKEND=' /etc/environment 2>/dev/null || echo 'LIBSEAT_BACKEND=logind' >> /etc/environment
+systemctl mask seatd.service 2>/dev/null || true
 # The measurement probe runs only when the kernel command line asks for it.
 systemctl enable nexiloop-probe.service

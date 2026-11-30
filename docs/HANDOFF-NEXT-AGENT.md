@@ -116,7 +116,20 @@ dark mode/accent/reduce transparency), 4 tests pass; `nexiloop-winapps` (catalog
 of official Linux versions, Wine on first use via pkexec, per-app prefix without
 Z:, launcher entries with extracted icons, progress in the notch).
 
-## THE BLOCKER — fix this first
+## THE BLOCKER — root cause found (30 Nov, 10:50 UTC)
+
+The probe's seat/logind log showed `seatd[…]: Created VT-bound seat seat0` and
+`Opened client 1 on seat0` for the user's compositor: a **seatd** daemon (pulled
+in as a dependency) won libseat's backend choice over systemd-logind, so logind
+never set VT 2 to VT_PROCESS and cutefish-dm ended the session. Fix (commit after
+this note): `/etc/environment` gets `LIBSEAT_BACKEND=logind` and `seatd.service`
+is masked in `os/nexiloop/iso/config/hooks/normal/0900-nexiloop-branding.hook.chroot`.
+Verify in the next ISO run that `session 1: Name=nexiloop … Class=user` appears;
+then find which package pulls in `seatd` (`apt-cache rdepends --installed seatd`
+in the probe) and drop that dependency if it is ours. The A/B history below is
+kept for reference.
+
+## THE BLOCKER (history)
 
 With **all** our packages the live ISO never reaches the desktop: cutefish-dm's
 automatic login starts the `nexiloop` session, but VT 2 never enters VT_PROCESS
