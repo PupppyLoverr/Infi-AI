@@ -2,20 +2,20 @@
 
 [32m  INFO[0m: Launching config: "/home/solyra/.config/quickshell/shell.qml"
 [32m  INFO[0m: Shell ID: "1f23d0f74c6cc23f920c90fb6c35d007" Path ID "1f23d0f74c6cc23f920c90fb6c35d007"
-[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/sgw9japt/log.qslog"
+[32m  INFO[0m: Saving logs to "/run/user/1001/quickshell/by-id/rhsvjapt/log.qslog"
 MESA-EGL: warning: egl: failed to create dri2 screen
 MESA-EGL: warning: egl: failed to create dri2 screen
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "islandRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "hudRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "downloadsRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "dockHoverRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "peekRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "replyRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "approvalRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "toastRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "shelfActionRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "cleanerActionRequested"
-[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[445:5]: Signal detected: "usageCompactRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "islandRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "hudRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "downloadsRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "dockHoverRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "peekRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "replyRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "approvalRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "toastRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "shelfActionRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "cleanerActionRequested"
+[33m  WARN[97m scene[0m: QML IpcHandler at @shell.qml[444:5]: Signal detected: "usageCompactRequested"
 [32m  INFO[0m: Configuration Loaded
 [33m  WARN[97m scene[0m: QML FileView at @Theme.qml[179:5]: Read of /home/solyra/.config/solyra/look.json failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @SessionAgent.qml[29:5]: Read of /home/solyra/.local/share/solyra/reopen-windows.json failed: File does not exist.
@@ -30,16 +30,15 @@ MESA-EGL: warning: egl: failed to create dri2 screen
 [33m  WARN[0m: Model size of -1 is less than 0
 [33m  WARN[0m: Model size of -1 is less than 0
 [33m  WARN[0m: Model size of -1 is less than 0
-[33m  WARN[97m scene[0m: @ControlCenter.qml[760180848:-1]: RangeError: Maximum call stack size exceeded.
-[33m  WARN[97m scene[0m: @ControlCenter.qml[760180688:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[563047712:-1]: RangeError: Maximum call stack size exceeded.
+[33m  WARN[97m scene[0m: @ControlCenter.qml[563047552:-1]: RangeError: Maximum call stack size exceeded.
 [33m  WARN[0m: Model size of -1 is less than 0
 [33m  WARN[0m: Model size of -1 is less than 0
 [33m  WARN[0m: Model size of -1 is less than 0
 [33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/notch.qml failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/topBar.qml failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/desktop.qml failed: File does not exist.
-[33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/notch.qml failed: File does not exist.
-[33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/notch.qml failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/topBar.qml failed: File does not exist.
 [33m  WARN[97m scene[0m: QML FileView at @DecorLayer.qml[41:5]: Read of /home/solyra/.config/solyra/decor/desktop.qml failed: File does not exist.
 [31m ERROR[97m quickshell.wayland.buffer.dmabuf[0m: Failed to find render device: no render or primary node found.
 [33m  WARN[97m quickshell.wayland.buffer[0m: Render format initialization failed. All buffers will fall back to SHM.

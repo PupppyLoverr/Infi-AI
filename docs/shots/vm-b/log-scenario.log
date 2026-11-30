@@ -69,5 +69,5 @@ shot 35t3-terminal-new-tab
 shot 35s1-split-view-snapped
 shot 35s2-split-view-tiled
 shot 35g1-stage-manager
-ASSERT: ten_apps_under_1gb=MISS (1336 MB)
+ASSERT: ten_apps_under_1gb=MISS (1240 MB)
 shot 36-ten-apps-open
