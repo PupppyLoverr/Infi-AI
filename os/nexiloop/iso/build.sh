@@ -90,11 +90,9 @@ if [[ -d "$debs_dir" ]] && compgen -G "$debs_dir/*.deb" >/dev/null; then
   echo "Staged $(ls -1 "$work/config/packages.chroot"/*.deb | wc -l) local nexiloop .deb packages."
 fi
 
-# Live user and hostname branding + zstd squashfs for fast boot & small ISO.
+# Live user and hostname branding + zstd squashfs via MKSQUASHFS_OPTIONS (lb --compression only accepts gzip/xz/bzip2).
 sed -i 's/username=cutefish hostname=cutefish/username=nexiloop hostname=nexiloop/' "$work/build.sh"
-if ! grep -q -- '--compression zstd' "$work/build.sh"; then
-  sed -i 's/--apt-recommends false \\/--apt-recommends false \\\n    --compression zstd \\/' "$work/build.sh"
-fi
+export MKSQUASHFS_OPTIONS="-comp zstd -Xcompression-level 15"
 
 # Ensure executable permissions survive cross-OS checkouts.
 chmod +x "$work/build.sh" "$work"/config/hooks/normal/*.hook.* 2>/dev/null || true

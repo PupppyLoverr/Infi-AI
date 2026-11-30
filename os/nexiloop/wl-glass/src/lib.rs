@@ -317,22 +317,33 @@ impl LookState {
 pub mod wayland {
     use super::GlassSpec;
 
-    pub mod protocol {
+    pub mod blur_protocol {
         use wayland_client;
         use wayland_client::protocol::*;
 
         pub mod __interfaces {
             use wayland_client::protocol::__interfaces::*;
             wayland_scanner::generate_interfaces!("protocols/cutefish-surface-blur-v1.xml");
-            wayland_scanner::generate_interfaces!("protocols/cutefish-window-hints-v1.xml");
         }
         use self::__interfaces::*;
 
         wayland_scanner::generate_client_code!("protocols/cutefish-surface-blur-v1.xml");
+    }
+
+    pub mod hints_protocol {
+        use wayland_client;
+        use wayland_client::protocol::*;
+
+        pub mod __interfaces {
+            use wayland_client::protocol::__interfaces::*;
+            wayland_scanner::generate_interfaces!("protocols/cutefish-window-hints-v1.xml");
+        }
+        use self::__interfaces::*;
+
         wayland_scanner::generate_client_code!("protocols/cutefish-window-hints-v1.xml");
     }
 
-    use protocol::cutefish_surface_blur_v1::CutefishSurfaceBlurV1;
+    use blur_protocol::cutefish_surface_blur_v1::CutefishSurfaceBlurV1;
     use wayland_client::protocol::wl_surface::WlSurface;
 
     /// Apply a `GlassSpec` onto a `wl_surface` bound to `cutefish_surface_blur_v1`.
