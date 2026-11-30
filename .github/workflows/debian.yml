@@ -25,7 +25,6 @@ permissions:
 jobs:
   iso:
     name: ISO ${{ matrix.arch }}
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -63,21 +62,25 @@ jobs:
             fi
           done
 
-      - name: Our packages (newest successful package build)
+      - name: Our packages (newest build of each kind)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-debian-cutefish --status success \
-                 -L 1 --json databaseId -q '.[0].databaseId')
+          # The newest run that produced each artifact, so a failing Rust job
+          # does not hold back the Cutefish packages, or the other way round.
           mkdir -p os/nexiloop/iso/packages
-          if [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-debs-${{ matrix.arch }}" \
-               -D os/nexiloop/iso/packages; then
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-rust-debs-${{ matrix.arch }}" \
-              -D os/nexiloop/iso/packages || true
-            echo "packages from run $id: $(ls os/nexiloop/iso/packages/*.deb | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "No package build yet: the ISO uses Cutefish's published packages." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-debian-cutefish --status completed \
+                  -L 15 --json databaseId -q '.[].databaseId')
+          for kind in debs rust-debs; do
+            for id in $ids; do
+              if gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-$kind-${{ matrix.arch }}" \
+                   -D os/nexiloop/iso/packages 2>/dev/null; then
+                echo "$kind from run $id" | tee -a "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            done
+          done
+          echo "packages: $(ls os/nexiloop/iso/packages/*.deb 2>/dev/null | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build ISO
         run: |
