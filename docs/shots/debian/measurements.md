@@ -2,187 +2,160 @@
 
 ### llvmpipe
 
-**idle**: session 381 MB PSS (live user's processes, less the live-only installer's 96 MB) (budget 200 MB: MISS); all userspace 554 MB; `free` used 812 MB
+**idle**: session 241 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 200 MB: MISS); all userspace 333 MB; `free` used 636 MB
 
 | MB | process |
 |---:|---|
-| 208 | cutefish-compos |
-| 96 | cutefish-instal |
-| 58 | cutefish-filema |
-| 36 | cutefish-servic |
-| 34 | cutefish-polkit |
-| 14 | packagekitd |
-| 10 | systemd |
+| 233 | cutefish-compos |
+| 24 | packagekitd |
+| 11 | systemd |
 | 9 | NetworkManager |
-| 7 | wireplumber |
 | 6 | udisksd |
-| 6 | pipewire |
 | 6 | ModemManager |
 | 4 | systemd-udevd |
 | 4 | systemd-journal |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
-| 3 | gnome-keyring-d |
-| 3 | dbus-daemon |
-| 3 | cutefish-sessio |
-| 3 | cutefish-clock- |
-| 3 | cutefish-calend |
-| 3 | cutefish-apprun |
 | 2 | upowerd |
 | 2 | systemd-logind |
 | 2 | (sd-pam) |
-| 2 | pipewire-pulse |
+| 2 | dbus-daemon |
 | 2 | cutefish-dm-hel |
+| 2 | cutefish-dm |
 | 1 | systemd-timesyn |
 | 1 | power-profiles- |
 | 1 | nexiloop-probe |
-| 1 | cutefish-dm |
 | 1 | avahi-daemon |
-| 1 | at-spi-bus-laun |
 | 1 | accounts-daemon |
 | 0 | sort |
+| 0 | seatd |
 | 0 | rtkit-daemon |
-| 0 | mpris-proxy |
 | 0 | head |
+| 0 | cron |
+| 0 | awk |
 
-**apps**: session 1207 MB PSS (live user's processes, less the live-only installer's 103 MB) (budget 1024 MB: MISS); all userspace 1409 MB; `free` used 1691 MB
+**apps**: session 960 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: PASS); all userspace 1053 MB; `free` used 1308 MB
 
 | MB | process |
 |---:|---|
-| 298 | cutefish-compos |
-| 117 | cutefish-termin |
-| 103 | cutefish-instal |
-| 103 | cutefish-clock |
-| 93 | cutefish-filema |
-| 83 | cutefish-system |
-| 83 | cutefish-calend |
-| 76 | cutefish-settin |
-| 71 | cutefish-disk-u |
-| 65 | cutefish-text-e |
-| 57 | cutefish-calcul |
-| 47 | cutefish-previe |
-| 31 | packagekitd |
-| 28 | cutefish-servic |
-| 25 | cutefish-polkit |
-| 12 | cutefish-mountd |
-| 10 | systemd |
+| 219 | cutefish-compos |
+| 106 | cutefish-clock |
+| 94 | cutefish-text-e |
+| 91 | cutefish-settin |
+| 85 | cutefish-system |
+| 82 | cutefish-calend |
+| 74 | cutefish-filema |
+| 73 | cutefish-disk-u |
+| 60 | cutefish-calcul |
+| 50 | cutefish-previe |
+| 23 | packagekitd |
+| 13 | cutefish-mountd |
+| 11 | systemd |
 | 8 | NetworkManager |
-| 6 | wireplumber |
 | 6 | udisksd |
-| 6 | runuser |
-| 6 | pipewire |
 | 6 | ModemManager |
-| 5 | bash |
+| 5 | runuser |
 | 4 | systemd-udevd |
 | 4 | systemd-journal |
-| 4 | dbus-daemon |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
-| 3 | gnome-keyring-d |
 | 2 | upowerd |
 | 2 | systemd-logind |
 | 2 | (sd-pam) |
-| 2 | cutefish-sessio |
-| 2 | cutefish-clock- |
-| 2 | cutefish-apprun |
+| 2 | nexiloop-probe |
+| 2 | dbus-daemon |
 | 1 | systemd-timesyn |
 | 1 | power-profiles- |
+| 1 | cutefish-dm-hel |
+| 1 | cutefish-dm |
+| 1 | avahi-daemon |
+| 1 | accounts-daemon |
+| 0 | sort |
+| 0 | sh |
+| 0 | seatd |
+| 0 | rtkit-daemon |
+| 0 | head |
+| 0 | cron |
 
-Root file system: 3108 MB
+Root file system: 3111 MB
 
 <details><summary>Session diagnostics</summary>
 
 ```
-session: 1 1000 nexiloop seat0 1100 user tty2 no -
-session: 2 1000 nexiloop - 1104 manager - no -
-session 1: Name=nexiloop Type=wayland Class=user State=active LockedHint=no
-session 2: Name=nexiloop Type=unspecified Class=manager State=active LockedHint=no
-ps: avahi 1020 avahi-daemon: running [nexiloop.local]
-ps: root 1092 /usr/bin/cutefish-dm
-ps: root 1100 /usr/libexec/cutefish-dm-helper
-ps: nexiloop 1104 /usr/lib/systemd/systemd --user
-ps: nexiloop 1106 (sd-pam)
-ps: nexiloop 1126 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
-ps: nexiloop 1127 /usr/bin/pipewire
-ps: nexiloop 1128 /usr/bin/pipewire -c filter-chain.conf
-ps: nexiloop 1130 /usr/bin/wireplumber
-ps: nexiloop 1131 /usr/bin/pipewire-pulse
-ps: nexiloop 1132 /usr/bin/gnome-keyring-daemon --foreground --components=pkcs11,secrets --control-directory=/run/user/1000/keyring
-ps: nexiloop 1133 /usr/bin/mpris-proxy
-ps: nexiloop 1148 /usr/bin/cutefish-session
-ps: nexiloop 1167 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-9xo5lV/ready.json
-ps: root 1180 /bin/bash /usr/local/sbin/nexiloop-probe
-ps: nexiloop 1198 cutefish-appruntime
-ps: nexiloop 1199 cutefish-services
-ps: nexiloop 1235 cutefish-filemanager --daemon --desktop-socket 3
-ps: nexiloop 1237 cutefish-polkit-agent
-ps: nexiloop 1251 /usr/libexec/at-spi-bus-launcher --launch-immediately
-ps: nexiloop 1253 cutefish-calendar-reminders
-ps: nexiloop 1254 cutefish-clock-alarms
-ps: nexiloop 1258 cutefish-installer --autostart
-ps: nexiloop 1261 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus_0
-ps: root 1342 /bin/bash /usr/local/sbin/nexiloop-probe
+session: 3 103 cutefish-greeter seat0 1308 greeter tty1 no -
+session: 4 103 cutefish-greeter - 1313 manager-early - no -
+session 3: Name=cutefish-greeter Type=wayland Class=greeter State=active LockedHint=no
+session 4: Name=cutefish-greeter Type=unspecified Class=manager-early State=active LockedHint=no
+ps: avahi 1016 avahi-daemon: running [nexiloop.local]
+ps: root 1085 /usr/bin/cutefish-dm
+ps: root 1308 /usr/libexec/cutefish-dm-helper
+ps: cutefish-gr+ 1313 /usr/lib/systemd/systemd --user
+ps: cutefish-gr+ 1315 (sd-pam)
+ps: cutefish-gr+ 1335 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ps: cutefish-gr+ 1336 /usr/bin/cutefish-compositor --login
+ps: root 1355 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: root 1420 /bin/bash /usr/local/sbin/nexiloop-probe
 journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
 journal: The group `powerdev' does not exist.
 journal: The group `scanner' does not exist.
 journal: The group `debian-tor' does not exist.
 journal: gkr-pam: couldn't unlock the login keyring.
-journal: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
-journal: spa.bluez5: BlueZ system service is not available
 dm: Started cutefish-dm.service - Cutefish Display Manager.
 dm: pam_unix(cutefish-dm:session): session opened for user nexiloop(uid=1000) by nexiloop(uid=0)
 dm: gkr-pam: couldn't unlock the login keyring.
 dm: pam_env(cutefish-dm:session): deprecated reading of user environment enabled
-user: Started pipewire-pulse.service - PipeWire PulseAudio.
-user: Started dbus.service - D-Bus User Message Bus.
-user: Started gnome-keyring-daemon.service - GNOME Keyring daemon.
-user: Started mpris-proxy.service - Bluetooth mpris proxy.
-user: Reached target default.target - Main User Target.
-user: Startup finished in 169ms.
-user: GNOME_KEYRING_CONTROL=/run/user/1000/keyring
-user: wp-internal-comp-loader: Loading profile 'main'
-user: wp-device: SPA handle 'api.libcamera.enum.manager' could not be loaded; is it installed?
-user: s-monitors-libcamera: PipeWire's libcamera SPA plugin is missing or broken. Some camera types may not be supported.
-user: cutefish.wayland: Listening on Wayland socket cutefish-0
-user: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-EItGzb/Xauthority
-user: cutefish.wayland: Shell control channel listening on /run/user/1000/cutefish-0-shell.control
-user: cutefish.session: Seat enabled
-user: cutefish.session: Seat: seat0
-user: cutefish.drm: DRM device: /dev/dri/card0
-user: cutefish.drm: DRM driver: virtio_gpu
-user: cutefish.drm: Atomic modesetting: yes
-user: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
-user: spa.bluez5: BlueZ system service is not available
-user: cutefish.drm: Connector: Virtual-1
-user: cutefish.drm: Mode: 1280x800@75
-user: cutefish.render: EGL vendor: Mesa Project
-user: cutefish.render: EGL version: 1.5
-user: cutefish.render: EGL can import 52 DMA-BUF formats
-user: cutefish.render: GLES renderer: llvmpipe (LLVM 19.1.7, 256 bits)
-user: cutefish.render: GLES version: OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
-user: cutefish.drm: Render target initialized for Virtual-1: 0 overlay planes, hardware cursor available
-user: cutefish.input: libinput opened on seat seat0
-user: cutefish.wayland: cutefish-compositor started, WAYLAND_DISPLAY=cutefish-0
-user: cutefish.drm: Connector: Virtual-1
-user: cutefish.drm: Mode: 1280x800@75
-user: Output scheduling "Virtual-1" duration-ms 1002 process-CPU-ms 1097.71 refresh-Hz 74.9938 pacing-Hz 74.9938 period-ns 13334427 renders 0 KMS-commits 0 normal-commits 0 unique-completions 0 missed-slots 0 late-demand 0 requests 52 coalesced 51 failures 0 stale-completions 0 skipped 0 direct-scanout-frames 0 overlay-frames 0 plane-test-failures 0 scanout-import-failures 0 hardware-cursor true last-kernel-sequence 0 last-kernel-time-ms 0 draw-budget-ms 4.44481 slowest-draw-ms 0 reasons startup/resume/scene/surface/decoration 0 0 47 5 0
-user: cutefish.drm: Render target initialized for Virtual-1: 0 overlay planes, hardware cursor available
-user: cutefish.drm: Scanout transfer for Virtual-1 direct
-user: cutefish.compositor: Display recovery round 1 [Virtual-1=1280x800@74994:107300:1728:828:10]: passed
-user: cutefish.session: Session started cutefish-filemanager PID 1235
-user: Started app-cutefish-cutefish\x2dinstaller-1258.scope.
-user: cutefish.wayland: Trusted shell client adopted
-user: cutefish.drm: Virtual-1 has no vblank; pacing at 60 Hz instead of the mode's 74.99384952585436
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
-user: libEGL warning: egl: failed to create dri2 screen
+dm: warning: Cannot switch to the session on VT 2 - ending it
+dm: pam_unix(cutefish-dm-greeter:session): session opened for user cutefish-greeter(uid=103) by cutefish-greeter(uid=0)
+user: cutefish.session: cutefish-filemanager exited: 15 (crashed)
+user: cutefish.wayland: Trusted shell client disconnected
+user: cutefish.wayland: Shutting down
+user: Output scheduling "Virtual-1" duration-ms 7092 process-CPU-ms 7091.94 refresh-Hz 74.9938 pacing-Hz 60 period-ns 16666667 renders 32 KMS-commits 31 normal-commits 31 unique-completions 30 missed-slots 19 late-demand 0 requests 259 coalesced 255 failures 0 stale-completions 0 skipped 0 direct-scanout-frames 0 overlay-frames 0 plane-test-failures 0 scanout-import-failures 0 hardware-cursor true last-kernel-sequence 0 last-kernel-time-ms 18550 draw-budget-ms 5.55556 slowest-draw-ms 0 reasons startup/resume/scene/surface/decoration 1 0 199 59 0
+user: Output scheduling "Virtual-1" duration-ms 7094 process-CPU-ms 7093.95 refresh-Hz 74.9938 pacing-Hz 60 period-ns 16666667 renders 32 KMS-commits 31 normal-commits 31 unique-completions 30 missed-slots 19 late-demand 0 requests 259 coalesced 255 failures 0 stale-completions 0 skipped 0 direct-scanout-frames 0 overlay-frames 0 plane-test-failures 0 scanout-import-failures 0 hardware-cursor true last-kernel-sequence 0 last-kernel-time-ms 18550 draw-budget-ms 5.55556 slowest-draw-ms 0 reasons startup/resume/scene/surface/decoration 1 0 199 59 0
+user: Activating special unit exit.target...
+user: Stopped target default.target - Main User Target.
+user: Stopping filter-chain.service - PipeWire filter chain daemon...
+user: Stopping gnome-keyring-daemon.service - GNOME Keyring daemon...
+user: Stopping mpris-proxy.service - Bluetooth mpris proxy...
+user: Stopping pipewire-pulse.service - PipeWire PulseAudio...
+user: Stopped filter-chain.service - PipeWire filter chain daemon.
+user: Stopped pipewire-pulse.service - PipeWire PulseAudio.
+user: Stopped gnome-keyring-daemon.service - GNOME Keyring daemon.
+user: Stopping wireplumber.service - Multimedia Service Session Manager...
+user: Stopped mpris-proxy.service - Bluetooth mpris proxy.
+user: wireplumber: stopped by signal: Terminated
+user: Stopping dbus.service - D-Bus User Message Bus...
+user: wireplumber: disconnected from pipewire
+user: Stopped dbus.service - D-Bus User Message Bus.
+user: Stopped wireplumber.service - Multimedia Service Session Manager.
+user: Stopping pipewire.service - PipeWire Multimedia Service...
+user: Stopped pipewire.service - PipeWire Multimedia Service.
+user: Removed slice session.slice - User Core Session Slice.
+user: Stopped target basic.target - Basic System.
+user: Stopped target paths.target - Paths.
+user: Stopped target sockets.target - Sockets.
+user: Stopped target timers.target - Timers.
+user: Closed dbus.socket - D-Bus User Message Bus Socket.
+user: Closed dirmngr.socket - GnuPG network certificate management daemon.
+user: Closed gcr-ssh-agent.socket - GCR ssh-agent wrapper.
+user: Closed gnome-keyring-daemon.socket - GNOME Keyring daemon.
+user: Closed gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+user: Closed gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+user: Stopping gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+user: Stopping gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+user: Closed keyboxd.socket - GnuPG public key management service.
+user: Closed pipewire-pulse.socket - PipeWire PulseAudio.
+user: Closed pipewire.socket - PipeWire Multimedia System Sockets.
+user: Closed pk-debconf-helper.socket - debconf communication socket.
+user: Stopping ssh-agent.socket - OpenSSH Agent socket...
+user: Closed gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+user: Closed gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+user: Closed ssh-agent.socket - OpenSSH Agent socket.
+user: Removed slice app.slice - User Application Slice.
+user: app.slice: Consumed 675ms CPU time, 87.7M memory peak.
+user: Reached target shutdown.target - Shutdown.
+user: Finished systemd-exit.service - Exit the Session.
+user: Reached target exit.target - Exit the Session.
+user: pam_unix(systemd-user:session): session closed for user nexiloop
 dm.conf: [Autologin]
 dm.conf: User=nexiloop
 dm.conf: Relogin=true
@@ -190,30 +163,210 @@ sessions: cutefish-wayland.desktop
 pkg: cutefish-calculator 1.0~git20261129143701.a9e2b18-1+ci20261129171749
 pkg: cutefish-calendar 1.0~git20261129143701.06ea29d-1+ci20261129171749
 pkg: cutefish-clock 1.0~git20261129143701.b7344db-1+ci20261129171749
-pkg: cutefish-compositor 1.0~git20261129171524.bebbcf1-1+ci20261129171749
+pkg: cutefish-compositor 1.0~git20261130061507.a8cc67f-1
 pkg: cutefish-computer-use 1.0~git20261114043322.785bf14-1+ci20261129171749
-pkg: cutefish-core 1.0~git20261129143701.b3103fe-1+ci20261129171749
-pkg: cutefish-desktop 1.0+git20261123161915.d699378+ci20261129171749
+pkg: cutefish-core 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-desktop 1.0+git20261130025126.b067dbf
 pkg: cutefish-disk-utility 1.0~git20261129143701.8ee5676-1+ci20261129171749
-pkg: cutefish-dm 1.0~git20261129143701.36abaf4-1+ci20261129171749
-pkg: cutefish-filemanager 1.0~git20261129151902.36a6b30-1+ci20261129171749
-pkg: cutefish-framework 1.0~git20261129151902.c738f9b-1+ci20261129171749
-pkg: cutefish-icon-theme 1.0~git20261120125937.79e9253-1+ci20261129171749
-pkg: cutefish-installer 1.0~git20261129143701.509b8ef-1+ci20261129171749
-pkg: cutefish-plymouth-theme 1.0~git20261114134211.d7f6543-1+ci20261129171749
+pkg: cutefish-dm 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-filemanager 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-framework 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-icon-theme 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-installer 1.0~git20261130031547.df6eabb-1
+pkg: cutefish-plymouth-theme 1.0~git20261130032835.5e14188-1
 pkg: cutefish-preview 1.0~git20261129143701.4973417-1+ci20261129171749
-pkg: cutefish-qt-plugins 1.0~git20261101125043.8d79992-1+ci20261129171749
+pkg: cutefish-qt-plugins 1.0~git20261130025351.00d77d2-1
 pkg: cutefish-settings 1.0~git20261129152409.e0ce505-1+ci20261129171749
 pkg: cutefish-system-monitor 1.0~git20261129143701.c7a537f-1+ci20261129171749
 pkg: cutefish-terminal 1.0~git20261129143701.ce7eeab-1+ci20261129171749
 pkg: cutefish-text-editor 1.0~git20261129143701.82f8b81-1+ci20261129171749
-pkg: cutefish-toolkit 1.0~git20261129143701.9cb9896-1+ci20261129171749
+pkg: cutefish-toolkit 1.0~git20261130025351.00d77d2-1
 pkg: cutefish-video-player 1.0~git20261129143701.b31015e-1+ci20261129171749
-pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261129171749
+pkg: cutefish-wallpapers 1.0~git20261130025351.00d77d2-1
 ```
 </details>
 
 ### virgl
 
-No probe output (the boot did not reach the desktop).
+**idle**: session 151 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 200 MB: PASS); all userspace 243 MB; `free` used 569 MB
+
+| MB | process |
+|---:|---|
+| 142 | cutefish-compos |
+| 24 | packagekitd |
+| 11 | systemd |
+| 9 | NetworkManager |
+| 6 | udisksd |
+| 6 | ModemManager |
+| 4 | systemd-udevd |
+| 4 | systemd-journal |
+| 3 | wpa_supplicant |
+| 3 | polkitd |
+| 3 | cutefish-dm-hel |
+| 2 | upowerd |
+| 2 | systemd-logind |
+| 2 | (sd-pam) |
+| 2 | dbus-daemon |
+| 2 | cutefish-dm |
+| 1 | systemd-timesyn |
+| 1 | power-profiles- |
+| 1 | nexiloop-probe |
+| 1 | avahi-daemon |
+| 1 | accounts-daemon |
+| 0 | sort |
+| 0 | seatd |
+| 0 | rtkit-daemon |
+| 0 | head |
+| 0 | cron |
+| 0 | awk |
+
+**apps**: session 482 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: PASS); all userspace 574 MB; `free` used 899 MB
+
+| MB | process |
+|---:|---|
+| 81 | cutefish-compos |
+| 52 | cutefish-clock |
+| 52 | cutefish-calend |
+| 47 | cutefish-settin |
+| 46 | cutefish-filema |
+| 45 | cutefish-system |
+| 40 | cutefish-text-e |
+| 35 | cutefish-calcul |
+| 31 | cutefish-disk-u |
+| 28 | cutefish-previe |
+| 23 | packagekitd |
+| 13 | cutefish-mountd |
+| 10 | systemd |
+| 8 | NetworkManager |
+| 6 | udisksd |
+| 6 | ModemManager |
+| 5 | runuser |
+| 4 | systemd-udevd |
+| 4 | systemd-journal |
+| 3 | wpa_supplicant |
+| 3 | polkitd |
+| 2 | upowerd |
+| 2 | systemd-logind |
+| 2 | (sd-pam) |
+| 2 | dbus-daemon |
+| 1 | systemd-timesyn |
+| 1 | power-profiles- |
+| 1 | nexiloop-probe |
+| 1 | cutefish-dm-hel |
+| 1 | cutefish-dm |
+| 1 | avahi-daemon |
+| 1 | accounts-daemon |
+| 0 | sh |
+| 0 | seatd |
+| 0 | rtkit-daemon |
+| 0 | cron |
+
+Root file system: 3110 MB
+
+<details><summary>Session diagnostics</summary>
+
+```
+session: 3 103 cutefish-greeter seat0 1303 greeter tty1 no -
+session: 4 103 cutefish-greeter - 1308 manager-early - no -
+session 3: Name=cutefish-greeter Type=wayland Class=greeter State=active LockedHint=no
+session 4: Name=cutefish-greeter Type=unspecified Class=manager-early State=active LockedHint=no
+ps: avahi 1014 avahi-daemon: running [nexiloop.local]
+ps: root 1088 /usr/bin/cutefish-dm
+ps: root 1303 /usr/libexec/cutefish-dm-helper
+ps: cutefish-gr+ 1308 /usr/lib/systemd/systemd --user
+ps: cutefish-gr+ 1310 (sd-pam)
+ps: cutefish-gr+ 1330 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ps: cutefish-gr+ 1331 /usr/bin/cutefish-compositor --login
+ps: root 1342 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: root 1407 /bin/bash /usr/local/sbin/nexiloop-probe
+journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+journal: The group `powerdev' does not exist.
+journal: The group `scanner' does not exist.
+journal: The group `debian-tor' does not exist.
+journal: gkr-pam: couldn't unlock the login keyring.
+dm: Started cutefish-dm.service - Cutefish Display Manager.
+dm: pam_unix(cutefish-dm:session): session opened for user nexiloop(uid=1000) by nexiloop(uid=0)
+dm: gkr-pam: couldn't unlock the login keyring.
+dm: pam_env(cutefish-dm:session): deprecated reading of user environment enabled
+dm: warning: Cannot switch to the session on VT 2 - ending it
+dm: pam_unix(cutefish-dm-greeter:session): session opened for user cutefish-greeter(uid=103) by cutefish-greeter(uid=0)
+user: cutefish.wayland: Shutting down
+user: Output scheduling "Virtual-1" duration-ms 7248 process-CPU-ms 4116.39 refresh-Hz 74.9938 pacing-Hz 60 period-ns 16666667 renders 50 KMS-commits 49 normal-commits 49 unique-completions 48 missed-slots 21 late-demand 0 requests 297 coalesced 289 failures 0 stale-completions 0 skipped 3 direct-scanout-frames 0 overlay-frames 0 plane-test-failures 0 scanout-import-failures 0 hardware-cursor true last-kernel-sequence 0 last-kernel-time-ms 19166 draw-budget-ms 16.6667 slowest-draw-ms 824.112 reasons startup/resume/scene/surface/decoration 1 0 226 70 0
+user: Output scheduling "Virtual-1" duration-ms 7254 process-CPU-ms 4122.31 refresh-Hz 74.9938 pacing-Hz 60 period-ns 16666667 renders 50 KMS-commits 49 normal-commits 49 unique-completions 48 missed-slots 21 late-demand 0 requests 297 coalesced 289 failures 0 stale-completions 0 skipped 3 direct-scanout-frames 0 overlay-frames 0 plane-test-failures 0 scanout-import-failures 0 hardware-cursor true last-kernel-sequence 0 last-kernel-time-ms 19166 draw-budget-ms 5.55556 slowest-draw-ms 0 reasons startup/resume/scene/surface/decoration 1 0 226 70 0
+user: Activating special unit exit.target...
+user: Stopped target default.target - Main User Target.
+user: Stopping filter-chain.service - PipeWire filter chain daemon...
+user: Stopping gnome-keyring-daemon.service - GNOME Keyring daemon...
+user: Stopping mpris-proxy.service - Bluetooth mpris proxy...
+user: Stopping pipewire-pulse.service - PipeWire PulseAudio...
+user: Stopped filter-chain.service - PipeWire filter chain daemon.
+user: Stopped pipewire-pulse.service - PipeWire PulseAudio.
+user: Stopped gnome-keyring-daemon.service - GNOME Keyring daemon.
+user: Stopped mpris-proxy.service - Bluetooth mpris proxy.
+user: m-dbus-connection: <WpDBusConnection:0x5619fdbac840> DBus connection closed: Underlying GIOStream returned 0 bytes on an async read
+user: Stopping dbus.service - D-Bus User Message Bus...
+user: Stopping wireplumber.service - Multimedia Service Session Manager...
+user: m-dbus-connection: <WpDBusConnection:0x5619fdbac840> Trying to reconnect after core sync
+user: wireplumber: stopped by signal: Terminated
+user: Stopped dbus.service - D-Bus User Message Bus.
+user: wireplumber: disconnected from pipewire
+user: Stopped wireplumber.service - Multimedia Service Session Manager.
+user: Stopping pipewire.service - PipeWire Multimedia Service...
+user: Stopped pipewire.service - PipeWire Multimedia Service.
+user: Removed slice session.slice - User Core Session Slice.
+user: Stopped target basic.target - Basic System.
+user: Stopped target paths.target - Paths.
+user: Stopped target sockets.target - Sockets.
+user: Stopped target timers.target - Timers.
+user: Closed dbus.socket - D-Bus User Message Bus Socket.
+user: Closed dirmngr.socket - GnuPG network certificate management daemon.
+user: Closed gcr-ssh-agent.socket - GCR ssh-agent wrapper.
+user: Closed gnome-keyring-daemon.socket - GNOME Keyring daemon.
+user: Closed gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+user: Closed gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+user: Stopping gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+user: Stopping gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+user: Closed keyboxd.socket - GnuPG public key management service.
+user: Closed pipewire-pulse.socket - PipeWire PulseAudio.
+user: Closed pipewire.socket - PipeWire Multimedia System Sockets.
+user: Closed pk-debconf-helper.socket - debconf communication socket.
+user: Stopping ssh-agent.socket - OpenSSH Agent socket...
+user: Closed gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+user: Closed gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+user: Closed ssh-agent.socket - OpenSSH Agent socket.
+user: Removed slice app.slice - User Application Slice.
+user: app.slice: Consumed 999ms CPU time, 94.3M memory peak.
+user: Reached target shutdown.target - Shutdown.
+user: Finished systemd-exit.service - Exit the Session.
+user: Reached target exit.target - Exit the Session.
+user: pam_unix(systemd-user:session): session closed for user nexiloop
+dm.conf: [Autologin]
+dm.conf: User=nexiloop
+dm.conf: Relogin=true
+sessions: cutefish-wayland.desktop
+pkg: cutefish-calculator 1.0~git20261129143701.a9e2b18-1+ci20261129171749
+pkg: cutefish-calendar 1.0~git20261129143701.06ea29d-1+ci20261129171749
+pkg: cutefish-clock 1.0~git20261129143701.b7344db-1+ci20261129171749
+pkg: cutefish-compositor 1.0~git20261130061507.a8cc67f-1
+pkg: cutefish-computer-use 1.0~git20261114043322.785bf14-1+ci20261129171749
+pkg: cutefish-core 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-desktop 1.0+git20261130025126.b067dbf
+pkg: cutefish-disk-utility 1.0~git20261129143701.8ee5676-1+ci20261129171749
+pkg: cutefish-dm 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-filemanager 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-framework 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-icon-theme 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-installer 1.0~git20261130031547.df6eabb-1
+pkg: cutefish-plymouth-theme 1.0~git20261130032835.5e14188-1
+pkg: cutefish-preview 1.0~git20261129143701.4973417-1+ci20261129171749
+pkg: cutefish-qt-plugins 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-settings 1.0~git20261129152409.e0ce505-1+ci20261129171749
+pkg: cutefish-system-monitor 1.0~git20261129143701.c7a537f-1+ci20261129171749
+pkg: cutefish-terminal 1.0~git20261129143701.ce7eeab-1+ci20261129171749
+pkg: cutefish-text-editor 1.0~git20261129143701.82f8b81-1+ci20261129171749
+pkg: cutefish-toolkit 1.0~git20261130025351.00d77d2-1
+pkg: cutefish-video-player 1.0~git20261129143701.b31015e-1+ci20261129171749
+pkg: cutefish-wallpapers 1.0~git20261130025351.00d77d2-1
+```
+</details>
 
