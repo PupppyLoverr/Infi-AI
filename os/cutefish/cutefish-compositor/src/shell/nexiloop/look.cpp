@@ -61,7 +61,7 @@ Look parseLook(const std::string &path)
     Look look;
     base::Settings settings(path);
     look.material = parseMaterial(settings.stringValue("Look/Material"), look.material);
-    look.rim = std::clamp(settings.doubleValue("Look/Rim", look.rim), 0.0, 4.0);
+    look.rim = std::clamp(settings.doubleValue("Look/Rim", look.rim), 0.0, 1.0);
     look.vibrancy = std::clamp(settings.doubleValue("Look/Vibrancy", look.vibrancy), 0.0, 1.0);
     look.specular = std::clamp(settings.doubleValue("Look/Specular", look.specular), 0.0, 1.0);
     for (int i = 0; i < 6; ++i) {
@@ -132,7 +132,7 @@ void applyLook(render::GlassParams &glass, Surface surface, bool dark)
         glass.specularIntensity = 0;
         glass.blurSigma = fixed(8.0);
         glass.saturation = fixed(1.0 + l.vibrancy * 0.5);
-        glass.rim = fixed(std::max(1.0, l.rim * 0.7));
+        glass.rim = fixed(l.rim * 0.7);
         glass.tintRed = glass.tintGreen = glass.tintBlue = fixed(dark ? 0.16 : 0.97);
         glass.tintAlpha = fixed(dark ? 0.62 : 0.58);
         break;
@@ -143,7 +143,7 @@ void applyLook(render::GlassParams &glass, Surface surface, bool dark)
         glass.specularIntensity = 0;
         glass.blurSigma = fixed(8.0);
         glass.saturation = 1;
-        glass.rim = fixed(1.0);
+        glass.rim = fixed(l.rim * 0.5);
         glass.tintRed = glass.tintGreen = glass.tintBlue = fixed(dark ? (surface == Surface::Notch ? 0.0 : 0.13) : 0.96);
         glass.tintAlpha = fixed(0.94);
         break;

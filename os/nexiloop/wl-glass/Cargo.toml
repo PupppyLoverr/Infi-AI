@@ -1,0 +1,16 @@
+[package]
+name = "nexiloop-wl-glass"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Cutefish compositor glass (cutefish_surface_blur_v1) for nexiloopOS's Rust apps, following ~/.config/nexiloop/look.conf"
+publish = false
+
+[dependencies]
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-scanner = "0.31"
+bitflags = "2"
+
+[dev-dependencies]
+tempfile = "3"

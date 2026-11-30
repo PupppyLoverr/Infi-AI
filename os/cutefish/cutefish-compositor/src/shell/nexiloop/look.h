@@ -16,7 +16,7 @@
 //
 //   [Look]
 //   Material=glass          ; glass | acrylic | normal, for every surface
-//   Rim=1.4                 ; bright edge, logical pixels
+//   Rim=1.0                 ; 0..1, the lit edge (cutefish_surface_blur_v1 rim intensity)
 //   Vibrancy=0.55           ; 0..1, saturation of what shows through
 //   Specular=0.5            ; 0..1, the lit lip of the lens
 //   [Surfaces]
@@ -35,7 +35,7 @@ struct Look
     Material material = Material::Glass;
     Material surfaces[6] = {Material::Glass, Material::Glass, Material::Glass,
                             Material::Glass, Material::Normal, Material::Glass};
-    double rim = 1.4;
+    double rim = 1.0;
     double vibrancy = 0.55;
     double specular = 0.5;
 };

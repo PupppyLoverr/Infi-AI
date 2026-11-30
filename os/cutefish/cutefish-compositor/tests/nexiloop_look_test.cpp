@@ -33,7 +33,7 @@ TEST(NexiloopLook, DefaultsAreGlassWithABlackNotch)
     EXPECT_EQ(look.material, Material::Glass);
     EXPECT_EQ(look.surfaces[int(Surface::Dock)], Material::Glass);
     EXPECT_EQ(look.surfaces[int(Surface::Notch)], Material::Normal);
-    EXPECT_DOUBLE_EQ(look.rim, 1.4);
+    EXPECT_DOUBLE_EQ(look.rim, 1.0);
 }
 
 TEST(NexiloopLook, ReadsMaterialsAndClampsValues)
@@ -45,7 +45,7 @@ TEST(NexiloopLook, ReadsMaterialsAndClampsValues)
     EXPECT_EQ(look.material, Material::Acrylic);
     EXPECT_EQ(look.surfaces[int(Surface::Popup)], Material::Acrylic);
     EXPECT_EQ(look.surfaces[int(Surface::Dock)], Material::Glass);
-    EXPECT_DOUBLE_EQ(look.rim, 4.0);
+    EXPECT_DOUBLE_EQ(look.rim, 1.0);
     EXPECT_DOUBLE_EQ(look.vibrancy, 0.0);
 }
 
@@ -54,7 +54,7 @@ TEST(NexiloopLook, MaterialsChangeTheGlass)
     Look look;
     setLookForTesting(look);
     const render::GlassParams glass = shell::popupGlass(0.17, 0.17, 0.19, 0.6);
-    EXPECT_GE(glass.rim, 1.39f);
+    EXPECT_GE(glass.rim, 0.99f);
     EXPECT_GT(glass.specularIntensity, 0.f);
     EXPECT_GT(glass.saturation, 1.f);
     EXPECT_GT(glass.displacement, 0.f);   // still a lens
