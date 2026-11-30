@@ -179,8 +179,11 @@ jobs:
             -w /src \
             debian:trixie \
             bash /src/os/nexiloop/packaging/build-forked-debs.sh /src/out-debs /src/out-gui-bins /skia-cache
-          sudo chown -R "$(id -u):$(id -g)" out-debs out-gui-bins /tmp/skia-cache /tmp/ccache
           ls -lh out-debs/ out-gui-bins/
+
+      - name: Fix cache & output ownership
+        if: always() && steps.debs-cache.outputs.cache-hit != 'true'
+        run: sudo chown -R "$(id -u):$(id -g)" out-debs out-gui-bins /tmp/skia-cache /tmp/ccache 2>/dev/null || true
 
       - name: Save Skia checkout cache
         if: always() && steps.debs-cache.outputs.cache-hit != 'true' && steps.skia-cache.outputs.cache-hit != 'true'

@@ -17,6 +17,7 @@
 #include <ctime>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -126,7 +127,10 @@ bool InstallJob::install()
         return false;
 
     // Mark first boot so nexiloopOS opens the 16-page Setup Assistant cleanly on reboot.
-    file::write(m_paths.target + "/etc/nexiloop-first-boot", "pending\n");
+    {
+        std::ofstream marker(m_paths.target + "/etc/nexiloop-first-boot", std::ios::trunc);
+        marker << "pending\n";
+    }
 
     progress(installer::kStageConfigure, kCopied);
     if (!mountChrootFileSystems() || !configure() || !createUser() || !removeLivePackages())

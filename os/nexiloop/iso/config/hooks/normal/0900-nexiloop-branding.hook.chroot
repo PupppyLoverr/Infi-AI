@@ -14,7 +14,9 @@ if [[ -f /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg ]]; then
   mkdir -p /usr/share/backgrounds/cutefishos
   ln -sf /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg /usr/share/backgrounds/cutefishos/default.jpg
 fi
-mkdir -p /etc/skel/.config/nexiloop /etc/skel/.config/cutefish
+mkdir -p /etc/skel/.config/nexiloop /etc/skel/.config/cutefish \
+  "/etc/skel/Applications (Mac)" "/etc/skel/Applications (Windows)" \
+  /etc/skel/.local/share/nexiloop/winapps/prefixes
 cat > /etc/skel/.config/nexiloop/look.json <<'LOOK'
 {
   "dark": true,

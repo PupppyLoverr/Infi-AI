@@ -86,7 +86,7 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     const std::vector<std::pair<std::string, std::string>> defaults = {
         {"/Applications", "folder"},
         {homePath() + "/Applications (Mac)", "folder"},
-        {homePath() + "/.local/share/nexiloop/winapps/prefixes", "folder"},
+        {homePath() + "/Applications (Windows)", "folder"},
         {homePath(), "folder-home"},
         {userDirectory(UserDirectory::Desktop), "folder-desktop"},
         {userDirectory(UserDirectory::Documents), "folder-documents"},
