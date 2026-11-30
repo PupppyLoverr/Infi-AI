@@ -132,9 +132,14 @@ A/B results (`os/nexiloop/iso/skip.list`):
   published ones (toolkit 9cb9896, framework c738f9b), so suspect **our build**
   of them (Skia, build flags, a missing optional build dependency, ccache with
   `CCACHE_NOHASHDIR`/sloppiness — try a clean build without ccache).
-- The run testing `ALL-BUT cutefish-toolkit cutefish-framework cutefish-qt-plugins`
-  (commit 74500a3c) was in progress at handoff — read its result first in
-  `docs/shots/debian/measurements.md` (session lines, `dm:` lines, `pkg:` versions).
+- **Result of `ALL-BUT cutefish-toolkit cutefish-framework cutefish-qt-plugins`
+  (commit 74500a3c): the session STARTS.** So no single package is the cause;
+  it is a combination (each subset swapped back still failed, and these three
+  alone work). Continue the bisection with `ALL-BUT` sets that grow from the
+  working set: add our compositor (+ toolkit/framework/qt-plugins), then dm+core,
+  then the rest, until it fails; then shrink. Prime suspects for an interaction:
+  our compositor with our cutefish-core/dm (session start / VT control path), and
+  our `cutefish-desktop` metapackage pulling something different.
 Next steps: if it fails, diff `dpkg -c` / `readelf -d` / `nm -D` of our vs the
 published toolkit/framework .debs (published from
 `https://download.cutefish.org/debian trixie-nightly`; the CI runner can reach it,
