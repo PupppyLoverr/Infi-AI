@@ -4,6 +4,8 @@
 
 #include "shell/shell.h"
 
+#include <unistd.h>
+
 #include <malloc.h>
 
 #include <algorithm>
@@ -215,9 +217,21 @@ void Shell::openSettings(const std::vector<std::string> &arguments)
 {
     const std::string token = m_environment.createActivationToken ? m_environment.createActivationToken()
                                                                   : std::string();
-    ApplicationLauncher::startDetached("cutefish-settings", arguments,
-                                       token.empty() ? std::vector<std::string>()
-                                                     : std::vector<std::string> {"XDG_ACTIVATION_TOKEN=" + token});
+    const std::vector<std::string> environment =
+            token.empty() ? std::vector<std::string>() : std::vector<std::string> {"XDG_ACTIVATION_TOKEN=" + token};
+    // nexiloop: Cupertino Settings is the front end where it is installed,
+    // Cutefish Settings the fallback. Cutefish's "-m about" is its --about;
+    // other modules open on Cupertino's first pane.
+    if (::access("/usr/bin/cupertino-settings", X_OK) == 0) {
+        std::vector<std::string> cupertino;
+        for (size_t i = 0; i + 1 < arguments.size(); ++i) {
+            if (arguments[i] == "-m" && arguments[i + 1] == "about")
+                cupertino = {"--about"};
+        }
+        ApplicationLauncher::startDetached("cupertino-settings", cupertino, environment);
+        return;
+    }
+    ApplicationLauncher::startDetached("cutefish-settings", arguments, environment);
 }
 
 void Shell::setApplications(std::unique_ptr<Applications> applications)

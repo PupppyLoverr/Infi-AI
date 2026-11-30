@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds nexiloopOS's Rust programs as Debian packages, inside debian:trixie:
 #   nexiloop-terminal   nexiloop Terminal (Rust + zgx + Luau)
+#   nexiloop-settings   Cupertino Settings + nexiloop-settingsd (its bridge to
+#                       Cutefish's settings and nexiloop's look.conf)
 # Usage (repository root): tools/ci/build-rust-debs.sh OUTDIR
 # CARGO_HOME and the target directory stay in the repository so CI can cache
 # them; a warm rebuild only relinks what changed.
@@ -60,4 +62,73 @@ Description: nexiloop Terminal
  compositor's glass through ext-background-effect-v1.
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/nexiloop-terminal_${version}_${arch}.deb" >/dev/null
+
+# --- System Settings (Cupertino) + bridge ----------------------------------
+(cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd)
+sversion="1.0~git$(git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- third-party/cupertino)"
+pkg="$(mktemp -d)/nexiloop-settings"
+install -Dm755 third-party/cupertino/target/release/cupertino-settings "$pkg/usr/lib/nexiloop/cupertino/cupertino-settings"
+install -Dm755 third-party/cupertino/target/release/nexiloop-settingsd "$pkg/usr/bin/nexiloop-settingsd"
+mkdir -p "$pkg/usr/share/nexiloop/cupertino"
+cp -r third-party/cupertino/data/assets third-party/cupertino/data/theme "$pkg/usr/share/nexiloop/cupertino/"
+install -Dm755 /dev/stdin "$pkg/usr/bin/cupertino-settings" <<'WRAPPER'
+#!/bin/sh
+# System Settings: Cupertino's Settings app; nexiloop-settingsd carries its
+# choices to Cutefish's settings and nexiloop's look.conf.
+: "${CUPERTINO_ASSET_SEARCH_PATH:=/usr/share/nexiloop/cupertino/assets/solyra:/usr/share/nexiloop/cupertino/assets/cupertino}"
+: "${CUPERTINO_SPEC_DIR:=/usr/share/nexiloop/cupertino/theme}"
+export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR
+if [ -z "${CUPERTINO_APPEARANCE:-}" ]; then
+  if gdbus call --session --dest org.cutefish.Services --object-path /org/cutefish/Services/Appearance \
+       --method org.freedesktop.DBus.Properties.Get org.cutefish.Services.Appearance isDarkMode 2>/dev/null \
+       | grep -q true; then
+    CUPERTINO_APPEARANCE=dark
+  else
+    CUPERTINO_APPEARANCE=light
+  fi
+  export CUPERTINO_APPEARANCE
+fi
+if ! pgrep -u "$(id -u)" -x nexiloop-settingsd >/dev/null 2>&1; then
+  nexiloop-settingsd >/dev/null 2>&1 &
+fi
+exec /usr/lib/nexiloop/cupertino/cupertino-settings "$@"
+WRAPPER
+install -Dm644 /dev/stdin "$pkg/usr/share/applications/nexiloop-settings.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Comment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays and more
+Exec=cupertino-settings
+Icon=nexiloop-settings
+Categories=Settings;System;
+StartupWMClass=cupertino-settings
+DESKTOP
+install -Dm644 shell/qs/apps/settings.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-settings.png"
+install -Dm644 /dev/stdin "$pkg/etc/xdg/autostart/nexiloop-settingsd.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=nexiloop settings bridge
+Exec=nexiloop-settingsd
+NoDisplay=true
+OnlyShowIn=Cutefish;
+DESKTOP
+install -Dm644 third-party/cupertino/LICENSE "$pkg/usr/share/doc/nexiloop-settings/copyright"
+depends="$(cd "$shl" && dpkg-shlibdeps -O "$pkg/usr/lib/nexiloop/cupertino/cupertino-settings" "$pkg/usr/bin/nexiloop-settingsd" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+mkdir -p "$pkg/DEBIAN"
+cat > "$pkg/DEBIAN/control" <<CONTROL
+Package: nexiloop-settings
+Version: $sversion
+Architecture: $arch
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Depends: ${depends:-libc6}, libglib2.0-bin, procps
+Section: x11
+Priority: optional
+Homepage: https://github.com/PupppyLoverr/Infi-AI
+Description: nexiloopOS System Settings (Cupertino Settings)
+ Cupertino's Settings app with nexiloop-settingsd, which writes its choices
+ to Cutefish's settings (dock, menu bar, dark mode, accent, transparency)
+ and to nexiloop's look.conf (materials), so the shell follows them live.
+ Cutefish Settings stays installed as the fallback.
+CONTROL
+dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/nexiloop-settings_${sversion}_${arch}.deb" >/dev/null
 ls -l "$out"

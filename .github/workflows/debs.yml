@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [nexiloop-debian-cutefish]
-    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', 'apps/terminal/**', 'tools/ci/build-rust-debs.sh', '.github/workflows/debs.yml']
+    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', 'apps/terminal/**', 'third-party/cupertino/**', 'tools/ci/build-rust-debs.sh', '.github/workflows/debs.yml']
 
 # Queued, never cancelled: a cold build takes hours, and each finished one
 # fills the ccache that makes the next one fast.
@@ -121,6 +121,7 @@ jobs:
             .cargo-home
             .rustup-home
             apps/terminal/target
+            third-party/cupertino/target
           key: rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-
@@ -138,6 +139,7 @@ jobs:
             .cargo-home
             .rustup-home
             apps/terminal/target
+            third-party/cupertino/target
           key: rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-${{ github.run_id }}
       - name: Upload packages
         uses: actions/upload-artifact@v4
