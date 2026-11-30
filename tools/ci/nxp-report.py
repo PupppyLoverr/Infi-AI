@@ -45,6 +45,9 @@ for path in sys.argv[1:]:
         print()
     for v, n in st.get("disk", []):
         print(f"Root file system: {v} MB\n")
+    diag = [n for _, n in st.get("diag", [])]
+    if diag:
+        print("<details><summary>Session diagnostics</summary>\n\n```\n" + "\n".join(diag) + "\n```\n</details>\n")
     miss = [n for _, n in st.get("apps-missing", [])]
     if miss:
         print("Apps not found: " + ", ".join(miss) + "\n")
