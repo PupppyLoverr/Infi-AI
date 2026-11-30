@@ -65,6 +65,11 @@ fi
 # Additions from Debian itself.
 cp "$here/ours/"*.list.chroot "$work/config/package-lists/"
 
+# Test builds (CI pushes) compress fast; releases (NEXILOOP_RELEASE=1) small.
+if [[ "${NEXILOOP_RELEASE:-0}" != 1 ]]; then
+    sed -i 's|^lb config \\|lb config --chroot-squashfs-compression-type lz4 \\|' "$work/build.sh"
+fi
+
 # Our live user and host name.
 sed -i 's/username=cutefish hostname=cutefish/username=nexiloop hostname=nexiloop/' "$work/build.sh"
 

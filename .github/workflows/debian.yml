@@ -38,8 +38,9 @@ jobs:
     env:
       NAME: nexiloopOS-1.0-debian13-${{ matrix.arch }}
     steps:
+      # Only what the ISO needs; deleting the Android SDK alone took two minutes.
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc; df -h /
 
       - uses: actions/checkout@v4
 
@@ -142,13 +143,17 @@ jobs:
             echo "--- $label"; cat nxp-$label.txt
           }
           # Software rendering in the guest (inflates the compositor's memory).
+          # Software rendering (it gives every screenshot) on every run.
           boot llvmpipe -device virtio-vga -display none
           # virgl: the guest gets a 3D GPU (so its own memory is that of a GPU
           # session); the runner has no GPU, so the host renders it with Mesa's
           # software GL under a virtual X server.
           Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
           export DISPLAY=:99 SDL_VIDEODRIVER=x11
-          boot virgl -device virtio-vga-gl -display sdl,gl=on || echo "virgl boot failed"
+          # The GPU run (realistic memory) only on manual runs, to keep pushes fast.
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            boot virgl -device virtio-vga-gl -display sdl,gl=on || echo "virgl boot failed"
+          fi
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
 
       - name: Upload screenshots and measurements
