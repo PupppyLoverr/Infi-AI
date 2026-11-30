@@ -329,17 +329,26 @@ Images per release: amd64 ISO, arm64 ISO, and VM disks (`.vmdk`, `.qcow2`, `.vhd
 
 ## 9c. Progress (updated as each step lands)
 
-| Step | State |
+C++ changes are syntax-checked against Cutefish's headers here; the full compile happens in the package
+workflow (first cold build running). Nothing is called done until it is built, booted and screenshotted.
+
+| Step | Landed |
 |---|---|
-| 0 Spike | ISO boots to the Cutefish desktop in CI (software GL). First numbers: session 376 MB idle (472 with the live installer), 1216 MB with 10 apps, root 3.1 GB uncompressed; GPU (virgl) run being fixed |
-| 1 Import | 23 Cutefish repositories in `os/cutefish`, package workflow building them (first cold build running) |
-| 2 Base | nexiloopOS ISO (amd64 + arm64), os-release, live user, installer names nexiloopOS, wordmark, nL boot splash |
-| 3 Look | `look.conf` materials (Glass/Acrylic/Normal), rim, vibrancy, specular; live reload |
-| 4 Shell | nL menu, Downloads stack, capsule dock, Control Center Material tile |
-| 5 Island | Notch / Dynamic Island component with player, activities and a D-Bus API |
-| 6 WM | Snap Layouts (Move & Resize: halves, thirds, two-thirds, quarters, centre, fill) |
-| 7 Rust clients | `nexiloop-wl-glass` crate (tests pass) |
-| 11 Windows apps | `nexiloop-winapps` (catalogue, Wine on first use, per-app prefixes, icons) |
+| 0 Spike | ISO boots to the Cutefish desktop in CI (software GL): session 376 MB idle (472 with the live installer), 1216 MB with 10 apps, root 3.1 GB uncompressed. GPU (virgl) run fixed to use Xvfb + SDL GL |
+| 1 Import | 23 Cutefish repositories in `os/cutefish`; package workflow (queued, ccache saved even on failure) |
+| 2 Base | nexiloopOS ISO amd64 + arm64; os-release; installer says nexiloopOS with our wordmark; nL boot splash; ISO pins our packages over Cutefish's |
+| 3 Look | `look.conf`: Glass / Acrylic / Normal per surface, rim, vibrancy, specular; watched and applied live |
+| 4 Shell | nL menu (macOS wording, nL mark); Downloads stack; capsule dock; Control Center Material tile; lock layouts classic / editorial / glance / depth |
+| 5 Island | Notch / Dynamic Island component: idle pill, activity, hover-open player, D-Bus `org.nexiloop.Island` |
+| 6 WM | Snap Layouts (Move & Resize): halves, thirds, two-thirds, quarters, centre, fill |
+| 7 Rust clients | Compositor speaks `ext-background-effect-v1`; `nexiloop-wl-glass`; nexiloop Terminal and Cupertino Settings packaged; settings bridge writes Cutefish's config |
+| 9 First run | 19 greetings on the boot splash |
+| 10 Agents | `look_get` / `look_set` / `island_post` / `island_clear` in Cutefish's MCP server |
+| 11 Mac / Windows | Mac: Cutefish's own path (Files + BundleRunner + `cutefish-reef`), CI probes the Reef repository. Windows: `nexiloop-winapps` |
+
+Still to land: Stage Manager, Spotlight capsule filters, notification reply, desktop widgets, Setup Assistant
+pages, Files additions (tags, gallery), Ask on WPE, Agent Desktop, Darling fallback, performance pass
+against §9, the full side-by-side report.
 
 ## 10. Risks
 
