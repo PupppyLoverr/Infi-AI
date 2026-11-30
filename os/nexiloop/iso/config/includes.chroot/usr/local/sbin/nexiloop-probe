@@ -66,6 +66,11 @@ envs=()
 while IFS= read -r -d '' kv; do
     case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
 done < /proc/"$comp"/environ
+# The capture machine has no render node either, and the environment copied
+# from the compositor is what the apps start with, so take the software path
+# here too or every Qt window photographs as a blank white rectangle.
+[ -e /dev/dri/renderD128 ] || envs+=(QT_QUICK_BACKEND=software)
+say render "$( [ -e /dev/dri/renderD128 ] && echo node || echo none )"
 as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
 bg_user() { as_user "$@" >/dev/null 2>&1 & }
 call() {   # call DEST PATH METHOD [ARGS...]
