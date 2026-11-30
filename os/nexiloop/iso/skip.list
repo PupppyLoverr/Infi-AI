@@ -1,2 +1,4 @@
-# Packages left to Cutefish published builds for A/B tests (none now).
-# Cleared as the cause of the live session not starting: compositor, splash theme.
+# A/B: cleared so far: compositor, splash theme, VM USB devices.
+# Testing: the display manager and the session.
+cutefish-dm
+cutefish-core
