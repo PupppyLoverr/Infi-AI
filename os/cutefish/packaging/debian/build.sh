@@ -262,8 +262,9 @@ for project in "${PROJECTS[@]}"; do
 
   tree="$OUT/$source-$upstream"
   rm -rf "$tree"
-  # nexiloop: archive this project's directory, not the whole monorepo.
-  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" "HEAD:./"
+  # Run from the project's directory, git archive takes only that directory,
+  # which is what a project inside the nexiloop monorepo needs.
+  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" HEAD
   # Trees the project fetches rather than tracks, such as a pinned library's
   # sources, are taken from the checkout's working tree.
   vendor="$PACKAGING/debian/$project/vendor"
