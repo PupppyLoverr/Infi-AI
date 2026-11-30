@@ -64,6 +64,7 @@ Look parseLook(const std::string &path)
     look.rim = std::clamp(settings.doubleValue("Look/Rim", look.rim), 0.0, 1.0);
     look.vibrancy = std::clamp(settings.doubleValue("Look/Vibrancy", look.vibrancy), 0.0, 1.0);
     look.specular = std::clamp(settings.doubleValue("Look/Specular", look.specular), 0.0, 1.0);
+    look.avatarMenu = settings.stringValue("MenuBar/Logo") == "avatar";
     for (int i = 0; i < 6; ++i) {
         // The notch stays black unless asked: it stands in for a camera housing.
         const Material fallback = i == int(Surface::Notch) ? Material::Normal : look.material;

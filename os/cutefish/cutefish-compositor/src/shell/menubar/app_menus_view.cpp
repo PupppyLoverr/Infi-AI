@@ -15,6 +15,7 @@
 #include "shell/shell.h"
 #include "shell/menubar/bar_item.h"
 #include "shell/menubar/menu_bar.h"
+#include "shell/shell_data.h"
 #include "ui/image_view.h"
 #include "ui/menu.h"
 #include "ui/painter.h"
@@ -163,7 +164,8 @@ BarItem *AppMenusView::entry(size_t index) const
 
 void AppMenusView::setUserIcon(const std::string &file)
 {
-    m_userIcon = file;
+    // nexiloop: the first menu is the nL menu, marked by the nL logo.
+    m_userIcon = nexiloop::look().avatarMenu ? file : shellDataFile("nexiloop-logo.svg");
     if (!m_entries.empty())
         m_entries.front()->setAvatar(m_userIcon, m_userColor);
 }

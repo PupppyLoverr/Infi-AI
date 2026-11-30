@@ -93,28 +93,28 @@ void AppMenusModel::buildUserMenu()
 {
     ui::Menu &menu = *m_userMenu;
     Shell *shell = m_shell;
-    menu.addItem(tr("About"), [shell] { shell->openSettings({"-m", "about"}); });
-    menu.addItem(tr("Settings"), [shell] { shell->openSettings(); });
+    menu.addItem(tr("About This Computer"), [shell] { shell->openSettings({"-m", "about"}); });
+    menu.addItem(tr("System Settings…"), [shell] { shell->openSettings(); });
     menu.addSeparator();
     PowerActions *power = m_power;
-    menu.addItem(tr("Suspend"), [power] {
+    menu.addItem(tr("Sleep"), [power] {
         if (power)
             power->suspend();
     });
-    menu.addItem(tr("Restart"), [power] {
+    menu.addItem(tr("Restart…"), [power] {
         if (power)
             power->request(PowerActions::Reboot);
     });
-    menu.addItem(tr("Shutdown"), [power] {
+    menu.addItem(tr("Shut Down…"), [power] {
         if (power)
             power->request(PowerActions::Shutdown);
     });
     menu.addSeparator();
-    menu.addItem(tr("Lock screen"), [power] {
+    menu.addItem(tr("Lock Screen"), [power] {
         if (power)
             power->lockScreen();
     });
-    menu.addItem(tr("Log out"), [power] {
+    menu.addItem(tr("Log Out…"), [power] {
         if (power)
             power->request(PowerActions::Logout);
     });

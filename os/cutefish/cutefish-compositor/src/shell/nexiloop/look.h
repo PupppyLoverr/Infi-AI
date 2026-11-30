@@ -19,6 +19,8 @@
 //   Rim=1.0                 ; 0..1, the lit edge (cutefish_surface_blur_v1 rim intensity)
 //   Vibrancy=0.55           ; 0..1, saturation of what shows through
 //   Specular=0.5            ; 0..1, the lit lip of the lens
+//   [MenuBar]
+//   Logo=nexiloop           ; nexiloop (the nL mark) | avatar (the user picture)
 //   [Surfaces]
 //   Dock=glass              ; per-surface override of Material
 //   ControlCenter=glass
@@ -38,6 +40,8 @@ struct Look
     double rim = 1.0;
     double vibrancy = 0.55;
     double specular = 0.5;
+    // The menu bar's first item shows the user picture instead of the nL mark.
+    bool avatarMenu = false;
 };
 
 // The look now in force, read again when the file changes (checked at most
