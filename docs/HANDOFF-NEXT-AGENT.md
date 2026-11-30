@@ -140,6 +140,20 @@ A/B results (`os/nexiloop/iso/skip.list`):
   then the rest, until it fails; then shrink. Prime suspects for an interaction:
   our compositor with our cutefish-core/dm (session start / VT control path), and
   our `cutefish-desktop` metapackage pulling something different.
+- **Result of adding our compositor (`ALL-BUT cutefish-toolkit cutefish-framework
+  cutefish-qt-plugins cutefish-compositor`, commit e609fe9b): FAILS** (login
+  screen, same dm warning). So our compositor + our toolkit/framework/qt-plugins
+  is enough to break it. But Cutefish's compositor + ALL our other packages also
+  failed earlier, so at least two combinations break it — suspect something both
+  our compositor and our core/dm do at session start with our toolkit. Next:
+  `ALL-BUT cutefish-toolkit cutefish-framework cutefish-compositor` (drop
+  qt-plugins), then toolkit+compositor only, and compare our compositor's
+  session-start path with Cutefish's: diff `objdump -p` / `readelf -d`
+  (RUNPATH, NEEDED), the systemd user units and `/usr/share/wayland-sessions`
+  files each .deb installs (`dpkg -c`), and whether the session reaches logind
+  TakeControl (`journalctl -b _UID=1000`, `busctl monitor org.freedesktop.login1`
+  in the probe). Remember the version suffix: ours are `1.0~git2026113002…`,
+  Cutefish's `…+ci20261129171749`; conffiles or `Breaks/Replaces` may differ.
 Next steps: if it fails, diff `dpkg -c` / `readelf -d` / `nm -D` of our vs the
 published toolkit/framework .debs (published from
 `https://download.cutefish.org/debian trixie-nightly`; the CI runner can reach it,

@@ -1,3 +1,3 @@
-# Bisect continues (see docs/HANDOFF-NEXT-AGENT.md): toolkit+framework+qt-plugins
-# alone start the session; now add our compositor.
-ALL-BUT cutefish-toolkit cutefish-framework cutefish-qt-plugins cutefish-compositor
+# Bisect: our toolkit+framework+qt-plugins start the session; adding our compositor
+# breaks it. Next: drop qt-plugins from the working set.
+ALL-BUT cutefish-toolkit cutefish-framework cutefish-compositor
