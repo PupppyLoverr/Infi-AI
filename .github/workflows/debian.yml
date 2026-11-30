@@ -51,6 +51,18 @@ jobs:
           key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
           restore-keys: lb-${{ matrix.arch }}-
 
+      - name: Reef (Cutefish's Mac-app layer) availability
+        run: |
+          for suite in trixie-nightly trixie; do
+            if curl -fsSL "https://download.cutefish.org/reef/dists/$suite/Release" -o /tmp/reef-release; then
+              echo "Reef $suite: published ($(grep -m1 '^Date:' /tmp/reef-release))" | tee -a "$GITHUB_STEP_SUMMARY"
+              curl -fsSL "https://download.cutefish.org/reef/dists/$suite/main/binary-${{ matrix.arch }}/Packages" 2>/dev/null \
+                | grep -E '^(Package|Version):' | head -6 | tee -a "$GITHUB_STEP_SUMMARY" || true
+            else
+              echo "Reef $suite: not reachable" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
       - name: Our packages (newest successful package build)
         env:
           GH_TOKEN: ${{ github.token }}

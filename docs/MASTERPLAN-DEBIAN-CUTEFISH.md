@@ -54,7 +54,7 @@ Everything on `Claude-consolidation-branch` @ `976a2e95`, every feature and ever
 | X1 | **nexiloop Terminal** stays ours | **Rust + zgx** (wgpu, alacritty_terminal) + Luau UI scripts, pinned `zgx@3218e80e` | Agents sidebar, split panes, command panel, modes; your request | Standard xdg-shell client. A small Rust crate `nexiloop-wl-glass` asks for `cutefish_surface_blur_v1` and window hints on its surface so it gets the same glass. Cutefish Terminal ships beside it as **"Terminal (Basic)"** |
 | X2 | **Cupertino Settings** replaces Cutefish Settings as the front end | Rust (CupertinoKit, GPL-3) | Your request | Same `nexiloop-wl-glass` crate; the `nexiloop-settingsd` bridge writes Cutefish's real config, so Cutefish stays the source of truth. Cutefish Settings is kept installed as a fallback |
 | X3 | **Agent tools** | Rust, added to the `cutefish-computer-use` fork | Live restyling, approvals, Agent Desktop | Reuses its consent model and Stop button |
-| X4 | **Mac layer** `nexiloop-macapps` | Darling (GPL-3) + C++ appruntime handler | Run `.dmg`/`.app`/`.pkg` | Backend interface ready for Reef |
+| X4 | **Mac layer** | **Cutefish's own**: Files opens `.dmg` images, `cutefish-services`' BundleRunner runs `.app` bundles and offers to install `cutefish-reef` from Cutefish's APT repository (`download.cutefish.org/reef`, added by `cutefish-desktop`) | Run `.dmg`/`.app` | Found while implementing (30 Nov): the Reef path is already in the stack. Darling stays only as a fallback where Reef is unavailable; CI probes the Reef repository every run |
 | X5 | **Windows layer** `nexiloop-winapps` | Wine, DXVK, VKD3D-Proton, umu/Proton | Run `.exe`/`.msi` | Same appruntime handler pattern |
 | X6 | **Notch / Dynamic Island, Stage Manager, Snap Layouts, split view, Spotlight capsule, greetings, Setup Assistant, decoration scenes** | C++20 + Skia, inside the compositor/toolkit forks | Cutefish has no equivalent | New shell modules written in Cutefish's own style and rules (`docs/design-rules.md`) |
 | X7 | **Fast installer mode** | C++ in the installer fork | Our 18 s image copy | Added as a mode of `cutefish-installer` |
@@ -100,7 +100,7 @@ surfaces pass their gates (§7, step 9), then it is deleted here. It lives on in
 | D5 | Terminals: **nexiloop Terminal (Rust + zgx) is the default** (Dock, ⌘T / Super+T, agents); **Cutefish Terminal ships as "Terminal (Basic)"** for quick use and recovery. Default Apps can swap them. |
 | D6 | Finder: **Cutefish Files** with our additions (tags, Downloads stack, four views, sidebar, shelf drag-and-drop). Cupertino Files is dropped. |
 | D7 | Glass: Cutefish's compositor blur everywhere; our Liquid Glass values (light bodies, 1.4 px bright rim, vibrancy) become toolkit theme tokens. Materials: Normal, Acrylic, Glass. |
-| D8 | Mac apps: Darling now, Reef adapter later; every `.dmg` has one of three outcomes (§6.17). |
+| D8 | Mac apps: Cutefish's built-in path (Files for `.dmg`, BundleRunner + `cutefish-reef` for `.app`); Darling only as a fallback; every `.dmg` has one of three outcomes (§6.17). |
 | D8b | Windows apps: Wine + DXVK + VKD3D-Proton + umu/Proton; same three outcomes. |
 | D9 | Agents: our tools added to `cutefish-computer-use`. |
 | D10 | Retire Arch, archiso, Hyprland, Quickshell/QML, Cupertino Files, `nexiloop-vpointer` once replacements pass their gates. |
@@ -326,6 +326,20 @@ appruntime scope limits; Xwayland on demand; no recommends, no docs/man, chosen 
 Images per release: amd64 ISO, arm64 ISO, and VM disks (`.vmdk`, `.qcow2`, `.vhdx`) made from the installed image.
 
 ---
+
+## 9c. Progress (updated as each step lands)
+
+| Step | State |
+|---|---|
+| 0 Spike | ISO boots to the Cutefish desktop in CI (software GL). First numbers: session 376 MB idle (472 with the live installer), 1216 MB with 10 apps, root 3.1 GB uncompressed; GPU (virgl) run being fixed |
+| 1 Import | 23 Cutefish repositories in `os/cutefish`, package workflow building them (first cold build running) |
+| 2 Base | nexiloopOS ISO (amd64 + arm64), os-release, live user, installer names nexiloopOS, wordmark, nL boot splash |
+| 3 Look | `look.conf` materials (Glass/Acrylic/Normal), rim, vibrancy, specular; live reload |
+| 4 Shell | nL menu, Downloads stack, capsule dock, Control Center Material tile |
+| 5 Island | Notch / Dynamic Island component with player, activities and a D-Bus API |
+| 6 WM | Snap Layouts (Move & Resize: halves, thirds, two-thirds, quarters, centre, fill) |
+| 7 Rust clients | `nexiloop-wl-glass` crate (tests pass) |
+| 11 Windows apps | `nexiloop-winapps` (catalogue, Wine on first use, per-app prefixes, icons) |
 
 ## 10. Risks
 
