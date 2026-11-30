@@ -334,6 +334,8 @@ DockWindow::DockWindow(Shell *shell, std::unique_ptr<Dock> dock)
         updateGlass();
     }));
     m_subscriptions.push_back(settings.glassTintChanged.connect([this] { updateGlass(); }));
+    // nexiloop: a new material in look.conf re-dresses the dock at once.
+    m_subscriptions.push_back(nexiloop::changed().connect([this] { updateGlass(); }));
     m_subscriptions.push_back(settings.minimizedAreaChanged.connect([this] {
         m_sentTargets.clear();
         updateMinimizeTargets();

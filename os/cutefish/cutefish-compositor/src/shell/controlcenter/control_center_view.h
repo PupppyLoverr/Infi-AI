@@ -41,6 +41,7 @@ public:
     CardItem *darkModeCard() const { return m_darkMode; }
     CardItem *doNotDisturbCard() const { return m_doNotDisturb; }
     CardItem *cameraCard() const { return m_camera; }
+    CardItem *materialCard() const { return m_material; }
     MediaTile *media() const { return m_media; }
     TileSlider *brightnessSlider() const { return m_brightness; }
     TileSlider *soundSlider() const { return m_sound; }
@@ -48,6 +49,8 @@ public:
     std::function<void()> onWirelessDetail;
     std::function<void()> onBluetoothDetail;
     std::function<void()> onSoundDetail;
+    // nexiloop: the material changed; the panel re-applies its glass.
+    std::function<void()> onMaterialChanged;
     std::function<void()> onHeightChanged;
 
 protected:
@@ -64,6 +67,8 @@ private:
     CardItem *m_doNotDisturb;
     CardItem *m_camera;
     CardItem *m_microphone;
+    // nexiloop: Glass / Acrylic / Normal for every shell surface.
+    CardItem *m_material;
     MediaTile *m_media;
     TileSlider *m_brightness;
     TileSlider *m_sound;

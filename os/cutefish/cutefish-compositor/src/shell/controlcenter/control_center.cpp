@@ -11,6 +11,7 @@
 #include "core/main_loop.h"
 #include "shell/controlcenter/control_center_view.h"
 #include "shell/controlcenter/panel_style.h"
+#include "shell/nexiloop/look.h"
 #include "shell/controlcenter/power_dialog.h"
 #include "shell/controlcenter/session_services.h"
 #include "shell/controlcenter/status_panel.h"
@@ -67,6 +68,12 @@ ControlCenter::ControlCenter(Shell *shell, std::unique_ptr<ControlCenterServices
     , m_powerActions(powerActions)
 {
     m_subscriptions.push_back(m_services->changed.connect([this] { refresh(); }));
+    // nexiloop: a new material in look.conf re-dresses an open panel at once.
+    m_subscriptions.push_back(nexiloop::changed().connect([this] {
+        refresh();
+        if (m_open[index(Panel::ControlCenter)].window)
+            updateWindow(Panel::ControlCenter);
+    }));
     m_subscriptions.push_back(m_services->vpnFailed.connect(
             [this](const std::string &name, const std::string &message) { vpnFailed.emit(name, message); }));
     if (m_powerActions) {
@@ -217,6 +224,7 @@ void ControlCenter::openPanel(Panel panel, ShellWindow *bar, const base::Rect &a
         view->onWirelessDetail = [this] { showDetail(Panel::Network); };
         view->onBluetoothDetail = [this] { showDetail(Panel::Bluetooth); };
         view->onSoundDetail = [this] { showDetail(Panel::Volume); };
+        view->onMaterialChanged = [this] { updateWindow(Panel::ControlCenter); };
         auto pager = std::make_unique<ControlCenterPager>(std::move(view));
         open.pager = pager.get();
         pager->onSizeChanged = [this] { resizeControlCenter(); };
@@ -392,6 +400,7 @@ void ControlCenter::close(Panel panel)
         open.controlCenter->onWirelessDetail = nullptr;
         open.controlCenter->onBluetoothDetail = nullptr;
         open.controlCenter->onSoundDetail = nullptr;
+        open.controlCenter->onMaterialChanged = nullptr;
     }
     if (open.pager) {
         open.pager->onSizeChanged = nullptr;

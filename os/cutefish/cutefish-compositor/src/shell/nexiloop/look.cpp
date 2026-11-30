@@ -6,9 +6,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <optional>
 #include <sys/stat.h>
 
+#include "base/file_watcher.h"
 #include "base/paths.h"
 #include "base/settings.h"
 
@@ -32,6 +34,12 @@ struct Cache
     std::chrono::steady_clock::time_point checked;
     bool loaded = false;
 };
+
+Cache &cache()
+{
+    static Cache instance;
+    return instance;
+}
 
 float fixed(double value)
 {
@@ -77,7 +85,7 @@ const Look &look()
 {
     if (testingLook())
         return *testingLook();
-    static Cache cache;
+    Cache &cache = nexiloop::cache();
     const auto now = std::chrono::steady_clock::now();
     if (cache.loaded && now - cache.checked < std::chrono::milliseconds(500))
         return cache.look;
@@ -149,6 +157,71 @@ void applyLook(render::GlassParams &glass, Surface surface, bool dark)
         glass.tintAlpha = fixed(0.94);
         break;
     }
+}
+
+const char *materialName(Material material)
+{
+    switch (material) {
+    case Material::Glass:
+        return "glass";
+    case Material::Acrylic:
+        return "acrylic";
+    case Material::Normal:
+        return "normal";
+    }
+    return "glass";
+}
+
+Material nextMaterial(Material material)
+{
+    switch (material) {
+    case Material::Glass:
+        return Material::Acrylic;
+    case Material::Acrylic:
+        return Material::Normal;
+    case Material::Normal:
+        return Material::Glass;
+    }
+    return Material::Glass;
+}
+
+void setMaterial(Material material)
+{
+    const std::string path = lookPath();
+    std::error_code error;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), error);
+    {
+        base::Settings settings(path);
+        settings.setValue("Look/Material", materialName(material));
+        for (int i = 0; i < 6; ++i) {
+            if (i == int(Surface::Notch))
+                continue;
+            settings.remove(std::string("Surfaces/") + kSurfaceKeys[i]);
+        }
+    }
+    cache().loaded = false;
+    if (testingLook()) {
+        for (int i = 0; i < 6; ++i)
+            if (i != int(Surface::Notch))
+                testingLook()->surfaces[i] = material;
+        testingLook()->material = material;
+    }
+}
+
+base::Signal<> &changed()
+{
+    static base::Signal<> signal;
+    static base::FileWatch watch = [] {
+        const std::string path = lookPath();
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path(), error);
+        return base::FileWatch::file(path, [] {
+            cache().loaded = false;
+            signal();
+        });
+    }();
+    (void)watch;
+    return signal;
 }
 
 void setLookForTesting(const Look &look)

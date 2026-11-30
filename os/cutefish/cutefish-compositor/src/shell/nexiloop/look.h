@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/signal.h"
 #include "render/glass.h"
 
 // nexiloopOS's Liquid Glass look, on top of Cutefish's glass renderer. One
@@ -56,6 +57,16 @@ Look parseLook(const std::string &path);
 // Turns Cutefish's glass for `surface` into nexiloop's material. Opaque
 // backdrops (Cutefish's reduced-transparency mode) are left alone.
 void applyLook(render::GlassParams &glass, Surface surface, bool dark);
+
+// Writes `material` as [Look] Material and drops per-surface overrides of the
+// glass surfaces, so every surface follows it (the notch keeps its own).
+void setMaterial(Material material);
+Material nextMaterial(Material material);
+const char *materialName(Material material);
+
+// Fires when look.conf changes (from Settings, an agent or setMaterial), on
+// the main loop; the first call starts watching the file.
+base::Signal<> &changed();
 
 void setLookForTesting(const Look &look);
 
