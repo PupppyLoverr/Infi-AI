@@ -30,6 +30,8 @@ public:
     enum class Kind {
         Application,
         Minimized,
+        // nexiloop: the Downloads stack, before the Trash.
+        Downloads,
         Trash,
     };
 

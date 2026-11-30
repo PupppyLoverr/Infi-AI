@@ -232,7 +232,11 @@ DockWindow::DockWindow(Shell *shell, std::unique_ptr<Dock> dock)
     m_magnificationFrames = std::make_unique<MagnificationFrames>(this);
 
     m_tooltip = std::make_unique<DockTooltip>(this, shell);
+    m_downloads = m_panel->addChild<DockIcon>(this, DockIcon::Kind::Downloads);
+    m_downloads->setToolTip(tr("Downloads"));
+    m_downloads->setIcon("folder-download");
     m_trash = m_panel->addChild<DockIcon>(this, DockIcon::Kind::Trash);
+    m_downloads->setToolTip(tr("Downloads"));
     m_trash->setToolTip(tr("Trash"));
 
     m_tooltipHide.setSingleShot(true);
@@ -409,7 +413,8 @@ double DockWindow::cornerRadius() const
     const DockSettings &settings = m_dock->settings();
     const bool bottom = settings.direction() == DockSettings::Bottom;
     const double thickness = bottom ? m_restPanelRect.height() : m_restPanelRect.width();
-    const double baseRadius = settings.style() == DockSettings::Docked ? 16.0 : 28.0;
+    // nexiloop: the floating dock is nearly a capsule (0.46 of its thickness).
+    const double baseRadius = settings.style() == DockSettings::Docked ? 16.0 : 40.0;
     return (thickness > 0 ? thickness : m_metrics.thickness()) * baseRadius / 86.0;
 }
 
@@ -544,6 +549,7 @@ std::vector<DockIcon *> DockWindow::icons() const
     std::sort(minimized.begin(), minimized.end());
     for (const auto &[position, icon] : minimized)
         result.push_back(icon);
+    result.push_back(m_downloads);
     result.push_back(m_trash);
     return result;
 }
@@ -662,6 +668,7 @@ void DockWindow::prepareMagnification()
         icon->prepareMagnifiedSize(size);
     for (const auto &[id, icon] : m_minimizedIcons)
         icon->prepareMagnifiedSize(size);
+    m_downloads->prepareMagnifiedSize(size);
     m_trash->prepareMagnifiedSize(size);
 }
 

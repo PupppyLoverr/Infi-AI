@@ -72,6 +72,7 @@ public:
     DockIcon *applicationIcon(const std::string &id) const;
     DockIcon *minimizedIcon(uint64_t window) const;
     DockIcon *trashIcon() const { return m_trash; }
+    DockIcon *downloadsIcon() const { return m_downloads; }
     // In dock coordinates.
     base::Rect minimizeTarget(uint64_t window) const
     {
@@ -215,6 +216,7 @@ private:
     std::map<uint64_t, MinimizedWindows::Entry> m_minimizedStates;
     std::set<DockIcon *> m_leavingIcons;
     DockIcon *m_trash = nullptr;
+    DockIcon *m_downloads = nullptr;
     DockMetrics m_metrics;
     DrawnDockMetrics m_fromMetrics;
     DrawnDockMetrics m_drawn;

@@ -115,7 +115,7 @@ void DockWindow::updateMetrics(bool animate)
     const DockModel &applications = m_dock->applications();
     const Shell::Output *output = m_shell->output({});
     const bool bottom = settings.direction() == DockSettings::Bottom;
-    const int itemCount = applications.count() + (m_drop.gap ? 1 : 0) + 1 + m_dock->minimizedWindows().count();
+    const int itemCount = applications.count() + (m_drop.gap ? 1 : 0) + 2 + m_dock->minimizedWindows().count();
     const int bound = output ? (bottom ? output->bounds.width() : m_shell->workArea(*output).height()) : 0;
     const int separatorCount = applications.count() > applications.pinnedCount() ? 2 : 1;
     const auto fits = [&](const DockMetrics &metrics) {
@@ -177,7 +177,8 @@ double DockWindow::place(double position, double rest) const
 void DockWindow::updateLayoutStart()
 {
     const double ends = [this] {
-        const double target = m_metrics.iconSize + 2 * m_metrics.lengthPadding;
+        // nexiloop: the Downloads stack and the Trash.
+        const double target = m_metrics.pitch() + m_metrics.iconSize + 2 * m_metrics.lengthPadding;
         if (m_fromEnds < 0)
             return target;
         return m_fromEnds + (target - m_fromEnds) * m_applications->resizeProgress();
@@ -185,7 +186,7 @@ void DockWindow::updateLayoutStart()
     m_minimizedStart = m_applications->length() + m_applications->trailingExtent();
     m_length = m_minimizedStart + m_minimized->length() + ends;
     const double resting = m_applications->targetLength() + m_applications->targetTrailingExtent()
-            + m_minimized->targetLength() + m_metrics.iconSize + 2 * m_metrics.lengthPadding;
+            + m_minimized->targetLength() + m_metrics.pitch() + m_metrics.iconSize + 2 * m_metrics.lengthPadding;
     const auto restingStart = [this](double length) {
         return std::floor((m_surfaceLength - length) / 2);
     };
@@ -408,10 +409,11 @@ void DockWindow::layoutItems()
         it = m_minimizedIcons.erase(it);
     }
 
-    placeIcon(m_trash,
-              along(minimizedStart + m_minimized->length(), settledMinimizedStart + m_minimized->targetLength())
-                      + itemGrowth,
-              1, 1);
+    const double endsStart =
+            along(minimizedStart + m_minimized->length(), settledMinimizedStart + m_minimized->targetLength())
+            + itemGrowth;
+    placeIcon(m_downloads, endsStart, 1, 1);
+    placeIcon(m_trash, endsStart + m_metrics.pitch(), 1, 1);
 
     const double lineLength = std::round(drawnThickness * 48 / 86);
     const double lineAcross = std::round((drawnThickness - lineLength) / 2);

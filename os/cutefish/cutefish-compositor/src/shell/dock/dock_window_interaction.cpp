@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "shell/dock/dock_window.h"
+#include "shell/dock/downloads_stack.h"
 
 #include <algorithm>
 #include <cmath>
@@ -111,6 +112,12 @@ void DockWindow::iconClicked(DockIcon *icon, int button)
         if (button == int(ui::MouseButton::Left))
             m_dock->minimizedWindows().restore(icon->windowId());
         break;
+    case DockIcon::Kind::Downloads:
+        if (button == int(ui::MouseButton::Left)) {
+            callLaunchpad(m_shell->bus(), "hide");
+            iconMenuRequested(icon);
+        }
+        break;
     case DockIcon::Kind::Trash:
         if (button == int(ui::MouseButton::Left)) {
             callLaunchpad(m_shell->bus(), "hide");
@@ -167,6 +174,19 @@ void DockWindow::iconMenuRequested(DockIcon *icon)
         MinimizedWindows &minimized = m_dock->minimizedWindows();
         menu->addItem(tr("Restore"), [&minimized, window] { minimized.restore(window); });
         menu->addItem(tr("Close"), [&minimized, window] { minimized.close(window); });
+        break;
+    }
+    case DockIcon::Kind::Downloads: {
+        const std::string dir = downloads_stack::directory();
+        const std::vector<downloads_stack::Item> items = downloads_stack::newest(dir);
+        for (const downloads_stack::Item &item : items) {
+            const std::string path = item.path;
+            menu->addItem(item.name, [path] { downloads_stack::open(path); });
+        }
+        if (items.empty())
+            menu->setItemEnabled(menu->addItem(tr("No downloads"), [] {}), false);
+        menu->addSeparator();
+        menu->addItem(tr("Open in Files"), [dir] { downloads_stack::open(dir); });
         break;
     }
     case DockIcon::Kind::Trash: {
@@ -659,6 +679,8 @@ void DockWindow::setDropHovered(DockIcon *icon)
     if (!icon)
         return;
     switch (icon->kind()) {
+    case DockIcon::Kind::Downloads:
+        break;
     case DockIcon::Kind::Trash:
         icon->setDropHover(true);
         break;
