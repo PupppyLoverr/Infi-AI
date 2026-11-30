@@ -392,6 +392,7 @@ jobs:
 
           # 1) Real timed fast-mode disk install (ISO -> GPT UEFI disk.img) & UEFI OVMF boot!
           sudo bash os/nexiloop/iso/install-to-disk.sh "out/$NAME.iso" "disk-out/$NAME-disk.img" shots/install-bench.txt
+          sudo chown "$(id -u):$(id -g)" "disk-out/$NAME-disk.img"
           cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
           ovmf=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
@@ -447,7 +448,12 @@ jobs:
               for st in desktop controlcenter launchpad island_expanded island_approval forest_scene settings settings_macapps terminal setup ask files tenapps lockscreen; do
                 if grep -q "NXP stage=${st}" "serial-${label}.log" 2>/dev/null && [[ "$seen" != *":${st}:"* ]]; then
                   seen="${seen}:${st}:"
-                  sleep 1
+                  if [ "$st" = "lockscreen" ]; then
+                    echo "sendkey shift" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
+                    sleep 2
+                  else
+                    sleep 1
+                  fi
                   echo "screendump /tmp/${label}-${st}.ppm" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
                 fi
               done

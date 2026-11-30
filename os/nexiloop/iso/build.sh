@@ -79,6 +79,10 @@ if [[ -f "$root/os/cutefish/terminal/cutefish-terminal.desktop" ]]; then
 fi
 install -Dm644 "$root/os/nexiloop/setup/nexiloop-setup.desktop" "$inc/usr/local/share/applications/nexiloop-setup.desktop"
 install -Dm644 "$root/os/nexiloop/ask-browser/nexiloop-ask.desktop" "$inc/usr/local/share/applications/nexiloop-ask.desktop"
+if [[ -f "$root/os/nexiloop/branding/icons/web-browser.svg" ]]; then
+  install -Dm644 "$root/os/nexiloop/branding/icons/web-browser.svg" "$inc/usr/share/pixmaps/web-browser.svg"
+  install -Dm644 "$root/os/nexiloop/branding/icons/web-browser.svg" "$inc/usr/share/icons/hicolor/scalable/apps/web-browser.svg"
+fi
 
 # Stage compiled native binaries from CI (cutefish-computer-use fork, nexiloop-settingsd,
 # cupertino-settings, nexiloop-terminal [solyra-term], nexiloop-setup, nexiloop-ask).
