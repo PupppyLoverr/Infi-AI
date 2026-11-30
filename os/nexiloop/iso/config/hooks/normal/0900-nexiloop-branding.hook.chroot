@@ -1,0 +1,18 @@
+#!/bin/sh
+# nexiloopOS identity on top of Debian 13 + Cutefish.
+set -e
+cat > /usr/lib/os-release <<'OS'
+PRETTY_NAME="nexiloopOS (Debian 13 + Cutefish)"
+NAME="nexiloopOS"
+VERSION_ID="1.0"
+VERSION="1.0 (trixie)"
+VERSION_CODENAME=trixie
+ID=nexiloop
+ID_LIKE=debian
+HOME_URL="https://github.com/PupppyLoverr/Infi-AI"
+OS
+ln -sf ../usr/lib/os-release /etc/os-release
+echo "nexiloopOS 1.0 \\n \\l" > /etc/issue
+echo nexiloop > /etc/hostname
+# The measurement probe runs only when the kernel command line asks for it.
+systemctl enable nexiloop-probe.service

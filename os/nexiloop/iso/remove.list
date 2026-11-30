@@ -1,0 +1,5 @@
+# Packages in Cutefish's ISO list that nexiloopOS leaves out of the default
+# install, to keep the image inside its 2 GB budget. They stay installable.
+chromium
+chromium-sandbox
+fastfetch

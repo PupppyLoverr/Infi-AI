@@ -310,6 +310,23 @@ appruntime scope limits; Xwayland on demand; no recommends, no docs/man, chosen 
 
 ---
 
+## 9b. Devices
+
+| Device | How nexiloopOS runs | When |
+|---|---|---|
+| PCs and laptops (x86-64) | Live/installer ISO (UEFI + BIOS), installed to disk | from step 2 (CI builds it) |
+| Arm64 computers (servers, Snapdragon/Ampere boards, UEFI) | arm64 ISO (UEFI) | from step 2 (CI builds it) |
+| Windows PC | VMware / VirtualBox / Hyper-V VM from the ISO, or install alongside Windows | step 2 |
+| Intel Mac | VMware Fusion / UTM VM; bare metal where Debian supports the hardware | step 2 |
+| Apple Silicon Mac (M-series) | UTM or VMware Fusion VM with the arm64 ISO; bare metal later through Asahi Linux's kernel and boot chain | VM: step 2; bare metal: after step 12 |
+| Raspberry Pi 4/5 and similar boards | arm64 disk image with the board's firmware | after step 12 |
+| iPhone / iPad | **Cannot be installed**: Apple locks the bootloader. On iPad it can run, slowly, in UTM SE (emulation, no JIT) as a demo | demo only |
+| Android phones | Not a target (locked bootloaders, no mainline drivers) | — |
+
+Images per release: amd64 ISO, arm64 ISO, and VM disks (`.vmdk`, `.qcow2`, `.vhdx`) made from the installed image.
+
+---
+
 ## 10. Risks
 
 | Risk | Mitigation |

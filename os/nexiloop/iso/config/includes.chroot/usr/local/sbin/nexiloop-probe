@@ -1,0 +1,55 @@
+#!/bin/bash
+# Prints measurements to the first serial port as "NXP <stage> <value> <name>"
+# lines, which CI reads from QEMU's serial log:
+#   idle  - 60 s after the compositor starts, nothing opened
+#   apps  - 45 s after opening ten Cutefish apps
+# PSS is summed per process name; USER is every process of the live user
+# (compositor, shell and session run as that user), TOTAL is all of userspace.
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+
+pss() {
+    local stage="$1" uid
+    uid="$(id -u "$LIVEUSER" 2>/dev/null || echo 1000)"
+    for p in /proc/[0-9]*; do
+        k="$(awk '/^Pss:/ {print $2}' "$p/smaps_rollup" 2>/dev/null)" || continue
+        [[ -n "$k" ]] || continue
+        o="$(stat -c %u "$p" 2>/dev/null)" || continue
+        echo "$k $o $(tr ' ' _ < "$p/comm")"
+    done | awk -v u="$uid" '
+        { a[$3] += $1; t += $1; if ($2 == u) us += $1 }
+        END {
+            for (c in a) printf "%d %s\n", a[c] / 1024, c
+            printf "%d USER\n%d TOTAL\n", us / 1024, t / 1024
+        }' | sort -rn | head -40 | while read -r mb name; do say "$stage $mb $name"; done
+    say "$stage $(free -m | awk '/^Mem:/ {print $3}') USED_FREE_M"
+}
+
+say start
+for _ in $(seq 300); do
+    comp="$(pgrep -o -f cutefish-compositor)" && break
+    sleep 1
+done
+if [[ -z "$comp" ]]; then say error no-compositor; say done; exit 0; fi
+LIVEUSER="$(stat -c %U /proc/"$comp")"
+say compositor "$comp" "$LIVEUSER"
+sleep 60
+pss idle
+
+# The session's environment, taken from the compositor, lets us open apps.
+envs=()
+while IFS= read -r -d '' kv; do
+    case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*) envs+=("$kv");; esac
+done < /proc/"$comp"/environ
+for pkg in filemanager terminal settings text-editor preview calendar calculator clock system-monitor disk-utility; do
+    desk="$(dpkg -L "cutefish-$pkg" 2>/dev/null | grep -m1 '/usr/share/applications/.*\.desktop$')" || true
+    [[ -n "$desk" ]] || { say apps-missing 0 "$pkg"; continue; }
+    exe="$(awk -F= '/^Exec=/ {print $2; exit}' "$desk" | sed 's/ %[a-zA-Z]//g')"
+    say open 0 "$pkg:$exe"
+    runuser -u "$LIVEUSER" -- env "${envs[@]}" sh -c "$exe" >/dev/null 2>&1 &
+    sleep 2
+done
+sleep 45
+pss apps
+say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB
+say done

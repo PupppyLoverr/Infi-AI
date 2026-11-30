@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Summarise nexiloop-probe output (NXP lines) against the plan's budgets.
+Usage: nxp-report.py nxp-<label>.txt ..."""
+import os, sys
+
+BUDGET = {"idle": 200, "apps": 1024}
+
+def parse(path):
+    st = {}
+    for line in open(path, errors="replace"):
+        p = line.split()
+        if len(p) >= 4 and p[0] == "NXP":
+            st.setdefault(p[1], []).append((p[2], " ".join(p[3:])))
+        elif len(p) >= 2 and p[0] == "NXP":
+            st.setdefault(p[1], [])
+    return st
+
+print("## nexiloopOS on Debian 13 + Cutefish: measurements\n")
+for path in sys.argv[1:]:
+    label = os.path.basename(path)[4:-4]
+    if not os.path.exists(path) or not os.path.getsize(path):
+        print(f"### {label}\n\nNo probe output (the boot did not reach the desktop).\n")
+        continue
+    st = parse(path)
+    print(f"### {label}\n")
+    if "error" in st:
+        print("Probe error: " + ", ".join(n for _, n in st["error"]) + "\n")
+    for stage in ("idle", "apps"):
+        rows = st.get(stage, [])
+        if not rows:
+            continue
+        d = {n: v for v, n in rows}
+        user = int(d.get("USER", 0))
+        ok = "PASS" if user <= BUDGET[stage] else "MISS"
+        print(f"**{stage}**: live user's processes {user} MB PSS (budget {BUDGET[stage]} MB: {ok}); "
+              f"all userspace {d.get('TOTAL', '?')} MB; `free` used {d.get('USED_FREE_M', '?')} MB\n")
+        print("| MB | process |\n|---:|---|")
+        for v, n in rows:
+            if n not in ("USER", "TOTAL", "USED_FREE_M"):
+                print(f"| {v} | {n} |")
+        print()
+    for v, n in st.get("disk", []):
+        print(f"Root file system: {v} MB\n")
+    miss = [n for _, n in st.get("apps-missing", [])]
+    if miss:
+        print("Apps not found: " + ", ".join(miss) + "\n")
