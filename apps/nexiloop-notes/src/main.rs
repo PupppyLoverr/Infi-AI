@@ -311,6 +311,7 @@ impl Render for NotesApp {
             .overflow_y_scroll()
             .children(self.files.iter().enumerate().map(|(index, path)| {
                 let path = path.clone();
+                let opened = path.clone();
                 let active = self.document.path.as_deref() == Some(path.as_path());
                 div()
                     .id(("file", index))
@@ -321,7 +322,7 @@ impl Render for NotesApp {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
-                            this.set_file(path.clone());
+                            this.set_file(opened.clone());
                             cx.notify();
                         }),
                     )
@@ -532,11 +533,11 @@ fn source_lines(document: &Document) -> Vec<gpui::AnyElement> {
             let before = &line[..nearest_boundary(line, column)];
             let after = &line[nearest_boundary(line, column)..];
             row = row
-                .child(div().whitespace_pre().text_color(rgb(INK)).child(before.to_string()))
+                .child(div().text_color(rgb(INK)).child(before.to_string()))
                 .child(div().w(px(2.)).h(px(16.)).bg(rgb(ACCENT)))
-                .child(div().whitespace_pre().text_color(rgb(INK)).child(after.to_string()));
+                .child(div().text_color(rgb(INK)).child(after.to_string()));
         } else {
-            row = row.child(div().whitespace_pre().text_color(rgb(INK)).child(line.to_string()));
+            row = row.child(div().text_color(rgb(INK)).child(line.to_string()));
         }
         let _ = start;
         elements.push(row.into_any_element());
