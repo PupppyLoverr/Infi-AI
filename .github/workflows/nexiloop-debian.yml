@@ -41,22 +41,14 @@ jobs:
 
       - name: Check Rust crates in Debian 13 container (wl-glass, settingsd, computer-use)
         run: |
-          docker run --rm -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
+          docker run --rm -v "$PWD:/src" -w /src rust:1-trixie bash -euxo pipefail -c '
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends \
-              build-essential ca-certificates curl pkg-config libwayland-dev libdbus-1-dev \
-              cargo rustc >/dev/null
-            if [ -f os/nexiloop/wl-glass/Cargo.toml ]; then
-              cargo test --manifest-path os/nexiloop/wl-glass/Cargo.toml
-            fi
-            if [ -f os/nexiloop/settingsd/Cargo.toml ]; then
-              cargo test --manifest-path os/nexiloop/settingsd/Cargo.toml
-            fi
-            if [ -f os/cutefish/computer-use/Cargo.toml ]; then
-              # Remove offline Debian vendor config when building with crates.io in CI
-              rm -f os/cutefish/computer-use/.cargo/config.toml
-              cargo test --manifest-path os/cutefish/computer-use/Cargo.toml
-            fi
+              build-essential ca-certificates curl pkg-config libwayland-dev libdbus-1-dev >/dev/null
+            cargo test --manifest-path os/nexiloop/wl-glass/Cargo.toml
+            cargo test --manifest-path os/nexiloop/settingsd/Cargo.toml
+            rm -f os/cutefish/computer-use/.cargo/config.toml
+            cargo test --manifest-path os/cutefish/computer-use/Cargo.toml
           '
 
       - name: Smoke-test Debian 13 Wine / icoutils / Darling package availability

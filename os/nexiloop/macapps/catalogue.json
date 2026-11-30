@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "backendDefault": "darling",
+  "officialLinuxAlternatives": {
+    "com.microsoft.VSCode": { "name": "Visual Studio Code", "installCmd": "apt/official-deb", "url": "https://code.visualstudio.com/download" },
+    "com.hnc.Discord": { "name": "Discord", "installCmd": "official-deb", "url": "https://discord.com/download" },
+    "org.mozilla.firefox": { "name": "Firefox", "installCmd": "apt install firefox-esr", "url": "https://www.mozilla.org/firefox/linux/" },
+    "md.obsidian": { "name": "Obsidian", "installCmd": "official-deb", "url": "https://obsidian.md/download" },
+    "com.spotify.client": { "name": "Spotify", "installCmd": "official-apt", "url": "https://www.spotify.com/download/linux/" },
+    "com.tinyspeck.slackmacgap": { "name": "Slack", "installCmd": "official-deb", "url": "https://slack.com/downloads/linux" },
+    "org.videolan.vlc": { "name": "VLC", "installCmd": "apt install vlc", "url": "https://www.videolan.org/vlc/" },
+    "org.blenderfoundation.blender": { "name": "Blender", "installCmd": "apt install blender", "url": "https://www.blender.org/download/" },
+    "com.mitchellh.ghostty": { "name": "Ghostty / nexiloop Terminal", "installCmd": "built-in", "url": "https://ghostty.org" },
+    "org.whispersystems.signal-desktop": { "name": "Signal Desktop", "installCmd": "official-apt", "url": "https://signal.org/download/linux/" },
+    "ru.keepcoder.Telegram": { "name": "Telegram Desktop", "installCmd": "apt install telegram-desktop", "url": "https://desktop.telegram.org" },
+    "us.zoom.xos": { "name": "Zoom", "installCmd": "official-deb", "url": "https://zoom.us/download?os=linux" }
+  },
+  "unsupportedRules": [
+    { "bundlePrefix": "com.apple.iCloud", "reason": "Requires Apple iCloud private frameworks and Apple ID hardware attestation." },
+    { "bundlePrefix": "com.apple.AppStore", "reason": "Mac App Store DRM and FairPlay receipts are unavailable on Linux." },
+    { "bundleId": "com.raycast.macos", "reason": "Depends on macOS private Accessibility/Spotlight APIs; use nexiloopOS built-in Spotlight (Super+Space)." },
+    { "bundleId": "com.apple.FinalCut", "reason": "Requires Apple Metal 3 & ProRes hardware pipelines not implemented by Darling." },
+    { "bundleId": "com.apple.logic10", "reason": "Requires CoreAudio AUv3 & Metal frameworks not yet supported by Darling." }
+  ],
+  "compatibilityList": [
+    { "bundleId": "com.macromates.TextMate", "name": "TextMate", "status": "partly", "backend": "darling", "notes": "CLI `mate` works cleanly; Cocoa GUI experimental under Darling, target for Reef adapter." },
+    { "bundleId": "com.ridiculousfish.HexFiend", "name": "Hex Fiend", "status": "partly", "backend": "darling", "notes": "Core diff engine works; GUI experimental under Darling." },
+    { "bundleId": "com.coteditor.CotEditor", "name": "CotEditor", "status": "partly", "backend": "darling", "notes": "Basic Cocoa windows under Darling; Cutefish Text Editor is built-in native." },
+    { "bundleId": "org.homebrew.brew", "name": "macOS CLI Tools & Mach-O Binaries", "status": "works", "backend": "darling", "notes": "x86_64 Mach-O console binaries run reliably in Darling prefix." },
+    { "bundleId": "com.microsoft.VSCode", "name": "Visual Studio Code", "status": "linux_native", "backend": "native", "notes": "Official Debian package offered automatically." },
+    { "bundleId": "com.raycast.macos", "name": "Raycast", "status": "fails", "backend": "none", "notes": "Uses private macOS APIs; nexiloopOS Spotlight is built-in." }
+  ]
+}

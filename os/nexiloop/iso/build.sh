@@ -62,6 +62,13 @@ cp -a "$root/os/nexiloop/remote/www/." "$inc/usr/share/nexiloop/remote/www/"
 install -Dm644 "$root/os/nexiloop/remote/nexiloop-remote.service" "$inc/etc/systemd/user/nexiloop-remote.service"
 ln -sf ../nexiloop-remote.service "$inc/etc/systemd/user/default.target.wants/nexiloop-remote.service"
 
+# Mac (.dmg/.app/.pkg) and Windows (.exe/.msi) compatibility layers.
+install -d "$inc/usr/share/nexiloop/macapps" "$inc/usr/share/nexiloop/winapps"
+install -Dm755 "$root/os/nexiloop/macapps/nexiloop-macapps" "$inc/usr/local/bin/nexiloop-macapps"
+install -Dm644 "$root/os/nexiloop/macapps/catalogue.json" "$inc/usr/share/nexiloop/macapps/catalogue.json"
+install -Dm755 "$root/os/nexiloop/winapps/nexiloop-winapps" "$inc/usr/local/bin/nexiloop-winapps"
+install -Dm644 "$root/os/nexiloop/winapps/catalogue.json" "$inc/usr/share/nexiloop/winapps/catalogue.json"
+
 # Default OpenCode MCP configuration wired to cutefish-computer-use (+ nexiloop tools).
 cat > "$inc/etc/skel/.config/opencode/opencode.json" <<'OC'
 {
@@ -89,6 +96,10 @@ if ! grep -q -- '--compression zstd' "$work/build.sh"; then
   sed -i 's/--apt-recommends false \\/--apt-recommends false \\\n    --compression zstd \\/' "$work/build.sh"
 fi
 
+# Ensure executable permissions survive cross-OS checkouts.
+chmod +x "$work/build.sh" "$work"/config/hooks/normal/*.hook.* 2>/dev/null || true
+chmod +x "$inc/usr/local/sbin/nexiloop-probe" "$inc/usr/lib/live/config/"* 2>/dev/null || true
+
 cd "$work"
-./build.sh "$name"
+bash ./build.sh "$name"
 ls -lh "$name.iso"

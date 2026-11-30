@@ -8,6 +8,7 @@ mod apps;
 mod desktop;
 mod image;
 mod keys;
+mod nexiloop;
 mod protocol;
 mod session;
 mod shortcuts;
@@ -293,6 +294,7 @@ fn tools() -> Value {
             }
         }
     ]);
+    tools.as_array_mut().unwrap().extend(nexiloop::extra_tools());
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
         "name": "actions",
@@ -319,7 +321,8 @@ fn tools() -> Value {
     }));
     // Agent apps may ask the user before each tool; these only look.
     for tool in tools.as_array_mut().into_iter().flatten() {
-        if READ_ONLY_TOOLS.contains(&tool["name"].as_str().unwrap_or_default()) {
+        let tname = tool["name"].as_str().unwrap_or_default();
+        if READ_ONLY_TOOLS.contains(&tname) || nexiloop::is_read_only(tname) {
             tool["annotations"] = json!({ "readOnlyHint": true });
         }
     }
@@ -929,6 +932,10 @@ impl Server {
                 Ok(text(format!("Opened {target}. {window}")))
             }
             "actions" => self.actions(arguments),
+            other if nexiloop::is_nexiloop_tool(other) => {
+                let res = nexiloop::call(other, arguments)?;
+                Ok(text(serde_json::to_string_pretty(&res).unwrap_or_default()))
+            }
             _ => Err(format!("Unknown tool \"{name}\".")),
         }
     }
