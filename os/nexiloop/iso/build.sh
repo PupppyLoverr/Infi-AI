@@ -38,9 +38,15 @@ Pin: origin ""
 Pin-Priority: 1001
 PREF
     echo "Using $(ls "$work"/config/packages.chroot/*.deb | wc -l) nexiloop-built packages"
-    # Our own packages (such as nexiloop-winapps) exist only in our builds.
-    cp "$here/ours/"*.list.chroot "$work/config/package-lists/"
+    # Our own packages exist only in our builds: list those that were built.
+    while read -r pkg; do
+        [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+        compgen -G "$work/config/packages.chroot/${pkg}_*.deb" >/dev/null && echo "$pkg"
+    done < "$here/ours/built.list" > "$work/config/package-lists/nexiloop-built.list.chroot"
 fi
+
+# Additions from Debian itself.
+cp "$here/ours/"*.list.chroot "$work/config/package-lists/"
 
 # Our live user and host name.
 sed -i 's/username=cutefish hostname=cutefish/username=nexiloop hostname=nexiloop/' "$work/build.sh"

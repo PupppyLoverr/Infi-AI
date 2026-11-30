@@ -72,6 +72,8 @@ jobs:
           mkdir -p os/nexiloop/iso/packages
           if [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-debs-${{ matrix.arch }}" \
                -D os/nexiloop/iso/packages; then
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-rust-debs-${{ matrix.arch }}" \
+              -D os/nexiloop/iso/packages || true
             echo "packages from run $id: $(ls os/nexiloop/iso/packages/*.deb | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "No package build yet: the ISO uses Cutefish's published packages." | tee -a "$GITHUB_STEP_SUMMARY"

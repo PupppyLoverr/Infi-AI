@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [nexiloop-debian-cutefish]
-    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', '.github/workflows/debs.yml']
+    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/debian/**', 'apps/terminal/**', 'tools/ci/build-rust-debs.sh', '.github/workflows/debs.yml']
 
 # Queued, never cancelled: a cold build takes hours, and each finished one
 # fills the ccache that makes the next one fast.
@@ -95,5 +95,54 @@ jobs:
           path: |
             os/cutefish/packaging/out/debian/*.deb
             !os/cutefish/packaging/out/debian/*-dbgsym_*
+          if-no-files-found: error
+          retention-days: 14
+
+  rust:
+    name: Rust apps ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore Rust caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            apps/terminal/target
+          key: rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-
+            rust-${{ matrix.arch }}-
+      - name: Build
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work debian:trixie bash -c 'tools/ci/build-rust-debs.sh out/rust-debs' || status=$?
+          sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null || true
+          [ -z "${status:-}" ] || exit "$status"
+      - name: Save Rust caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            apps/terminal/target
+          key: rust-${{ matrix.arch }}-${{ hashFiles('apps/terminal/Cargo.lock') }}-${{ github.run_id }}
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-rust-debs-${{ matrix.arch }}
+          path: out/rust-debs/*.deb
           if-no-files-found: error
           retention-days: 14

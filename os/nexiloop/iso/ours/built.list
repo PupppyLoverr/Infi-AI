@@ -1,0 +1,3 @@
+# Packages nexiloopOS builds itself; each is added only when its .deb is present.
+nexiloop-winapps
+nexiloop-terminal
