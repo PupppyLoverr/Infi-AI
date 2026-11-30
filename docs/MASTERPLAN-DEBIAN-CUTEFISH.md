@@ -338,10 +338,11 @@ workflow (first cold build running). Nothing is called done until it is built, b
 | 1 Import | 23 Cutefish repositories in `os/cutefish`; package workflow (queued, ccache saved even on failure) |
 | 2 Base | nexiloopOS ISO amd64 + arm64; os-release; installer says nexiloopOS with our wordmark; nL boot splash; ISO pins our packages over Cutefish's |
 | 3 Look | `look.conf`: Glass / Acrylic / Normal per surface, rim, vibrancy, specular; watched and applied live |
-| 4 Shell | nL menu (macOS wording, nL mark); Downloads stack; capsule dock; Control Center Material tile; lock layouts classic / editorial / glance / depth |
-| 5 Island | Notch / Dynamic Island component: idle pill, activity, hover-open player, D-Bus `org.nexiloop.Island` |
+| 4 Shell | nL menu (macOS wording, nL mark); Downloads stack; capsule dock; Control Center Cupertino modules (26 px panel, 18 px modules, accent-filled toggles); lock layouts classic / editorial / glance / depth |
+| 5 Island | Notch / Dynamic Island: idle pill, compact media card, hover peek, a five-tab drawer (media with scrubber/queue/lyrics, calendar, clipboard, Pomodoro + storage cleaner, AI usage), hardware HUDs, D-Bus `Post`/`Clear`/`Open`/`Close`/`Hud`/`SetTab` |
 | 6 WM | Snap Layouts (Move & Resize): halves, thirds, two-thirds, quarters, centre, fill |
 | 7 Rust clients | Compositor speaks `ext-background-effect-v1`; `nexiloop-wl-glass`; nexiloop Terminal and Cupertino Settings packaged; settings bridge writes Cutefish's config |
+| 7b Notes | `apps/nexiloop-notes`: Markdown notepad on GPUI (preview, source, images), packaged as its own .deb behind a build guard |
 | 9 First run | 19 greetings on the boot splash |
 | 10 Agents | `look_get` / `look_set` / `island_post` / `island_clear` in Cutefish's MCP server |
 | 11 Mac / Windows | Mac: Cutefish's own path (Files + BundleRunner + `cutefish-reef`), CI probes the Reef repository. Windows: `nexiloop-winapps` |
