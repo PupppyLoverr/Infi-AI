@@ -37,6 +37,7 @@ pub fn tools() -> Vec<Value> {
                     "rim": { "type": "number", "minimum": 0, "maximum": 1 },
                     "vibrancy": { "type": "number", "minimum": 0, "maximum": 1 },
                     "specular": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "lock_layout": { "type": "string", "enum": ["classic", "editorial", "glance", "depth"] },
                     "reset": { "type": "boolean" }
                 }
             }
@@ -141,7 +142,8 @@ pub fn describe(text: &str) -> Value {
         "surfaces": surfaces,
         "rim": num("Rim", 1.0),
         "vibrancy": num("Vibrancy", 0.55),
-        "specular": num("Specular", 0.5)
+        "specular": num("Specular", 0.5),
+        "lock_layout": get(&g, "Lock", "Layout").unwrap_or("classic")
     })
 }
 
@@ -169,6 +171,13 @@ pub fn apply(before: &str, arguments: &Value) -> Result<String, String> {
             let m = m.as_str().filter(|m| MATERIALS.contains(m)).ok_or("Each surface takes glass, acrylic or normal.")?;
             set(&mut g, "Surfaces", surface, m);
         }
+    }
+    if let Some(l) = arguments.get("lock_layout") {
+        let l = l
+            .as_str()
+            .filter(|l| ["classic", "editorial", "glance", "depth"].contains(l))
+            .ok_or("lock_layout must be classic, editorial, glance or depth.")?;
+        set(&mut g, "Lock", "Layout", l);
     }
     for (arg, key) in [("rim", "Rim"), ("vibrancy", "Vibrancy"), ("specular", "Specular")] {
         if let Some(v) = arguments.get(arg) {

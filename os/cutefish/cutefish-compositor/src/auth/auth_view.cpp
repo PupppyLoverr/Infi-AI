@@ -4,6 +4,9 @@
 
 #include "auth/auth_view.h"
 
+#include <cstdlib>
+#include <fstream>
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -1581,9 +1584,18 @@ void AuthScreen::tick()
     std::tm local {};
     localtime_r(&seconds, &local);
     const base::Locale &locale = base::Locale::system();
-    m_date->setText(locale.toString(
-            base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d"));
-    m_time->setText(locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm"));
+    m_dateText = locale.toString(
+            base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
+    m_timeText = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
+    m_lockLayout = readLockLayout();
+    if (m_lockLayout == LockLayout::Depth) {
+        // One line: the time, then the date.
+        m_time->setText(m_timeText + "  \u00B7  " + m_dateText);
+        m_date->setText({});
+    } else {
+        m_date->setText(m_dateText);
+        m_time->setText(m_timeText);
+    }
     requestLayout();
     // Just past the next minute, so the time never trails the real one.
     if (m_blocked)
@@ -1603,19 +1615,94 @@ void AuthScreen::closeMenus(ui::PointF position)
     }
 }
 
+AuthScreen::LockLayout AuthScreen::readLockLayout()
+{
+    // nexiloop: [Lock] Layout= in ~/.config/nexiloop/look.conf (Settings and
+    // agents write it). The login screen, whose user has none, stays classic.
+    const char *config = std::getenv("XDG_CONFIG_HOME");
+    const char *home = std::getenv("HOME");
+    const std::string path = config && *config ? std::string(config) + "/nexiloop/look.conf"
+            : home && *home                     ? std::string(home) + "/.config/nexiloop/look.conf"
+                                                : std::string();
+    std::ifstream file(path);
+    std::string line;
+    bool inLock = false;
+    while (std::getline(file, line)) {
+        if (!line.empty() && line.front() == '[') {
+            inLock = line.rfind("[Lock]", 0) == 0;
+            continue;
+        }
+        if (!inLock || line.rfind("Layout=", 0) != 0)
+            continue;
+        const std::string value = line.substr(7);
+        if (value.rfind("editorial", 0) == 0)
+            return LockLayout::Editorial;
+        if (value.rfind("glance", 0) == 0)
+            return LockLayout::Glance;
+        if (value.rfind("depth", 0) == 0)
+            return LockLayout::Depth;
+        return LockLayout::Classic;
+    }
+    return LockLayout::Classic;
+}
+
 void AuthScreen::layout()
 {
     const double width = geometry().width;
     const double height = geometry().height;
+    // nexiloop: each layout sets its own type sizes once, when it changes.
+    if (m_appliedLockLayout != int(m_lockLayout)) {
+        m_appliedLockLayout = int(m_lockLayout);
+        switch (m_lockLayout) {
+        case LockLayout::Classic:
+            m_date->setFontSize(20);
+            m_time->setFontSize(84);
+            break;
+        case LockLayout::Editorial:
+            m_date->setFontSize(26);
+            m_time->setFontSize(180);
+            break;
+        case LockLayout::Glance:
+            m_date->setFontSize(18);
+            m_time->setFontSize(64);
+            break;
+        case LockLayout::Depth:
+            m_date->setFontSize(20);
+            m_time->setFontSize(56);
+            break;
+        }
+    }
     const ui::SizeF date = m_date->sizeHint();
     const ui::SizeF time = m_time->sizeHint();
     // Label::setLetterSpacing adds trailing space after the last glyph; exclude it when centring.
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
-    const double column = std::max(date.width, timeWidth);
-    const double left = centeredStart(width, column);
-    m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
-    m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
-                         time.height});
+    switch (m_lockLayout) {
+    case LockLayout::Editorial: {
+        // A huge clock at the bottom left, the date above it.
+        const double timeTop = height - 72 - time.height;
+        m_time->setGeometry({56, timeTop, time.width, time.height});
+        m_date->setGeometry({62, timeTop - date.height + 12, date.width, date.height});
+        break;
+    }
+    case LockLayout::Glance:
+        // A compact clock at the top left.
+        m_time->setGeometry({48, 56, time.width, time.height});
+        m_date->setGeometry({52, 56 + time.height - 6, date.width, date.height});
+        break;
+    case LockLayout::Depth:
+        // One line across the upper third.
+        m_time->setGeometry({centeredStart(width, timeWidth), height / 3 - time.height / 2, time.width, time.height});
+        m_date->setGeometry({0, 0, 0, 0});
+        break;
+    case LockLayout::Classic: {
+        const double column = std::max(date.width, timeWidth);
+        const double left = centeredStart(width, column);
+        m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
+        m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
+                             time.height});
+        break;
+    }
+    }
 
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);

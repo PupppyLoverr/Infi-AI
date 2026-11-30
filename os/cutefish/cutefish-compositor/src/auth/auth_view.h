@@ -76,6 +76,13 @@ private:
     bool m_blocked = false;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
+    // nexiloop: the lock layout from look.conf, and the one last applied.
+    enum class LockLayout { Classic, Editorial, Glance, Depth };
+    static LockLayout readLockLayout();
+    LockLayout m_lockLayout = LockLayout::Classic;
+    int m_appliedLockLayout = -1;
+    std::string m_dateText;
+    std::string m_timeText;
     ui::ColumnLayout *m_pod = nullptr;
     UserView *m_user = nullptr;
     UserNameField *m_userName = nullptr;

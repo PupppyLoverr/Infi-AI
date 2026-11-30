@@ -208,6 +208,9 @@ pub fn look_edits(c: &HashMap<String, String>, reduce_transparency: bool) -> Vec
     if let Some(m) = material {
         e.push(("Look", "Material", Some(m)));
     }
+    if let Some(l) = c.get("lock_layout").filter(|l| ["classic", "editorial", "glance", "depth"].contains(&l.as_str())) {
+        e.push(("Lock", "Layout", Some(l.clone())));
+    }
     match c.get("notch_material").map(String::as_str) {
         Some("inherit") => e.push(("Surfaces", "Notch", None)),
         Some(n @ ("normal" | "acrylic" | "glass")) => e.push(("Surfaces", "Notch", Some(n.to_string()))),
