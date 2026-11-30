@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "shell/menubar/app_menus_model.h"
+#include "shell/nexiloop/layouts.h"
 
 #include <algorithm>
 #include <chrono>
@@ -138,6 +139,28 @@ void AppMenusModel::fillApplicationMenu()
                                      [application] { application->hideApplication(); });
     menu.addItem(tr("Hide Others"), [application] { application->hideOtherApplications(); });
     menu.addSeparator();
+    // nexiloop: Snap Layouts for the active window.
+    if (!m_desktop) {
+        ui::Menu *layouts = menu.addSubmenu(tr("Move & Resize"));
+        Shell *shell = m_shell;
+        for (const layouts::Entry &entry : layouts::entries()) {
+            const layouts::Layout layout = entry.layout;
+            layouts->addItem(tr(entry.title), [shell, layout] {
+                wm::Window *window = layouts::activeWindow(shell->windowManager());
+                if (!window)
+                    return;
+                const base::Rect b = window->bounds();
+                const Shell::Output *output = shell->outputAt(b.topLeft() + base::Point(b.width() / 2, b.height() / 2));
+                if (!output)
+                    output = shell->output({});
+                if (output)
+                    layouts::apply(window, layout, shell->workArea(*output));
+            });
+            if (layout == layouts::Layout::Centre || layout == layouts::Layout::RightTwoThirds)
+                layouts->addSeparator();
+        }
+        menu.addSeparator();
+    }
     const size_t quit = menu.addItem(tr("Quit"), [application] { application->quitApplication(); });
     menu.setItemEnabled(hide, !m_desktop);
     menu.setItemEnabled(quit, !m_desktop);

@@ -1,4 +1,9 @@
 add_library(cutefish-shell-common STATIC
+    # nexiloop: the look (materials) and Snap Layouts, used by every shell part.
+    ../nexiloop/layouts.cpp
+    ../nexiloop/layouts.h
+    ../nexiloop/look.cpp
+    ../nexiloop/look.h
     app_launcher.cpp
     app_launcher.h
     application_badges.cpp
