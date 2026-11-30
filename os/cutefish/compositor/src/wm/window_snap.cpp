@@ -92,6 +92,48 @@ bool areBoundsValidSnappedBounds(WindowStateType type, const base::Rect &bounds,
                                                    : bounds.right() == workArea.right();
 }
 
+base::Rect snapLayoutBounds(SnapLayoutPreset preset, const base::Rect &workArea, int gap)
+{
+    if (workArea.isEmpty())
+        return base::Rect();
+    const int g = gap < 0 ? 0 : gap;
+    const int w = workArea.width();
+    const int h = workArea.height();
+    const int x = workArea.x();
+    const int y = workArea.y();
+    const int halfW = (w - g) / 2;
+    const int halfH = (h - g) / 2;
+    const int twoThirdsW = ((w - g) * 2) / 3;
+    const int oneThirdW = (w - g) - twoThirdsW;
+
+    switch (preset) {
+    case SnapLayoutPreset::LeftHalf:
+        return base::Rect(x, y, halfW, h);
+    case SnapLayoutPreset::RightHalf:
+        return base::Rect(x + halfW + g, y, w - halfW - g, h);
+    case SnapLayoutPreset::LeftTwoThirds:
+        return base::Rect(x, y, twoThirdsW, h);
+    case SnapLayoutPreset::RightOneThird:
+        return base::Rect(x + twoThirdsW + g, y, oneThirdW, h);
+    case SnapLayoutPreset::TopLeftQuarter:
+        return base::Rect(x, y, halfW, halfH);
+    case SnapLayoutPreset::TopRightQuarter:
+        return base::Rect(x + halfW + g, y, w - halfW - g, halfH);
+    case SnapLayoutPreset::BottomLeftQuarter:
+        return base::Rect(x, y + halfH + g, halfW, h - halfH - g);
+    case SnapLayoutPreset::BottomRightQuarter:
+        return base::Rect(x + halfW + g, y + halfH + g, w - halfW - g, h - halfH - g);
+    case SnapLayoutPreset::Maximize:
+        return workArea;
+    case SnapLayoutPreset::CenterFocus: {
+        const int cw = (w * 72) / 100;
+        const int ch = (h * 80) / 100;
+        return base::Rect(x + (w - cw) / 2, y + (h - ch) / 2, cw, ch);
+    }
+    }
+    return workArea;
+}
+
 const char *toString(SnapType type)
 {
     switch (type) {

@@ -63,6 +63,7 @@
 #include "shell/controlcenter/control_center.h"
 #include "shell/dock/dock.h"
 #include "shell/dock/dock_window.h"
+#include "shell/island/island_window.h"
 #include "shell/notresponding/not_responding_sheets.h"
 #include "shell/notification/notification_ui.h"
 #include "shell/notification/notifications.h"
@@ -769,6 +770,7 @@ void CompositorShell::initShell()
             [bar, screenshot] { bar->setRecording(screenshot->isRecording()); }));
     auto *controlCenter = m_shell->addComponent(
             shell::ControlCenter::create(m_shell.get(), bar->menuBar(), &notifications->notifications().settings()));
+    auto *island = m_shell->addComponent(std::make_unique<shell::IslandWindow>(m_shell.get()));
     bar->addPanels(controlCenter);
     bar->setIndicators(controlCenter);
     m_shellSubscriptions.push_back(controlCenter->vpnFailed.connect(
@@ -794,6 +796,7 @@ void CompositorShell::initShell()
         notifications->registerServices();
         launchpadService->registerService();
         menuBarService->registerServices();
+        island->registerService();
     }
 }
 

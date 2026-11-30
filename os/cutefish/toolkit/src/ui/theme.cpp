@@ -4,6 +4,7 @@
 #include "ui/theme.h"
 
 #include "ui/application.h"
+#include "ui/nexiloop_material.h"
 #include "ui/text_context.h"
 
 namespace cutefish::ui {
@@ -15,6 +16,7 @@ Theme Theme::light()
 {
     Theme theme;
     theme.darkMode = false;
+    theme.fontFamily = nexiloopDefaultFontFamily();
     theme.background = Color::rgb(0xF5F6FA);
     theme.secondBackground = Color::rgb(0xFFFFFF);
     theme.alternateBackground = Color::rgb(0xF2F4F5);
@@ -29,6 +31,7 @@ Theme Theme::dark()
 {
     Theme theme;
     theme.darkMode = true;
+    theme.fontFamily = nexiloopDefaultFontFamily();
     theme.background = Color::rgb(0x1C1C1D);
     theme.secondBackground = Color::rgb(0x2C2C2D);
     theme.alternateBackground = Color::rgb(0x3C3C3D);

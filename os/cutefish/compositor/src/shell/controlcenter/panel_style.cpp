@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "shell/shell_data.h"
+#include "ui/nexiloop_material.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
 
@@ -40,7 +41,17 @@ ui::Color secondaryTextColor()
 
 render::GlassParams panelGlass()
 {
-    return dark() ? popupGlass(0.17, 0.17, 0.19, 0.6) : popupGlass(1, 1, 1, 0.6);
+    const ui::NexiloopLook look = ui::NexiloopLook::load();
+    const ui::MaterialMode mode = look.effectiveMode(ui::SurfaceRole::ControlCenter);
+    const ui::GlassMaterial gm = ui::nexiloopGlassMaterial(ui::SurfaceRole::ControlCenter, dark(), look);
+    render::GlassParams p = dark() ? popupGlass(gm.tintRed, gm.tintGreen, gm.tintBlue, gm.tintAlpha)
+                                   : popupGlass(gm.tintRed, gm.tintGreen, gm.tintBlue, gm.tintAlpha);
+    p.enabled = (mode == ui::MaterialMode::Glass);
+    p.rim = float(gm.rim);
+    p.specularIntensity = float(gm.specularIntensity);
+    p.saturation = float(gm.saturation);
+    p.plainSigma = (mode == ui::MaterialMode::Normal) ? 0.0f : 30.0f;
+    return p;
 }
 
 ui::Color statusSurfaceColor()

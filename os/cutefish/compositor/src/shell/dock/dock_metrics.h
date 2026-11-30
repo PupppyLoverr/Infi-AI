@@ -45,6 +45,8 @@ struct DockMetrics {
     int dotAreaSize() const { return edgePadding + dotSize + dotGap; }
     int bounceHeight() const { return int(std::floor(iconSize * 0.35 + 0.5)); }
     int bounceRoom() const { return std::max(0, bounceHeight() - outerPadding); }
+    // nexiloopOS rounder capsule radius (radius ≈ 0.46 × iconSize, §6.3).
+    int capsuleRadius() const { return std::max(12, int(std::floor(iconSize * 0.46 + 0.5))); }
     static constexpr double kEndRoomSlots = 0.8;
     int endRoom() const { return int(std::ceil(pitch() * kEndRoomSlots)); }
     int length(int itemCount) const

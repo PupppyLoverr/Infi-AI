@@ -111,6 +111,7 @@ set(CUTEFISH_TOOLKIT_PUBLIC_HEADERS
     ui/list_view.h
     ui/menu.h
     ui/navigation_buttons.h
+    ui/nexiloop_material.h
     ui/painter.h
     ui/path.h
     ui/popup_glass.h
@@ -246,6 +247,7 @@ add_library(cutefish-toolkit SHARED
     ui/text_context.cpp
     ui/text_lines.cpp
     ui/theme.cpp
+    ui/nexiloop_material.cpp
     ui/toolkit_colors.cpp
     ui/thumbnail_cache.cpp
     ui/toast.cpp

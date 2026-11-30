@@ -44,6 +44,16 @@ pub fn solyra_config_dir() -> Option<PathBuf> {
 }
 
 pub fn load_appearance() -> TerminalAppearance {
+    if let Some(base) = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+    {
+        let nxp = base.join("nexiloop").join("look.json");
+        if nxp.exists() {
+            return load_appearance_from(&nxp);
+        }
+    }
     let Some(dir) = solyra_config_dir() else {
         return TerminalAppearance::default();
     };

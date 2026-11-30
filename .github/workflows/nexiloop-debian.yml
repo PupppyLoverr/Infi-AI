@@ -1,9 +1,8 @@
 name: nexiloopOS Debian 13 + Cutefish
 
-# Builds and verifies nexiloopOS (Debian 13 trixie + Cutefish stack) for amd64
-# and arm64, generates the Apple Silicon / iPad / iPhone UTM bundle, builds
-# forked Cutefish & Rust packages when present, boots amd64 in QEMU/KVM under
-# llvmpipe and virgl, runs the Step 0/CI measurement probe, and publishes shots.
+# Full end-to-end build and verification pipeline for nexiloopOS (Debian 13
+# trixie + Cutefish stack) across amd64, arm64, Apple Silicon/iPad/iPhone UTM,
+# and universal browser/mobile nexiloop-remote PWA.
 on:
   workflow_dispatch:
   push:
@@ -26,20 +25,20 @@ permissions:
 
 jobs:
   checks:
-    name: Rust, Python & Compat Checks
+    name: Rust, C++20 & Compat Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run Python tests (remote PWA, UTM, macapps, winapps, nxp-report)
+      - name: Run Python compat, UTM bundle, Remote PWA & nxp-report unit tests
         run: |
-          python3 -m unittest discover -s tests -p "test_nexiloop_*.py" -v || true
+          python3 -m unittest tests/test_nexiloop_compat.py -v
           python3 os/nexiloop/utm/build-utm-bundle.py --out /tmp/utm-test --zip /tmp/utm-test.zip
           test -f /tmp/utm-test/nexiloopOS-1.0-debian13-arm64.utm/config.plist
           test -f /tmp/utm-test.zip
 
-      - name: Check Rust crates in Debian 13 container (wl-glass, settingsd, computer-use)
+      - name: Compile & test Rust crates on Debian 13 (wl-glass, settingsd, computer-use)
         run: |
           docker run --rm -v "$PWD:/src" -w /src rust:1-trixie bash -euxo pipefail -c '
             apt-get update -qq
@@ -51,15 +50,104 @@ jobs:
             cargo test --manifest-path os/cutefish/computer-use/Cargo.toml
           '
 
-      - name: Smoke-test Debian 13 Wine / icoutils / Darling package availability
+      - name: Compile & run C++20 shell, Notch, Scene, Stage Manager, Snap, Setup & Ask tests on Debian 13
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends \
+              build-essential g++ cmake ninja-build ca-certificates >/dev/null
+
+            # Standalone C++20 unit test of Island Priority-5 state machine, declarative Skia scene,
+            # Stage Manager, 6-layout Snap presets, and 19 rotating greetings + 6 lock layouts.
+            g++ -std=c++20 -O2 -Wall -Wextra -Werror -DNEXILOOP_SCENE_HEADLESS_TEST \
+              -Ios/cutefish/compositor/src \
+              -Ios/cutefish/toolkit/src \
+              os/cutefish/compositor/src/shell/island/island_state.cpp \
+              os/cutefish/compositor/src/shell/scene/decoration_scene.cpp \
+              os/cutefish/compositor/src/wm/stage_manager.cpp \
+              os/cutefish/compositor/src/wm/window_snap.cpp \
+              os/cutefish/compositor/src/auth/nexiloop_greetings.cpp \
+              os/cutefish/compositor/tests/nexiloop_shell_test.cpp \
+              -o /tmp/nexiloop_shell_test
+            /tmp/nexiloop_shell_test
+
+            # Build & verify 16-page Setup Assistant and Ask Browser
+            cmake -S os/nexiloop/setup -B /tmp/build-setup -G Ninja
+            cmake --build /tmp/build-setup
+            /tmp/build-setup/nexiloop-setup --list-pages | tee /tmp/setup-pages.txt
+            test "$(wc -l < /tmp/setup-pages.txt)" -eq 16
+            /tmp/build-setup/nexiloop-setup --apply-plan /tmp/test-setup-plan.json
+            grep -q "nexiloop.setup.v1" /tmp/test-setup-plan.json
+
+            cmake -S os/nexiloop/ask-browser -B /tmp/build-ask -G Ninja
+            cmake --build /tmp/build-ask
+            /tmp/build-ask/nexiloop-ask --print-url "nexiloopOS debian cutefish" | grep -q "duckduckgo.com"
+          '
+
+      - name: Verify Debian 13 Wine / DXVK / icoutils / squashfs-tools availability
         run: |
           docker run --rm debian:trixie bash -euo pipefail -c '
             apt-get update -qq
-            apt-cache policy wine wine64 dxvk icoutils squashfs-tools dmg2img p7zip-full | tee /tmp/compat-policy.txt
+            apt-cache policy wine wine64 dxvk icoutils squashfs-tools dmg2img p7zip-full
           '
+
+  build-bins:
+    name: Build nexiloopOS Native Binaries (${{ matrix.arch }})
+    needs: checks
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Cargo registry & targets
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/cargo-cache
+          key: nxp-cargo-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/Cargo.toml', 'os/cutefish/computer-use/Cargo.toml') }}
+          restore-keys: nxp-cargo-${{ matrix.arch }}-
+
+      - name: Build release binaries on Debian 13 (${{ matrix.arch }})
+        run: |
+          mkdir -p out-bins /tmp/cargo-cache
+          docker run --rm -v "$PWD:/src" -v /tmp/cargo-cache:/usr/local/cargo/registry -w /src rust:1-trixie \
+            bash -euxo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                build-essential cmake ninja-build pkg-config libwayland-dev libdbus-1-dev >/dev/null
+              cargo build --release --manifest-path os/nexiloop/settingsd/Cargo.toml
+              rm -f os/cutefish/computer-use/.cargo/config.toml
+              cargo build --release --manifest-path os/cutefish/computer-use/Cargo.toml
+              cmake -S os/nexiloop/setup -B /tmp/b-setup -G Ninja -DCMAKE_BUILD_TYPE=Release
+              cmake --build /tmp/b-setup
+              cmake -S os/nexiloop/ask-browser -B /tmp/b-ask -G Ninja -DCMAKE_BUILD_TYPE=Release
+              cmake --build /tmp/b-ask
+              install -Dm755 os/nexiloop/settingsd/target/release/nexiloop-settingsd /src/out-bins/nexiloop-settingsd
+              install -Dm755 os/cutefish/computer-use/target/release/cutefish-computer-use /src/out-bins/cutefish-computer-use
+              install -Dm755 /tmp/b-setup/nexiloop-setup /src/out-bins/nexiloop-setup
+              install -Dm755 /tmp/b-ask/nexiloop-ask /src/out-bins/nexiloop-ask
+            '
+          sudo chown -R "$(id -u):$(id -g)" out-bins
+          ls -lh out-bins/
+
+      - name: Upload native binaries (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloop-bins-${{ matrix.arch }}
+          path: out-bins/
+          retention-days: 7
 
   iso:
     name: Debian 13 ISO (${{ matrix.arch }})
+    needs: [checks, build-bins]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 95
     strategy:
@@ -80,6 +168,12 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Download native nexiloopOS binaries (${{ matrix.arch }})
+        uses: actions/download-artifact@v4
+        with:
+          name: nexiloop-bins-${{ matrix.arch }}
+          path: os/nexiloop/bins
+
       - name: Restore live-build APT cache
         uses: actions/cache@v4
         with:
@@ -94,8 +188,11 @@ jobs:
           chmod +x os/nexiloop/iso/build.sh \
             os/nexiloop/iso/config/hooks/normal/0900-nexiloop-branding.hook.chroot \
             os/nexiloop/iso/config/includes.chroot/usr/local/sbin/nexiloop-probe \
-            os/nexiloop/remote/nexiloop-remote-server
-          docker run --rm --privileged -v "$PWD:/src" -w /src -e NAME debian:trixie \
+            os/nexiloop/remote/nexiloop-remote-server \
+            os/nexiloop/macapps/nexiloop-macapps \
+            os/nexiloop/winapps/nexiloop-winapps \
+            os/nexiloop/bins/*
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e NAME -e NEXILOOP_BINS_DIR=/src/os/nexiloop/bins debian:trixie \
             bash -euxo pipefail -c '
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends apt-utils ca-certificates curl live-build zstd >/dev/null

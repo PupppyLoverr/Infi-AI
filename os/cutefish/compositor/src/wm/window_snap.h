@@ -20,6 +20,22 @@ enum class SnapType {
     Maximize,
 };
 
+// Extended 6-layout Snap Layouts & Split View presets (§6.9).
+enum class SnapLayoutPreset {
+    LeftHalf,
+    RightHalf,
+    LeftTwoThirds,
+    RightOneThird,
+    TopLeftQuarter,
+    TopRightQuarter,
+    BottomLeftQuarter,
+    BottomRightQuarter,
+    Maximize,
+    CenterFocus,
+};
+
+base::Rect snapLayoutBounds(SnapLayoutPreset preset, const base::Rect &workArea, int gap = 8);
+
 // The tolerance is only added on edges where the work area reaches the output.
 base::Rect nonSnapArea(const base::Rect &workArea, const base::Rect &outputBounds);
 

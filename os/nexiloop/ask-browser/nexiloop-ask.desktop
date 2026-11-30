@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Ask Browser
+Comment=nexiloopOS WPE WebKit Browser & Spotlight Ask Host
+Exec=nexiloop-ask %u
+Icon=web-browser
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=nexiloop-ask

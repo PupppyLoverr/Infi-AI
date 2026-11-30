@@ -118,8 +118,15 @@ bool InstallJob::install()
         if (const std::optional<double> fraction = plan::unsquashfsProgress(line))
             progress(installer::kStageCopy, kPrepared + (kCopied - kPrepared) * *fraction);
     };
-    if (!exec({"unsquashfs", "-f", "-percentage", "-d", m_paths.target, m_paths.squashfs}, {}, copied))
+    const auto installStart = std::chrono::steady_clock::now();
+    const unsigned threads = std::max(1u, std::thread::hardware_concurrency());
+    if (!exec({"unsquashfs", "-f", "-processors", std::to_string(threads), "-percentage", "-d",
+               m_paths.target, m_paths.squashfs},
+              {}, copied))
         return false;
+
+    // Mark first boot so nexiloopOS opens the 16-page Setup Assistant cleanly on reboot.
+    file::write(m_paths.target + "/etc/nexiloop-first-boot", "pending\n");
 
     progress(installer::kStageConfigure, kCopied);
     if (!mountChrootFileSystems() || !configure() || !createUser() || !removeLivePackages())
@@ -132,6 +139,11 @@ bool InstallJob::install()
     progress(installer::kStageFinish, kBootable);
     if (!chroot({"update-initramfs", "-u", "-k", "all"}))
         return false;
+    const auto elapsedSec = std::chrono::duration_cast<std::chrono::seconds>(
+                                    std::chrono::steady_clock::now() - installStart)
+                                    .count();
+    log("nexiloopOS fast image-copy install completed in " + std::to_string(elapsedSec) + "s ("
+        + std::to_string(threads) + " threads).\n");
     copyLog();
     return exec({"sync"});
 }
@@ -190,7 +202,7 @@ bool InstallJob::partition()
             continue;
         const std::string name = plan.table() != "gpt"           ? std::string()
                 : partition.mountPoint == "/boot/efi"            ? "EFI"
-                : partition.mountPoint == "/"                    ? "Cutefish"
+                : partition.mountPoint == "/"                    ? "nexiloopOS"
                 : partition.mountPoint == installer::kMountBiosBoot ? "BIOS"
                                                                  : std::string();
         const std::string line = plan::newPartition(partition.start / sector, partition.size / sector,

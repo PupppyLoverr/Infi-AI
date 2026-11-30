@@ -446,6 +446,8 @@ add_library(cutefish-wm STATIC
     src/wm/placement.h
     src/wm/stacking.cpp
     src/wm/stacking.h
+    src/wm/stage_manager.cpp
+    src/wm/stage_manager.h
     src/wm/work_area.cpp
     src/wm/work_area.h
     src/wm/window_observer.h
@@ -882,7 +884,8 @@ add_library(cutefish-auth STATIC
     src/auth/auth_controller.cpp src/auth/auth_controller.h src/auth/auth_backend.h
     src/auth/pam_backend.cpp src/auth/pam_backend.h
     src/auth/greetd_backend.cpp src/auth/greetd_backend.h
-    src/auth/login_sessions.cpp src/auth/login_sessions.h)
+    src/auth/login_sessions.cpp src/auth/login_sessions.h
+    src/auth/nexiloop_greetings.cpp src/auth/nexiloop_greetings.h)
 target_include_directories(cutefish-auth PUBLIC src)
 # The menu bar's items and backdrop rules come from the shell's libraries,
 # defined further down.

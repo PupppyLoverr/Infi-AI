@@ -63,11 +63,27 @@ install -Dm644 "$root/os/nexiloop/remote/nexiloop-remote.service" "$inc/etc/syst
 ln -sf ../nexiloop-remote.service "$inc/etc/systemd/user/default.target.wants/nexiloop-remote.service"
 
 # Mac (.dmg/.app/.pkg) and Windows (.exe/.msi) compatibility layers.
-install -d "$inc/usr/share/nexiloop/macapps" "$inc/usr/share/nexiloop/winapps"
+install -d "$inc/usr/share/nexiloop/macapps" "$inc/usr/share/nexiloop/winapps" "$inc/usr/local/share/applications"
 install -Dm755 "$root/os/nexiloop/macapps/nexiloop-macapps" "$inc/usr/local/bin/nexiloop-macapps"
 install -Dm644 "$root/os/nexiloop/macapps/catalogue.json" "$inc/usr/share/nexiloop/macapps/catalogue.json"
 install -Dm755 "$root/os/nexiloop/winapps/nexiloop-winapps" "$inc/usr/local/bin/nexiloop-winapps"
 install -Dm644 "$root/os/nexiloop/winapps/catalogue.json" "$inc/usr/share/nexiloop/winapps/catalogue.json"
+
+# Decision D5: Cutefish Terminal ships as "Terminal (Basic)" via /usr/local/share/applications shadow.
+if [[ -f "$root/os/cutefish/terminal/cutefish-terminal.desktop" ]]; then
+  install -Dm644 "$root/os/cutefish/terminal/cutefish-terminal.desktop" "$inc/usr/local/share/applications/cutefish-terminal.desktop"
+fi
+install -Dm644 "$root/os/nexiloop/setup/nexiloop-setup.desktop" "$inc/usr/local/share/applications/nexiloop-setup.desktop"
+install -Dm644 "$root/os/nexiloop/ask-browser/nexiloop-ask.desktop" "$inc/usr/local/share/applications/nexiloop-ask.desktop"
+
+# Stage compiled native binaries from CI (cutefish-computer-use fork, nexiloop-settingsd, nexiloop-setup, nexiloop-ask).
+bins_dir="${NEXILOOP_BINS_DIR:-$root/os/nexiloop/bins}"
+if [[ -d "$bins_dir" ]]; then
+  [ -x "$bins_dir/cutefish-computer-use" ] && install -Dm755 "$bins_dir/cutefish-computer-use" "$inc/usr/local/bin/cutefish-computer-use"
+  [ -x "$bins_dir/nexiloop-settingsd" ]    && install -Dm755 "$bins_dir/nexiloop-settingsd"    "$inc/usr/local/bin/nexiloop-settingsd"
+  [ -x "$bins_dir/nexiloop-setup" ]        && install -Dm755 "$bins_dir/nexiloop-setup"        "$inc/usr/local/bin/nexiloop-setup"
+  [ -x "$bins_dir/nexiloop-ask" ]          && install -Dm755 "$bins_dir/nexiloop-ask"          "$inc/usr/local/bin/nexiloop-ask"
+fi
 
 # Default OpenCode MCP configuration wired to cutefish-computer-use (+ nexiloop tools).
 cat > "$inc/etc/skel/.config/opencode/opencode.json" <<'OC'

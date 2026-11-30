@@ -381,9 +381,9 @@ pub mod wayland {
                 spec.sheen,
                 0.0,
                 4.0,
-                spec.saturation,
-                spec.rim,
             );
+            blur.set_glass_saturation(surface, spec.saturation);
+            blur.set_glass_rim(surface, (spec.rim / 2.0).clamp(0.0, 1.0));
             blur.set_glass_tint(
                 surface,
                 spec.tint_r,
