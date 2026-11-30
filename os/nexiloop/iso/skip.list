@@ -1,16 +1,7 @@
-# A/B bisect: none of ours starts the session; all of ours does not.
-# This half: leave out the apps and our extra packages (keep the core stack ours).
-cutefish-calculator
-cutefish-calendar
-cutefish-clock
-cutefish-disk-utility
-cutefish-preview
-cutefish-system-monitor
-cutefish-terminal
-cutefish-text-editor
-cutefish-video-player
-cutefish-settings
-cutefish-computer-use
-nexiloop-settings
-nexiloop-terminal
-nexiloop-winapps
+# Bisect: culprit is in the core half; compositor, splash, dm, core cleared alone.
+# This half: Files, installer, desktop metapackage, icons, wallpapers from Cutefish.
+cutefish-filemanager
+cutefish-installer
+cutefish-desktop
+cutefish-icon-theme
+cutefish-wallpapers
