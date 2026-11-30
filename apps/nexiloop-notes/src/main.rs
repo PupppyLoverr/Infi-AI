@@ -166,6 +166,7 @@ struct NotesApp {
     focus: FocusHandle,
     status: String,
     files: Vec<PathBuf>,
+    focused: bool,
 }
 
 impl NotesApp {
@@ -184,6 +185,7 @@ impl NotesApp {
             focus: cx.focus_handle(),
             status: String::new(),
             files: scan_files(path.as_deref()),
+            focused: false,
         }
     }
 
@@ -289,7 +291,11 @@ fn scan_files(active: Option<&Path>) -> Vec<PathBuf> {
 }
 
 impl Render for NotesApp {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.focused {
+            self.focused = true;
+            cx.defer_in(window, |this, window, _| window.focus(&this.focus));
+        }
         let title = self
             .document
             .path
@@ -379,6 +385,10 @@ impl Render for NotesApp {
 
         div()
             .track_focus(&self.focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, _| window.focus(&this.focus)),
+            )
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.key(event, cx)))
             .size_full()
             .bg(rgb(BG))
