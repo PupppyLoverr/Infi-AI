@@ -45,7 +45,10 @@ diag() {
     journalctl -b --no-pager -o cat -p warning 2>/dev/null | tail -60 | while read -r l; do say diag 0 "journal: $l"; done
     coredumpctl list --no-pager 2>/dev/null | tail -5 | while read -r l; do say diag 0 "core: $l"; done
     journalctl -b --no-pager -o cat -u cutefish-dm 2>/dev/null | tail -40 | while read -r l; do say diag 0 "dm: $l"; done
-    journalctl -b --no-pager -o cat _UID=1000 2>/dev/null | grep -v '^$' | tail -50 | while read -r l; do say diag 0 "user: $l"; done
+    journalctl -b --no-pager -o cat _UID=1000 2>/dev/null | grep -iE 'seat|logind|vt|control|drm|kms|session|error|fail|warn|cannot' \
+        | grep -v 'Output scheduling' | head -80 | while read -r l; do say diag 0 "user: $l"; done
+    journalctl -b --no-pager -o short-monotonic 2>/dev/null | grep -iE 'cutefish-dm|systemd-logind|TakeControl|seat0|VT' | head -60 \
+        | while read -r l; do say diag 0 "sys: $l"; done
     coredumpctl info --no-pager 2>/dev/null | grep -E 'Executable|Signal|#[0-9]+ ' | head -30 | while read -r l; do say diag 0 "crash: $l"; done
     while read -r l; do say diag 0 "dm.conf: $l"; done < /etc/cutefish-dm.conf
     ls /usr/share/wayland-sessions 2>/dev/null | while read -r l; do say diag 0 "sessions: $l"; done

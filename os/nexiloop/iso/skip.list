@@ -1,3 +1,1 @@
-# Bisect: our toolkit+framework+qt-plugins start the session; adding our compositor
-# breaks it. Next: drop qt-plugins from the working set.
-ALL-BUT cutefish-toolkit cutefish-framework cutefish-compositor
+# Diagnostics run: all our packages (fails); see the user:/sys: lines.
