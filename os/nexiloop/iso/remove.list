@@ -1,0 +1,6 @@
+# Trimmed from Cutefish's default live ISO list to meet the <= 2 GB budget:
+# Ask browser (WPE WebKit / cutefish-webkit) replaces bundled Chromium.
+chromium
+chromium-sandbox
+man-db
+fcitx5-config-qt

@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Step 0 / CI live VM probe for nexiloopOS (Debian 13 + Cutefish).
+# Runs only when kernel cmdline contains "nexiloop.probe".
+# Emits structured "NXP ..." lines to /dev/ttyS0 (and stdout) measuring:
+#   - boot timing (systemd-analyze)
+#   - rootfs / squashfs disk usage
+#   - idle PSS & RSS of cutefish-compositor + session daemons 60s after graphical session start
+#   - 10-app PSS & RSS after launching 10 Cutefish/nexiloop applications
+#   - installed stack versions (cutefish-compositor, opencode, wine, darling, wayvnc)
+set -u
+
+grep -qw 'nexiloop\.probe' /proc/cmdline || exit 0
+
+LOG=/dev/ttyS0
+[ -w "$LOG" ] || LOG=/dev/console
+emit() { echo "NXP $*" | tee -a "$LOG" >/dev/null 2>&1 || echo "NXP $*"; }
+
+sum_pss_kb() {
+  local pat="$1" total=0 pid pss
+  for pid in $(pgrep -f "$pat" 2>/dev/null || true); do
+    if [ -r "/proc/$pid/smaps_rollup" ]; then
+      pss=$(awk '/^Pss:/{print $2; exit}' "/proc/$pid/smaps_rollup" 2>/dev/null || echo 0)
+      total=$((total + ${pss:-0}))
+    fi
+  done
+  echo "$total"
+}
+
+all_user_pss_kb() {
+  local uid="$1" total=0 pid pss
+  for pid in $(ps -u "$uid" -o pid= 2>/dev/null || true); do
+    if [ -r "/proc/$pid/smaps_rollup" ]; then
+      pss=$(awk '/^Pss:/{print $2; exit}' "/proc/$pid/smaps_rollup" 2>/dev/null || echo 0)
+      total=$((total + ${pss:-0}))
+    fi
+  done
+  echo "$total"
+}
+
+emit "start arch=$(uname -m) kernel=$(uname -r)"
+emit "os $(grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release | tr '\n' ' ')"
+
+# Wait up to 90s for cutefish-compositor to appear.
+waited=0
+while ! pgrep -x cutefish-compositor >/dev/null 2>&1 && [ "$waited" -lt 90 ]; do
+  sleep 2
+  waited=$((waited + 2))
+done
+
+boot_line=$(systemd-analyze 2>/dev/null | tr '\n' ' ' || echo "unknown")
+emit "boot_wait_s=$waited systemd_analyze=$boot_line"
+
+root_mb=$(df -Pm / | awk 'NR==2{print $3}')
+sq_mb=0
+for sq in /run/live/medium/live/filesystem.squashfs /lib/live/mount/medium/live/filesystem.squashfs; do
+  if [ -f "$sq" ]; then
+    sq_mb=$(( $(stat -c %s "$sq") / 1048576 ))
+    break
+  fi
+done
+pkg_count=$(dpkg-query -f '.\n' -W 2>/dev/null | wc -l)
+emit "disk root_used_mb=$root_mb squashfs_mb=$sq_mb packages=$pkg_count"
+
+# Check key installed tools & GPU driver.
+gpu_info=$(ls -la /dev/dri 2>/dev/null | tr '\n' '; ' || echo "none")
+oc_ver=$(/usr/local/bin/opencode --version 2>/dev/null || echo "missing")
+emit "env opencode=$oc_ver dri=$gpu_info"
+
+# Wait 60s for clean idle steady-state measurement.
+sleep 60
+comp_pss_kb=$(sum_pss_kb "cutefish-compositor")
+sess_pss_kb=$(sum_pss_kb "cutefish-")
+mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
+mem_avail_mb=$(free -m | awk '/^Mem:/{print $7}')
+emit "idle60 compositor_pss_mb=$((comp_pss_kb / 1024)) cutefish_stack_pss_mb=$((sess_pss_kb / 1024)) mem_used_mb=$mem_used_mb mem_avail_mb=$mem_avail_mb"
+
+# Launch up to 10 real desktop apps inside the live user session (if graphical user exists) and measure 10-app PSS.
+u=$(id -un 1000 2>/dev/null || echo nexiloop)
+uid=$(id -u "$u" 2>/dev/null || echo 1000)
+wdisp=$(ls "/run/user/$uid"/wayland-* 2>/dev/null | head -n1 | xargs -r basename 2>/dev/null || true)
+launched=0
+if [ -n "$wdisp" ]; then
+  for app in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-preview cutefish-calendar cutefish-calculator cutefish-clock cutefish-system-monitor cutefish-disk-utility cutefish-settings; do
+    if command -v "$app" >/dev/null 2>&1; then
+      su - "$u" -c "XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus nohup $app >/dev/null 2>&1 &" || true
+      launched=$((launched + 1))
+      sleep 1
+    fi
+  done
+  sleep 10
+fi
+ten_user_pss_kb=$(all_user_pss_kb "$uid")
+ten_mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
+emit "ten_apps launched=$launched session_pss_mb=$((ten_user_pss_kb / 1024)) mem_used_mb=$ten_mem_used_mb"
+emit "done"

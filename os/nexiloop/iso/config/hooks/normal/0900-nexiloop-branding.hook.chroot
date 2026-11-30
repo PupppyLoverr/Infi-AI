@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Apply nexiloopOS branding, Plymouth splash, OpenCode CLI, and image trimming inside the live chroot.
+set -euo pipefail
+
+if [[ -f /usr/share/nexiloop/branding/os-release ]]; then
+  cp /usr/share/nexiloop/branding/os-release /etc/os-release
+  ln -sf /etc/os-release /usr/lib/os-release
+fi
+
+echo "nexiloop" > /etc/hostname
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1 && [[ -d /usr/share/plymouth/themes/nexiloop-logo ]]; then
+  plymouth-set-default-theme nexiloop-logo || true
+fi
+
+# Enable nexiloop-probe (inert unless kernel cmdline contains nexiloop.probe).
+if [[ -f /etc/systemd/system/nexiloop-probe.service ]]; then
+  mkdir -p /etc/systemd/system/multi-user.target.wants
+  ln -sf /etc/systemd/system/nexiloop-probe.service /etc/systemd/system/multi-user.target.wants/nexiloop-probe.service
+fi
+
+# Install OpenCode CLI binary on amd64/arm64 if reachable during ISO build.
+if command -v curl >/dev/null 2>&1 && [[ ! -x /usr/local/bin/opencode ]]; then
+  oc_tmp="$(mktemp -d)"
+  if HOME="$oc_tmp" curl -fsSL --max-time 60 https://opencode.ai/install | HOME="$oc_tmp" bash -s -- --no-modify-path >/dev/null 2>&1; then
+    if [[ -x "$oc_tmp/.opencode/bin/opencode" ]]; then
+      install -Dm755 "$oc_tmp/.opencode/bin/opencode" /usr/local/bin/opencode
+    fi
+  fi
+  rm -rf "$oc_tmp"
+fi
+
+# Strip man/doc caches to keep the live squashfs well inside the <= 2 GB budget while keeping copyright files.
+find /usr/share/man /usr/share/info /usr/share/lintian -mindepth 1 -delete 2>/dev/null || true
+find /usr/share/doc -type f ! -name 'copyright*' -delete 2>/dev/null || true

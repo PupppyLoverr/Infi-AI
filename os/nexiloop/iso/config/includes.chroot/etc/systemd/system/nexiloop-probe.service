@@ -1,0 +1,11 @@
+[Unit]
+Description=nexiloopOS CI boot, memory, and 10-app probe
+After=multi-user.target graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nexiloop-probe
+TimeoutStartSec=360
+
+[Install]
+WantedBy=multi-user.target

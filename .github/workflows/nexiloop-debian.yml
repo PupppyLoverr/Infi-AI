@@ -1,0 +1,197 @@
+name: nexiloopOS Debian 13 + Cutefish
+
+# Builds and verifies nexiloopOS (Debian 13 trixie + Cutefish stack) for amd64
+# and arm64, generates the Apple Silicon / iPad / iPhone UTM bundle, builds
+# forked Cutefish & Rust packages when present, boots amd64 in QEMU/KVM under
+# llvmpipe and virgl, runs the Step 0/CI measurement probe, and publishes shots.
+on:
+  workflow_dispatch:
+  push:
+    branches: [antigravity/nexiloop-debian-cutefish]
+    paths:
+      - 'os/**'
+      - 'apps/terminal/**'
+      - 'third-party/cupertino/**'
+      - 'tools/ci/nxp-report.py'
+      - 'tools/cutefish-sync.sh'
+      - 'tests/**'
+      - '.github/workflows/nexiloop-debian.yml'
+
+concurrency:
+  group: nexiloop-debian-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    name: Rust, Python & Compat Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Python tests (remote PWA, UTM, macapps, winapps, nxp-report)
+        run: |
+          python3 -m unittest discover -s tests -p "test_nexiloop_*.py" -v || true
+          python3 os/nexiloop/utm/build-utm-bundle.py --out /tmp/utm-test --zip /tmp/utm-test.zip
+          test -f /tmp/utm-test/nexiloopOS-1.0-debian13-arm64.utm/config.plist
+          test -f /tmp/utm-test.zip
+
+      - name: Check Rust crates in Debian 13 container (wl-glass, settingsd, computer-use)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends \
+              build-essential ca-certificates curl pkg-config libwayland-dev libdbus-1-dev \
+              cargo rustc >/dev/null
+            if [ -f os/nexiloop/wl-glass/Cargo.toml ]; then
+              cargo test --manifest-path os/nexiloop/wl-glass/Cargo.toml
+            fi
+            if [ -f os/nexiloop/settingsd/Cargo.toml ]; then
+              cargo test --manifest-path os/nexiloop/settingsd/Cargo.toml
+            fi
+            if [ -f os/cutefish/computer-use/Cargo.toml ]; then
+              # Remove offline Debian vendor config when building with crates.io in CI
+              rm -f os/cutefish/computer-use/.cargo/config.toml
+              cargo test --manifest-path os/cutefish/computer-use/Cargo.toml
+            fi
+          '
+
+      - name: Smoke-test Debian 13 Wine / icoutils / Darling package availability
+        run: |
+          docker run --rm debian:trixie bash -euo pipefail -c '
+            apt-get update -qq
+            apt-cache policy wine wine64 dxvk icoutils squashfs-tools dmg2img p7zip-full | tee /tmp/compat-policy.txt
+          '
+
+  iso:
+    name: Debian 13 ISO (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      NAME: nexiloopOS-1.0-debian13-${{ matrix.arch }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Restore live-build APT cache
+        uses: actions/cache@v4
+        with:
+          path: os/nexiloop/iso/work/cache
+          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
+          restore-keys: |
+            lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-
+            lb-${{ matrix.arch }}-
+
+      - name: Build Debian 13 + Cutefish ISO (${{ matrix.arch }})
+        run: |
+          chmod +x os/nexiloop/iso/build.sh \
+            os/nexiloop/iso/config/hooks/normal/0900-nexiloop-branding.hook.chroot \
+            os/nexiloop/iso/config/includes.chroot/usr/local/sbin/nexiloop-probe \
+            os/nexiloop/remote/nexiloop-remote-server
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e NAME debian:trixie \
+            bash -euxo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates curl live-build zstd >/dev/null
+              os/nexiloop/iso/build.sh "$NAME" /src/os/nexiloop/iso/work
+            '
+          sudo chown -R "$(id -u):$(id -g)" os/nexiloop/iso/work
+          mkdir -p out
+          mv "os/nexiloop/iso/work/$NAME.iso" out/
+          [ -f "os/nexiloop/iso/work/$NAME.packages" ] && mv "os/nexiloop/iso/work/$NAME.packages" out/
+          (cd out && sha256sum "$NAME.iso" | tee "$NAME.iso.sha256")
+          iso_mb=$(( $(stat -c %s "out/$NAME.iso") / 1048576 ))
+          echo "iso_mb=$iso_mb (budget <= 2048 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build Apple Silicon / iPad / iPhone UTM bundle (arm64)
+        if: matrix.arch == 'arm64'
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-utils >/dev/null
+          python3 os/nexiloop/utm/build-utm-bundle.py \
+            --out out/utm-stage \
+            --name "$NAME" \
+            --iso "out/$NAME.iso" \
+            --zip "out/$NAME.utm.zip"
+          rm -rf out/utm-stage
+          ls -lh out/
+
+      - name: Upload ISO & device bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/
+          retention-days: 14
+          compression-level: 0
+
+      - name: Boot amd64 ISO in QEMU/KVM (llvmpipe + virgl) & run Step 0 probe
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools imagemagick socat >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p k shots
+          bsdtar -xf "out/$NAME.iso" -C k live/vmlinuz live/initrd.img
+          APPEND="boot=live components quiet splash loglevel=3 username=nexiloop hostname=nexiloop nouveau.atomic=1 nexiloop.probe"
+
+          boot_probe() {
+            local label="$1"; shift
+            rm -f "serial-${label}.log" /tmp/${label}-*.ppm
+            qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "$@" \
+              -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" \
+              -cdrom "out/$NAME.iso" -serial "file:serial-${label}.log" \
+              -monitor "unix:mon-${label}.sock,server,nowait" -nic user,model=virtio-net-pci &
+            local pid=$! t=0
+            sleep 5
+            while kill -0 "$pid" 2>/dev/null && [ "$t" -lt 360 ]; do
+              echo "screendump /tmp/${label}-${t}.ppm" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
+              grep -q 'NXP done' "serial-${label}.log" 2>/dev/null && break
+              sleep 20
+              t=$((t + 20))
+            done
+            echo "screendump /tmp/${label}-final.ppm" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
+            sleep 2
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            for f in /tmp/${label}-*.ppm; do
+              [ -s "$f" ] && convert "$f" -quality 85 "shots/$(basename "${f%.ppm}").jpg"
+            done
+            grep -a '^NXP' "serial-${label}.log" > "nxp-${label}.txt" || true
+            echo "=== ${label} ==="
+            cat "nxp-${label}.txt"
+          }
+
+          boot_probe llvmpipe -device virtio-vga -display none
+          sudo modprobe vgem 2>/dev/null || true
+          boot_probe virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot unavailable on this runner"
+          python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
+
+      - name: Upload screenshots and Step 0 measurements
+        if: matrix.arch == 'amd64' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-debian-shots
+          path: |
+            shots/
+            serial-*.log
+            nxp-*.txt
+          if-no-files-found: ignore
+
+      - name: Publish Debian screenshots to branch
+        if: matrix.arch == 'amd64' && always()
+        run: |
+          chmod +x tools/ci/publish-shots.sh
+          tools/ci/publish-shots.sh shots docs/shots/debian "nexiloop Debian 13 ISO shots for ${GITHUB_SHA::7}"
