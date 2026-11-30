@@ -37,6 +37,12 @@ if compgen -G "$here/packages/*.deb" >/dev/null; then
         while read -r pkg; do
             [[ -z "$pkg" || "$pkg" == \#* ]] && continue
             if [[ "$pkg" == ALL ]]; then rm -f "$work"/config/packages.chroot/*.deb; continue; fi
+            # ALL-BUT name: only that one of ours stays.
+            if [[ "$pkg" == ALL-BUT\ * ]]; then
+                keep="${pkg#ALL-BUT }"
+                find "$work/config/packages.chroot" -name '*.deb' ! -name "${keep}_*" -delete
+                continue
+            fi
             rm -f "$work/config/packages.chroot/${pkg}_"*.deb
             echo "Using Cutefish's published $pkg"
         done < "$here/skip.list"

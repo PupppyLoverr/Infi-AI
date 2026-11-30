@@ -1,5 +1,3 @@
-# Bisect: Files, installer, desktop, icons, wallpapers cleared (still failed).
-# Remaining: the shared libraries. This run: Cutefish toolkit, framework, qt-plugins.
-cutefish-toolkit
-cutefish-framework
-cutefish-qt-plugins
+# Decisive A/B: Cutefish published everything except one harmless package of
+# ours. If this fails, the local package repository itself is the cause.
+ALL-BUT cutefish-wallpapers
