@@ -129,6 +129,11 @@ key meta_l+left
 shot 12-snap-left
 key meta_l+up
 shot 13-maximised
+# That editor is now maximised: it would cover every window opened after
+# it, and the frames for Settings, the terminals, Notes and Files would
+# all be one blank client area. Close it once its three frames are taken.
+key alt_l+F4
+sleep 2
 if command -v cupertino-settings >/dev/null; then bg_user cupertino-settings; else bg_user cutefish-settings; fi
 sleep 5
 shot 14-settings
