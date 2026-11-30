@@ -22,23 +22,6 @@ grep -q '^LIBSEAT_BACKEND=' /etc/environment 2>/dev/null || echo 'LIBSEAT_BACKEN
 systemctl mask seatd.service 2>/dev/null || true
 # The measurement probe runs only when the kernel command line asks for it.
 systemctl enable nexiloop-probe.service
-# A machine with no DRM render node cannot give Qt Quick a GL context through
-# Wayland (Mesa says "failed to create dri2 screen") and its Qt apps come up
-# as blank white windows. Qt's software scene graph needs nothing but wl_shm,
-# so use it there and leave hardware GL alone everywhere else.
-gen=/usr/lib/systemd/user-environment-generators/60-nexiloop-software-qt
-mkdir -p "$(dirname "$gen")"
-cat > "$gen" <<'GEN'
-#!/bin/sh
-# A virtual GPU (virtio, and every other QEMU display device) hands Wayland
-# clients no dmabuf, so Mesa cannot give Qt Quick a GL context and the apps
-# come up as blank white windows. Qt's software scene graph only needs
-# wl_shm, so virtual machines and anything without a render node take it,
-# and hardware GPUs keep their own GL.
-[ -e /dev/dri/renderD128 ] || { echo QT_QUICK_BACKEND=software; exit 0; }
-grep -qs virtio /sys/class/drm/card*-*/uevent && echo QT_QUICK_BACKEND=software
-GEN
-chmod 0755 "$gen"
 
 # nexiloop Terminal is the system terminal: the Dock, Super+T, the app menu
 # and x-terminal-emulator all reach it. Cutefish's stays as "Terminal (Basic)".

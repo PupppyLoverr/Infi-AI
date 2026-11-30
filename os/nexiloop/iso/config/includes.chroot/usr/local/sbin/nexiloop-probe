@@ -66,12 +66,9 @@ envs=()
 while IFS= read -r -d '' kv; do
     case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
 done < /proc/"$comp"/environ
-# The session advertises DISPLAY, so a Qt app started from here would take
-# X11 through Xwayland and paint into a window the compositor never gets a
-# buffer for. Pin the apps to Wayland, and to Qt's software scene graph
-# because the virtio GPU gives Mesa no dri2 screen to draw into.
-envs+=(QT_QUICK_BACKEND=software QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland)
-say render soft
+# Record which DRM driver the session got: a virtual GPU hands clients no
+# dmabuf, and the toolkit apps then have no buffer to draw into.
+say render "$(awk -F= '/^DRIVER=/{print $2}' /sys/class/drm/card0/device/uevent 2>/dev/null)"
 as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
 bg_user() { as_user "$@" >/dev/null 2>&1 & }
 # Launch an app the way the desktop would, keep what it says on the way up
