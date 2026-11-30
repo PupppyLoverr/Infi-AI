@@ -1,0 +1,1 @@
+fast_install_copy_s=15.24 installed_rootfs_mb=3425 (budget <= 20s)
