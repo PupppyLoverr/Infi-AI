@@ -70,7 +70,7 @@ fi
 # Install OpenCode Linux x64 binary on CI runner host and pack into VM payload + MCP config
 oc_home="$out/oc-home"
 mkdir -p "$oc_home"
-if [ ! -x "$oc_home/.opencode/bin/opencode" ]; then
+if [ "${SHARD:-all}" != b ] && [ ! -x "$oc_home/.opencode/bin/opencode" ]; then
   HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path || echo "WARN: opencode host install failed"
 fi
 if [ -x "$oc_home/.opencode/bin/opencode" ]; then
@@ -97,6 +97,7 @@ cp "$repo/assets/wallpapers/macos27-golden-gate-4k.jpg" $P/wallpaper.jpg
 cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpaper.png
 cp "$repo"/assets/wallpapers/*-4k.jpg "$repo/assets/wallpapers/galaxy-1920x1080.png" "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpapers/
 cp "$here/scenario.sh" "$here/hook.sh" $P/
+echo "${SHARD:-all}" > $P/shard
 tar -C $P -cf payload/payload.tar .
 # "Play a song on the web": a page Firefox opens in the VM, the song and its
 # artwork, served beside the payload. A public-domain recording when the

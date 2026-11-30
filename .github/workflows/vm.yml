@@ -135,7 +135,14 @@ jobs:
   vm:
     needs: term
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
+    # Two VMs in parallel, each running half of the scenario (about 8 minutes each).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b]
+    env:
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -193,11 +200,11 @@ jobs:
           for f in out/shots/*.ppm; do [ -f "$f" ] && convert "$f" "${f%.ppm}.png"; done
           for f in out/shots/*.png; do [ -f "$f" ] && convert "$f" -quality 82 "/tmp/pub/$(basename "${f%.png}").jpg"; done
           cp out/shots/*.txt out/shots/*.log out/shots/*.lua out/shots/*.json /tmp/pub/ 2>/dev/null || true
-          tools/ci/publish-shots.sh /tmp/pub docs/shots/vm "solyra-vm shots for ${GITHUB_SHA::7}"
+          tools/ci/publish-shots.sh /tmp/pub docs/shots/vm-${{ matrix.shard }} "solyra-vm shots (${{ matrix.shard }}) for ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: solyra-vm-shots
+          name: solyra-vm-shots-${{ matrix.shard }}
           path: |
             out/shots/
             out/setup.log

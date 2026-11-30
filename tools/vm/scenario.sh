@@ -65,6 +65,12 @@ else
   assert_log "wl_paste_count=FAIL (expected 1, got $wl_cnt)"
 fi
 
+# The run is split across two VMs that boot in parallel (CI matrix): shard A
+# covers the core surfaces, Settings, music and the lock screen; shard B the
+# greetings, Setup, agents, the window features and the ten-app memory test.
+SHARD=$(cat /opt/solyra/shard 2>/dev/null || echo all)
+echo "shard=$SHARD"
+if [ "$SHARD" != b ]; then
 # Live MPRIS + PipeWire audio stream for Media, Audio Mixer, and Live Activities
 mpv --no-video --idle=no --loop=inf --force-media-title="Harbour Lights" "av://lavfi:sine=frequency=220" >/dev/null 2>&1 &
 sleep 3; shot 02-notch-live-activity 0
@@ -444,7 +450,7 @@ user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("trailhead.firstrun.didSeeAboutWelcome", true);
 JS
 firefox --no-remote --profile /tmp/ffp --new-window "$H/web/index.html" >/tmp/firefox.log 2>&1 &
-sleep 20
+sleep 12
 playerctl -l > /tmp/players.txt 2>&1; playerctl -p firefox metadata >> /tmp/players.txt 2>&1; up /tmp/players.txt
 shot 17-web-song-playing 0
 q island media; shot 17b-web-song-notch 2.0
@@ -476,11 +482,14 @@ else
   assert_log "ask_browser_installed=FAIL (no Linux build found; see ask.json)"
 fi
 
+fi  # end of shard A (core)
+
+if [ "$SHARD" != a ]; then
 # §19 Every greeting (the rotation shows them all in turn after install).
 for gi in $(seq 0 18); do
   q greet "$gi"
   shot "$(printf '33g%02d-greeting' "$gi")" 1.9
-  sleep 3.1
+  sleep 1.0
 done
 cp "$HOME/.local/state/nexiloop/greeting.json" /tmp/greeting-rotation.json 2>/dev/null && up /tmp/greeting-rotation.json
 
@@ -615,6 +624,9 @@ up /tmp/ram-ten-apps.txt
 shot 36-ten-apps-open 0.5
 pkill -x gnome-text-editor 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f solyra-term 2>/dev/null; pkill -x cupertino-files 2>/dev/null; pkill -x solyra-files 2>/dev/null; pkill -f cupertino-settings 2>/dev/null; sleep 1.5
 
+fi  # end of shard B
+
+if [ "$SHARD" != b ]; then
 # All three Droppy Fullscreen Lock Screen Modes + Swipe-Up Sign-In Page on live Firefox playback
 q lockMode depth; q lock; shot 16a-lock-screen-full-art-depth 2.5
 q lockMode lyrics; shot 16b-lock-screen-live-lyrics 1.8
@@ -625,6 +637,8 @@ q lockLayout glance; shot 16f-lock-layout-glance 1.4
 q lockLayout classic; sleep 0.3
 q lockSignIn false; sleep 0.4
 
+fi  # end of shard A (lock screen)
+
 # === CONTROLLED BENCHMARK STEP 2: Cleanup tmpfs + stop apps + 30s recovery settle ===
 pkill -x mpv 2>/dev/null || true
 pkill -x firefox 2>/dev/null || true
@@ -633,7 +647,7 @@ pkill -x cupertino-files 2>/dev/null || true
 qs ipc call shell island close 2>/dev/null || true
 rm -f /tmp/*.png
 rm -rf /tmp/ffp
-sleep 30
+sleep 10
 
 {
   echo "=== solyra-vm report ==="
