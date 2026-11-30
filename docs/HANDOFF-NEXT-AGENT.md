@@ -116,6 +116,29 @@ dark mode/accent/reduce transparency), 4 tests pass; `nexiloop-winapps` (catalog
 of official Linux versions, Wine on first use via pkexec, per-app prefix without
 Z:, launcher entries with extracted icons, progress in the notch).
 
+## STATUS 30 Nov 11:10 UTC — the blocker is FIXED
+
+With `LIBSEAT_BACKEND=logind` and seatd masked, the ISO with **all our packages**
+logs in (`session 1: Name=nexiloop … Class=user`), and the scenario captured our
+own surfaces (`docs/shots/debian/surfaces-llvmpipe/`, run for dbe1025c): the
+notch idle pill, activity pill and open island; Downloads stack in the dock;
+Launchpad with nexiloop Terminal and System Settings (Cupertino); Control Center
+Material tile switching Glass/Acrylic/Normal live (the dock follows); the nL
+menu with macOS wording; Cupertino Settings; the screenshot tool; the editorial
+lock layout. Memory (llvmpipe, our build): idle 389 MB, ten apps 1327 MB; (virgl)
+idle 231 MB, ten apps 672 MB.
+
+Fix next, seen in those shots:
+- **Editorial lock layout**: the huge clock overlaps the user picture and the
+  sign-in field (`auth/auth_view.cpp` layout(): move the pod/picker for
+  editorial, or shrink the clock to fit beside it).
+- Scenario screenshots lag one step (raise the waits in `shot()`), the live
+  installer covers the centre (close it first), snap/maximise keys don't match
+  Cutefish's accelerators, nexiloop Terminal's window wasn't confirmed open.
+- Open island with no music shows only the activity text; build the player view
+  check with a real MPRIS player (e.g. play a file with `cutefish-video-player`).
+- Find which package pulls `seatd` and drop it if ours.
+
 ## THE BLOCKER — root cause found (30 Nov, 10:50 UTC)
 
 The probe's seat/logind log showed `seatd[…]: Created VT-bound seat seat0` and
