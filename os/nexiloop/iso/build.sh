@@ -32,6 +32,14 @@ if compgen -G "$here/packages/*.deb" >/dev/null; then
     cp "$here"/packages/*.deb "$work/config/packages.chroot/"
     # live-build installs every package here: leave out debug and build-only ones.
     rm -f "$work"/config/packages.chroot/*-dbgsym_*.deb "$work"/config/packages.chroot/*-dev_*.deb
+    # Packages left to Cutefish's published build (for A/B tests), one per line.
+    if [[ -f "$here/skip.list" ]]; then
+        while read -r pkg; do
+            [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+            rm -f "$work/config/packages.chroot/${pkg}_"*.deb
+            echo "Using Cutefish's published $pkg"
+        done < "$here/skip.list"
+    fi
     cat > "$work/config/archives/nexiloop-local.pref.chroot" <<'PREF'
 Package: *
 Pin: origin ""
