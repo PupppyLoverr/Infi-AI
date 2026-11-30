@@ -1,4 +1,3 @@
-# A/B: cleared so far: compositor, splash theme, VM USB devices.
-# Testing: the display manager and the session.
-cutefish-dm
-cutefish-core
+# A/B: none of our packages (cleared one by one: compositor, splash, dm, core,
+# VM USB devices). Is the failure in the test or upstream?
+ALL

@@ -36,6 +36,7 @@ if compgen -G "$here/packages/*.deb" >/dev/null; then
     if [[ -f "$here/skip.list" ]]; then
         while read -r pkg; do
             [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+            if [[ "$pkg" == ALL ]]; then rm -f "$work"/config/packages.chroot/*.deb; continue; fi
             rm -f "$work/config/packages.chroot/${pkg}_"*.deb
             echo "Using Cutefish's published $pkg"
         done < "$here/skip.list"
