@@ -127,6 +127,11 @@ if command -v nexiloop-terminal >/dev/null; then bg_user nexiloop-terminal; slee
 bg_user cutefish-terminal
 sleep 3
 shot 16-terminal-basic
+if command -v nexiloop-notes >/dev/null; then
+    bg_user nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md
+    sleep 5
+    shot 16b-notes
+fi
 bg_user cutefish-filemanager
 sleep 3
 shot 17-files

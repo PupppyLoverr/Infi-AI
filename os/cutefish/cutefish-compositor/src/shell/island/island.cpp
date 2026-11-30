@@ -361,35 +361,38 @@ public:
         m_todayCell = monthStart + local.tm_mday - 1;
 
         // The clipboard history, read from the store the clipboard service
-        // keeps (~/.local/share/cutefish/clipboard-history/index.json).
+        // keeps (~/.local/share/cutefish/clipboard-history/index.json), and
+        // only while that tab is the one drawn.
         int clipRow = 0;
         const std::string index = base::paths::dataHome() + "/cutefish/clipboard-history/index.json";
-        if (std::ifstream file(index); file) {
-            std::stringstream buffer;
-            buffer << file.rdbuf();
-            const auto parsed = base::json::Value::parse(buffer.str());
-            if (parsed && parsed->isArray()) {
-                for (const base::json::Value &record : parsed->toArray()) {
-                    if (clipRow >= 4)
-                        break;
-                    std::string text = record["text"].toString();
-                    const int kind = int(record["kind"].toInt(0));
-                    if (kind == 1)
-                        text = "Image";
-                    else if (kind == 2 && text.empty())
-                        text = "Files";
-                    std::replace(text.begin(), text.end(), '\n', ' ');
-                    if (text.size() > 160)
-                        text = text.substr(0, 159) + "…";
-                    m_clipText[clipRow]->setText(text);
-                    m_clipTime[clipRow]->setText(kind == 1 ? "Image" : kind == 2 ? "Files" : "Text");
-                    ++clipRow;
+        if (m_island->tab() == Island::Tab::Clipboard) {
+            if (std::ifstream file(index); file) {
+                std::stringstream buffer;
+                buffer << file.rdbuf();
+                const auto parsed = base::json::Value::parse(buffer.str());
+                if (parsed && parsed->isArray()) {
+                    for (const base::json::Value &record : parsed->toArray()) {
+                        if (clipRow >= 4)
+                            break;
+                        std::string text = record["text"].toString();
+                        const int kind = int(record["kind"].toInt(0));
+                        if (kind == 1)
+                            text = "Image";
+                        else if (kind == 2 && text.empty())
+                            text = "Files";
+                        std::replace(text.begin(), text.end(), '\n', ' ');
+                        if (text.size() > 160)
+                            text = text.substr(0, 159) + "...";
+                        m_clipText[clipRow]->setText(text);
+                        m_clipTime[clipRow]->setText(kind == 1 ? "Image" : kind == 2 ? "Files" : "Text");
+                        ++clipRow;
+                    }
                 }
             }
-        }
-        for (int i = clipRow; i < 4; ++i) {
-            m_clipText[i]->setText(i == 0 ? "Nothing copied yet" : std::string());
-            m_clipTime[i]->setText(std::string());
+            for (int i = clipRow; i < 4; ++i) {
+                m_clipText[i]->setText(i == 0 ? "Nothing copied yet" : std::string());
+                m_clipTime[i]->setText(std::string());
+            }
         }
 
         // Tools.
@@ -1031,7 +1034,9 @@ Island::Island(Shell *shell, base::dbus::Connection *bus)
                 post("pomodoro", "Pomodoro complete", "Time for a break");
             }
         }
-        if (m_view)
+        // Only the dial ticks; re-reading the clipboard index and relaying
+        // the drawer every second would cost more than it shows.
+        if (m_view && m_pomodoroRunning && m_state == State::Open)
             m_view->refresh();
     };
     m_tickTimer.start();

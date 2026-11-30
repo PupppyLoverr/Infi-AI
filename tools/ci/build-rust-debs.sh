@@ -133,3 +133,45 @@ Description: nexiloopOS System Settings (Cupertino Settings)
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/nexiloop-settings_${sversion}_${arch}.deb" >/dev/null
 ls -l "$out"
+
+# --- nexiloop Notes (Markdown notepad, Rust + GPUI) ------------------------
+# GPUI is the heaviest of the three and still young; when it does not build
+# the terminal and Settings still ship, and the ISO simply omits the app.
+if (cd apps/nexiloop-notes && cargo build --release); then
+    nversion="1.0~git$(git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- apps/nexiloop-notes)"
+    pkg="$(mktemp -d)/nexiloop-notes"
+    install -Dm755 apps/nexiloop-notes/target/release/nexiloop-notes "$pkg/usr/bin/nexiloop-notes"
+    install -Dm644 shell/qs/apps/editor.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-notes.png"
+    install -Dm644 apps/nexiloop-notes/WELCOME.md "$pkg/usr/share/doc/nexiloop-notes/WELCOME.md"
+    install -Dm644 /dev/stdin "$pkg/usr/share/applications/nexiloop-notes.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Text Editor
+Comment=Write Markdown, preview it and view images
+Exec=nexiloop-notes %F
+Icon=nexiloop-notes
+MimeType=text/plain;text/markdown;
+Categories=Utility;TextEditor;
+StartupWMClass=nexiloop-notes
+DESKTOP
+    depends="$(cd "$shl" && dpkg-shlibdeps -O "$pkg/usr/bin/nexiloop-notes" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+    mkdir -p "$pkg/DEBIAN"
+    cat > "$pkg/DEBIAN/control" <<CONTROL
+Package: nexiloop-notes
+Version: $nversion
+Architecture: $arch
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Depends: ${depends:-libc6}
+Recommends: fonts-inter
+Section: editors
+Priority: optional
+Homepage: https://github.com/PupppyLoverr/Infi-AI
+Description: nexiloop Notes
+ A small Markdown notepad on GPUI (Rust): write the source, read the rendered
+ preview, and view the images it points at. One window, no network.
+CONTROL
+    dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/nexiloop-notes_${nversion}_${arch}.deb" >/dev/null
+else
+    echo "nexiloop-notes did not build; continuing without it"
+fi
