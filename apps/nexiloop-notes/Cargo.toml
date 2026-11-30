@@ -1,3 +1,7 @@
+# Its own workspace: apps/ is a workspace of the other apps, and this app
+# follows GPUI's own dependency graph instead of sharing it.
+[workspace]
+
 [package]
 name = "nexiloop-notes"
 version = "0.1.0"
