@@ -65,6 +65,18 @@ pub enum ControlId {
     AgentsControlDesktop,
     /// nexiloopOS: whether agents work in the isolated Agent Desktop by default.
     AgentsIsolated,
+    /// nexiloopOS: default terminal emulator (nexiloop-terminal vs Terminal (Basic)).
+    DefaultTerminal,
+    /// nexiloopOS: default browser (Ask vs Firefox).
+    DefaultBrowserChoice,
+    /// nexiloopOS: default file manager.
+    DefaultFiles,
+    /// nexiloopOS: Mac apps compatibility backend (Darling active, Reef adapter ready).
+    MacAppBackend,
+    /// nexiloopOS: Windows apps runtime (Wine+DXVK/VKD3D vs umu-Proton).
+    WinAppRuntime,
+    /// nexiloopOS: toggle DXVK + VKD3D-Proton translation for Windows apps.
+    WinAppDxvk,
     /// Windows take a slight tint of the wallpaper's colour.
     TintWindows,
     /// The solid colours the desktop can show instead of a picture, by index of `WALLPAPER_COLORS`.
@@ -1404,6 +1416,176 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
             });
             sections
         }
+        PaneId::MacApps => {
+            let entries = crate::nexiloop::read_compat_entries(
+                "/usr/share/nexiloop/macapps/catalogue.json",
+                &[
+                    ("Ghostty", "Official Linux build offered"),
+                    ("Visual Studio Code", "Official Linux build offered"),
+                    ("TextMate", "Darling / Reef-ready"),
+                    ("Hex Fiend", "Darling / Reef-ready"),
+                    ("macOS CLI Tools", "Runs via Darling"),
+                ],
+            );
+            let compat_rows = entries
+                .into_iter()
+                .map(|(name, status)| {
+                    row(
+                        ControlId::Reading,
+                        &name,
+                        Control::Text { value: status },
+                        Backend::Service("nexiloop-macapps"),
+                    )
+                })
+                .collect();
+            vec![
+                Section {
+                    header: Some("Runtime Backend".into()),
+                    rows: vec![row(
+                        ControlId::MacAppBackend,
+                        "macOS compatibility backend",
+                        Control::Popup {
+                            choices: crate::nexiloop::MAC_BACKENDS
+                                .iter()
+                                .map(|(l, _)| (*l).into())
+                                .collect(),
+                            selected: crate::nexiloop::selected(
+                                &crate::nexiloop::MAC_BACKENDS,
+                                "mac_backend",
+                                0,
+                            ),
+                        },
+                        Backend::Service("nexiloop-macapps"),
+                    )],
+                    footer: Some(
+                        "Double-click any .dmg, .app or .pkg in Files to mount read-only, extract to ~/Applications (Mac), or offer a native Linux build."
+                            .into(),
+                    ),
+                },
+                Section {
+                    header: Some("Compatibility List".into()),
+                    rows: compat_rows,
+                    footer: Some(
+                        "Every .dmg/.pkg resolves to one of three outcomes: runs via Darling, official Linux build offered, or installed with a clear diagnostic report."
+                            .into(),
+                    ),
+                },
+            ]
+        }
+        PaneId::WindowsApps => {
+            let entries = crate::nexiloop::read_compat_entries(
+                "/usr/share/nexiloop/winapps/catalogue.json",
+                &[
+                    ("Notepad++", "Runs (Wine isolated prefix)"),
+                    ("7-Zip", "Runs (Wine isolated prefix)"),
+                    ("DirectX Sample (DXVK)", "Runs (Wine + DXVK)"),
+                    ("Visual Studio Code", "Official Linux build offered"),
+                    ("Steam / Proton Games", "Runs via umu-Proton"),
+                ],
+            );
+            let compat_rows = entries
+                .into_iter()
+                .map(|(name, status)| {
+                    row(
+                        ControlId::Reading,
+                        &name,
+                        Control::Text { value: status },
+                        Backend::Service("nexiloop-winapps"),
+                    )
+                })
+                .collect();
+            vec![
+                Section {
+                    header: Some("Windows Runtime".into()),
+                    rows: vec![
+                        row(
+                            ControlId::WinAppRuntime,
+                            "Default runner",
+                            Control::Popup {
+                                choices: crate::nexiloop::WIN_RUNTIMES
+                                    .iter()
+                                    .map(|(l, _)| (*l).into())
+                                    .collect(),
+                                selected: crate::nexiloop::selected(
+                                    &crate::nexiloop::WIN_RUNTIMES,
+                                    "win_runtime",
+                                    0,
+                                ),
+                            },
+                            Backend::Service("nexiloop-winapps"),
+                        ),
+                        row(
+                            ControlId::WinAppDxvk,
+                            "Enable DXVK & VKD3D-Proton",
+                            switch(crate::nexiloop::on("win_dxvk", true)),
+                            Backend::Service("nexiloop-winapps"),
+                        ),
+                    ],
+                    footer: Some(
+                        "Each .exe/.msi installs into its own sandboxed prefix under ~/.local/share/nexiloop/winapps/prefixes with extracted icons."
+                            .into(),
+                    ),
+                },
+                Section {
+                    header: Some("Compatibility List".into()),
+                    rows: compat_rows,
+                    footer: None,
+                },
+            ]
+        }
+        PaneId::DefaultApps => vec![Section {
+            header: Some("Default Applications".into()),
+            rows: vec![
+                row(
+                    ControlId::DefaultTerminal,
+                    "Terminal",
+                    Control::Popup {
+                        choices: crate::nexiloop::DEFAULT_TERMINALS
+                            .iter()
+                            .map(|(l, _)| (*l).into())
+                            .collect(),
+                        selected: crate::nexiloop::selected(
+                            &crate::nexiloop::DEFAULT_TERMINALS,
+                            "default_terminal",
+                            0,
+                        ),
+                    },
+                    Backend::Service("nexiloop-settingsd"),
+                ),
+                row(
+                    ControlId::DefaultBrowserChoice,
+                    "Web browser",
+                    Control::Popup {
+                        choices: crate::nexiloop::DEFAULT_BROWSERS
+                            .iter()
+                            .map(|(l, _)| (*l).into())
+                            .collect(),
+                        selected: crate::nexiloop::selected(
+                            &crate::nexiloop::DEFAULT_BROWSERS,
+                            "default_browser",
+                            0,
+                        ),
+                    },
+                    Backend::Service("nexiloop-settingsd"),
+                ),
+                row(
+                    ControlId::DefaultFiles,
+                    "File manager",
+                    Control::Popup {
+                        choices: crate::nexiloop::DEFAULT_FILES
+                            .iter()
+                            .map(|(l, _)| (*l).into())
+                            .collect(),
+                        selected: 0,
+                    },
+                    Backend::Service("nexiloop-settingsd"),
+                ),
+            ],
+            footer: Some(
+                "Mirrored immediately to ~/.config/nexiloop/default-apps.json and Cutefish session defaults by nexiloop-settingsd."
+                    .into(),
+            ),
+        }],
         PaneId::Accessibility => {
             let a = &settings.accessibility;
             let d = session.display;
@@ -2645,6 +2827,40 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
         }
         ControlId::AgentsIsolated => {
             crate::nexiloop::set("agents_isolated", if bool_of(value) { "on" } else { "off" });
+            Vec::new()
+        }
+        ControlId::DefaultTerminal => {
+            if let Some((_, v)) = crate::nexiloop::DEFAULT_TERMINALS.get(index_of(value)) {
+                crate::nexiloop::set("default_terminal", v);
+            }
+            Vec::new()
+        }
+        ControlId::DefaultBrowserChoice => {
+            if let Some((_, v)) = crate::nexiloop::DEFAULT_BROWSERS.get(index_of(value)) {
+                crate::nexiloop::set("default_browser", v);
+            }
+            Vec::new()
+        }
+        ControlId::DefaultFiles => {
+            if let Some((_, v)) = crate::nexiloop::DEFAULT_FILES.get(index_of(value)) {
+                crate::nexiloop::set("default_files", v);
+            }
+            Vec::new()
+        }
+        ControlId::MacAppBackend => {
+            if let Some((_, v)) = crate::nexiloop::MAC_BACKENDS.get(index_of(value)) {
+                crate::nexiloop::set("mac_backend", v);
+            }
+            Vec::new()
+        }
+        ControlId::WinAppRuntime => {
+            if let Some((_, v)) = crate::nexiloop::WIN_RUNTIMES.get(index_of(value)) {
+                crate::nexiloop::set("win_runtime", v);
+            }
+            Vec::new()
+        }
+        ControlId::WinAppDxvk => {
+            crate::nexiloop::set("win_dxvk", if bool_of(value) { "on" } else { "off" });
             Vec::new()
         }
         ControlId::TintWindows => {

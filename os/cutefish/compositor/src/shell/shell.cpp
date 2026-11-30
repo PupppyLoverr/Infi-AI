@@ -5,6 +5,7 @@
 #include "shell/shell.h"
 
 #include <malloc.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
@@ -215,9 +216,24 @@ void Shell::openSettings(const std::vector<std::string> &arguments)
 {
     const std::string token = m_environment.createActivationToken ? m_environment.createActivationToken()
                                                                   : std::string();
-    ApplicationLauncher::startDetached("cutefish-settings", arguments,
-                                       token.empty() ? std::vector<std::string>()
-                                                     : std::vector<std::string> {"XDG_ACTIVATION_TOKEN=" + token});
+    const std::vector<std::string> env = token.empty()
+            ? std::vector<std::string>()
+            : std::vector<std::string> {"XDG_ACTIVATION_TOKEN=" + token};
+    // Decision D4: Cupertino System Settings (via nexiloop-settings) is the primary Settings app.
+    if (access("/usr/local/bin/nexiloop-settings", X_OK) == 0) {
+        std::vector<std::string> mapped;
+        for (size_t i = 0; i < arguments.size(); ++i) {
+            if ((arguments[i] == "-m" || arguments[i] == "--module") && i + 1 < arguments.size()) {
+                mapped.push_back("--pane");
+                mapped.push_back(arguments[++i]);
+            } else {
+                mapped.push_back(arguments[i]);
+            }
+        }
+        ApplicationLauncher::startDetached("/usr/local/bin/nexiloop-settings", mapped, env);
+        return;
+    }
+    ApplicationLauncher::startDetached("cutefish-settings", arguments, env);
 }
 
 void Shell::setApplications(std::unique_ptr<Applications> applications)

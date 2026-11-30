@@ -419,6 +419,16 @@ fn check_or_issue_approval(
         "proposed": proposed
     });
     atomic_write(&token_path, serde_json::to_string_pretty(&req).unwrap().as_bytes())?;
+    // Notify live forked Cutefish compositor Notch (Priority-5 Approval banner) when running in a session.
+    notify_island_dbus(&[
+        "PresentApproval",
+        "sssss",
+        &id,
+        "nexiloop-agent",
+        summary,
+        reason,
+        &token_path.to_string_lossy(),
+    ]);
     Ok(Some(json!({
         "ok": false,
         "status": "approval_required",
@@ -428,6 +438,19 @@ fn check_or_issue_approval(
         "tierReason": reason,
         "summary": summary
     })))
+}
+
+fn notify_island_dbus(args: &[&str]) {
+    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none() {
+        return;
+    }
+    let _ = Command::new("busctl")
+        .args(["--user", "call", "org.nexiloop.Island", "/Island", "org.nexiloop.Island"])
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 fn validate_declarative_scene(scene: &Value) -> Result<(), String> {
@@ -654,6 +677,7 @@ pub fn call_with_paths(paths: &StatePaths, name: &str, args: &Value) -> Result<V
                 next.insert("activeSkin".into(), json!("default"));
                 next.insert("accentName".into(), json!("blue"));
                 let _ = fs::remove_file(paths.scene_json());
+                notify_island_dbus(&["ClearScene"]);
             } else if skin.eq_ignore_ascii_case("forest") {
                 next.insert("activeSkin".into(), json!("forest"));
                 next.insert("accentName".into(), json!("green"));
@@ -665,18 +689,23 @@ pub fn call_with_paths(paths: &StatePaths, name: &str, args: &Value) -> Result<V
                 };
                 validate_declarative_scene(&scene)?;
                 atomic_write(&paths.scene_json(), serde_json::to_string_pretty(&scene).unwrap().as_bytes())?;
+                let sp = paths.scene_json().to_string_lossy().to_string();
+                notify_island_dbus(&["ApplyScene", "s", &sp]);
             } else {
                 return Err(format!("Unknown skin '{skin}'. Supported: default, forest."));
             }
             let tx = push_history(paths, &prev, &format!("Apply skin '{skin}'"))?;
             commit_look(paths, &next)?;
+            notify_island_dbus(&["ReloadLook"]);
             Ok(json!({ "ok": true, "transactionId": tx, "skin": skin, "look": Value::Object(next) }))
         }
         "desktop_set_scene" => {
             let scene = args.get("scene").ok_or("Missing 'scene' object")?;
             validate_declarative_scene(scene)?;
             atomic_write(&paths.scene_json(), serde_json::to_string_pretty(scene).unwrap().as_bytes())?;
-            Ok(json!({ "ok": true, "schema": "nexiloop.scene.v1", "path": paths.scene_json().to_string_lossy() }))
+            let sp = paths.scene_json().to_string_lossy().to_string();
+            notify_island_dbus(&["ApplyScene", "s", &sp]);
+            Ok(json!({ "ok": true, "schema": "nexiloop.scene.v1", "path": sp }))
         }
         "desktop_undo_look" => {
             let mut list: Vec<Value> = fs::read_to_string(paths.history_json())

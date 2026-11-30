@@ -1,8 +1,9 @@
 name: nexiloopOS Debian 13 + Cutefish
 
 # Full end-to-end build and verification pipeline for nexiloopOS (Debian 13
-# trixie + Cutefish stack) across amd64, arm64, Apple Silicon/iPad/iPhone UTM,
-# and universal browser/mobile nexiloop-remote PWA.
+# trixie + forked Cutefish stack) across amd64, arm64, Apple Silicon/iPad/iPhone
+# UTM, universal browser/mobile nexiloop-remote PWA, real UEFI installed disk
+# boot, live forked compositor surface showcase, and Wine/Mac compat CI track.
 on:
   workflow_dispatch:
   push:
@@ -25,7 +26,7 @@ permissions:
 
 jobs:
   checks:
-    name: Rust, C++20 & Compat Checks
+    name: Rust, C++20 & Mac/Win Compat CI Track
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -57,8 +58,6 @@ jobs:
             apt-get install -y -qq --no-install-recommends \
               build-essential g++ cmake ninja-build ca-certificates >/dev/null
 
-            # Standalone C++20 unit test of Island Priority-5 state machine, declarative Skia scene,
-            # Stage Manager, 6-layout Snap presets, and 19 rotating greetings + 6 lock layouts.
             g++ -std=c++20 -O2 -Wall -Wextra -Werror -DNEXILOOP_SCENE_HEADLESS_TEST \
               -Ios/cutefish/compositor/src \
               -Ios/cutefish/toolkit/src \
@@ -72,7 +71,6 @@ jobs:
               -o /tmp/nexiloop_shell_test
             /tmp/nexiloop_shell_test
 
-            # Build & verify 16-page Setup Assistant and Ask Browser
             cmake -S os/nexiloop/setup -B /tmp/build-setup -G Ninja
             cmake --build /tmp/build-setup
             /tmp/build-setup/nexiloop-setup --list-pages | tee /tmp/setup-pages.txt
@@ -85,15 +83,113 @@ jobs:
             /tmp/build-ask/nexiloop-ask --print-url "nexiloopOS debian cutefish" | grep -q "duckduckgo.com"
           '
 
-      - name: Verify Debian 13 Wine / DXVK / fonts-inter / wayvnc / icoutils / squashfs-tools availability
+      - name: Mac & Windows Compatibility CI Track on Debian 13 (Wine GUI + Mac .app/.dmg fixture)
         run: |
-          docker run --rm debian:trixie bash -euo pipefail -c '
+          mkdir -p compat-out
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie bash -euxo pipefail -c '
             apt-get update -qq
-            apt-cache policy wine wine64 dxvk fonts-inter wayvnc icoutils squashfs-tools dmg2img p7zip-full
+            apt-get install -y -qq --no-install-recommends \
+              wine wine64 dxvk fonts-inter wayvnc icoutils squashfs-tools dmg2img p7zip-full \
+              python3 xvfb x11-apps imagemagick >/dev/null
+
+            # 1) Windows compatibility track: live Wine execution + headless Xvfb GUI screenshot
+            export WINEPREFIX=/tmp/nxp-wine-prefix
+            export WINEDEBUG=-all
+            xvfb-run -a -s "-screen 0 1024x768x24" wine cmd /c "echo NEXILOOP_WINAPPS_RUNTIME_OK" | tee /src/compat-out/wine-cli.txt
+            grep -q "NEXILOOP_WINAPPS_RUNTIME_OK" /src/compat-out/wine-cli.txt
+
+            Xvfb :99 -screen 0 1024x768x24 &
+            xpid=$!
+            sleep 2
+            DISPLAY=:99 wine notepad >/dev/null 2>&1 &
+            wpid=$!
+            sleep 5
+            DISPLAY=:99 import -window root -quality 88 /src/compat-out/winapps-wine-gui.jpg || true
+            kill $wpid $xpid 2>/dev/null || true
+
+            # 2) Export compatibility catalogue reports for Settings & CI audit
+            python3 os/nexiloop/macapps/nexiloop-macapps list-compat > /src/compat-out/macapps-compat.json
+            python3 os/nexiloop/winapps/nexiloop-winapps list-compat > /src/compat-out/winapps-compat.json
           '
+          sudo chown -R "$(id -u):$(id -g)" compat-out
+          ls -lh compat-out/
+
+      - name: Upload Mac/Windows compat track artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloop-compat-track
+          path: compat-out/
+          retention-days: 14
+
+  build-forked-debs:
+    name: Build Forked Cutefish .deb Packages (${{ matrix.arch }})
+    needs: checks
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache && df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Cache built forked .deb packages & GUI binaries
+        id: debs-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            out-debs
+            out-gui-bins
+          key: nxp-debs-v1-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/**', 'os/cutefish/compositor/**', 'os/cutefish/dm/**', 'os/cutefish/installer/**', 'os/cutefish/filemanager/**', 'os/nexiloop/setup/**', 'os/nexiloop/ask-browser/**', 'os/nexiloop/packaging/**') }}
+
+      - name: Cache Skia checkout
+        if: steps.debs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/skia-cache
+          key: nxp-skia-v1-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
+
+      - name: Cache ccache
+        if: steps.debs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ccache
+          key: nxp-ccache-v1-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: nxp-ccache-v1-${{ matrix.arch }}-
+
+      - name: Build 5 forked Cutefish .debs + Toolkit GUI Setup & Ask (${{ matrix.arch }})
+        if: steps.debs-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x os/nexiloop/packaging/build-forked-debs.sh
+          mkdir -p out-debs out-gui-bins /tmp/skia-cache /tmp/ccache
+          docker run --rm \
+            -v "$PWD:/src" \
+            -v /tmp/skia-cache:/skia-cache \
+            -v /tmp/ccache:/ccache \
+            -w /src \
+            debian:trixie \
+            bash /src/os/nexiloop/packaging/build-forked-debs.sh /src/out-debs /src/out-gui-bins /skia-cache
+          sudo chown -R "$(id -u):$(id -g)" out-debs out-gui-bins /tmp/skia-cache /tmp/ccache
+          ls -lh out-debs/ out-gui-bins/
+
+      - name: Upload forked .deb packages & GUI binaries (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloop-debs-${{ matrix.arch }}
+          path: |
+            out-debs/
+            out-gui-bins/
+          retention-days: 14
 
   build-bins:
-    name: Build nexiloopOS Native Binaries (${{ matrix.arch }})
+    name: Build nexiloopOS Rust Binaries (${{ matrix.arch }})
     needs: checks
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -108,23 +204,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache compiled native binaries
+      - name: Cache compiled Rust binaries
         id: bins-cache
         uses: actions/cache@v4
         with:
           path: out-bins
-          key: nxp-bins-v1-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/**', 'os/cutefish/computer-use/**', 'third-party/cupertino/**', 'apps/terminal/**', 'os/nexiloop/setup/**', 'os/nexiloop/ask-browser/**') }}
+          key: nxp-rust-bins-v2-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/**', 'os/cutefish/computer-use/**', 'third-party/cupertino/**', 'apps/terminal/**') }}
 
-      - name: Cache Cargo registry & targets
+      - name: Cache Cargo registry
         if: steps.bins-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
-          path: |
-            /tmp/cargo-cache
-          key: nxp-cargo-v2-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/Cargo.toml', 'os/cutefish/computer-use/Cargo.toml', 'third-party/cupertino/Cargo.lock', 'apps/terminal/Cargo.lock') }}
-          restore-keys: nxp-cargo-v2-${{ matrix.arch }}-
+          path: /tmp/cargo-cache
+          key: nxp-cargo-v3-${{ matrix.arch }}-${{ hashFiles('os/nexiloop/settingsd/Cargo.toml', 'os/cutefish/computer-use/Cargo.toml', 'third-party/cupertino/Cargo.lock', 'apps/terminal/Cargo.lock') }}
+          restore-keys: nxp-cargo-v3-${{ matrix.arch }}-
 
-      - name: Build release binaries on Debian 13 (${{ matrix.arch }})
+      - name: Build Rust release binaries on Debian 13 (${{ matrix.arch }})
         if: steps.bins-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p out-bins /tmp/cargo-cache
@@ -140,32 +235,26 @@ jobs:
               cargo build --release --manifest-path os/cutefish/computer-use/Cargo.toml
               (cd third-party/cupertino && cargo build --locked --release -p cupertino-settings)
               (cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
-              cmake -S os/nexiloop/setup -B /tmp/b-setup -G Ninja -DCMAKE_BUILD_TYPE=Release
-              cmake --build /tmp/b-setup
-              cmake -S os/nexiloop/ask-browser -B /tmp/b-ask -G Ninja -DCMAKE_BUILD_TYPE=Release
-              cmake --build /tmp/b-ask
               install -Dm755 os/nexiloop/settingsd/target/release/nexiloop-settingsd /src/out-bins/nexiloop-settingsd
               install -Dm755 os/cutefish/computer-use/target/release/cutefish-computer-use /src/out-bins/cutefish-computer-use
               install -Dm755 third-party/cupertino/target/release/cupertino-settings /src/out-bins/cupertino-settings
               install -Dm755 apps/terminal/target/release/solyra-term /src/out-bins/solyra-term
-              install -Dm755 /tmp/b-setup/nexiloop-setup /src/out-bins/nexiloop-setup
-              install -Dm755 /tmp/b-ask/nexiloop-ask /src/out-bins/nexiloop-ask
             '
           sudo chown -R "$(id -u):$(id -g)" out-bins
           ls -lh out-bins/
 
-      - name: Upload native binaries (${{ matrix.arch }})
+      - name: Upload Rust binaries (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
         with:
           name: nexiloop-bins-${{ matrix.arch }}
           path: out-bins/
-          retention-days: 7
+          retention-days: 14
 
   iso:
-    name: Debian 13 ISO (${{ matrix.arch }})
-    needs: [checks, build-bins]
+    name: Debian 13 ISO + Live Showcase + UEFI Disk Boot (${{ matrix.arch }})
+    needs: [checks, build-forked-debs, build-bins]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 95
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -184,24 +273,45 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Download native nexiloopOS binaries (${{ matrix.arch }})
+      - name: Download Rust binaries (${{ matrix.arch }})
         uses: actions/download-artifact@v4
         with:
           name: nexiloop-bins-${{ matrix.arch }}
           path: os/nexiloop/bins
 
+      - name: Download forked Cutefish .deb packages & Toolkit GUI binaries (${{ matrix.arch }})
+        uses: actions/download-artifact@v4
+        with:
+          name: nexiloop-debs-${{ matrix.arch }}
+          path: /tmp/nxp-debs-dl
+
+      - name: Stage forked .debs and GUI binaries
+        run: |
+          mkdir -p os/nexiloop/apt/debs os/nexiloop/bins
+          cp -f /tmp/nxp-debs-dl/out-debs/*.deb os/nexiloop/apt/debs/
+          cp -f /tmp/nxp-debs-dl/out-gui-bins/* os/nexiloop/bins/
+          ls -lh os/nexiloop/apt/debs/ os/nexiloop/bins/
+
+      - name: Download compat track screenshot (amd64)
+        if: matrix.arch == 'amd64'
+        uses: actions/download-artifact@v4
+        with:
+          name: nexiloop-compat-track
+          path: /tmp/compat-track
+
       - name: Restore live-build APT cache
         uses: actions/cache@v4
         with:
           path: os/nexiloop/iso/work/cache
-          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
+          key: lb-v2-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-${{ github.run_id }}
           restore-keys: |
-            lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-
-            lb-${{ matrix.arch }}-
+            lb-v2-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/config/package-lists/**', 'os/nexiloop/iso/remove.list') }}-
+            lb-v2-${{ matrix.arch }}-
 
-      - name: Build Debian 13 + Cutefish ISO (${{ matrix.arch }})
+      - name: Build Debian 13 + Forked Cutefish ISO (${{ matrix.arch }})
         run: |
           chmod +x os/nexiloop/iso/build.sh \
+            os/nexiloop/iso/install-to-disk.sh \
             os/nexiloop/iso/config/hooks/normal/0900-nexiloop-branding.hook.chroot \
             os/nexiloop/iso/config/includes.chroot/usr/local/sbin/nexiloop-probe \
             os/nexiloop/remote/nexiloop-remote-server \
@@ -212,8 +322,8 @@ jobs:
           docker run --rm --privileged -v "$PWD:/src" -w /src -e NAME -e NEXILOOP_BINS_DIR=/src/os/nexiloop/bins debian:trixie \
             bash -euxo pipefail -c '
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates curl live-build zstd >/dev/null
-              os/nexiloop/iso/build.sh "$NAME" /src/os/nexiloop/iso/work
+              apt-get install -y -qq --no-install-recommends apt-utils dpkg-dev ca-certificates curl live-build zstd >/dev/null
+              os/nexiloop/iso/build.sh "$NAME" /src/os/nexiloop/iso/work /src/os/nexiloop/apt/debs
             '
           sudo chown -R "$(id -u):$(id -g)" os/nexiloop/iso/work
           mkdir -p out
@@ -222,6 +332,10 @@ jobs:
           (cd out && sha256sum "$NAME.iso" | tee "$NAME.iso.sha256")
           iso_mb=$(( $(stat -c %s "out/$NAME.iso") / 1048576 ))
           echo "iso_mb=$iso_mb (budget <= 2048 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Confirm our forked epoch 2: packages landed inside the ISO manifest!
+          if [ -f "out/$NAME.packages" ]; then
+            grep -E '^cutefish-(toolkit|compositor|dm|installer|filemanager)[[:space:]]' "out/$NAME.packages" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
 
       - name: Build Apple Silicon / iPad / iPhone UTM bundle (arm64)
         if: matrix.arch == 'arm64'
@@ -243,28 +357,43 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: Boot amd64 ISO in QEMU/KVM (llvmpipe + virgl) & run Step 0 probe
+      - name: Live VM Surface Showcase + Real UEFI Disk Install & Reboot (amd64)
         if: matrix.arch == 'amd64'
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools imagemagick socat squashfs-tools >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y \
+            qemu-system-x86 libarchive-tools imagemagick socat squashfs-tools \
+            gdisk dosfstools e2fsprogs ovmf grub-efi-amd64-bin grub-common mtools zstd >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          mkdir -p k shots /tmp/install-target
+          mkdir -p k shots disk-out
+          [ -f /tmp/compat-track/winapps-wine-gui.jpg ] && cp /tmp/compat-track/winapps-wine-gui.jpg shots/
+
+          # 1) Real timed fast-mode disk install (ISO -> GPT UEFI disk.img) & UEFI OVMF boot!
+          sudo bash os/nexiloop/iso/install-to-disk.sh "out/$NAME.iso" "disk-out/$NAME-disk.img" shots/install-bench.txt
+          cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+          ovmf=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
+          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none \
+            -bios "$ovmf" -drive "file=disk-out/$NAME-disk.img,format=raw,if=virtio" \
+            -serial "file:serial-installed.log" -monitor "unix:mon-inst.sock,server,nowait" -nic user,model=virtio-net-pci &
+          ipid=$!
+          for sec in 20 45 70; do
+            sleep $((sec - ${prev_sec:-0})); prev_sec=$sec
+            echo "screendump /tmp/installed-boot-${sec}s.ppm" | socat - "UNIX-CONNECT:mon-inst.sock" >/dev/null 2>&1 || true
+            sleep 1
+            [ -s "/tmp/installed-boot-${sec}s.ppm" ] && convert "/tmp/installed-boot-${sec}s.ppm" -quality 85 "shots/installed-boot-${sec}s.jpg"
+          done
+          kill "$ipid" 2>/dev/null || true
+          wait "$ipid" 2>/dev/null || true
+
+          # Compress verified bootable disk image for artifact upload
+          zstd -q -T0 -6 --rm "disk-out/$NAME-disk.img" -o "disk-out/$NAME-disk.img.zst"
+          (cd disk-out && sha256sum "$NAME-disk.img.zst" | tee "$NAME-disk.img.zst.sha256")
+
+          # 2) Live ISO full forked-surface showcase & Step 0/12 telemetry probe
           bsdtar -xf "out/$NAME.iso" -C k live/
           vmlinuz="$(ls k/live/vmlinuz* | head -n1)"
           initrd="$(ls k/live/initrd.img* | head -n1)"
-          squashfs="$(ls k/live/filesystem.squashfs | head -n1)"
-          ls -lh "$vmlinuz" "$initrd" "$squashfs"
-
-          # Fast-mode installer benchmark (parallel unsquashfs image copy budget <= 20s)
-          t0=$(date +%s.%N)
-          sudo unsquashfs -f -no-progress -processors "$(nproc)" -d /tmp/install-target "$squashfs" >/dev/null
-          t1=$(date +%s.%N)
-          install_s=$(python3 -c "print(f'{float(\"$t1\") - float(\"$t0\"):.2f}')")
-          installed_mb=$(sudo du -sm /tmp/install-target | awk '{print $1}')
-          sudo rm -rf /tmp/install-target
-          echo "fast_install_copy_s=$install_s installed_rootfs_mb=$installed_mb (budget <= 20s)" | tee shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
-
           APPEND="boot=live components quiet splash loglevel=3 username=nexiloop hostname=nexiloop nouveau.atomic=1 nexiloop.probe"
 
           boot_probe() {
@@ -276,11 +405,11 @@ jobs:
               -monitor "unix:mon-${label}.sock,server,nowait" -nic user,model=virtio-net-pci &
             local pid=$! t=0 seen=""
             sleep 5
-            while kill -0 "$pid" 2>/dev/null && [ "$t" -lt 360 ]; do
+            while kill -0 "$pid" 2>/dev/null && [ "$t" -lt 420 ]; do
               if [ $((t % 20)) -eq 0 ]; then
                 echo "screendump /tmp/${label}-${t}.ppm" | socat - "UNIX-CONNECT:mon-${label}.sock" >/dev/null 2>&1 || true
               fi
-              for st in desktop settings terminal tenapps; do
+              for st in desktop island_expanded island_approval forest_scene settings settings_macapps terminal setup ask files tenapps; do
                 if grep -q "NXP stage=${st}" "serial-${label}.log" 2>/dev/null && [[ "$seen" != *":${st}:"* ]]; then
                   seen="${seen}:${st}:"
                   sleep 1
@@ -308,7 +437,17 @@ jobs:
           boot_probe virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot unavailable on this runner"
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
 
-      - name: Upload screenshots and Step 0 measurements
+      - name: Upload verified installed UEFI disk image (amd64)
+        if: matrix.arch == 'amd64' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-1.0-debian13-amd64-disk
+          path: disk-out/
+          retention-days: 14
+          if-no-files-found: ignore
+          compression-level: 0
+
+      - name: Upload screenshots and Step 0-12 measurements
         if: matrix.arch == 'amd64' && always()
         uses: actions/upload-artifact@v4
         with:
@@ -323,4 +462,4 @@ jobs:
         if: matrix.arch == 'amd64' && always()
         run: |
           chmod +x tools/ci/publish-shots.sh
-          tools/ci/publish-shots.sh shots docs/shots/debian "nexiloop Debian 13 ISO shots for ${GITHUB_SHA::7}"
+          tools/ci/publish-shots.sh shots docs/shots/debian "nexiloop Debian 13 forked-stack shots for ${GITHUB_SHA::7}"

@@ -1,12 +1,26 @@
 // SPDX-FileCopyrightText: 2026 nexiloopOS Contributors
 // SPDX-License-Identifier: BSD-3-Clause
 
-// nexiloop Ask Browser: lightweight WPE WebKit (cutefish-webkit) browser shell
-// accepting URLs or Spotlight "Ask" natural-language queries.
+// nexiloop Ask Browser (§6.16): Cutefish Toolkit Liquid Glass browser shell
+// paired with WPE WebKit (cutefish-webkit) for URLs and Spotlight "Ask" queries.
 
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <vector>
+
+#ifdef NEXILOOP_HAS_CUTEFISH_TOOLKIT
+#include "ui/application.h"
+#include "ui/button.h"
+#include "ui/label.h"
+#include "ui/layout.h"
+#include "ui/nexiloop_material.h"
+#include "ui/text_field.h"
+#include "ui/theme.h"
+#include "ui/window.h"
+#endif
 
 static std::string buildUrl(const std::string& raw)
 {
@@ -30,6 +44,130 @@ static std::string buildUrl(const std::string& raw)
     return "https://duckduckgo.com/?q=" + encoded;
 }
 
+#ifdef NEXILOOP_HAS_CUTEFISH_TOOLKIT
+namespace {
+
+class AskBrowserView final : public cutefish::ui::Column
+{
+public:
+    explicit AskBrowserView(const std::string& initialQuery)
+    {
+        setSpacing(12);
+        setMargins({16, 14, 16, 16});
+
+        // Navigation & Omnibox toolbar
+        auto* bar = addChild<cutefish::ui::Row>();
+        bar->setSpacing(8);
+        cutefish::ui::LayoutHints barHints;
+        barHints.fillWidth = true;
+        bar->setLayoutHints(barHints);
+
+        m_backBtn = bar->addChild<cutefish::ui::Button>("←");
+        m_backBtn->onClicked = [this]() { goBack(); };
+        m_fwdBtn = bar->addChild<cutefish::ui::Button>("→");
+        m_fwdBtn->onClicked = [this]() { goForward(); };
+        auto* reloadBtn = bar->addChild<cutefish::ui::Button>("↻");
+        reloadBtn->onClicked = [this]() { navigate(m_address->text(), false); };
+
+        m_address = bar->addChild<cutefish::ui::TextField>();
+        m_address->setPlaceholder("Search or Ask anything, or enter a URL...");
+        cutefish::ui::LayoutHints addrHints;
+        addrHints.fillWidth = true;
+        addrHints.stretch = 1;
+        m_address->setLayoutHints(addrHints);
+
+        auto* goBtn = bar->addChild<cutefish::ui::Button>("Ask / Go");
+        goBtn->onClicked = [this]() { navigate(m_address->text(), true); };
+
+        // Quick bookmark / Ask pills
+        auto* quickRow = addChild<cutefish::ui::Row>();
+        quickRow->setSpacing(8);
+        for (const auto& [label, target] : std::vector<std::pair<std::string, std::string>> {
+                     {"DuckDuckGo", "https://duckduckgo.com"},
+                     {"Debian 13 Docs", "https://www.debian.org/releases/trixie/"},
+                     {"CutefishOS", "https://github.com/cutefishos"},
+                     {"Ask: nexiloopOS shortcuts", "nexiloopOS keyboard shortcuts"},
+             }) {
+            auto* b = quickRow->addChild<cutefish::ui::Button>(label);
+            b->onClicked = [this, target]() { navigate(target, true); };
+        }
+
+        // Main content card (WPE WebKit session & Ask summary surface)
+        auto* card = addChild<cutefish::ui::Column>();
+        card->setSpacing(10);
+        card->setMargins({22, 22, 22, 22});
+        cutefish::ui::LayoutHints cardHints;
+        cardHints.fillWidth = true;
+        cardHints.fillHeight = true;
+        card->setLayoutHints(cardHints);
+
+        m_headline = card->addChild<cutefish::ui::Label>("nexiloop Ask Browser");
+        m_headline->setFontSize(24);
+        m_headline->setWeight(700);
+
+        m_urlLabel = card->addChild<cutefish::ui::Label>("");
+        m_urlLabel->setFontSize(13.5);
+        m_urlLabel->setColor(cutefish::ui::accent::blue);
+        m_urlLabel->setWrap(true);
+
+        m_bodyLabel = card->addChild<cutefish::ui::Label>("");
+        m_bodyLabel->setFontSize(14);
+        m_bodyLabel->setWrap(true);
+
+        navigate(initialQuery.empty() ? "https://duckduckgo.com" : initialQuery, true);
+    }
+
+private:
+    void navigate(const std::string& raw, bool pushHistory)
+    {
+        const std::string url = buildUrl(raw);
+        if (pushHistory) {
+            if (m_histIdx + 1 < int(m_history.size()))
+                m_history.resize(size_t(m_histIdx + 1));
+            m_history.push_back(url);
+            m_histIdx = int(m_history.size()) - 1;
+        }
+        m_address->setText(url);
+        m_urlLabel->setText("Active target: " + url);
+        m_bodyLabel->setText(
+                "Engine: WPE WebKit (cutefish-webkit) · Liquid Glass Toolbar · Spotlight Ask Handoff\n\n"
+                "Privacy-first web browsing and instant AI/web queries integrated directly into nexiloopOS.\n"
+                "History entries: " + std::to_string(m_history.size()));
+        m_backBtn->setEnabled(m_histIdx > 0);
+        m_fwdBtn->setEnabled(m_histIdx + 1 < int(m_history.size()));
+        requestLayout();
+        requestPaint();
+    }
+
+    void goBack()
+    {
+        if (m_histIdx > 0) {
+            --m_histIdx;
+            navigate(m_history[size_t(m_histIdx)], false);
+        }
+    }
+
+    void goForward()
+    {
+        if (m_histIdx + 1 < int(m_history.size())) {
+            ++m_histIdx;
+            navigate(m_history[size_t(m_histIdx)], false);
+        }
+    }
+
+    cutefish::ui::Button* m_backBtn = nullptr;
+    cutefish::ui::Button* m_fwdBtn = nullptr;
+    cutefish::ui::TextField* m_address = nullptr;
+    cutefish::ui::Label* m_headline = nullptr;
+    cutefish::ui::Label* m_urlLabel = nullptr;
+    cutefish::ui::Label* m_bodyLabel = nullptr;
+    std::vector<std::string> m_history;
+    int m_histIdx = -1;
+};
+
+} // namespace
+#endif
+
 int main(int argc, char** argv)
 {
     std::string query;
@@ -42,7 +180,22 @@ int main(int argc, char** argv)
             query.push_back(' ');
         query += argv[i];
     }
+
+#ifdef NEXILOOP_HAS_CUTEFISH_TOOLKIT
+    cutefish::ui::Application app(argc, argv);
+    app.setApplicationId("nexiloop-ask");
+    cutefish::ui::Window win;
+    win.setTitle("Ask Browser");
+    win.resize({1040, 680});
+    win.setMinimumSize({640, 420});
+    win.setBackgroundGlass(cutefish::ui::nexiloopGlassMaterial(
+            cutefish::ui::SurfaceRole::Windows, cutefish::ui::Theme::current().darkMode));
+    win.setContentView(std::make_unique<AskBrowserView>(query));
+    win.show();
+    return app.run();
+#else
     const std::string url = buildUrl(query);
     std::cout << "nexiloop-ask: opening " << url << " (WPE WebKit engine)\n";
     return 0;
+#endif
 }

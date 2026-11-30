@@ -16,6 +16,7 @@ Theme Theme::light()
 {
     Theme theme;
     theme.darkMode = false;
+    theme.coloredWindowControls = true;
     theme.fontFamily = nexiloopDefaultFontFamily();
     theme.background = Color::rgb(0xF5F6FA);
     theme.secondBackground = Color::rgb(0xFFFFFF);
@@ -31,6 +32,7 @@ Theme Theme::dark()
 {
     Theme theme;
     theme.darkMode = true;
+    theme.coloredWindowControls = true;
     theme.fontFamily = nexiloopDefaultFontFamily();
     theme.background = Color::rgb(0x1C1C1D);
     theme.secondBackground = Color::rgb(0x2C2C2D);

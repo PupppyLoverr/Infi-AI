@@ -5,7 +5,8 @@
 
 : "${CUPERTINO_ASSET_SEARCH_PATH:=/usr/share/nexiloop/cupertino/assets/solyra:/usr/share/nexiloop/cupertino/assets/cupertino}"
 : "${CUPERTINO_SPEC_DIR:=/usr/share/nexiloop/cupertino/theme}"
-export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR
+: "${CUPERTINO_CSD:=1}"
+export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR CUPERTINO_CSD
 
 if [ -z "${CUPERTINO_APPEARANCE:-}" ]; then
   _cfg="${XDG_CONFIG_HOME:-$HOME/.config}"

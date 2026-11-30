@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Step 0 / CI live VM probe for nexiloopOS (Debian 13 + Cutefish).
+# Full live VM surface showcase & budget probe for nexiloopOS (Debian 13 + Cutefish fork).
 # Runs only when kernel cmdline contains "nexiloop.probe".
-# Emits structured "NXP ..." lines to /dev/ttyS0 (and stdout) measuring:
-#   - real boot time to compositor ready (systemd-analyze + compositor wait)
-#   - rootfs / squashfs disk usage & package count
-#   - installed stack verification (OpenCode, 16-page Setup, MCP fork, Mac/Win compat,
-#     Cupertino Settings, nexiloop Terminal, settingsd, Remote PWA HTTP API, wayvnc)
-#   - idle PSS 60s after graphical session start
-#   - staged live surface showcase (desktop, Cupertino Settings, nexiloop Terminal, 10-app session PSS)
+# Emits structured "NXP ..." lines to /dev/ttyS0 proving forked package versions,
+# boot timing, idle PSS, live Notch P5 / Forest Skia scene / MCP integration,
+# Cupertino CSD + Mac/Win Apps panes, nexiloop Terminal, 16-page Setup GUI,
+# Ask Browser GUI, Forked Files, Remote PWA, and 10-app session PSS.
 set -u
 
 grep -qw 'nexiloop\.probe' /proc/cmdline || exit 0
@@ -41,7 +38,11 @@ all_user_pss_kb() {
 emit "start arch=$(uname -m) kernel=$(uname -r)"
 emit "os $(grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release | tr '\n' ' ')"
 
-# Wait up to 90s for cutefish-compositor (use -f: /proc/<pid>/comm truncates at 15 chars).
+# Prove exact installed versions of our 5 forked Cutefish Debian packages.
+fork_vers=$(dpkg-query -W -f='${Package}=${Version} ' cutefish-toolkit cutefish-compositor cutefish-dm cutefish-installer cutefish-filemanager 2>/dev/null || echo "unknown")
+emit "forks $fork_vers"
+
+# Wait up to 90s for cutefish-compositor (-f avoids 15-char /proc/pid/comm truncation).
 waited=0
 while ! pgrep -f 'cutefish-compositor' >/dev/null 2>&1 && [ "$waited" -lt 90 ]; do
   sleep 1
@@ -74,7 +75,6 @@ has_term=$([ -x /usr/local/bin/nexiloop-terminal ] && echo 1 || echo 0)
 has_settingsd=$([ -x /usr/local/bin/nexiloop-settingsd ] && echo 1 || echo 0)
 has_wayvnc=$(command -v wayvnc >/dev/null 2>&1 && echo 1 || echo 0)
 
-# Live smoke test of nexiloop-remote-server HTTP PWA endpoint (works for iPhone/iPad/any browser).
 remote_ok=0
 /usr/local/bin/nexiloop-remote-server --port 6089 --no-wayvnc >/tmp/remote-probe.log 2>&1 &
 rpid=$!
@@ -94,7 +94,7 @@ mem_used_mb=$(free -m | awk '/^Mem:/{print $3}')
 mem_avail_mb=$(free -m | awk '/^Mem:/{print $7}')
 emit "idle60 compositor_pss_mb=$((comp_pss_kb / 1024)) cutefish_stack_pss_mb=$((sess_pss_kb / 1024)) mem_used_mb=$mem_used_mb mem_avail_mb=$mem_avail_mb"
 
-# Discover live graphical session user & Wayland environment directly from running session processes.
+# Discover live graphical session user & Wayland/D-Bus environment from running processes.
 sess_pid=$(pgrep -f 'cutefish-installer|cutefish-session|cutefish-compositor' | tail -n1 || true)
 uid=1000
 u=nexiloop
@@ -117,39 +117,103 @@ fi
 [ -n "$dbus_addr" ] || dbus_addr="unix:path=$xrd/bus"
 emit "session user=$u uid=$uid xrd=$xrd wayland=${wdisp:-none}"
 
+run_as_user() {
+  su - "$u" -c "XDG_RUNTIME_DIR=$xrd WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS='$dbus_addr' $1"
+}
+
 launch_as_user() {
   local cmd="$1"
-  su - "$u" -c "XDG_RUNTIME_DIR=$xrd WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS='$dbus_addr' nohup $cmd >/tmp/app-$(echo "$cmd" | tr -cd 'a-zA-Z0-9_-').log 2>&1 &" || true
+  local tag
+  tag=$(echo "$cmd" | tr -cd 'a-zA-Z0-9_-' | cut -c1-40)
+  su - "$u" -c "XDG_RUNTIME_DIR=$xrd WAYLAND_DISPLAY=$wdisp DBUS_SESSION_BUS_ADDRESS='$dbus_addr' nohup $cmd >/tmp/app-${tag}.log 2>&1 &" || true
 }
 
 launched=0
 if [ -n "$wdisp" ]; then
-  # 1) Dismiss live installer to showcase clean nexiloopOS desktop on Golden Gate wallpaper.
+  # 1) Dismiss live installer to showcase clean Golden Gate Desktop + live Notch idle pill + new Dock.
   pkill -f cutefish-installer 2>/dev/null || true
   sleep 4
   emit "stage=desktop"
   sleep 4
 
-  # 2) Showcase Cupertino System Settings live on Cutefish compositor.
+  # 2) Dynamic Island Expanded Drawer via live D-Bus org.nexiloop.Island.
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island OpenTab s 'media'" >/dev/null 2>&1 || true
+  sleep 2
+  emit "stage=island_expanded"
+  sleep 4
+
+  # 3) Priority-5 Agent Approval banner triggered via live cutefish-computer-use MCP tool call!
+  run_as_user "printf '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"desktop_set_element_visibility\",\"arguments\":{\"element\":\"top_bar\",\"visible\":false}}}\n' | timeout 10 /usr/local/bin/cutefish-computer-use >/tmp/mcp-approval.json 2>&1 || true"
+  sleep 3
+  emit "stage=island_approval"
+  sleep 4
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island ResolveApproval b false" >/dev/null 2>&1 || true
+  sleep 1
+
+  # 4) Live Forest Skin + Declarative Skia DecorationScene triggered via cutefish-computer-use MCP!
+  run_as_user "printf '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"desktop_apply_skin\",\"arguments\":{\"skin\":\"forest\"}}}\n' | timeout 10 /usr/local/bin/cutefish-computer-use >/tmp/mcp-forest.json 2>&1 || true"
+  sleep 3
+  emit "stage=forest_scene"
+  sleep 4
+  run_as_user "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island ClearScene" >/dev/null 2>&1 || true
+  sleep 1
+
+  # 5) Cupertino System Settings (FIXED borderless CSD — zero duplicate white titlebar!) on Appearance pane.
   if [ -x /usr/local/bin/nexiloop-settings ]; then
-    launch_as_user "nexiloop-settings"
+    launch_as_user "nexiloop-settings --pane appearance"
     launched=$((launched + 1))
-    sleep 6
+    sleep 5
     emit "stage=settings"
+    sleep 4
+    pkill -f cupertino-settings 2>/dev/null || true
+    sleep 1
+    # 6) Cupertino System Settings — new Mac Apps compatibility pane!
+    launch_as_user "nexiloop-settings --pane mac-apps"
+    sleep 5
+    emit "stage=settings_macapps"
     sleep 4
   fi
 
-  # 3) Showcase nexiloop Terminal (zgx + Luau) live on Cutefish compositor.
+  # 7) nexiloop Terminal (zgx + Luau, Agents sidebar, glass).
   if [ -x /usr/local/bin/nexiloop-terminal ]; then
     launch_as_user "nexiloop-terminal"
     launched=$((launched + 1))
-    sleep 6
+    sleep 5
     emit "stage=terminal"
     sleep 4
   fi
 
-  # 4) Launch remaining desktop apps to reach full 10-app multi-window workload.
-  for app in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-preview cutefish-calendar cutefish-calculator cutefish-clock cutefish-system-monitor cutefish-disk-utility; do
+  # 8) 16-Page Setup Assistant (real Cutefish::Toolkit GUI — Page 8 AI Dev Environments).
+  if [ -x /usr/local/bin/nexiloop-setup ]; then
+    launch_as_user "nexiloop-setup --page 8"
+    sleep 4
+    emit "stage=setup"
+    sleep 4
+    pkill -f nexiloop-setup 2>/dev/null || true
+    sleep 1
+  fi
+
+  # 9) Ask Browser (real Cutefish::Toolkit GUI).
+  if [ -x /usr/local/bin/nexiloop-ask ]; then
+    launch_as_user "nexiloop-ask 'nexiloopOS Debian 13 Cutefish'"
+    sleep 4
+    emit "stage=ask"
+    sleep 4
+    pkill -f nexiloop-ask 2>/dev/null || true
+    sleep 1
+  fi
+
+  # 10) Forked Cutefish Files (Mac Apps & Windows Apps sidebar + colored traffic lights).
+  if command -v cutefish-filemanager >/dev/null 2>&1; then
+    launch_as_user "cutefish-filemanager"
+    launched=$((launched + 1))
+    sleep 4
+    emit "stage=files"
+    sleep 4
+  fi
+
+  # 11) Remaining Cutefish apps to reach full 10-app multi-window workload + System Monitor.
+  for app in cutefish-terminal cutefish-text-editor cutefish-preview cutefish-calendar cutefish-calculator cutefish-clock cutefish-system-monitor cutefish-disk-utility; do
     if [ "$launched" -ge 10 ]; then break; fi
     if command -v "$app" >/dev/null 2>&1; then
       launch_as_user "$app"
