@@ -97,62 +97,86 @@ look() {   # look material|lock VALUE: rewrites the user's look.conf
 }
 
 # Every surface, one screenshot each (the host's vm-driver takes them).
+# The driver dumps the moment it reads the line, so the settle happens before
+# the line is written: a frame must show the state the step just created, not
+# the one it is replacing.
 say scenario start
+shot() { sleep "${2:-1.6}"; say shot "$1"; }
+# Windows open centred at the same size, so each new app covers the last and
+# the frame before it would be lost. Close one before opening the next.
+close_window() { key alt_l+f4; sleep 1.5; }
+
 shot 01-desktop
 call org.nexiloop.Island /Island org.nexiloop.Island.Post demo "Building nexiloopOS" "Step 5 of 12: the Dynamic Island"
-shot 02-island-activity
+shot 02-island-activity 2
 call org.nexiloop.Island /Island org.nexiloop.Island.Open
-shot 03-island-open
+shot 03-island-media
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab calendar
+shot 04-island-calendar
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab clipboard
+shot 05-island-clipboard
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab tools
+shot 06-island-tools
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab usage
+shot 07-island-usage
 call org.nexiloop.Island /Island org.nexiloop.Island.Close
 call org.nexiloop.Island /Island org.nexiloop.Island.Clear demo
+call org.nexiloop.Island /Island org.nexiloop.Island.Hud volume 0.62 ""
+shot 08-island-hud-volume 1.2
+call org.nexiloop.Island /Island org.nexiloop.Island.Hud brightness 0.35 ""
+shot 09-island-hud-brightness 1.2
 call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.show
-shot 04-launchpad
+shot 10-launchpad
 call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.hide
 call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
-shot 05-clipboard
+shot 11-clipboard-picker
 call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
 call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Notify \
     nexiloopOS 0 "" "Welcome to nexiloopOS" "Debian 13 with the Cutefish stack" "[]" "{}" 8000
-shot 06-notification
+shot 12-notification
 click 1097 16
-shot 07-control-center-glass
+shot 13-control-center-glass 2
 look material acrylic
-shot 08-control-center-acrylic
+shot 14-control-center-acrylic 2
 look material normal
-shot 09-control-center-normal
+shot 15-control-center-normal 2
 look material glass
 key esc
 click 26 16
-shot 10-menu-nl
+shot 16-menu-nl 2
 key esc
-bg_user cutefish-text-editor
-sleep 4
-shot 11-window
+
+bg_logged editor cutefish-text-editor
+shot 17-window 1.2
 key meta_l+left
-shot 12-snap-left
+shot 18-snap-left 2
 key meta_l+up
-shot 13-maximised
-# That editor is now maximised: it would cover every window opened after
-# it, and the frames for Settings, the terminals, Notes and Files would
-# all be one blank client area. Close it once its three frames are taken.
-key alt_l+F4
+shot 19-maximised 2
+key meta_l+tab
+shot 20-overview 2.5
+# Overview is a toggle, so the same key closes it again.
+key meta_l+tab
 sleep 2
-if command -v cupertino-settings >/dev/null; then bg_user cupertino-settings; else bg_user cutefish-settings; fi
-sleep 5
-shot 14-settings
-if command -v nexiloop-terminal >/dev/null; then bg_logged terminal nexiloop-terminal; shot 15-nexiloop-terminal; fi
+close_window
+
+if command -v cupertino-settings >/dev/null; then bg_logged settings cupertino-settings; else bg_logged settings cutefish-settings; fi
+shot 21-settings 1.2
+close_window
+if command -v nexiloop-terminal >/dev/null; then bg_logged terminal nexiloop-terminal; shot 22-nexiloop-terminal 1.2; close_window; fi
 bg_logged basic cutefish-terminal
-shot 16-terminal-basic
+shot 23-terminal-basic 1.2
+close_window
 if command -v nexiloop-notes >/dev/null; then
     bg_logged notes nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md
-    shot 16b-notes
+    shot 24-notes 1.2
+    close_window
 fi
 bg_logged files cutefish-filemanager
-shot 17-files
+shot 25-files 1.2
+close_window
 call org.cutefish.Screenshot /Screenshot org.cutefish.Screenshot.startCaptureMode
-shot 18-screenshot-tool
+shot 26-screenshot-tool 2
 key esc
-say scenario end
 
 for pkg in filemanager terminal settings text-editor preview calendar calculator clock system-monitor disk-utility; do
     desk="$(dpkg -L "cutefish-$pkg" 2>/dev/null | grep -m1 '/usr/share/applications/.*\.desktop$')" || true
@@ -164,11 +188,23 @@ for pkg in filemanager terminal settings text-editor preview calendar calculator
 done
 sleep 25
 pss apps
-# The lock screen last: it stays up.
-look lock editorial
-loginctl lock-sessions 2>/dev/null || true
-sleep 5
-key shift
-shot 19-lock-editorial
+# The lock screen's three layouts last; each stays up until it is unlocked.
+lock_shot() {   # lock_shot NAME LAYOUT
+    look lock "$2"
+    loginctl lock-sessions 2>/dev/null || true
+    sleep 5
+    key shift
+    sleep 2
+    say shot "$1"
+    loginctl unlock-sessions 2>/dev/null || true
+    sleep 4
+    key shift
+    sleep 2
+}
+lock_shot 27-lock-classic classic
+lock_shot 28-lock-editorial editorial
+lock_shot 29-lock-glance glance
+say scenario end
+
 say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB
 say done
