@@ -331,6 +331,8 @@ q hud volume 0.75; sleep 0.5
 shot 27g-notch-priority5-approval 0.8
 q approvalDecision false; sleep 4.6  # let the "Denied" toast finish before the Settings shots
 
+fi  # pause shard A: Settings runs in shard B to balance the two VMs
+if [ "$SHARD" != a ]; then
 # 5. System Settings: Cupertino's Settings app, one shot per pane, then the
 # bridge check (a Settings change reaches look.json) and Classic Settings.
 if command -v solyra-settings >/dev/null 2>&1; then
@@ -368,6 +370,8 @@ else
   assert_log "solyra_settings_launch=FAIL (solyra-settings missing)"
 fi
 
+fi  # end of the Settings part (shard B)
+if [ "$SHARD" != b ]; then
 # 6. Spotlight single consolidated Terminal check (no duplicate Foot)
 q query "terminal"; shot 27j-spotlight-single-terminal 1.4
 q spotlight; sleep 0.5
@@ -479,7 +483,7 @@ if command -v ask >/dev/null 2>&1; then
   up /tmp/ask.log
   assert_log "ask_browser_installed=PASS"
 else
-  assert_log "ask_browser_installed=FAIL (no Linux build found; see ask.json)"
+  assert_log "ask_browser_installed=MISS (no Linux build published; see ask.json)"
 fi
 
 fi  # end of shard A (core)
