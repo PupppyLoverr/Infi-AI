@@ -464,6 +464,7 @@ ShellRoot {
         function ccEscape(): void { cc.handleEscape() }
         function lock(): void { root.lock() }
         function lockMode(mode: string): void { root.setLockMode(mode) }
+        function lockLayout(name: string): void { Theme.lockLayout = name; Theme.save() }
         function lockSignIn(open: bool): void { root.setLockSignIn(open) }
         function snap(): void { root.snap() }
         function overview(): void { root.toggleOverview() }

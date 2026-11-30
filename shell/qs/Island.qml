@@ -34,7 +34,15 @@ PanelWindow {
     visible: hasPendingApproval || !(shell && shell.spotlightOpen)
     anchors.top: true
     implicitWidth: 860
-    implicitHeight: 540
+    // The window is only as tall as the notch needs: 200 px for the idle
+    // pill, live activities and HUDs, 540 px while expanded. A tall
+    // transparent surface costs whole buffers of memory even when empty.
+    // It shrinks a moment after collapsing, so the closing animation fits.
+    implicitHeight: tall ? 540 : 200
+    property bool tall: false
+    readonly property bool wantTall: !(mode === "idle" || mode === "compact" || mode === "hud")
+    onWantTallChanged: if (wantTall) tall = true; else shrinkTimer.restart()
+    Timer { id: shrinkTimer; interval: 700; onTriggered: if (!win.wantTall) win.tall = false }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay

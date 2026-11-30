@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="tile"><path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z"/></clipPath>
+  
+</defs>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#bg)"/>
+<g clip-path="url(#tile)">
+<path d="M146 92h160l76 76v236c0 18-14 32-32 32H146c-18 0-32-14-32-32V124c0-18 14-32 32-32z" fill="#fff"/>
+<path d="M306 92v52c0 13 11 24 24 24h52z" fill="#cdeee9"/>
+<g stroke="#9bd8cf" stroke-width="12" stroke-linecap="round"><path d="M160 228h170M160 276h170M160 324h110"/></g>
+<path d="M160 384c40-34 74 14 112-18s62-6 92-30" fill="none" stroke="#0f766e" stroke-width="14" stroke-linecap="round"/></g>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#sheen)"/>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+</svg>

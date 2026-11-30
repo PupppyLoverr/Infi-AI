@@ -559,9 +559,6 @@ cp "${XDG_RUNTIME_DIR}/solyra-agent-desktop.log" /tmp/log-agent-desktop.log 2>/d
 
 # §16 Every remaining surface: each menu-bar menu, desktop widgets, split view,
 # window resizing, Stage Manager and the terminal's modes.
-# Firefox and mpv from the music tests are not needed any more; on a VM
-# without a GPU they can push the compositor out of memory.
-pkill -x firefox 2>/dev/null; pkill -x mpv 2>/dev/null; sleep 1.5
 free -m > /tmp/mem-before-16.txt; up /tmp/mem-before-16.txt
 for m in logo app File Edit View Go Window Help battery; do
   q menu "$m"; shot "35m-menu-$(printf '%s' "$m" | tr 'A-Z' 'a-z')" 1.0
@@ -606,11 +603,26 @@ pkill -x cupertino-files 2>/dev/null || pkill -x solyra-files 2>/dev/null || tru
 pkill -f solyra-term 2>/dev/null || true; sleep 1
 up /tmp/ipc.log
 
+# Memory with ten apps open (target: the whole session under 1 GB).
+pss_total() { local t=0; for p in $(pgrep -u "$(id -u)"); do v=$(awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup 2>/dev/null); t=$((t + ${v:-0})); done; echo $((t / 1024)); }
+before=$(pss_total)
+for a in solyra-term solyra-term solyra-term solyra-files solyra-files solyra-settings gnome-text-editor gnome-text-editor foot foot; do $a >/dev/null 2>&1 & sleep 1.2; done
+sleep 8
+after=$(pss_total)
+{ echo "session_pss_mb_before=$before"; echo "session_pss_mb_ten_apps=$after"; hyprctl clients | grep -c 'class:' | sed 's/^/windows_open=/'; free -m; } > /tmp/ram-ten-apps.txt
+up /tmp/ram-ten-apps.txt
+[ "$after" -lt 1024 ] && assert_log "ten_apps_under_1gb=PASS ($after MB)" || assert_log "ten_apps_under_1gb=MISS ($after MB)"
+shot 36-ten-apps-open 0.5
+pkill -x gnome-text-editor 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f solyra-term 2>/dev/null; pkill -x cupertino-files 2>/dev/null; pkill -x solyra-files 2>/dev/null; pkill -f cupertino-settings 2>/dev/null; sleep 1.5
+
 # All three Droppy Fullscreen Lock Screen Modes + Swipe-Up Sign-In Page on live Firefox playback
 q lockMode depth; q lock; shot 16a-lock-screen-full-art-depth 2.5
 q lockMode lyrics; shot 16b-lock-screen-live-lyrics 1.8
 q lockMode queue; shot 16c-lock-screen-playing-next 1.8
 q lockSignIn true; shot 16d-lock-screen-signin-page 1.8
+q lockLayout editorial; shot 16e-lock-layout-editorial 1.4
+q lockLayout glance; shot 16f-lock-layout-glance 1.4
+q lockLayout classic; sleep 0.3
 q lockSignIn false; sleep 0.4
 
 # === CONTROLLED BENCHMARK STEP 2: Cleanup tmpfs + stop apps + 30s recovery settle ===

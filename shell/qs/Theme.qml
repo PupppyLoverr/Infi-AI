@@ -35,6 +35,7 @@ Singleton {
     property bool hideNotch: false
     property bool hotCorners: true          // bottom-left: Mission Control; bottom-right: desktop widgets peek
     property bool widgets: false            // desktop widgets (clock, calendar, weather)
+    property string lockLayout: "classic"   // lock screen without music: classic | editorial | glance
     property bool nightShift: false         // warm display (hyprsunset)
     property bool dockMagnify: false        // off by default, as macOS ships it
     property real dockScale: 1.0            // Settings slider: 0.75 .. 1.5 of the macOS size
@@ -150,8 +151,15 @@ Singleton {
     // Apple's San Francisco cannot be shipped; Inter is the closest open
     // face (same proportions and grotesque shapes). Display sizes (>= 20 px)
     // use Inter's display cut when installed, otherwise Inter.
-    readonly property string font: "Inter"
-    readonly property string fontDisplay: Qt.fontFamilies().indexOf("Inter Display") >= 0 ? "Inter Display" : "Inter"
+    // If the user installs SF Pro themselves (Apple's licence allows it only
+    // on Apple platforms, so the image cannot ship it), the whole shell uses it.
+    readonly property var families: Qt.fontFamilies()
+    function firstFamily(names, fallback) {
+        for (const n of names) if (families.indexOf(n) >= 0) return n
+        return fallback
+    }
+    readonly property string font: firstFamily(["SF Pro Text", "SF Pro", "SF Pro Display"], "Inter")
+    readonly property string fontDisplay: firstFamily(["SF Pro Display", "SF Pro", "Inter Display"], font)
     readonly property string mono: "Geist Mono"
     readonly property int wBody: Font.Medium
     readonly property int wTitle: Font.DemiBold
@@ -202,6 +210,7 @@ Singleton {
                 if (j.hideNotch !== undefined) root.hideNotch = !!j.hideNotch
                 if (j.hotCorners !== undefined) root.hotCorners = !!j.hotCorners
                 if (j.widgets !== undefined) root.widgets = !!j.widgets
+                if (typeof j.lockLayout === "string") root.lockLayout = j.lockLayout
                 if (j.nightShift !== undefined) root.nightShift = !!j.nightShift
                 if (j.dockMagnify !== undefined) root.dockMagnify = !!j.dockMagnify
                 if (typeof j.dockScale === "number") root.dockScale = Math.max(0.75, Math.min(1.5, j.dockScale))
@@ -251,6 +260,7 @@ Singleton {
             hideNotch: hideNotch,
             hotCorners: hotCorners,
             widgets: widgets,
+            lockLayout: lockLayout,
             nightShift: nightShift,
             dockMagnify: dockMagnify,
             dockScale: dockScale,

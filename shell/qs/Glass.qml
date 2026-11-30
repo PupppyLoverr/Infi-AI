@@ -74,36 +74,36 @@ Item {
             return dark ? Qt.rgba(0.15, 0.15, 0.17, Math.min(0.82, 0.62 + contrastLift)) : Qt.rgba(0.97, 0.97, 0.98, Math.min(0.86, 0.66 + contrastLift))
         }
 
-        // 3. GLASS MODE: Cupertino / macOS 27 translucent Liquid Glass with WCAG AA floor.
+        // 3. GLASS MODE: Liquid Glass after the macOS 26 Control Center
+        //    reference: a light, wallpaper-tinted body (the compositor's vivid
+        //    blur supplies the colour) with a bright specular rim. Dark mode
+        //    stays light-bodied, as Apple's does; text keeps contrast through
+        //    the blur's brightness/contrast and a soft text shadow.
         if (isObsidian) return Qt.rgba(0.025, 0.028, 0.036, 0.94)
         if (isSmoke) return Qt.rgba(0.02, 0.024, 0.038, Math.min(0.94, 0.78 + slider * 0.14 + contrastLift))
         if (isElevated) {
             return dark
-                ? Qt.rgba(0.064, 0.074, 0.102, Math.min(0.92, 0.72 + slider * 0.14 + contrastLift))
-                : Qt.rgba(0.95, 0.96, 0.985, Math.min(0.94, 0.80 + slider * 0.10 + contrastLift))
+                ? Qt.rgba(0.30, 0.34, 0.42, Math.min(0.80, 0.30 + slider * 0.14 + contrastLift))
+                : Qt.rgba(0.97, 0.98, 1.0, Math.min(0.90, 0.56 + slider * 0.12 + contrastLift))
         }
         if (isModule) {
-            // Control Center glass, tuned to sit halfway between the two
-            // audited branches: antigravity (rgba .042/.048/.068 @ .73, too
-            // dark) and consolidation (rgba .075/.085/.115 @ .40, too light).
-            // tools/vm/glass_probe.py checks the result in the VM.
             return dark
-                ? Qt.rgba(0.058, 0.066, 0.092, Math.min(0.88, 0.50 + slider * 0.18 + contrastLift))
-                : Qt.rgba(0.95, 0.955, 0.975, Math.min(0.90, 0.56 + slider * 0.16 + contrastLift))
+                ? Qt.rgba(0.80, 0.86, 0.96, Math.min(0.42, 0.13 + slider * 0.08 + contrastLift))
+                : Qt.rgba(1.0, 1.0, 1.0, Math.min(0.70, 0.34 + slider * 0.10 + contrastLift))
         }
         if (isDock) {
             return dark
-                ? Qt.rgba(0.105, 0.12, 0.162, Math.min(0.84, 0.44 + slider * 0.18 + contrastLift))
-                : Qt.rgba(0.94, 0.955, 0.985, Math.min(0.88, 0.58 + slider * 0.18 + contrastLift))
+                ? Qt.rgba(0.80, 0.86, 0.96, Math.min(0.40, 0.11 + slider * 0.08 + contrastLift))
+                : Qt.rgba(1.0, 1.0, 1.0, Math.min(0.66, 0.30 + slider * 0.10 + contrastLift))
         }
         if (isFrosted) {
             return dark
-                ? Qt.rgba(0.074, 0.084, 0.112, Math.min(0.90, 0.58 + slider * 0.22 + contrastLift))
-                : Qt.rgba(0.96, 0.97, 0.985, Math.min(0.92, 0.70 + slider * 0.18 + contrastLift))
+                ? Qt.rgba(0.20, 0.23, 0.30, Math.min(0.86, 0.46 + slider * 0.18 + contrastLift))
+                : Qt.rgba(0.97, 0.98, 1.0, Math.min(0.90, 0.62 + slider * 0.14 + contrastLift))
         }
         return dark
-            ? Qt.rgba(0.085, 0.098, 0.13, Math.min(0.86, 0.42 + slider * 0.24 + contrastLift))
-            : Qt.rgba(0.96, 0.97, 0.99, Math.min(0.90, 0.56 + slider * 0.22 + contrastLift))
+            ? Qt.rgba(0.78, 0.84, 0.94, Math.min(0.40, 0.10 + slider * 0.08 + contrastLift))
+            : Qt.rgba(1.0, 1.0, 1.0, Math.min(0.64, 0.28 + slider * 0.10 + contrastLift))
     }
 
     // Soft ambient drop shadow (stays below ignore_alpha so shadow never blurs into a box).
@@ -192,7 +192,7 @@ Item {
         anchors.fill: parent
         visible: g.isGlass && g.width > 4 && g.height > 4
         preferredRendererType: Shape.CurveRenderer
-        readonly property int rimW: 1
+        readonly property real rimW: 1.4
         ShapePath {
             strokeWidth: 0
             fillRule: ShapePath.OddEvenFill
@@ -200,11 +200,11 @@ Item {
                 x1: 0; y1: 0; x2: g.width * 0.45; y2: g.height
                 GradientStop {
                     position: 0.0
-                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.16 : (g.isModule ? 0.52 : (g.isElevated ? 0.40 : (g.isDock ? 0.44 : 0.26))))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.16 : (g.isModule ? 0.78 : (g.isElevated ? 0.52 : (g.isDock ? 0.70 : 0.58))))
                 }
                 GradientStop {
                     position: Math.min(0.36, 20 / Math.max(1, g.height))
-                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.08 : (g.isModule ? 0.22 : (g.isElevated ? 0.22 : (g.isDock ? 0.18 : (g.dark ? 0.11 : 0.15)))))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.08 : (g.isModule ? 0.30 : (g.isElevated ? 0.26 : (g.isDock ? 0.26 : (g.dark ? 0.20 : 0.24)))))
                 }
                 GradientStop {
                     position: 0.52
@@ -216,7 +216,7 @@ Item {
                 }
                 GradientStop {
                     position: 1.0
-                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.14 : (g.isModule ? 0.34 : (g.isElevated ? 0.26 : (g.isDock ? 0.24 : 0.14))))
+                    color: Qt.rgba(1, 1, 1, g.isObsidian ? 0.14 : (g.isModule ? 0.52 : (g.isElevated ? 0.34 : (g.isDock ? 0.46 : 0.36))))
                 }
             }
             PathRectangle { x: 0; y: 0; width: Math.round(g.width); height: Math.round(g.height); radius: g.r }

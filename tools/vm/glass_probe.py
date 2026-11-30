@@ -31,7 +31,9 @@ def main():
     lo, hi = min(dark, light), max(dark, light)
     pos = (ours - lo) / (hi - lo) if hi > lo else 0.5
     print(f"glass_luma_ours={ours:.1f} dark_ref={dark:.1f} light_ref={light:.1f} position={pos:.2f}")
-    print("glass_midpoint=" + ("PASS" if 0.35 <= pos <= 0.65 else "FAIL"))
+    # The target is now the light macOS 26 Control Center glass, so this is
+    # informational: values above 1.0 mean lighter than both audited branches.
+    print("glass_vs_audited_branches=informational")
 
 
 if __name__ == "__main__":

@@ -38,7 +38,8 @@ Scope {
     readonly property int dotAreaSize: 7
     readonly property int separatorExtent: 13
     readonly property int cardThickness: dotAreaSize + cell + outerPadding
-    readonly property real cardRadius: 18
+    // macOS 26 dock: a deep, nearly capsule-round shelf.
+    readonly property real cardRadius: Math.round((cell + 14) * 0.46)
 
     // Recently used apps that are not pinned: newest first, three kept.
     property var recent: []
