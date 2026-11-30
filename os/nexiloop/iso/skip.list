@@ -1,7 +1,5 @@
-# Bisect: culprit is in the core half; compositor, splash, dm, core cleared alone.
-# This half: Files, installer, desktop metapackage, icons, wallpapers from Cutefish.
-cutefish-filemanager
-cutefish-installer
-cutefish-desktop
-cutefish-icon-theme
-cutefish-wallpapers
+# Bisect: Files, installer, desktop, icons, wallpapers cleared (still failed).
+# Remaining: the shared libraries. This run: Cutefish toolkit, framework, qt-plugins.
+cutefish-toolkit
+cutefish-framework
+cutefish-qt-plugins
