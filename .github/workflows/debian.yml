@@ -69,7 +69,7 @@ jobs:
           # The newest run that produced each artifact, so a failing Rust job
           # does not hold back the Cutefish packages, or the other way round.
           mkdir -p os/nexiloop/iso/packages
-          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-debian-cutefish --status completed \
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-debian-cutefish \
                   -L 15 --json databaseId -q '.[].databaseId')
           for kind in debs rust-debs; do
             for id in $ids; do
