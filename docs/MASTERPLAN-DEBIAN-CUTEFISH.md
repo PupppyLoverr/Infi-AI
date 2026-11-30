@@ -63,6 +63,7 @@ the `cutefish` README and `docs/architecture.md` / `docs/building.md` / `docs/de
 | D6 | **Finder: Cutefish Files** (it also draws desktop icons and file dialogs), with nexiloop additions (tags, Downloads stack). Cupertino Files is dropped. | Your request; tighter integration. |
 | D7 | **Glass**: Cutefish's compositor blur for dock, menu bar, Control Center, menus, notch and every panel; our Liquid Glass tokens (tint, rim, vibrancy) become theme values in cutefish-toolkit. | Your request; real backdrop blur at compositor cost. |
 | D8 | **Mac apps: Darling** packaged for Debian 13, wrapped in a `nexiloop-macapps` layer (`.dmg`/`.app`/`.pkg` handling, Launchpad entries, icons, sandboxing); an adapter slot for Reef. | Reef cannot ship today. |
+| D8b | **Windows apps: Wine** (with DXVK, VKD3D-Proton and Proton for games) in a `nexiloop-winapps` layer: `.exe`/`.msi` open like native installers, one sandboxed prefix per app. | Mature, widely used, LGPL. |
 | D9 | **Agents**: merge our `solyra-control` (look tokens, skins, approvals, isolated Agent Desktop) into `cutefish-computer-use` as extra MCP tools. | One agent surface; theirs already does consent, Stop and pausing on user input. |
 | D10 | **Retire**: Arch Linux base, archiso, Hyprland, Quickshell and the QML shell, Cupertino Files, `nexiloop-vpointer`. Keep as references until each replacement passes its gate. | Avoid running two stacks. |
 | D11 | **No Apple artwork, fonts or code.** SF Pro is used only if the user installs it. Reef only if properly licensed. | Licensing. |
@@ -76,6 +77,7 @@ the `cutefish` README and `docs/architecture.md` / `docs/building.md` / `docs/de
 │ Apps: Cutefish Files · Terminal · Preview · Video · Calendar · Calculator · Clock · Disk  │
 │       Cupertino Settings · nexiloop Terminal · Firefox (Ask when a Linux build exists)    │
 │       Mac apps via nexiloop-macapps (Darling now, Reef adapter later)                     │
+│       Windows apps via nexiloop-winapps (Wine, DXVK, VKD3D-Proton, Proton for games)      │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
 │ nexiloop-compositor (fork of cutefish-compositor): WM, renderer, blur, lock/login         │
 │   shell: menu bar · dock · launchpad · Control Center · notifications · OSD · screenshots │
@@ -112,6 +114,7 @@ the `cutefish` README and `docs/architecture.md` / `docs/building.md` / `docs/de
 | Files | Cupertino Files | Cutefish Files | Additions only |
 | Terminal | solyra-term | Cutefish Terminal (default) + solyra-term | Packaging |
 | Mac apps | none | nexiloop-macapps (Darling) | New |
+| Windows apps | none | nexiloop-winapps (Wine, DXVK, VKD3D-Proton, umu/Proton) | New |
 
 ---
 
@@ -184,6 +187,25 @@ Working in `nexiloop-compositor/src/shell` and `nexiloop-toolkit`:
    - Intel `.app`s run on amd64 and Arm `.app`s on arm64; universal binaries pick the matching slice. Cross-architecture translation is out of scope at first.
 
 **Gate:** in CI, a sample `.dmg` mounts, its `.app` installs, appears in Launchpad and launches; one GUI app is screenshotted running; a `.dmg` of an app with a Linux build offers and installs the Linux version.
+
+### Phase 4b — Windows apps (`nexiloop-winapps`)
+
+Windows compatibility is far more mature than Mac compatibility: Wine (LGPL) runs a large share of Windows software, and Valve's Proton (Wine + DXVK + VKD3D-Proton) runs most Windows games on Linux.
+
+1. **Engines**: current Wine from WineHQ's Debian repo (with Wine's native Wayland driver, falling back to Xwayland), DXVK (Direct3D 9–11 → Vulkan), VKD3D-Proton (Direct3D 12 → Vulkan), and the `umu` launcher, so games can run on Proton builds.
+2. **`.exe` / `.msi` handling**: double-click opens an installer sheet. Each app gets its own Wine prefix under `~/Applications (Windows)/<App>`, with the right Windows version and dependencies (e.g. .NET, VC++ runtimes) installed automatically from a per-app recipe. Portable `.exe`s run directly.
+3. **Native integration**:
+   - Each installed program gets a Launchpad/Dock entry with its real icon, extracted from the `.exe` with `icoutils`.
+   - File associations, copy and paste, drag and drop, and HiDPI scaling work as for native apps.
+   - Each prefix is sandboxed: no access to the whole home folder by default.
+4. **Same three outcomes as `.dmg`**:
+   - Runs under Wine or Proton.
+   - Has an official Linux build (Steam, Discord, VS Code, Chrome, Spotify, Zoom…): offered instead.
+   - Neither: installed with a clear reason, such as kernel-level anti-cheat (some online games), drivers, or a Windows service the app depends on.
+5. **Compatibility track in CI**: a target list of common Windows apps and installers (7-Zip, Notepad++, Paint.NET, foobar2000, popular games' launchers…) is installed and launched every run, then screenshotted and recorded. Recipes are fixed where they fail.
+6. **Games**: Steam (native Linux) with Proton is installed on request, and Gamemode plus the Vulkan drivers are set up.
+
+**Gate:** in CI, a sample `.exe` installer and a `.msi` install, appear in Launchpad with their icons and launch; a DirectX sample runs through DXVK.
 
 ### Phase 5 — Agents, Setup, greetings
 
