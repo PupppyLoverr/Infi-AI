@@ -655,7 +655,11 @@ Scope {
         }
     }
 
-    PanelWindow {
+    // The panel and its tiles exist only while the Control Center is shown
+    // (displayed stays true through the closing animation).
+    Loader {
+        active: cc.displayed
+        sourceComponent: PanelWindow {
         id: panel
         visible: cc.displayed
         anchors { top: true; right: true }
@@ -1176,5 +1180,6 @@ Scope {
                 TapHandler { onTapped: cc.finishEdit() }
             }
         }
+    }
     }
 }

@@ -838,7 +838,9 @@ PanelWindow {
                 dropping: win.dropping
             }
             ClipView { id: clipView; anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : null }
-            CalendarGlance { id: calGlance; anchors.fill: parent; visible: win.tab === "cal"; shell: win.shell }
+            // Loaded only while their tab is open (they are rarely used).
+            Loader { id: calGlance; anchors.fill: parent; active: win.tab === "cal"; readonly property bool expanded: item ? item.expanded : false
+                sourceComponent: CalendarGlance { shell: win.shell } }
             WidgetsDashboard {
                 id: widgetsDash
                 anchors.fill: parent
@@ -847,18 +849,15 @@ PanelWindow {
                 player: win.player
                 onOpenWidget: wtab => { win.tab = wtab }
             }
-            PomodoroWidget { anchors.fill: parent; visible: win.tab === "pomodoro"; shell: win.shell }
+            Loader { anchors.fill: parent; active: win.tab === "pomodoro"; sourceComponent: PomodoroWidget { shell: win.shell } }
             StorageCleanerWidget {
                 id: cleanerWidget
                 anchors.fill: parent
                 visible: win.tab === "cleaner"
                 onToast: (t, d) => win.showToast(t, d)
             }
-            AudioMixerWidget {
-                id: audioMixer
-                anchors.fill: parent
-                visible: win.tab === "mixer"
-            }
+            Loader { id: audioMixer; anchors.fill: parent; active: win.tab === "mixer"; readonly property var streams: item ? item.streams : []
+                sourceComponent: AudioMixerWidget {} }
             UsageWidget { id: usageWidget; anchors.fill: parent; visible: win.tab === "usage" }
             Loader {
                 anchors.fill: parent

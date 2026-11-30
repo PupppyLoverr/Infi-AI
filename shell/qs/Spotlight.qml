@@ -43,6 +43,8 @@ Scope {
     // A category row lights only once the arrow keys are used: nothing is
     // selected when Spotlight opens.
     property bool arrowed: false
+    // The results list lives in a panel that is only loaded while Spotlight is open.
+    property var resultsList: null
 
     // Speech: whisper.cpp when present.
     property bool canDictate: false
@@ -110,8 +112,8 @@ Scope {
                 Keys.onPressed: ev => {
                     if (ev.key === Qt.Key_Escape) { if (search.filter !== "All" && !text) search.filter = "All"; else sp.hide(); ev.accepted = true }
                     else if ((ev.modifiers & Qt.ControlModifier) && ev.key >= Qt.Key_1 && ev.key <= Qt.Key_4) { search.filter = sp.categories[ev.key - Qt.Key_1][2]; search.sel = 0; ev.accepted = true }
-                    else if (ev.key === Qt.Key_Down) { sp.arrowed = true; search.move(1); list.positionViewAtIndex(search.sel, ListView.Contain); ev.accepted = true }
-                    else if (ev.key === Qt.Key_Up) { sp.arrowed = true; search.move(-1); list.positionViewAtIndex(search.sel, ListView.Contain); ev.accepted = true }
+                    else if (ev.key === Qt.Key_Down) { sp.arrowed = true; search.move(1); if (sp.resultsList) sp.resultsList.positionViewAtIndex(search.sel, ListView.Contain); ev.accepted = true }
+                    else if (ev.key === Qt.Key_Up) { sp.arrowed = true; search.move(-1); if (sp.resultsList) sp.resultsList.positionViewAtIndex(search.sel, ListView.Contain); ev.accepted = true }
                     else if (ev.key === Qt.Key_Tab) { search.cycleFilter(); ev.accepted = true }
                     else if (ev.key === Qt.Key_Backspace && !text && search.filter !== "All") { search.filter = "All"; ev.accepted = true }
                     else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
@@ -134,7 +136,9 @@ Scope {
     }
 
     // ------------------------------------------------------------- panel
-    GlassWindow {
+    Loader {
+        active: sp.open
+        sourceComponent: GlassWindow {
         id: panel
         readonly property int rowsH: sp.browsing ? 4 * 58 + 20
                                     : search.filter === "Ask" ? Math.min(360, answer.implicitHeight + 72)
@@ -192,6 +196,8 @@ Scope {
         // Results.
         ListView {
             id: list
+            Component.onCompleted: sp.resultsList = list
+            Component.onDestruction: if (sp.resultsList === list) sp.resultsList = null
             visible: !sp.browsing && search.filter !== "Ask"
             x: 10; y: 10; width: parent.width - 20; height: parent.height - 20
             clip: true
@@ -245,5 +251,6 @@ Scope {
                 }
             }
         }
+    }
     }
 }
