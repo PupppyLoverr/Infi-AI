@@ -1,6 +1,26 @@
 shot 01-desktop-idle-notch
 ASSERT: wl_paste_count=PASS (count=1)
 shard=b
+shot 27s01-settings-appearance
+shot 27s02-settings-desktop-dock
+shot 27s03-settings-control-panel
+shot 27s04-settings-menu-bar
+shot 27s05-settings-wallpaper
+shot 27s06-settings-displays
+shot 27s07-settings-wifi
+shot 27s08-settings-bluetooth
+shot 27s09-settings-sound
+shot 27s10-settings-battery
+shot 27s11-settings-accessibility
+shot 27s12-settings-lock-screen
+shot 27s13-settings-notifications
+shot 27s14-settings-focus
+shot 27s15-settings-keyboard
+shot 27s16-settings-general
+ASSERT: settings_bridge_dock=PASS
+ASSERT: settings_bridge_session_bus=PASS
+ASSERT: solyra_settings_launch=PASS
+shot 27t-settings-classic
 shot 33g00-greeting
 shot 33g01-greeting
 shot 33g02-greeting
@@ -69,5 +89,5 @@ shot 35t3-terminal-new-tab
 shot 35s1-split-view-snapped
 shot 35s2-split-view-tiled
 shot 35g1-stage-manager
-ASSERT: ten_apps_under_1gb=MISS (1240 MB)
+ASSERT: ten_apps_under_1gb=MISS (1260 MB)
 shot 36-ten-apps-open
