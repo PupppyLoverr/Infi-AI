@@ -66,17 +66,23 @@ envs=()
 while IFS= read -r -d '' kv; do
     case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
 done < /proc/"$comp"/environ
-# The capture machine has no render node either, and the environment copied
-# from the compositor is what the apps start with, so take the software path
-# here too or every Qt window photographs as a blank white rectangle.
-# The capture machine is QEMU: its virtio GPU gives Wayland clients no
-# dmabuf, so Mesa cannot make a GL context for them ("egl: failed to
-# create dri2 screen") and every Qt window photographs blank. Capture
-# with Qt's software scene graph, which only needs wl_shm.
-envs+=(QT_QUICK_BACKEND=software)
+# The session advertises DISPLAY, so a Qt app started from here would take
+# X11 through Xwayland and paint into a window the compositor never gets a
+# buffer for. Pin the apps to Wayland, and to Qt's software scene graph
+# because the virtio GPU gives Mesa no dri2 screen to draw into.
+envs+=(QT_QUICK_BACKEND=software QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland)
 say render soft
 as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
 bg_user() { as_user "$@" >/dev/null 2>&1 & }
+# Launch an app the way the desktop would, keep what it says on the way up
+# (a client that cannot get a buffer says so on stderr and nowhere else),
+# and leave it running for the frame that follows.
+bg_logged() {   # bg_logged TAG CMD...
+    local tag="$1"; shift
+    as_user "$@" > "/tmp/$tag.log" 2>&1 &
+    sleep 4
+    tail -n 6 "/tmp/$tag.log" | while IFS= read -r line; do say app "$tag: $line"; done
+}
 call() {   # call DEST PATH METHOD [ARGS...]
     local dest="$1" path="$2" method="$3"; shift 3
     as_user gdbus call --session --dest "$dest" --object-path "$path" --method "$method" "$@" >/dev/null 2>&1 || true
@@ -137,17 +143,14 @@ sleep 2
 if command -v cupertino-settings >/dev/null; then bg_user cupertino-settings; else bg_user cutefish-settings; fi
 sleep 5
 shot 14-settings
-if command -v nexiloop-terminal >/dev/null; then bg_user nexiloop-terminal; sleep 5; shot 15-nexiloop-terminal; fi
-bg_user cutefish-terminal
-sleep 3
+if command -v nexiloop-terminal >/dev/null; then bg_logged terminal nexiloop-terminal; shot 15-nexiloop-terminal; fi
+bg_logged basic cutefish-terminal
 shot 16-terminal-basic
 if command -v nexiloop-notes >/dev/null; then
-    bg_user nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md
-    sleep 5
+    bg_logged notes nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md
     shot 16b-notes
 fi
-bg_user cutefish-filemanager
-sleep 3
+bg_logged files cutefish-filemanager
 shot 17-files
 call org.cutefish.Screenshot /Screenshot org.cutefish.Screenshot.startCaptureMode
 shot 18-screenshot-tool
