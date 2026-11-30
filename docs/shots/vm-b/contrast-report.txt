@@ -1,0 +1,1 @@
+=== Solyra WCAG AA Contrast Report (Control Center white text >= 4.5:1) ===

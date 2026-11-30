@@ -1,0 +1,9 @@
+wl_paste_count=PASS (count=1)
+setup_request_valid=PASS
+look_critical_refused=PASS
+look_hide_needs_approval=PASS
+look_skin_applied=PASS
+agent_desktop_user_cursor_untouched=PASS
+agent_desktop_started=PASS
+agent_desktop_click=PASS
+ten_apps_under_1gb=MISS (1581 MB)
