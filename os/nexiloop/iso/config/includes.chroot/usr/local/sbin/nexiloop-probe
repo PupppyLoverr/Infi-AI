@@ -104,7 +104,9 @@ say scenario start
 shot() { sleep "${2:-1.6}"; say shot "$1"; }
 # Windows open centred at the same size, so each new app covers the last and
 # the frame before it would be lost. Close one before opening the next.
-close_window() { key alt_l+f4; sleep 1.5; }
+# Closing a window by key proved unreliable here, so the probe ends the
+# process instead: deterministic, and the frame after it is clean.
+close_app() { pkill -u "$LIVEUSER" -f "$1" 2>/dev/null; sleep 1.5; }
 
 shot 01-desktop
 call org.nexiloop.Island /Island org.nexiloop.Island.Post demo "Building nexiloopOS" "Step 5 of 12: the Dynamic Island"
@@ -146,6 +148,7 @@ click 26 16
 shot 16-menu-nl 2
 key esc
 
+
 bg_logged editor cutefish-text-editor
 shot 17-window 1.2
 key meta_l+left
@@ -154,30 +157,25 @@ key meta_l+up
 shot 19-maximised 2
 key meta_l+tab
 shot 20-overview 2.5
-# Overview is a toggle, so the same key closes it again.
 key meta_l+tab
 sleep 2
-close_window
+close_app cutefish-text-editor
 
-if command -v cupertino-settings >/dev/null; then bg_logged settings cupertino-settings; else bg_logged settings cutefish-settings; fi
-shot 21-settings 1.2
-close_window
-if command -v nexiloop-terminal >/dev/null; then bg_logged terminal nexiloop-terminal; shot 22-nexiloop-terminal 1.2; close_window; fi
-bg_logged basic cutefish-terminal
-shot 23-terminal-basic 1.2
-close_window
-if command -v nexiloop-notes >/dev/null; then
-    bg_logged notes nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md
-    shot 24-notes 1.2
-    close_window
-fi
-bg_logged files cutefish-filemanager
-shot 25-files 1.2
-close_window
+if command -v cupertino-settings >/dev/null; then app_shot 21-settings cupertino-settings; else app_shot 21-settings cutefish-settings; fi
+if command -v nexiloop-terminal >/dev/null; then app_shot 22-nexiloop-terminal nexiloop-terminal; fi
+app_shot 23-terminal-basic cutefish-terminal
+if command -v nexiloop-notes >/dev/null; then app_shot 24-notes nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md; fi
+app_shot 25-files cutefish-filemanager
+app_shot 26-text-editor cutefish-text-editor
+app_shot 27-calculator cutefish-calculator
+app_shot 28-calendar cutefish-calendar
+app_shot 29-clock cutefish-clock
+app_shot 30-disk-utility cutefish-disk-utility
+app_shot 31-system-monitor cutefish-system-monitor
+app_shot 32-preview cutefish-preview
 call org.cutefish.Screenshot /Screenshot org.cutefish.Screenshot.startCaptureMode
-shot 26-screenshot-tool 2
+shot 33-screenshot-tool 2
 key esc
-
 for pkg in filemanager terminal settings text-editor preview calendar calculator clock system-monitor disk-utility; do
     desk="$(dpkg -L "cutefish-$pkg" 2>/dev/null | grep -m1 '/usr/share/applications/.*\.desktop$')" || true
     [[ -n "$desk" ]] || { say apps-missing 0 "$pkg"; continue; }
@@ -201,9 +199,9 @@ lock_shot() {   # lock_shot NAME LAYOUT
     key shift
     sleep 2
 }
-lock_shot 27-lock-classic classic
-lock_shot 28-lock-editorial editorial
-lock_shot 29-lock-glance glance
+lock_shot 34-lock-classic classic
+lock_shot 35-lock-editorial editorial
+lock_shot 36-lock-glance glance
 say scenario end
 
 say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB

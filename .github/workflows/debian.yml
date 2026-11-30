@@ -108,7 +108,7 @@ jobs:
       - name: Boot and measure
         if: matrix.arch == 'amd64'
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-gui xvfb libarchive-tools imagemagick socat >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-gui xvfb libarchive-tools imagemagick socat libgl1-mesa-dri libegl1 libgbm1 >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p k shots
@@ -145,15 +145,16 @@ jobs:
           # Software rendering in the guest (inflates the compositor's memory).
           # Software rendering (it gives every screenshot) on every run.
           boot llvmpipe -device virtio-vga -display none
-          # virgl: the guest gets a 3D GPU (so its own memory is that of a GPU
-          # session); the runner has no GPU, so the host renders it with Mesa's
-          # software GL under a virtual X server.
-          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
-          export DISPLAY=:99 SDL_VIDEODRIVER=x11
-          # The GPU run (realistic memory) only on manual runs, to keep pushes fast.
-          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
-            boot virgl -device virtio-vga-gl -display sdl,gl=on || echo "virgl boot failed"
-          fi
+          # virgl: the guest gets a 3D GPU (so its memory is that of a GPU
+          # session), rendered by the host's Mesa.
+          # The GPU run, every time: a virtual GPU is the only configuration in
+          # which Wayland clients get a dmabuf, and without one the compositor
+          # advertises no linux-dmabuf global, Mesa refuses every client a
+          # screen, and each app window photographs as blank. egl-headless gives
+          # QEMU a GL context with no X server, backed here by Mesa's software
+          # driver, so virgl works on a runner without a GPU.
+          export LIBGL_ALWAYS_SOFTWARE=1
+          boot virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot failed"
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
 
       - name: Upload screenshots and measurements
