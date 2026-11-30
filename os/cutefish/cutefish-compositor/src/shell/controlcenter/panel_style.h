@@ -18,9 +18,9 @@ class Painter;
 namespace cutefish::shell::panel {
 
 inline constexpr double kPopupMargin = 6;
-inline constexpr double kPanelRadius = 16;
-inline constexpr double kTileRadius = 12;
-inline constexpr double kTileShadowSigma = 1.5;
+inline constexpr double kPanelRadius = 26;
+inline constexpr double kTileRadius = 18;
+inline constexpr double kTileShadowSigma = 2.0;
 inline constexpr double kTileShadowOffset = 1;
 
 bool dark();

@@ -157,6 +157,30 @@ std::string MprisPlayer::artUrl() const
     return stringOf(m_metadata, "mpris:artUrl");
 }
 
+static int64_t numberOf(const dbus::VariantMap &properties, const char *name)
+{
+    const auto it = properties.find(name);
+    if (it == properties.end())
+        return 0;
+    if (auto value = it->second.get<int64_t>())
+        return *value;
+    if (auto value = it->second.get<uint64_t>())
+        return int64_t(*value);
+    if (auto value = it->second.get<double>())
+        return int64_t(*value);
+    return 0;
+}
+
+int64_t MprisPlayer::position() const
+{
+    return numberOf(m_playerProperties, "Position");
+}
+
+int64_t MprisPlayer::length() const
+{
+    return numberOf(m_metadata, "mpris:length");
+}
+
 void MprisPlayer::callPlayer(const char *method)
 {
     if (canControl())

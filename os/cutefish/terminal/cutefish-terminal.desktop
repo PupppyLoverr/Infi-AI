@@ -1,6 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=Terminal
+Name=Terminal (Basic)
+Comment=A quick terminal for recovery and simple shells
 Exec=/usr/bin/cutefish-terminal
 Icon=utilities-terminal
 Terminal=false

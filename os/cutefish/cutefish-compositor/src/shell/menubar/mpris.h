@@ -46,6 +46,10 @@ public:
     std::string title() const;
     std::string artist() const;
     std::string artUrl() const;
+    // Playback position and track length in microseconds; 0 when unknown.
+    // The island's scrubber reads them, and ticks them while playing.
+    int64_t position() const;
+    int64_t length() const;
 
     void play();
     void pause();

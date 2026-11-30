@@ -22,3 +22,11 @@ grep -q '^LIBSEAT_BACKEND=' /etc/environment 2>/dev/null || echo 'LIBSEAT_BACKEN
 systemctl mask seatd.service 2>/dev/null || true
 # The measurement probe runs only when the kernel command line asks for it.
 systemctl enable nexiloop-probe.service
+
+# nexiloop Terminal is the system terminal: the Dock, Super+T, the app menu
+# and x-terminal-emulator all reach it. Cutefish's stays as "Terminal (Basic)".
+if [ -x /usr/bin/nexiloop-terminal ]; then
+  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/nexiloop-terminal 60 >/dev/null
+  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/cutefish-terminal 40 >/dev/null
+  update-alternatives --set x-terminal-emulator /usr/bin/nexiloop-terminal >/dev/null
+fi
