@@ -31,3 +31,4 @@ apps/terminal/target/
 __pycache__/
 *.pyc
 *.pyo
+/.ccache/

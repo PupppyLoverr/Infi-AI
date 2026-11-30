@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [nexiloop-debian-cutefish]
-    paths: ['os/**', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
+    paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
 
 concurrency:
   group: debian-${{ github.ref }}

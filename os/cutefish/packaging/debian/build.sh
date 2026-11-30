@@ -197,8 +197,10 @@ for project in "${PROJECTS[@]}"; do
 
   # A released tarball has no commit to name a snapshot after.
   if [[ "$SNAPSHOT" == true && "$native" == false && "$released" == false ]]; then
-    stamp="$(TZ=UTC0 git -C "$src" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd HEAD)"
-    upstream="$upstream~git$stamp.$(git -C "$src" rev-parse --short=7 HEAD)"
+    # nexiloop: projects live in one monorepo, so name the snapshot after the
+    # newest commit that touched this project's directory.
+    stamp="$(TZ=UTC0 git -C "$src" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd HEAD -- .)"
+    upstream="$upstream~git$stamp.$(git -C "$src" log -1 --abbrev=7 --format=%h HEAD -- .)"
     version="$upstream-${version##*-}"
   fi
 
@@ -260,7 +262,8 @@ for project in "${PROJECTS[@]}"; do
 
   tree="$OUT/$source-$upstream"
   rm -rf "$tree"
-  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" HEAD
+  # nexiloop: archive this project's directory, not the whole monorepo.
+  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" "HEAD:./"
   # Trees the project fetches rather than tracks, such as a pinned library's
   # sources, are taken from the checkout's working tree.
   vendor="$PACKAGING/debian/$project/vendor"
