@@ -1,0 +1,4 @@
+# nexiloopOS additions to Cutefish's package list.
+# Windows programs: the opener is here; Wine is installed on first use.
+nexiloop-winapps
+icoutils

@@ -38,6 +38,8 @@ Pin: origin ""
 Pin-Priority: 1001
 PREF
     echo "Using $(ls "$work"/config/packages.chroot/*.deb | wc -l) nexiloop-built packages"
+    # Our own packages (such as nexiloop-winapps) exist only in our builds.
+    cp "$here/ours/"*.list.chroot "$work/config/package-lists/"
 fi
 
 # Our live user and host name.

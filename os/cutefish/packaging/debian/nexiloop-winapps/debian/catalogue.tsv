@@ -1,0 +1,23 @@
+# Windows programs that have an official Linux version, offered instead.
+# match (lower-case, part of the file name) <TAB> package <TAB> apt|flatpak <TAB> name
+vscodeusersetup	com.visualstudio.code	flatpak	Visual Studio Code
+vscodesetup	com.visualstudio.code	flatpak	Visual Studio Code
+chromesetup	com.google.Chrome	flatpak	Google Chrome
+firefox setup	firefox-esr	apt	Firefox
+firefoxsetup	firefox-esr	apt	Firefox
+spotifysetup	com.spotify.Client	flatpak	Spotify
+discordsetup	com.discordapp.Discord	flatpak	Discord
+slacksetup	com.slack.Slack	flatpak	Slack
+zoominstaller	us.zoom.Zoom	flatpak	Zoom
+obsidian	md.obsidian.Obsidian	flatpak	Obsidian
+telegram	org.telegram.desktop	flatpak	Telegram
+signal	org.signal.Signal	flatpak	Signal
+steamsetup	com.valvesoftware.Steam	flatpak	Steam
+blender	org.blender.Blender	flatpak	Blender
+obs-studio	com.obsproject.Studio	flatpak	OBS Studio
+vlc-	vlc	apt	VLC
+libreoffice	libreoffice	apt	LibreOffice
+gimp-	gimp	apt	GIMP
+audacity	audacity	apt	Audacity
+7z	7zip	apt	7-Zip
+notepad++	org.notepad_plus_plus.Notepad	flatpak	Notepad++
