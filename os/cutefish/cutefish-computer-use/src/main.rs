@@ -8,6 +8,7 @@ mod apps;
 mod desktop;
 mod image;
 mod keys;
+mod nexiloop;
 mod protocol;
 mod session;
 mod shortcuts;
@@ -293,6 +294,8 @@ fn tools() -> Value {
             }
         }
     ]);
+    // nexiloop: look and notch tools.
+    tools.as_array_mut().unwrap().extend(nexiloop::tools());
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
         "name": "actions",
@@ -319,7 +322,8 @@ fn tools() -> Value {
     }));
     // Agent apps may ask the user before each tool; these only look.
     for tool in tools.as_array_mut().into_iter().flatten() {
-        if READ_ONLY_TOOLS.contains(&tool["name"].as_str().unwrap_or_default()) {
+        let name = tool["name"].as_str().unwrap_or_default();
+        if READ_ONLY_TOOLS.contains(&name) || nexiloop::READ_ONLY.contains(&name) {
             tool["annotations"] = json!({ "readOnlyHint": true });
         }
     }
@@ -639,6 +643,9 @@ impl Server {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
+        if let Some(result) = nexiloop::call(name, arguments) {
+            return result;
+        }
         match name {
             "screenshot" => {
                 let delay = match arguments.get("delay") {
