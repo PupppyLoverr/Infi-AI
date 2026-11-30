@@ -1,0 +1,6 @@
+session_pss_mb_before=1976
+session_pss_mb_ten_apps=2192
+windows_open=6
+               total        used        free      shared  buff/cache   available
+Mem:            3906        2904         110         613        1565        1002
+Swap:            511         152         359

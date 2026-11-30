@@ -172,7 +172,11 @@ shot 35t3-terminal-new-tab
 shot 35s1-split-view-snapped
 shot 35s2-split-view-tiled
 shot 35g1-stage-manager
+ASSERT: ten_apps_under_1gb=MISS (2192 MB)
+shot 36-ten-apps-open
 shot 16a-lock-screen-full-art-depth
 shot 16b-lock-screen-live-lyrics
 shot 16c-lock-screen-playing-next
 shot 16d-lock-screen-signin-page
+shot 16e-lock-layout-editorial
+shot 16f-lock-layout-glance

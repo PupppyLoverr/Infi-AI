@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "transactionId": "tx-2379fb1ef1",
+  "transactionId": "tx-4ac1cca2a0",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Switch top bar to compact style",
@@ -46,17 +46,18 @@
       ]
     },
     "hotCorners": true,
+    "lockLayout": "classic",
     "showBorders": false,
     "skin": "",
     "surfaces": {},
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-312a8ea4ef",
+  "undoneTransactionId": "tx-f997b611cd",
   "remainingHistory": 1
 }
 {
   "ok": true,
-  "transactionId": "tx-f42d8aceed",
+  "transactionId": "tx-5121fb525e",
   "verified": true,
   "rolledBack": false,
   "summary": "Reverted: Set controlCenter to acrylic",
@@ -102,11 +103,12 @@
       ]
     },
     "hotCorners": true,
+    "lockLayout": "classic",
     "showBorders": false,
     "skin": "",
     "surfaces": {},
     "wallpaperPath": ""
   },
-  "undoneTransactionId": "tx-7714ba4b47",
+  "undoneTransactionId": "tx-fa3fd82be0",
   "remainingHistory": 0
 }

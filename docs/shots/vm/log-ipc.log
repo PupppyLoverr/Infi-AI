@@ -194,4 +194,7 @@ ipc lock
 ipc lockMode lyrics
 ipc lockMode queue
 ipc lockSignIn true
+ipc lockLayout editorial
+ipc lockLayout glance
+ipc lockLayout classic
 ipc lockSignIn false

@@ -39,6 +39,7 @@
     ]
   },
   "hotCorners": true,
+  "lockLayout": "classic",
   "showBorders": false,
   "skin": "",
   "surfaces": {},
