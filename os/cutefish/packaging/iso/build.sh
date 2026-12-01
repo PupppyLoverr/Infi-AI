@@ -29,6 +29,9 @@ rm -f config/includes.chroot/opt/nexiloop/packages/*.deb
 if compgen -G "../out/debian/*.deb" >/dev/null; then
     cp ../out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
 fi
+if compgen -G "../../../os/nexiloop/packaging/out/debian/*.deb" >/dev/null; then
+    cp ../../../os/nexiloop/packaging/out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
+fi
 
 lb config \
     --mode debian \

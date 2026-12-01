@@ -1,0 +1,10 @@
+Package: nexiloop-integration
+Version: 1.0-1
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: nexiloopOS contributors <hello.woozlit@gmail.com>
+Depends: python3, dbus
+Description: nexiloopOS integration services for the Cutefish desktop
+ Installs the nexiloop settings bridge, Mac and Windows application managers,
+ and the user services that keep their Launchpad registrations current.
