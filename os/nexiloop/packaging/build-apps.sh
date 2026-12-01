@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$REPO/os/nexiloop/packaging/out/debian"
 VERSION="1.0-1"
 WORK="$REPO/os/nexiloop/packaging/out/nexiloop-apps"
