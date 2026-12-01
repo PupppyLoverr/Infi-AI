@@ -120,8 +120,8 @@ chromium
 chromium-sandbox
 fastfetch
 
-# Installer, with the boot loader programs it puts on the disk
-cutefish-installer
+# Installer, with the boot loader programs it puts on the disk.
+# cutefish-installer itself is installed from the monorepo package set.
 efibootmgr
 os-prober
 shim-signed
