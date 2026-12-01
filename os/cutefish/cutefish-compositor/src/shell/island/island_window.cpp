@@ -529,13 +529,22 @@ std::vector<IslandWindow::SearchResult> IslandWindow::searchResults(const std::s
     const fs::path home = base::paths::home();
     std::error_code ec;
     int files = 0;
+    const auto searchStarted = std::chrono::steady_clock::now();
     for (fs::recursive_directory_iterator it(home, fs::directory_options::skip_permission_denied, ec), end;
          it != end && files < 4 && out.size() < 10; it.increment(ec)) {
-        if (it.depth() > 2) {
+        // Spotlight must never make the compositor's input thread crawl a large
+        // checkout. This shallow, time-bounded pass favours the files people
+        // keep in their home and desktop folders; applications and actions are
+        // already indexed in memory.
+        if (std::chrono::steady_clock::now() - searchStarted > std::chrono::milliseconds(8))
+            break;
+        const std::string name = it->path().filename().string();
+        if (it->is_directory(ec)
+            && (it.depth() > 2 || name == "node_modules" || name == "target" || name == ".git"
+                || (!name.empty() && name[0] == '.'))) {
             it.disable_recursion_pending();
             continue;
         }
-        const std::string name = it->path().filename().string();
         if (!name.empty() && name[0] != '.' && containsCase(name, query)) {
             out.push_back({"File", name, it->path().parent_path().string(), it->path().string(), {}});
             ++files;
