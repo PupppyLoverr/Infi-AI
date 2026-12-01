@@ -40,7 +40,6 @@ zip
 systemd-timesyncd
 
 # Memory and thermals
-systemd-zram-generator
 #if ARCHITECTURES amd64
 thermald
 #endif
