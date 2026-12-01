@@ -31,15 +31,23 @@ PanelWindow {
     property var shell
     property var shelf
     screen: screenModel
-    visible: !(win.shell && win.shell.spotlightOpen)
+    visible: hasPendingApproval || !(shell && shell.spotlightOpen)
     anchors.top: true
     implicitWidth: 860
-    implicitHeight: 540
+    // The window is only as tall as the notch needs: 200 px for the idle
+    // pill, live activities and HUDs, 540 px while expanded. A tall
+    // transparent surface costs whole buffers of memory even when empty.
+    // It shrinks a moment after collapsing, so the closing animation fits.
+    implicitHeight: tall ? 540 : 200
+    property bool tall: false
+    readonly property bool wantTall: !(mode === "idle" || mode === "compact" || mode === "hud")
+    onWantTallChanged: if (wantTall) tall = true; else shrinkTimer.restart()
+    Timer { id: shrinkTimer; interval: 700; onTriggered: if (!win.wantTall) win.tall = false }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "solyra-island-" + Theme.materialFor("notch")
-    WlrLayershell.keyboardFocus: mode === "reply" ? WlrKeyboardFocus.Exclusive
+    WlrLayershell.namespace: Theme.layerNamespace("solyra-island", "notch")
+    WlrLayershell.keyboardFocus: (mode === "reply" || mode === "approval") ? WlrKeyboardFocus.Exclusive
         : ((termField.activeFocus || noteField.activeFocus) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     mask: Region {
         Region { item: shape }
@@ -49,9 +57,27 @@ PanelWindow {
         Region { item: toastPill }
     }
 
-    // ------------------------------------------------------------ state
-    property string mode: "idle"         // idle | compact | hud | reply | expanded
-    onModeChanged: if (shell) shell.islandExpanded = (mode === "expanded" || mode === "reply")
+    // Independent Notch material mode ("normal" | "acrylic" | "glass").
+    readonly property string notchMaterial: Theme.effectiveAppearance("notch")
+
+    // ------------------------------------------------------------ state & 5-tier priority machine
+    // Priority 5: "approval" (agent/security approval — NEVER displaced by lower priorities)
+    // Priority 4: "reply" | "expanded" (active inline reply or expanded Droppy drawer)
+    // Priority 3: "hud" (transient hardware HUD: volume, brightness, AirPods, caps)
+    // Priority 2: "compact" (live activities / Tri-Island / hover peek)
+    // Priority 1: "idle" (resting pill)
+    property string mode: "idle"         // idle | compact | hud | reply | expanded | approval
+    readonly property int modePriority: mode === "approval" ? 5
+        : (mode === "reply" || mode === "expanded") ? 4
+        : mode === "hud" ? 3
+        : mode === "compact" ? 2
+        : 1
+    readonly property bool hasPendingApproval: !!(shell && shell.pendingApproval)
+    onModeChanged: if (shell) shell.islandExpanded = (mode === "expanded" || mode === "reply" || mode === "approval")
+    onHasPendingApprovalChanged: {
+        if (hasPendingApproval) openApproval()
+        else if (mode === "approval") { mode = "idle"; settle() }
+    }
     property string tab: "media"         // media | shelf | widgets | cal | clip | pomodoro | cleaner | mixer | usage | face | tools
     property string hudKind: ""
     property string hudText: ""
@@ -124,18 +150,30 @@ PanelWindow {
     Timer { id: toastTimer; interval: 4200; onTriggered: { win.toastTitle = ""; win.toastDetail = "" } }
 
     function settle() {
+        // Priority 5: pending security / agent approval never yields to lower-priority transitions.
+        if (hasPendingApproval) { mode = "approval"; return }
         if (mode === "reply") return
         if (hovering || (tab === "shelf" && dropping)) { mode = "expanded"; return }
         if (hudTimer.running) { mode = "hud"; return }
         mode = activities.length > 0 ? "compact" : "idle"
     }
     function hud(kind, value, label) {
+        // Priority 3 HUD must never displace Priority 5 (approval) or Priority 4 (reply/expanded).
+        if (hasPendingApproval || modePriority >= 4) return
         hudKind = kind; hudValue = value; hudText = label || ""
-        if (mode !== "expanded" && mode !== "search") mode = "hud"
+        mode = "hud"
         btRingCanvas.requestPaint()
         hudTimer.restart()
     }
+    function openApproval() {
+        if (!hasPendingApproval) return
+        hovering = false; peekOpen = false
+        openTimer.stop(); closeTimer.stop(); hudTimer.stop()
+        mode = "approval"
+        approvalKeyTrap.forceActiveFocus()
+    }
     function openReply() {
+        if (hasPendingApproval) return
         if (!shell || !shell.replyBanner) return
         hovering = false; openTimer.stop(); closeTimer.stop()
         mode = "reply"
@@ -155,9 +193,9 @@ PanelWindow {
 
     onActivitiesChanged: if (mode === "idle" || mode === "compact") settle()
     onTriModeChanged: { leftRingCanvas.requestPaint(); rightRingCanvas.requestPaint() }
-    onPeekOpenChanged: if (peekOpen && mode === "idle") mode = "compact"
+    onPeekOpenChanged: if (peekOpen && mode === "idle" && !hasPendingApproval) mode = "compact"
     Timer { id: hudTimer; interval: 2200; onTriggered: win.settle() }
-    Timer { id: openTimer; interval: 180; onTriggered: { win.hovering = true; win.mode = "expanded" } }
+    Timer { id: openTimer; interval: 180; onTriggered: { if (!win.hasPendingApproval && win.mode !== "reply") { win.hovering = true; win.mode = "expanded" } } }
     Timer { id: closeTimer; interval: 400; onTriggered: { win.hovering = false; win.settle() } }
     Timer { interval: 1000; running: win.player !== null && win.playing; repeat: true; onTriggered: win.player.positionChanged() }
 
@@ -237,22 +275,30 @@ PanelWindow {
     }
 
     // Tracked Folders: new files in Downloads land on the File Tray automatically.
+    // Ignores hidden/temp/partial files so in-flight writes never add phantom cards.
     Process {
         running: true
         command: ["sh", "-c", "command -v inotifywait >/dev/null || exit 0; inotifywait -m -q -e close_write -e moved_to --format '%w%f' \"$HOME/Downloads\""]
-        stdout: SplitParser { onRead: f => { if (f && !/\.(part|crdownload|tmp)$/.test(f) && win.shelf) win.shelf.add("file://" + f, false) } }
+        stdout: SplitParser {
+            onRead: f => {
+                if (!f) return
+                const base = f.split("/").pop() || ""
+                if (!base || base.startsWith(".") || /\.(part|crdownload|tmp|swp)$/i.test(base) || /\.min\.[^.]+$/i.test(base)) return
+                if (win.shelf) win.shelf.add("file://" + f, false, true)
+            }
+        }
     }
 
     // ------------------------------------------------------------ geometry
     readonly property bool isAirpodsHud: mode === "hud" && (hudKind === "bluetooth" || hudKind === "airpods")
-    // Floating Dynamic Island pill with neat top gap in both idle and expanded
-    // states (matching Image 2: clean floating rounded black island with top gap),
-    // while the AirPods Connected HUD attaches flush to the top bezel.
+    // Floating Dynamic Island pill with neat top gap in idle/expanded states
+    // (notch-floating-gap-ref), and flush top-bezel concave ears for AirPods HUD
+    // (Branch D win, references/07 & 16).
     readonly property bool flushNotch: isAirpodsHud
-    readonly property bool frostedBottom: mode === "expanded" && tab === "cal" && !Theme.reduceTransparency
-    readonly property string notchMaterial: Theme.materialFor("notch")
+    readonly property bool frostedBottom: win.notchMaterial !== "normal" && mode === "expanded" && tab === "cal" && !Theme.reduceTransparency
 
-    readonly property var d: mode === "reply" ? { w: 432, h: 98, r: 24 }
+    readonly property var d: mode === "approval" ? { w: 452, h: 126, r: 26 }
+        : mode === "reply" ? { w: 432, h: 98, r: 24 }
         : isAirpodsHud ? { w: 308, h: 64, r: 22 }
         : mode === "compact" && peekOpen ? { w: 236, h: 58, r: 18 }
         : mode === "compact" && triMode ? { w: 122, h: 32, r: 16 }
@@ -263,15 +309,15 @@ PanelWindow {
             h: mediaView.queueOpen ? 364 : (mediaView.lyricsOpen ? 324 : 164),
             r: 28
         }
-        : mode === "expanded" && tab === "clip" ? { w: 664, h: 228, r: 26 }
+        : mode === "expanded" && tab === "clip" ? { w: 664, h: clipView.expanded ? 372 : 228, r: 26 }
         : mode === "expanded" && tab === "shelf" ? { w: 580, h: 204, r: 26 }
-        : mode === "expanded" && tab === "cal" ? { w: 510, h: 196, r: 26 }
+        : mode === "expanded" && tab === "cal" ? { w: 510, h: calGlance.expanded ? 320 : 196, r: 26 }
         : mode === "expanded" && tab === "widgets" ? { w: 720, h: widgetsDash.customizing ? 286 : 216, r: 28 }
         : mode === "expanded" && tab === "pomodoro" ? { w: 410, h: 176, r: 26 }
         : mode === "expanded" && tab === "cleaner" ? { w: 446, h: 226, r: 26 }
         : mode === "expanded" && tab === "mixer" ? { w: 420, h: Math.min(312, Math.max(176, 86 + audioMixer.streams.length * 45)), r: 26 }
-        : mode === "expanded" && tab === "usage" ? { w: 396, h: 184, r: 26 }
-        : mode === "expanded" && tab === "tools" ? { w: 540, h: 256, r: 28 }
+        : mode === "expanded" && tab === "usage" ? { w: 396, h: usageWidget.compactMode ? 124 : 184, r: 26 }
+        : mode === "expanded" && tab === "tools" ? { w: 540, h: 282, r: 28 }
         : mode === "expanded" ? { w: 480, h: 196, r: 28 }
         : { w: hoverIdle.hovered ? 100 : 88, h: hoverIdle.hovered ? 22 : 20, r: hoverIdle.hovered ? 11 : 10 }
 
@@ -303,32 +349,60 @@ PanelWindow {
 
     Rectangle {
         id: shape
-        color: win.notchMaterial === "normal" && !win.frostedBottom ? "#000000" : "transparent"
+        // Independent Notch material:
+        // - Flush AirPods ears stay solid #000000 to join the top bezel seamlessly.
+        // - Normal: crisp opaque dark hardware capsule with structural 1px border.
+        // - Acrylic: smoked translucent matte tint.
+        // - Glass: Cupertino/macOS 27 deep Liquid Glass with subtle optical sheen & top specular line.
+        color: win.flushNotch ? "#000000"
+            : Theme.tok("notch", "tint", "") !== "" ? Theme.tok("notch", "tint", "")
+            : win.frostedBottom ? "transparent"
+            : win.notchMaterial === "normal" ? "#111216"
+            : win.notchMaterial === "acrylic" ? Qt.rgba(0.06, 0.07, 0.09, win.mode === "expanded" || win.mode === "approval" ? 0.84 : 0.90)
+            : "#000000" // Glass: pure black like Apple's Dynamic Island; the rim and sheen carry the glass
         Behavior on color { ColorAnimation { duration: Theme.ms(220) } }
         opacity: Theme.hideNotch && win.mode === "idle" && !hoverIdle.hovered ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.ms(220) } }
         HoverHandler { id: hoverIdle }
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (win.mode === "expanded" || win.mode === "reply") ? 10 : 8
+        y: win.flushNotch ? 0 : ((win.mode === "expanded" || win.mode === "reply" || win.mode === "approval") ? 10 : 8)
+
+        // Square top edge when flush to top bezel so concave ears join seamlessly.
+        Rectangle {
+            visible: win.flushNotch
+            x: 0; y: 0
+            width: parent.width
+            height: Math.min(parent.height / 2, shape.radius)
+            color: "#000000"
+        }
         Behavior on y { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(200); easing.type: Easing.OutCubic } }
         width: win.d.w
         height: win.d.h
         radius: win.d.r
         clip: true
-        border.width: win.mode === "expanded" && !win.flushNotch ? 1 : 0
-        border.color: Qt.rgba(1, 1, 1, win.frostedBottom ? 0.16 : 0.11)
-        Behavior on width { enabled: !Theme.reduceMotion; SpringAnimation { spring: win.mode === "expanded" ? Theme.springOpen : Theme.springClose; damping: win.mode === "expanded" ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
-        Behavior on height { enabled: !Theme.reduceMotion; SpringAnimation { spring: win.mode === "expanded" ? Theme.springOpen : Theme.springClose; damping: win.mode === "expanded" ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
+        border.width: !win.flushNotch && (win.mode === "expanded" || win.mode === "approval" || win.mode === "reply" || win.notchMaterial === "normal") ? 1 : 0
+        border.color: win.mode === "approval"
+            ? Qt.rgba(1.0, 0.62, 0.04, 0.55)
+            : (win.notchMaterial === "normal"
+                ? Qt.rgba(1, 1, 1, 0.16)
+                : Qt.rgba(1, 1, 1, win.frostedBottom ? 0.18 : (win.notchMaterial === "glass" ? 0.22 : 0.14)))
+        Behavior on width { enabled: !Theme.reduceMotion; SpringAnimation { spring: (win.mode === "expanded" || win.mode === "approval") ? Theme.springOpen : Theme.springClose; damping: (win.mode === "expanded" || win.mode === "approval") ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
+        Behavior on height { enabled: !Theme.reduceMotion; SpringAnimation { spring: (win.mode === "expanded" || win.mode === "approval") ? Theme.springOpen : Theme.springClose; damping: (win.mode === "expanded" || win.mode === "approval") ? Theme.dampOpen : Theme.dampClose; epsilon: 0.3 } }
         Behavior on radius { NumberAnimation { duration: Theme.ms(240); easing.type: Easing.OutCubic } }
 
-        Glass {
+        // Decoration layer for the notch (an animated forest, snow, …).
+        DecorLayer { surface: "notch"; r: shape.radius }
+
+        // Liquid Glass upper optical sheen (Glass mode only, never in Normal or flush bezel mode)
+        Rectangle {
             anchors.fill: parent
-            visible: win.notchMaterial !== "normal" && !win.frostedBottom
-            material: win.notchMaterial
-            kind: win.notchMaterial === "frosted" ? "frosted" : "clear"
-            dark: true
-            r: shape.radius
-            shadow: false
+            radius: shape.radius
+            visible: !win.flushNotch && !win.frostedBottom && win.notchMaterial === "glass" && (win.mode === "expanded" || win.mode === "approval" || win.mode === "reply")
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.13) }
+                GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.03) }
+                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.12) }
+            }
         }
 
         // Droppy signature dark-to-frosted-glass bottom gradient fade (Calendar & File Tray)
@@ -351,48 +425,15 @@ PanelWindow {
             color: "#000000"
         }
 
-        // A restrained moving spectral highlight gives expanded glass/acrylic
-        // Notch surfaces a premium optical shimmer without distracting from
-        // content. Reduce Motion and non-optical Normal mode disable it.
-        Rectangle {
-            id: shimmer
-            visible: win.mode === "expanded"
-                && (win.notchMaterial === "glass" || win.notchMaterial === "acrylic")
-                && !Theme.reduceMotion
-            y: -height * 0.2
-            width: 46
-            height: parent.height * 1.4
-            rotation: 16
-            opacity: win.notchMaterial === "glass" ? 0.24 : 0.12
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.38; color: Qt.rgba(0.50, 0.76, 1.0, 0.06) }
-                GradientStop { position: 0.50; color: Qt.rgba(1.0, 0.84, 0.98, 0.34) }
-                GradientStop { position: 0.62; color: Qt.rgba(0.68, 1.0, 0.90, 0.08) }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-            SequentialAnimation on x {
-                running: shimmer.visible
-                loops: Animation.Infinite
-                PauseAnimation { duration: 1600 }
-                NumberAnimation {
-                    from: -80; to: shape.width + 80
-                    duration: 1100; easing.type: Easing.InOutSine
-                }
-                PauseAnimation { duration: 3600 }
-            }
-        }
-
         HoverHandler {
-            enabled: win.mode !== "reply"
+            enabled: win.mode !== "reply" && win.mode !== "approval"
             onHoveredChanged: {
                 if (hovered) { closeTimer.stop(); openTimer.restart() }
                 else { openTimer.stop(); closeTimer.restart() }
             }
         }
         TapHandler {
-            enabled: win.mode !== "reply"
+            enabled: win.mode !== "reply" && win.mode !== "approval"
             onTapped: {
                 if (win.mode === "expanded") { win.hovering = false; win.settle() }
                 else { if (win.primary) win.tab = win.primary.tab; win.hovering = true; win.mode = "expanded" }
@@ -400,9 +441,10 @@ PanelWindow {
         }
         DropArea {
             anchors.fill: parent
+            enabled: win.mode !== "approval"
             onEntered: { win.tab = "shelf"; win.dropping = true; win.hovering = true; win.mode = "expanded" }
             onExited: win.dropping = false
-            onDropped: drop => { win.dropping = false; for (const u of drop.urls) if (win.shelf) win.shelf.add(u.toString(), false) }
+            onDropped: drop => { win.dropping = false; for (const u of drop.urls) if (win.shelf) win.shelf.add(u.toString(), false, true) }
         }
 
         // ------------------------------------------------ COMPACT LIVE ACTIVITY (Normal, Tri-Island Center, or 2-Row Hover Peek)
@@ -487,7 +529,7 @@ PanelWindow {
                     x: 5; anchors.verticalCenter: parent.verticalCenter
                     width: 17; height: 17; radius: 4; color: "#25252b"
                     Icon { visible: !win.player || !win.player.trackArtUrl; anchors.centerIn: parent; name: "music"; size: 11; color: "#ff7a45" }
-                    Image { anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+                    Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
                 }
                 Icon {
                     visible: parent.act && parent.act.kind !== "media"
@@ -608,6 +650,81 @@ PanelWindow {
             }
         }
 
+        // ------------------------------------------------ PRIORITY-5 SECURITY / AGENT APPROVAL CARD
+        Item {
+            id: approvalKeyTrap
+            visible: win.mode === "approval" && win.hasPendingApproval
+            anchors.fill: parent
+            anchors.margins: 14
+            focus: win.mode === "approval"
+            Keys.onEscapePressed: if (win.shell) win.shell.resolveApproval(false)
+            Keys.onReturnPressed: if (win.shell) win.shell.resolveApproval(true)
+
+            Column {
+                anchors.fill: parent
+                spacing: 10
+                Row {
+                    width: parent.width
+                    spacing: 10
+                    Rectangle {
+                        width: 32; height: 32; radius: 16
+                        color: Qt.rgba(1.0, 0.62, 0.04, 0.22)
+                        border.width: 1; border.color: Qt.rgba(1.0, 0.62, 0.04, 0.55)
+                        Icon { anchors.centerIn: parent; name: "lock"; size: 15; color: "#ff9f0a" }
+                    }
+                    Column {
+                        width: parent.width - 42
+                        spacing: 2
+                        Row {
+                            spacing: 6
+                            Text {
+                                text: win.shell && win.shell.pendingApproval ? win.shell.pendingApproval.agent : "nexiloop AI"
+                                color: "#ff9f0a"
+                                font.family: Theme.font; font.pixelSize: 11; font.weight: Font.Bold
+                            }
+                            Text {
+                                text: "· Approval Required"
+                                color: Qt.rgba(1, 1, 1, 0.52)
+                                font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
+                            }
+                        }
+                        Text {
+                            width: parent.width; elide: Text.ElideRight
+                            text: win.shell && win.shell.pendingApproval ? win.shell.pendingApproval.summary : ""
+                            color: "white"
+                            font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
+                        }
+                        Text {
+                            visible: text !== ""
+                            width: parent.width; elide: Text.ElideRight
+                            text: win.shell && win.shell.pendingApproval ? (win.shell.pendingApproval.detail || "") : ""
+                            color: Qt.rgba(1, 1, 1, 0.70)
+                            font.family: Theme.font; font.pixelSize: 11; font.weight: Theme.wBody
+                        }
+                    }
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    Rectangle {
+                        width: 92; height: 30; radius: 15
+                        color: denyHov.hovered ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.12)
+                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.18)
+                        Text { anchors.centerIn: parent; text: "Deny"; color: "white"; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        HoverHandler { id: denyHov }
+                        TapHandler { onTapped: if (win.shell) win.shell.resolveApproval(false) }
+                    }
+                    Rectangle {
+                        width: 124; height: 30; radius: 15
+                        color: approveHov.hovered ? "#2596ff" : "#0a84ff"
+                        Text { anchors.centerIn: parent; text: "Approve Once"; color: "white"; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Bold }
+                        HoverHandler { id: approveHov }
+                        TapHandler { onTapped: if (win.shell) win.shell.resolveApproval(true) }
+                    }
+                }
+            }
+        }
+
         // ------------------------------------------------ REPLY FROM THE ISLAND (29)
         Column {
             visible: win.mode === "reply"
@@ -720,8 +837,10 @@ PanelWindow {
                 shell: win.shell
                 dropping: win.dropping
             }
-            ClipView { anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : clip }
-            CalendarGlance { anchors.fill: parent; visible: win.tab === "cal"; shell: win.shell }
+            ClipView { id: clipView; anchors.fill: parent; visible: win.tab === "clip"; history: win.shell ? win.shell.clipboard : null }
+            // Loaded only while their tab is open (they are rarely used).
+            Loader { id: calGlance; anchors.fill: parent; active: win.tab === "cal"; readonly property bool expanded: item ? item.expanded : false
+                sourceComponent: CalendarGlance { shell: win.shell } }
             WidgetsDashboard {
                 id: widgetsDash
                 anchors.fill: parent
@@ -730,18 +849,16 @@ PanelWindow {
                 player: win.player
                 onOpenWidget: wtab => { win.tab = wtab }
             }
-            PomodoroWidget { anchors.fill: parent; visible: win.tab === "pomodoro"; shell: win.shell }
+            Loader { anchors.fill: parent; active: win.tab === "pomodoro"; sourceComponent: PomodoroWidget { shell: win.shell } }
             StorageCleanerWidget {
+                id: cleanerWidget
                 anchors.fill: parent
                 visible: win.tab === "cleaner"
                 onToast: (t, d) => win.showToast(t, d)
             }
-            AudioMixerWidget {
-                id: audioMixer
-                anchors.fill: parent
-                visible: win.tab === "mixer"
-            }
-            UsageWidget { anchors.fill: parent; visible: win.tab === "usage" }
+            Loader { id: audioMixer; anchors.fill: parent; active: win.tab === "mixer"; readonly property var streams: item ? item.streams : []
+                sourceComponent: AudioMixerWidget {} }
+            UsageWidget { id: usageWidget; anchors.fill: parent; visible: win.tab === "usage" }
             Loader {
                 anchors.fill: parent
                 active: win.tab === "face"
@@ -769,22 +886,10 @@ PanelWindow {
                         Pill { text: win.shell && win.shell.recording ? "Stop Recording" : "Record"; on: win.shell && win.shell.recording; onClicked: { win.collapse(); if (win.shell) win.shell.toggleRecording() } }
                         Pill { text: "Notchface"; onClicked: win.tab = "face" }
                         Pill { text: "Lock"; onClicked: Quickshell.execDetached(["qs", "ipc", "call", "shell", "lock"]) }
-                        Pill {
-                            text: "Notch: " + (Theme.notchMaterial === "normal" ? "Normal"
-                                : Theme.notchMaterial === "acrylic" ? "Acrylic"
-                                : Theme.notchMaterial === "glass" ? "Glass" : "Frosted")
-                            on: Theme.notchMaterial !== "normal"
-                            onClicked: {
-                                const order = ["normal", "acrylic", "glass", "frosted"]
-                                const next = order[(order.indexOf(Theme.notchMaterial) + 1) % order.length]
-                                Theme.notchMaterial = next
-                                Theme.save()
-                            }
-                        }
-                        Pill { text: "Screenshot"; onClicked: Quickshell.execDetached(["sh", "-c", "grim \"$HOME/Pictures/Screenshot-$(date +%F-%H%M%S).png\""]) }
-                        Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
-                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; grim -g \"$g\" - | wl-copy --type image/png && notify-send -a Solyra 'Area copied' 'The capture is on the clipboard.'"]) } }
-                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a Solyra 'Text copied' \"$t\""]) } }
+                        Pill { text: "Screenshot"; onClicked: { win.collapse(); if (win.shell) win.shell.openScreenshot() } }
+                        Pill { text: "Markup"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; mkdir -p \"$HOME/Pictures\"; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | satty --filename - --output-filename \"$HOME/Pictures/Markup-$(date +%F-%H%M%S).png\" --copy-command wl-copy"]) } }
+                        Pill { text: "Capture Area"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && grim -g \"$g\" - | wl-copy --type image/png && notify-send -a nexiloopOS 'Area copied' 'The capture is on the clipboard.'"]) } }
+                        Pill { text: "Text from Screen"; onClicked: { win.collapse(); Quickshell.execDetached(["sh", "-c", "sleep 0.3; g=$(slurp) || exit 0; [ -n \"$g\" ] && t=$(grim -g \"$g\" - | tesseract stdin stdout 2>/dev/null); [ -n \"$t\" ] && printf '%s' \"$t\" | wl-copy && notify-send -a nexiloopOS 'Text copied' \"$t\""]) } }
                     }
                     Rectangle {
                         width: parent.width; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
@@ -916,7 +1021,7 @@ PanelWindow {
             visible: rightBubble.act && rightBubble.act.kind === "media"
             anchors.centerIn: parent; width: 17; height: 17; radius: 8; color: "#25252b"
             Icon { visible: !win.player || !win.player.trackArtUrl; anchors.centerIn: parent; name: "music"; size: 11; color: "#ff7a45" }
-            Image { anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+            Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: win.player ? win.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
         }
         Icon {
             visible: rightBubble.act && rightBubble.act.kind !== "media"
@@ -1020,16 +1125,17 @@ PanelWindow {
         }
     }
 
-    // ------------------------------------------------ FLOATING GREEN-CHECK TOAST PILL (25_droppy_file_tray_compressed_toast.png)
+    // ------------------------------------------------ FLOATING SEMANTIC TOAST PILL (success green / refusal amber)
     Rectangle {
         id: toastPill
+        readonly property bool isWarning: /^(Refused|Denied|Blocked|Failed|Error|Cannot|Stopped)/i.test(win.toastTitle)
         anchors.horizontalCenter: shape.horizontalCenter
         y: (win.mode === "expanded" ? tabsRowHolder.y + tabsRowHolder.height + 10 : shape.y + shape.height + 12)
         height: 38
         width: toastRow.implicitWidth + 28
         radius: 19
-        color: Qt.rgba(0.08, 0.10, 0.14, 0.88)
-        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.18)
+        color: win.notchMaterial === "normal" ? "#15171c" : Qt.rgba(0.08, 0.10, 0.14, 0.88)
+        border.width: 1; border.color: isWarning ? Qt.rgba(1.0, 0.62, 0.04, 0.42) : Qt.rgba(1, 1, 1, 0.18)
         opacity: win.toastTitle !== "" ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.ms(180) } }
@@ -1041,12 +1147,17 @@ PanelWindow {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 22; height: 22; radius: 11
-                color: "#154026"
+                color: toastPill.isWarning ? "#3d2808" : "#154026"
                 Rectangle {
                     anchors.centerIn: parent
                     width: 15; height: 15; radius: 8
-                    color: "#30d158"
-                    Icon { anchors.centerIn: parent; name: "check"; size: 10; color: "#081c10" }
+                    color: toastPill.isWarning ? "#ff9f0a" : "#30d158"
+                    Icon {
+                        anchors.centerIn: parent
+                        name: toastPill.isWarning ? "info" : "check"
+                        size: 10
+                        color: toastPill.isWarning ? "#211402" : "#081c10"
+                    }
                 }
             }
             Text {
@@ -1067,8 +1178,12 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------ models
-    // Shared single ClipHistory owned by shell.qml (exactly one wl-paste --watch daemon)
-    readonly property var clip: win.shell ? win.shell.clipboard : null
+    Connections {
+        target: win.shell
+        function onSpotlightOpenChanged() {
+            if (win.shell && win.shell.spotlightOpen && win.mode === "expanded") win.collapse()
+        }
+    }
     IdleInhibitor {
         id: caffeine
         window: win
@@ -1083,6 +1198,7 @@ PanelWindow {
     }
 
     function expand(which) {
+        if (hasPendingApproval) { openApproval(); return }
         peekOpen = false
         if (which === "lyrics") {
             tab = "media"
@@ -1103,7 +1219,12 @@ PanelWindow {
         }
         hovering = true; mode = "expanded"; closeTimer.stop()
     }
+    function triggerCleanerDrop(path) { expand("cleaner"); cleanerWidget.requestDropPath(path) }
+    function triggerCleanerConfirm() { cleanerWidget.confirmPendingTrash() }
+    function triggerCleanerCancel() { cleanerWidget.cancelPendingTrash() }
+    function setUsageCompact(on) { usageWidget.compactMode = !!on }
     function collapse() {
+        if (hasPendingApproval) return
         if (mode === "reply") { if (shell) shell.replyBanner = null; mode = "idle" }
         peekOpen = false
         hovering = false

@@ -431,40 +431,6 @@ pub struct WaylandWindowSystem {
     surface_layers: crate::surface_layers::SurfaceLayers,
 }
 
-/// Fallback appearance when the compositor does not expose `cupertino_app_effects_v1`
-/// (e.g. Hyprland on Solyra OS). Reads `CUPERTINO_APPEARANCE`, `CUPERTINO_APPEARANCE_CONFIG`,
-/// or `~/.config/solyra/look.json` and defaults to dark mode so Finder matches Solyra's theme.
-fn fallback_appearance() -> SystemAppearance {
-    let mut appearance = SystemAppearance::default();
-    if let Ok(val) = std::env::var("CUPERTINO_APPEARANCE") {
-        let v = val.trim().to_ascii_lowercase();
-        appearance.dark = v != "light";
-        return appearance;
-    }
-    if let Ok(path) = std::env::var("CUPERTINO_APPEARANCE_CONFIG") {
-        if let Ok(text) = std::fs::read_to_string(path) {
-            let lower = text.to_ascii_lowercase();
-            if lower.contains("light") && !lower.contains("dark") {
-                appearance.dark = false;
-                return appearance;
-            }
-            if lower.contains("dark") {
-                appearance.dark = true;
-                return appearance;
-            }
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        let look = std::path::Path::new(&home).join(".config/solyra/look.json");
-        if let Ok(text) = std::fs::read_to_string(look) {
-            appearance.dark = !text.contains("\"dark\": false") && !text.contains("\"dark\":false");
-            return appearance;
-        }
-    }
-    appearance.dark = true;
-    appearance
-}
-
 /// Take the session's appearance or display options from `event` into `appearance`; false for any other event, and
 /// for a steady caret that did not change (it follows every display options event).
 fn apply_appearance(appearance: &mut SystemAppearance, event: &AppEvent) -> bool {
@@ -617,7 +583,7 @@ impl WaylandWindowSystem {
             woken: Arc::new(AtomicBool::new(false)),
             finished: mpsc::channel(),
             effects,
-            appearance: fallback_appearance(),
+            appearance: SystemAppearance::default(),
             roles: None,
             role_configures: 0,
             opening_key: None,
@@ -635,10 +601,6 @@ impl WaylandWindowSystem {
                 }
                 system.queued = queued;
             }
-        } else if system.effects.is_none() {
-            system
-                .queued
-                .push(PlatformEvent::Appearance(system.appearance));
         }
         if !system
             .effects
@@ -690,10 +652,10 @@ impl WaylandWindowSystem {
         self
     }
 
-    /// The session's appearance and display options as the compositor last reported them,
-    /// or the Solyra/env fallback appearance when `cupertino_app_effects_v1` is absent.
+    /// The session's appearance and display options as the compositor last reported them; `None` on a compositor
+    /// without the desktop's effects.
     pub fn appearance(&self) -> Option<SystemAppearance> {
-        Some(self.appearance)
+        self.effects.as_ref().map(|_| self.appearance)
     }
 
     /// What makes the windows' renderers on the process's GPU once it draws there: a renderer factory holds it

@@ -14,21 +14,44 @@ hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("NIXOS_OZONE_WL", "1")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
-hl.env("XDG_DATA_DIRS", (home ~= "" and (home .. "/.local/share/flatpak/exports/share:") or "") .. "/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
+hl.env("XDG_DATA_DIRS", (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share") .. ":" .. home .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share")
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("hyprctl setcursor Adwaita 24")
     hl.exec_cmd("quickshell > /tmp/qs.log 2>&1")
-    -- Consume reopen-windows.json saved by SessionAgent on logout/restart/shutdown
-    hl.exec_cmd("sh -c 'f=\"$HOME/.local/state/solyra/reopen-windows.json\"; [ -f \"$f\" ] || exit 0; sleep 2; python3 -c \"import json,os,subprocess,sys; data=json.load(open(sys.argv[1])); allow={\\\"solyra-files\\\":[\\\"solyra-files\\\"],\\\"solyra-term\\\":[\\\"solyra-term\\\"],\\\"solyra-settings\\\":[\\\"solyra-settings\\\"],\\\"firefox\\\":[\\\"firefox\\\"]}; [subprocess.Popen(allow[c]) for c in data if isinstance(c,str) and c in allow]; os.remove(sys.argv[1])\" \"$f\"' >/dev/null 2>&1 &")
+    hl.exec_cmd("command -v nexiloop-settingsd >/dev/null && exec nexiloop-settingsd > /tmp/settingsd.log 2>&1")
+    -- AI tools chosen in Setup install once, in the background, after the first login.
+    hl.exec_cmd("command -v nexiloop-ai-tools >/dev/null && nexiloop-ai-tools first-login > /dev/null 2>&1")
+    -- Screen reader chosen in Setup or Settings.
+    hl.exec_cmd("grep -q '\"screenReader\": *true' \"$HOME/.config/solyra/look.json\" 2>/dev/null && command -v orca >/dev/null && orca")
 end)
+
+-- Read Solyra appearance settings from ~/.config/solyra/look.json so compositor
+-- blur, refraction, and noise match Normal / Acrylic / Glass live on reload.
+local function read_look_json()
+    local f = io.open(home .. "/.config/solyra/look.json", "r")
+    if not f then return "" end
+    local s = f:read("a") or ""
+    f:close()
+    return s
+end
+local look_json = read_look_json()
+local appearance_mode = look_json:match('"appearanceMode"%s*:%s*"(%a+)"') or "glass"
+local reduce_transparency = look_json:find('"reduceTransparency"%s*:%s*true') ~= nil
+local refraction_pct = tonumber(look_json:match('"refractionIntensity"%s*:%s*(%d+)')) or 100
+local blur_pct = tonumber(look_json:match('"blurIntensity"%s*:%s*(%d+)')) or 100
+if reduce_transparency then appearance_mode = "normal" end
+local is_acrylic = (appearance_mode == "acrylic")
+local blur_size = math.max(4, math.min(24, math.floor((is_acrylic and 20 or 15) * (blur_pct / 100.0) + 0.5)))
+local acrylic_refraction = is_acrylic and 0 or math.max(0, math.min(36, math.floor(18 * (refraction_pct / 100.0) + 0.5)))
+local blur_noise = is_acrylic and 0.032 or 0.01
 
 hl.config({
     general = {
         gaps_in = 6,
         gaps_out = 8,
         border_size = 1,
-        -- No visible window frame (macOS 26): a hairline only to separate
+        -- No visible window frame (macOS 26/27): a hairline only to separate
         -- dark windows from dark backdrops.
         col = {
             active_border = "rgba(ffffff1a)",
@@ -53,19 +76,23 @@ hl.config({
         },
         blur = {
             enabled = true,
-            size = 12,
-            passes = 3,
-            noise = 0.01,
-            vibrancy = 0.30,          -- vivid colour through crystal-clear Cupertino glass
-            vibrancy_darkness = 0.08,
+            size = blur_size,
+            passes = is_acrylic and 4 or 3,
+            noise = blur_noise,
+            -- Liquid Glass: a vivid, slightly brightened backdrop so light glass
+            -- bodies pick up the wallpaper's colour (the macOS 26 Control Center).
+            vibrancy = is_acrylic and 0.18 or 0.55,
+            vibrancy_darkness = is_acrylic and 0.08 or 0.25,
+            brightness = is_acrylic and 0.8172 or 1.0,
+            contrast = is_acrylic and 0.8916 or 0.95,
             popups = true,
             popups_ignorealpha = 0.08, -- menus and tooltips: blur the card, not its corners
-            -- Cupertino Liquid Glass: crisp edge lensing with high clarity
-            variant = 8,
+            -- Cupertino Liquid Glass: crisp edge lensing with high clarity (standard frosted Kawase blur in Acrylic)
+            variant = is_acrylic and 0 or 8,
             acrylic = {
-                refraction = 18,     -- clean Cupertino curved-edge lensing
-                bulb = 14,           -- optical rim width, px
-                clarity = 0.78,      -- vivid backdrop detail through glass
+                refraction = acrylic_refraction,
+                bulb = is_acrylic and 4 or 14,
+                clarity = is_acrylic and 0.62 or 0.80,
                 aberration = 0.0,    -- no chromatic fringe
                 tint = 0x05F4F6FA,
             },
@@ -102,27 +129,27 @@ hl.animation({ leaf = "layersOut", enabled = true, speed = 2, bezier = "smooth",
 hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "smooth", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "spring", style = "slidevert" })
 
--- Glass behind the shell's translucent surfaces: blur only where the card
--- itself is drawn. ignore_alpha sits above the soft drop shadows' opacity and
--- below the glass bodies' (Glass.qml keeps every body above it), so a card
--- gets rounded blur and its shadow never turns into a blurred box.
+-- Mode-aware layer rules for Solyra's 3-mode material system:
+--  * `-normal`  -> blur = false (crisp opaque Normal surfaces, zero blur cost)
+--  * `-acrylic` -> blur = true, ignore_alpha = 0.08 (frosted Acrylic surfaces)
+--  * `-glass`   -> blur = true, ignore_alpha = 0.08 (Cupertino Liquid Glass)
+-- Legacy unsuffixed namespaces keep Glass blur for backward compatibility.
+hl.layer_rule({
+    name = "solyra-normal",
+    match = { namespace = "^solyra-.*-normal$" },
+    blur = false,
+})
+hl.layer_rule({
+    name = "solyra-acrylic",
+    match = { namespace = "^solyra-.*-acrylic$" },
+    blur = true,
+    ignore_alpha = 0.08,
+})
 hl.layer_rule({
     name = "solyra-glass",
-    match = { namespace = "^solyra-(glass|notifications|notifcenter|snap|overview|widgets|basket|session-agent|switcher|screenshot|screenshot-thumb|osd)$" },
+    match = { namespace = "^solyra-(.*-glass|bar|dock|glass|controlcenter|notifications|notifcenter|snap|overview|island|widgets|basket|session-agent|switcher|screenshot|osd)$" },
     blur = true,
     ignore_alpha = 0.08,
-})
-hl.layer_rule({
-    name = "solyra-material-glass",
-    match = { namespace = "^solyra-(bar|dock|dock-unity|dock-taskbar|settings|island)-(glass|acrylic|frosted)$" },
-    blur = true,
-    ignore_alpha = 0.08,
-})
-hl.layer_rule({
-    name = "solyra-cc-glass",
-    match = { namespace = "^solyra-controlcenter-(glass|acrylic|frosted)$" },
-    blur = true,
-    ignore_alpha = 0.14,
 })
 hl.layer_rule({
     name = "solyra-pop",
@@ -151,6 +178,14 @@ if not auto_arrange() then
         center = true,
     })
 end
+
+-- Cupertino Settings opens centred, clear of the menu bar and the dock.
+hl.window_rule({
+    name = "nexiloop-settings-float",
+    match = { class = "^(cupertino-settings)$" },
+    size = "monitor_w*0.66 monitor_h*0.80",
+    center = true,
+})
 
 -- Our document apps open at a comfortable size when floating.
 hl.window_rule({
@@ -188,12 +223,11 @@ hl.bind(mod .. " + SHIFT + 4", hl.dsp.exec_cmd("sh -c 'mkdir -p \"$HOME/Pictures
 hl.bind(mod .. " + SHIFT + 5", hl.dsp.exec_cmd("qs ipc call shell screenshot true"))
 hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("qs ipc call shell record"))
 hl.bind(mod .. " + COMMA", hl.dsp.exec_cmd("qs ipc call shell notifications"))
+hl.bind("ALT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcher true"))
 for i = 1, 9 do
     hl.bind(mod .. " + " .. i, hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
-hl.bind("ALT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcherCycle 1"))
-hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcherCycle -1"))
 hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })

@@ -1,0 +1,45 @@
+=== memory snapshot: clean-idle-60s (t+61s) ===
+               total        used        free      shared  buff/cache   available
+Mem:            3906        1953        1188         396        1372        1952
+Swap:            511           0         511
+--- /proc/meminfo (key fields) ---
+MemTotal:        4000136 kB
+MemFree:         1216896 kB
+MemAvailable:    1999368 kB
+Buffers:            3532 kB
+Cached:          1376048 kB
+AnonPages:       1163724 kB
+Shmem:            405728 kB
+SReclaimable:      26008 kB
+--- smaps_rollup RSS & PSS (quickshell & Hyprland) ---
+PID=576 COMM=quickshell
+Rss:             1090888 kB
+Pss:             1006644 kB
+Shared_Clean:     119280 kB
+Shared_Dirty:       9116 kB
+Private_Dirty:    914660 kB
+PID=546 COMM=Hyprland
+Rss:              302500 kB
+Pss:              251753 kB
+Shared_Clean:      82248 kB
+Shared_Dirty:       9120 kB
+Private_Dirty:    187352 kB
+--- top 15 RSS (KiB) ---
+  RSS COMMAND
+1090888 quickshell
+302500 Hyprland
+27532 xdg-desktop-por
+26884 NetworkManager
+18196 wireplumber
+17064 systemd
+16384 xdg-desktop-por
+13816 systemd-journal
+12844 systemd
+12500 systemd-udevd
+10868 systemd-network
+10584 upowerd
+ 9960 pipewire
+ 8728 pipewire-pulse
+ 8428 systemd-homed
+total_rss_kib=1835236
+layer_surfaces=-1

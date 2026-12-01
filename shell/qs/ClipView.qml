@@ -10,7 +10,7 @@ Item {
     id: v
     property var history
     property string activeCategory: "all"
-    property bool expandedMode: false
+    property bool expanded: false
     property string menuItemText: ""
     property bool menuPinned: false
     property bool menuFav: false
@@ -90,9 +90,10 @@ Item {
         }
         Rectangle {
             width: 24; height: 24; radius: 12
-            color: v.expandedMode ? Theme.accent : Qt.rgba(1, 1, 1, 0.12)
+            color: v.expanded ? Theme.accent : (expClipHov.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12))
             Icon { anchors.centerIn: parent; name: "expand"; size: 12; color: "white" }
-            TapHandler { onTapped: v.expandedMode = !v.expandedMode }
+            HoverHandler { id: expClipHov }
+            TapHandler { onTapped: v.expanded = !v.expanded }
         }
     }
 
@@ -126,7 +127,7 @@ Item {
             readonly property color fg: isColor ? (brightSwatch ? "#16161a" : "#ffffff") : "#ffffff"
             readonly property color fgSub: isColor ? (brightSwatch ? Qt.rgba(0.08, 0.08, 0.1, 0.65) : Qt.rgba(1, 1, 1, 0.72)) : Qt.rgba(1, 1, 1, 0.48)
 
-            width: v.expandedMode ? 240 : 148; height: ListView.view.height; radius: 15
+            width: 148; height: ListView.view.height; radius: 15
             color: isColor ? (v.history ? v.history.normalizeHex(modelData.text) : modelData.text)
                  : isVideo ? "#231a3d"
                  : "#111216"

@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Install the AI tools chosen in Setup or Settings, from the catalogue.
+
+  nexiloop-ai-tools list                 the catalogue as JSON
+  nexiloop-ai-tools install ID...        install these (as the current user)
+  nexiloop-ai-tools first-login          install what Setup saved in
+                                         ~/.config/nexiloop/ai-tools.json, once
+  nexiloop-ai-tools check ID...          try installing into a scratch HOME and
+                                         report (used by CI; --dry-run prints commands)
+
+Only official sources from the catalogue are used; nothing runs for a tool
+that was not chosen. Progress and results are notifications (they appear in
+the notch); a log is kept in ~/.local/state/nexiloop/ai-tools.log.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+CATALOGUE = os.environ.get("NEXILOOP_AI_TOOLS", "/usr/share/solyra/ai-tools.json")
+HOME = os.path.expanduser("~")
+STATE = os.path.join(HOME, ".local", "state", "nexiloop")
+CHOICES = os.path.join(HOME, ".config", "nexiloop", "ai-tools.json")
+
+
+def catalogue():
+    with open(CATALOGUE, encoding="utf-8") as fh:
+        return {t["id"]: t for t in json.load(fh)["tools"]}
+
+
+def notify(title, body):
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "AI tools", title, body], check=False)
+
+
+def sudo(cmd):
+    """pkexec for root-only steps, unless already root (CI containers)."""
+    return cmd if os.geteuid() == 0 else ["pkexec"] + cmd
+
+
+def ensure(program, packages, log=None):
+    """Make sure a runtime (npm, bun, pipx) exists; installs it with the user's consent via polkit."""
+    if shutil.which(program):
+        return True
+    if program == "bun":
+        r = subprocess.run("curl -fsSL https://bun.sh/install | bash", shell=True, check=False, stdout=log, stderr=log)
+        os.environ["PATH"] = os.path.join(HOME, ".bun", "bin") + os.pathsep + os.environ["PATH"]
+        return r.returncode == 0 and shutil.which("bun") is not None
+    r = subprocess.run(sudo(["pacman", "-S", "--needed", "--noconfirm"] + packages), check=False, stdout=log, stderr=log)
+    return r.returncode == 0 and shutil.which(program) is not None
+
+
+def command_for(tool):
+    m = tool.get("method")
+    spec = tool.get("install", "")
+    if m == "npm":
+        return ["npm", "install", "-g", "--prefix", os.path.join(HOME, ".local"), spec]
+    if m == "bun":
+        return ["bun", "install", "-g", spec]
+    if m == "pip":
+        return ["pipx", "install", spec]
+    if m == "pacman":
+        return sudo(["pacman", "-S", "--needed", "--noconfirm", spec])
+    if m == "script":
+        # pipefail: a failed download must not count as an install.
+        return ["bash", "-o", "pipefail", "-c", spec]
+    if m == "pacman-url":
+        return ["bash", "-o", "pipefail", "-c",
+                f"curl -fsSL '{spec}' -o /tmp/nexiloop-tool.pkg.tar.zst && " + " ".join(sudo(["pacman", "-U", "--noconfirm", "/tmp/nexiloop-tool.pkg.tar.zst"]))]
+    if m == "page":
+        return [sys.executable, os.path.abspath(__file__), "_page", tool["id"]]
+    return None
+
+
+def install_from_page(tool):
+    """Find the Linux tarball on the vendor's download page, unpack it to
+    ~/.local/opt/<id>, link its program into ~/.local/bin."""
+    import re
+    import tarfile
+    import urllib.request
+    req = urllib.request.Request(tool["page"], headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+    html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    m = re.search(tool["pattern"], html)
+    if not m:
+        print("no Linux tarball link found on", tool["page"])
+        return 3
+    url = m.group(0)
+    dest = os.path.join(HOME, ".local", "opt", tool["id"])
+    os.makedirs(dest, exist_ok=True)
+    tmp = os.path.join("/tmp", tool["id"] + ".tar.gz")
+    urllib.request.urlretrieve(url, tmp)
+    with tarfile.open(tmp) as tf:
+        tf.extractall(dest, filter="data")
+    exe = None
+    for root, _dirs, files in os.walk(dest):
+        if tool.get("bin") in files:
+            exe = os.path.join(root, tool["bin"])
+            break
+    if not exe:
+        print("unpacked, but", tool.get("bin"), "was not found")
+        return 4
+    os.makedirs(os.path.join(HOME, ".local", "bin"), exist_ok=True)
+    link = os.path.join(HOME, ".local", "bin", tool["bin"])
+    if os.path.lexists(link):
+        os.unlink(link)
+    os.symlink(exe, link)
+    return 0
+
+
+def install(ids, dry=False):
+    cat = catalogue()
+    os.makedirs(STATE, exist_ok=True)
+    log = open(os.path.join(STATE, "ai-tools.log"), "a")
+    results = {}
+    for i, tid in enumerate(ids, 1):
+        tool = cat.get(tid)
+        if not tool:
+            results[tid] = "unknown tool"
+            continue
+        if not tool.get("linux", True):
+            results[tid] = "not available for Linux yet" + (f"; try {tool['alternative']}" if tool.get("alternative") else "")
+            continue
+        cmd = command_for(tool)
+        if not cmd:
+            results[tid] = "no install method"
+            continue
+        if dry:
+            print(tid, " ".join(cmd))
+            results[tid] = "dry-run"
+            continue
+        notify(f"Installing {tool['name']} ({i}/{len(ids)})", tool.get("desc", ""))
+        need = {"npm": ("npm", ["nodejs", "npm"]), "bun": ("bun", []), "pip": ("pipx", ["python-pipx"])}.get(tool["method"])
+        if need and not ensure(*need, log=log):
+            results[tid] = f"could not set up {need[0]}"
+            continue
+        r = subprocess.run(cmd, stdout=log, stderr=log, check=False, timeout=1800)
+        results[tid] = "installed" if r.returncode == 0 else f"failed (exit {r.returncode})"
+    with open(os.path.join(STATE, "ai-tools-results.json"), "w", encoding="utf-8") as fh:
+        json.dump(results, fh, indent=2)
+    ok = [t for t, v in results.items() if v == "installed"]
+    bad = {t: v for t, v in results.items() if v not in ("installed", "dry-run")}
+    if not dry:
+        notify("AI tools ready" if not bad else "AI tools: some need attention",
+               ("Installed: " + ", ".join(cat[t]["name"] for t in ok) if ok else "") +
+               ("\n" + "; ".join(f"{cat.get(t, {}).get('name', t)}: {v}" for t, v in bad.items()) if bad else ""))
+    return results
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] == "list":
+        print(json.dumps(list(catalogue().values()), indent=2))
+        return 0
+    if args[0] == "install":
+        res = install(args[1:])
+        print(json.dumps(res, indent=2))
+        return 0 if all(v == "installed" for v in res.values()) else 1
+    if args[0] == "first-login":
+        try:
+            with open(CHOICES, encoding="utf-8") as fh:
+                ids = json.load(fh).get("install", [])
+        except (OSError, ValueError):
+            return 0
+        if not ids:
+            return 0
+        res = install(ids)
+        with open(CHOICES, "w", encoding="utf-8") as fh:
+            json.dump({"install": [], "results": res}, fh, indent=2)
+        return 0
+    if args[0] == "_page":
+        return install_from_page(catalogue()[args[1]])
+    if args[0] == "check":
+        dry = "--dry-run" in args
+        ids = [a for a in args[1:] if not a.startswith("--")] or list(catalogue())
+        print(json.dumps(install(ids, dry=dry), indent=2))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

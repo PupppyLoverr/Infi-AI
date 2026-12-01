@@ -8,13 +8,19 @@ ipc shelfAdd /home/solyra/Downloads/Notes.md
 ipc island shelf
 ipc shelfSelect
 ipc shelfCompress
+ipc island shelf
 ipc island cal
 ipc island widgets
 ipc island customize
 ipc island pomodoro
 ipc island cleaner
+ipc cleanerDrop /home/solyra
+ipc cleanerDrop /home/solyra/Downloads/trash-test-file.txt
+ipc cleanerConfirm
 ipc island mixer
 ipc island usage
+ipc usageCompact true
+ipc usageCompact false
 ipc island face
 ipc island tools
 ipc island close
@@ -37,10 +43,10 @@ ipc menu focus
 ipc menu focus
 ipc control
 ipc ccDetail wifi
-ipc ccDetail 
+ipc ccEscape
 ipc ccEdit true
-ipc ccEdit false
-ipc control
+ipc ccEscape
+ipc ccEscape
 ipc notifications
 ipc notifications
 ipc snap
@@ -84,27 +90,111 @@ ipc screenshot false
 ipc layout unity
 ipc layout taskbar
 ipc layout macos
-ipc settings appearance
-ipc settings desktop
-ipc settings close
-ipc material normal
+ipc layout unity
+ipc layout taskbar
+ipc layout macos
+ipc layout unity
+ipc layout taskbar
+ipc layout macos
+ipc setAppearance normal
 ipc control
-ipc material acrylic
-ipc material glass
 ipc control
-ipc surfaceMaterial notch glass
-ipc island tools
-ipc surfaceMaterial notch normal
-ipc island close
+ipc setAppearance acrylic
+ipc control
+ipc ccDetail appearance
+ipc ccEscape
+ipc ccEscape
+ipc setAppearance glass
+ipc setBarStyle compact
+ipc triActivity true
+ipc triActivity false
+ipc setBarStyle standard
+ipc hud volume 0.75
+ipc approvalDecision false
+ipc query terminal
+ipc spotlight
+ipc control
+ipc control
+ipc setAppearance glass
+ipc setComponentAppearance controlCenter inherit
+ipc setBarStyle standard
 ipc island media
 ipc island lyrics
 ipc island queue
 ipc island close
 ipc control
 ipc control
+ipc greet 0
+ipc greet 1
+ipc greet 2
+ipc greet 3
+ipc greet 4
+ipc greet 5
+ipc greet 6
+ipc greet 7
+ipc greet 8
+ipc greet 9
+ipc greet 10
+ipc greet 11
+ipc greet 12
+ipc greet 13
+ipc greet 14
+ipc greet 15
+ipc greet 16
+ipc greet 17
+ipc greet 18
+ipc setup demo
+ipc setupFill
+ipc setupPage language
+ipc setupPage accessibility
+ipc setupPage wifi
+ipc setupPage migrate
+ipc setupPage terms
+ipc setupPage account
+ipc setupPage ade
+ipc setupPage cli
+ipc setupPage timezone
+ipc setupPage analytics
+ipc setupPage focus
+ipc setupPage look
+ipc setupPage browser
+ipc setupPage finish
+ipc setupFinish
+ipc setupPage hello
+ipc island media
+ipc island close
+ipc control
+ipc control
+ipc menu logo
+ipc menu logo
+ipc menu app
+ipc menu app
+ipc menu File
+ipc menu File
+ipc menu Edit
+ipc menu Edit
+ipc menu View
+ipc menu View
+ipc menu Go
+ipc menu Go
+ipc menu Window
+ipc menu Window
+ipc menu Help
+ipc menu Help
+ipc menu battery
+ipc menu battery
+ipc widgets true
+ipc widgets false
+ipc arrange true
+ipc arrange false
+ipc stage true
+ipc stage false
 ipc lockMode depth
 ipc lock
 ipc lockMode lyrics
 ipc lockMode queue
 ipc lockSignIn true
+ipc lockLayout editorial
+ipc lockLayout glance
+ipc lockLayout classic
 ipc lockSignIn false

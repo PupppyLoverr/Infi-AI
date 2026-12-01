@@ -91,9 +91,9 @@ M.tab_slot = ui.state("tab_slot", {} :: Slot)
 M.lifted = ui.state("lifted", "")
 -- Browser panes waiting to have their address bar focused.
 M.address_focus = ui.state("address_focus", "")
--- The agents sidebar starts closed (toggleable from the titlebar button),
--- matching the clean edge-to-edge macOS 27 Terminal reference.
-M.sidebar = ui.state("sidebar", false)
+-- The Agents sidebar starts open, as in the reference recording (toggle it
+-- from the titlebar button); the choice is remembered per window.
+M.sidebar = ui.state("sidebar", true)
 -- The panel palette (⌘K) is open; what is typed in it, and the row chosen.
 M.palette = ui.state("palette", false)
 M.palette_query = ui.state("palette_query", "")
@@ -106,6 +106,7 @@ M.panel_focus = ui.state("panel_focus", "")
 -- with the `>_` / Agent button in the titlebar.
 M.start_agent_mode = ui.shared("start_agent_mode", false)
 M.agent_reply = ui.shared("agent_reply", "")
+M.agent_reply_seq = ui.shared("agent_reply_seq", "")
 M.agent_mode = ui.state("agent_mode", false)
 M.agent_title = ui.state("agent_title", "write a 500 word story")
 M.agent_workspace = ui.state("agent_workspace", "work")

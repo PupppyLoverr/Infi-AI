@@ -43,8 +43,13 @@ ListModel {
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n")
+                const missing = []
                 for (let i = 0; i < lines.length; i++) {
                     const p = lines[i].split("\t")
+                    if (p.length >= 2 && p[0] === "MISSING") {
+                        missing.push(p[1])
+                        continue
+                    }
                     if (p.length < 5) continue
                     const url = p[0]
                     const isDir = p[1] === "1"
@@ -61,6 +66,18 @@ ListModel {
                             break
                         }
                     }
+                }
+                if (missing.length > 0) {
+                    let removed = false
+                    for (let m = 0; m < missing.length; m++) {
+                        for (let k = shelf.count - 1; k >= 0; k--) {
+                            if (shelf.get(k).url === missing[m] && !shelf.get(k).pinned) {
+                                shelf.remove(k)
+                                removed = true
+                            }
+                        }
+                    }
+                    if (removed) shelf.persist()
                 }
                 shelf.rev += 1
             }
@@ -87,6 +104,42 @@ ListModel {
         for (let i = 0; i < count; i++) args.push(get(i).url)
         metaProc.command = [
             "sh", "-c",
+            "img_dims() { " +
+            "  if command -v identify >/dev/null 2>&1; then " +
+            "    identify -format '%wx%h' \"$1[0]\" 2>/dev/null && return 0; " +
+            "  fi; " +
+            "  python3 - \"$1\" 2>/dev/null <<'PY'\n" +
+            "import struct, sys\n" +
+            "p = sys.argv[1]\n" +
+            "with open(p, 'rb') as f:\n" +
+            "    h = f.read(32)\n" +
+            "    if h[:8] == b'\\x89PNG\\r\\n\\x1a\\n' and len(h) >= 24:\n" +
+            "        w, ht = struct.unpack('>II', h[16:24]); print(f'{w}x{ht}'); sys.exit(0)\n" +
+            "    if h[:6] in (b'GIF87a', b'GIF89a') and len(h) >= 10:\n" +
+            "        w, ht = struct.unpack('<HH', h[6:10]); print(f'{w}x{ht}'); sys.exit(0)\n" +
+            "    if h[:4] == b'RIFF' and h[8:12] == b'WEBP':\n" +
+            "        chunk = h[12:16]\n" +
+            "        if chunk == b'VP8X' and len(h) >= 30:\n" +
+            "            w = 1 + int.from_bytes(h[24:27], 'little'); ht = 1 + int.from_bytes(h[27:30], 'little'); print(f'{w}x{ht}'); sys.exit(0)\n" +
+            "    if h[:2] == b'\\xff\\xd8':\n" +
+            "        f.seek(2)\n" +
+            "        while True:\n" +
+            "            b = f.read(1)\n" +
+            "            while b == b'\\xff': b = f.read(1)\n" +
+            "            if not b: break\n" +
+            "            m = b[0]\n" +
+            "            if m in (0xD8, 0xD9, 0x01) or (0xD0 <= m <= 0xD7): continue\n" +
+            "            seg = f.read(2)\n" +
+            "            if len(seg) < 2: break\n" +
+            "            ln = struct.unpack('>H', seg)[0]\n" +
+            "            if m in (0xC0,0xC1,0xC2,0xC3,0xC5,0xC6,0xC7,0xC9,0xCA,0xCB,0xCD,0xCE,0xCF):\n" +
+            "                d = f.read(5)\n" +
+            "                if len(d) == 5:\n" +
+            "                    ht, w = struct.unpack('>HH', d[1:5]); print(f'{w}x{ht}'); sys.exit(0)\n" +
+            "                break\n" +
+            "            f.seek(ln - 2, 1)\n" +
+            "PY\n" +
+            "}; " +
             "for u in \"$@\"; do " +
             "  p=\"${u#file://}\"; " +
             "  if [ -d \"$p\" ]; then " +
@@ -95,24 +148,13 @@ ListModel {
             "  elif [ -f \"$p\" ]; then " +
             "    sz=$(stat -c %s \"$p\" 2>/dev/null || echo 0); " +
             "    dims=''; " +
-            "    case \"${p##*.}\" in png|PNG|jpg|JPG|jpeg|JPEG|webp|WEBP) " +
-            "      dims=$(python3 -c 'import struct,sys; f=open(sys.argv[1],\"rb\"); d=f.read(65536)\n" +
-            "if d[:8]==b\"\\x89PNG\\r\\n\\x1a\\n\" and len(d)>=24: w,h=struct.unpack(\">II\",d[16:24]); print(f\"{w}x{h}\")\n" +
-            "elif d[:2]==b\"\\xff\\xd8\":\n" +
-            " i=2\n" +
-            " while i+9<len(d):\n" +
-            "  while i<len(d) and d[i]!=0xff: i+=1\n" +
-            "  while i<len(d) and d[i]==0xff: i+=1\n" +
-            "  if i>=len(d): break\n" +
-            "  m=d[i]; i+=1\n" +
-            "  if m in (0xc0,0xc1,0xc2,0xc3) and i+7<len(d): h,w=struct.unpack(\">HH\",d[i+3:i+7]); print(f\"{w}x{h}\"); break\n" +
-            "  if i+2>len(d): break\n" +
-            "  i+=struct.unpack(\">H\",d[i:i+2])[0]' \"$p\" 2>/dev/null || " +
-            "      file -b \"$p\" 2>/dev/null | sed -E 's/density [0-9]+x[0-9]+//g' | grep -oE '[0-9]{2,5} ?x ?[0-9]{2,5}' | head -1 | tr -d ' ');; esac; " +
+            "    case \"${p##*.}\" in png|PNG|jpg|JPG|jpeg|JPEG|webp|WEBP|gif|GIF) dims=$(img_dims \"$p\");; esac; " +
             "    snip=''; " +
             "    case \"${p##*.}\" in md|MD|txt|TXT|json|JSON|qml|rs|sh|lua) " +
             "      snip=$(head -c 160 \"$p\" 2>/dev/null | tr '\\t' ' ' | sed ':a;N;$!ba;s/\\n/\\\\n/g');; esac; " +
             "    printf '%s\\t0\\t%s\\t%s\\t%s\\n' \"$u\" \"$sz\" \"$dims\" \"$snip\"; " +
+            "  else " +
+            "    printf 'MISSING\\t%s\\n' \"$u\"; " +
             "  fi; " +
             "done",
             "sh"
@@ -131,14 +173,14 @@ ListModel {
         rev += 1
     }
 
-    function add(u, pinned) {
+    function add(u, pinned, prepend) {
         if (!u) return
         for (let i = 0; i < count; i++) if (get(i).url === u) return
         const p = cleanPath(u)
         const base = p.split("/").filter(x => x).pop() || p
         const dot = base.lastIndexOf(".")
         const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : ""
-        append({
+        const entry = {
             url: u,
             name: base,
             isDir: u.endsWith("/"),
@@ -149,7 +191,9 @@ ListModel {
             snippet: "",
             pinned: !!pinned,
             selected: false
-        })
+        }
+        if (prepend) insert(0, entry)
+        else append(entry)
         persist()
         refreshMeta()
     }
@@ -222,24 +266,40 @@ ListModel {
         const paths = selectedPaths()
         if (paths.length === 0) return
         const target = paths[0]
+        // Write temp files in /tmp (never inside ~/Downloads) so the tracked-folder
+        // inotifywait watcher never spawns phantom duplicate cards in the File Tray.
         actionProc.command = [
             "sh", "-c",
             "f=\"$1\"; [ -f \"$f\" ] || exit 0; base=\"$(basename \"$f\")\"; " +
             "before=$(stat -c %s \"$f\" 2>/dev/null || echo 0); " +
+            "after=$before; " +
             "case \"${base##*.}\" in " +
             "  jpg|JPG|jpeg|JPEG|png|PNG) " +
             "    if command -v ffmpeg >/dev/null 2>&1; then " +
-            "      tmp=\"${f}.min.jpg\"; ffmpeg -y -loglevel error -i \"$f\" -q:v 6 \"$tmp\" && [ -s \"$tmp\" ] && mv \"$tmp\" \"$f\" || rm -f \"$tmp\"; " +
+            "      tmp=$(mktemp /tmp/solyra-shrink-XXXXXX.jpg); " +
+            "      if ffmpeg -y -loglevel error -i \"$f\" -q:v 6 \"$tmp\" && [ -s \"$tmp\" ]; then " +
+            "        ts=$(stat -c %s \"$tmp\" 2>/dev/null || echo $before); " +
+            "        if [ \"$ts\" -lt \"$before\" ]; then cp \"$tmp\" \"$f\" && after=$ts; fi; " +
+            "      fi; rm -f \"$tmp\"; " +
             "    fi ;; " +
             "  pdf|PDF) " +
             "    if command -v gs >/dev/null 2>&1; then " +
-            "      tmp=\"${f}.min.pdf\"; gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/ebook -dNOPAUSE -dQUIET -dBATCH -sOutputFile=\"$tmp\" \"$f\" && [ -s \"$tmp\" ] && mv \"$tmp\" \"$f\" || rm -f \"$tmp\"; " +
-            "    else tmp=\"/tmp/solyra-min-$$.gz\"; gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ] && [ \"$(stat -c %s \"$tmp\")\" -lt \"$before\" ] && mv \"$tmp\" \"${f}.gz\" || rm -f \"$tmp\"; fi ;; " +
-            "  *) tmp=\"/tmp/solyra-min-$$.gz\"; gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ] && [ \"$(stat -c %s \"$tmp\")\" -lt \"$before\" ] && mv \"$tmp\" \"${f}.gz\" || rm -f \"$tmp\" ;; " +
+            "      tmp=$(mktemp /tmp/solyra-shrink-XXXXXX.pdf); " +
+            "      if gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/ebook -dNOPAUSE -dQUIET -dBATCH -sOutputFile=\"$tmp\" \"$f\" && [ -s \"$tmp\" ]; then " +
+            "        ts=$(stat -c %s \"$tmp\" 2>/dev/null || echo $before); " +
+            "        if [ \"$ts\" -lt \"$before\" ]; then cp \"$tmp\" \"$f\" && after=$ts; fi; " +
+            "      fi; rm -f \"$tmp\"; " +
+            "    else " +
+            "      tmp=$(mktemp /tmp/solyra-shrink-XXXXXX.gz); " +
+            "      if gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ]; then after=$(stat -c %s \"$tmp\" 2>/dev/null || echo $before); fi; " +
+            "      rm -f \"$tmp\"; " +
+            "    fi ;; " +
+            "  *) " +
+            "    tmp=$(mktemp /tmp/solyra-shrink-XXXXXX.gz); " +
+            "    if gzip -9 -c \"$f\" > \"$tmp\" && [ -s \"$tmp\" ]; then after=$(stat -c %s \"$tmp\" 2>/dev/null || echo $before); fi; " +
+            "    rm -f \"$tmp\"; " +
+            "    ;; " +
             "esac; " +
-            "after=$(stat -c %s \"$f\" 2>/dev/null || echo $before); " +
-            "if [ \"$after\" -ge \"$before\" ] && [ -f \"${f}.gz\" ]; then after=$(stat -c %s \"${f}.gz\" 2>/dev/null || echo $after); fi; " +
-            "if [ \"$after\" -ge \"$before\" ] && [ -f \"${f}.compressed.gz\" ]; then after=$(stat -c %s \"${f}.compressed.gz\" 2>/dev/null || echo $after); fi; " +
             "fmt() { awk -v b=\"$1\" 'BEGIN{if(b>=1e6) printf \"%.1f MB\", b/1e6; else if(b>=1e3) printf \"%.0f KB\", b/1e3; else printf \"%d B\", b}'; }; " +
             "if [ \"$before\" -gt 0 ] && [ \"$after\" -lt \"$before\" ]; then " +
             "  pct=$(( (before - after) * 100 / before )); " +

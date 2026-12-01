@@ -1,0 +1,64 @@
+{
+"Virtual-1": {
+    "levels": {
+
+        "0": [
+                {
+                    "address": "0x55e78f8ecf70",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 800,
+                    "alpha": 1,
+                    "namespace": "solyra-wallpaper",
+                    "pid": 577
+                }
+        ],
+        "1": [
+],
+        "2": [
+                {
+                    "address": "0x55e78fabb450",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 32,
+                    "alpha": 1,
+                    "namespace": "solyra-bar-glass",
+                    "pid": 577
+                },                {
+                    "address": "0x55e78ccd6c20",
+                    "x": 442,
+                    "y": 736,
+                    "w": 397,
+                    "h": 64,
+                    "alpha": 1,
+                    "namespace": "solyra-dock-glass",
+                    "pid": 577
+                }
+        ],
+        "3": [
+                {
+                    "address": "0x55e78fabc2f0",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1280,
+                    "h": 800,
+                    "alpha": 1,
+                    "namespace": "solyra-corners",
+                    "pid": 577
+                },                {
+                    "address": "0x55e79210def0",
+                    "x": 210,
+                    "y": 0,
+                    "w": 860,
+                    "h": 200,
+                    "alpha": 1,
+                    "namespace": "solyra-island-glass",
+                    "pid": 577
+                }
+        ]
+    }
+}
+}
+

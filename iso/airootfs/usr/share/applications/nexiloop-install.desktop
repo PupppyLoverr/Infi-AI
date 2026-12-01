@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Install nexiloopOS
+Comment=Erase a disk and install nexiloopOS on it
+Exec=foot -e sudo nexiloop-install
+Icon=nexiloop
+Type=Application
+Categories=System;

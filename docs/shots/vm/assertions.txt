@@ -1,0 +1,22 @@
+wl_paste_count=PASS (count=1)
+home_drop_refused_ok=PASS
+trash_confirm_ok=PASS (moved to Trash after confirmation)
+cc_escape_ok=PASS (detail -> grid -> edit -> cancel -> close)
+solyra_control_mcp_ok=PASS
+tesseract_ocr_ok=PASS (tesseract 5.5.5)
+dock_pillar_free=PASS
+ai_consequential_approval_gated=PASS
+settings_bridge_dock=PASS
+settings_bridge_session_bus=PASS
+solyra_settings_launch=PASS
+opencode_installed=PASS (1.19.6)
+opencode_live_customise=PASS (OpenCode free model modified desktop via solyra-control MCP)
+ask_browser_installed=FAIL (no Linux build found; see ask.json)
+setup_request_valid=PASS
+look_critical_refused=PASS
+look_hide_needs_approval=PASS
+look_skin_applied=PASS
+agent_desktop_user_cursor_untouched=PASS
+agent_desktop_started=PASS
+agent_desktop_click=PASS
+ten_apps_under_1gb=MISS (2192 MB)

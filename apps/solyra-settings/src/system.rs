@@ -140,6 +140,113 @@ pub fn launch(cmd: &[&str]) -> Result<(), String> {
         .map_err(|e| format!("{bin}: {e}"))
 }
 
+/// Real Wi-Fi radio state via `nmcli radio wifi`.
+pub fn wifi_enabled() -> Option<bool> {
+    let out = Command::new("nmcli").args(["radio", "wifi"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    match String::from_utf8_lossy(&out.stdout).trim().to_ascii_lowercase().as_str() {
+        "enabled" => Some(true),
+        "disabled" => Some(false),
+        _ => None,
+    }
+}
+
+pub fn set_wifi(on: bool) -> Result<(), String> {
+    run("nmcli", &["radio", "wifi", if on { "on" } else { "off" }])
+}
+
+/// Real Bluetooth controller state & paired devices via `bluetoothctl`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct BtState {
+    pub powered: bool,
+    pub devices: Vec<(String, String)>,
+}
+
+pub fn parse_bluetooth_show(out: &str) -> Option<bool> {
+    if !out.contains("Controller ") {
+        return None;
+    }
+    Some(out.lines().any(|l| l.trim() == "Powered: yes"))
+}
+
+pub fn parse_bluetooth_devices(out: &str) -> Vec<(String, String)> {
+    out.lines()
+        .filter_map(|l| {
+            let rest = l.trim().strip_prefix("Device ")?;
+            let (addr, name) = rest.split_once(' ')?;
+            Some((addr.trim().to_string(), name.trim().to_string()))
+        })
+        .collect()
+}
+
+pub fn bluetooth_state() -> Option<BtState> {
+    let show = Command::new("bluetoothctl").arg("show").output().ok()?;
+    let powered = parse_bluetooth_show(&String::from_utf8_lossy(&show.stdout))?;
+    let devs = Command::new("bluetoothctl")
+        .arg("devices")
+        .output()
+        .ok()
+        .map(|o| parse_bluetooth_devices(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default();
+    Some(BtState { powered, devices: devs })
+}
+
+pub fn set_bluetooth(on: bool) -> Result<(), String> {
+    run("bluetoothctl", &["power", if on { "on" } else { "off" }])
+}
+
+/// Discover active displays from Hyprland first, falling back to niri.
+pub fn display_summary() -> Option<Vec<String>> {
+    if let Ok(o) = Command::new("hyprctl").args(["monitors"]).output() {
+        if o.status.success() {
+            let text = String::from_utf8_lossy(&o.stdout);
+            let lines: Vec<String> = text
+                .lines()
+                .map(str::trim)
+                .filter(|l| {
+                    l.starts_with("Monitor ")
+                        || l.contains('@')
+                        || l.starts_with("scale:")
+                        || l.starts_with("description:")
+                })
+                .map(str::to_string)
+                .collect();
+            if !lines.is_empty() {
+                return Some(lines);
+            }
+        }
+    }
+    if let Ok(o) = Command::new("niri").args(["msg", "outputs"]).output() {
+        if o.status.success() {
+            let lines: Vec<String> = String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect();
+            if !lines.is_empty() {
+                return Some(lines);
+            }
+        }
+    }
+    None
+}
+
+/// Lock the session via Quickshell IPC first, falling back to solyra-panel.
+pub fn lock_session() -> Result<(), String> {
+    if on_path("qs") && run("qs", &["ipc", "call", "shell", "lock"]).is_ok() {
+        return Ok(());
+    }
+    launch(&["solyra-panel", "lock"])
+}
+
+/// Reload Hyprland blur/refraction rules live after appearance mode changes.
+pub fn reload_compositor_appearance() {
+    if on_path("hyprctl") {
+        let _ = launch(&["hyprctl", "reload"]);
+    }
+}
+
 /// `PRETTY_NAME` from os-release text.
 pub fn pretty_name(os_release: &str) -> Option<String> {
     os_release
@@ -177,5 +284,20 @@ mod tests {
             pretty_name("NAME=x\nPRETTY_NAME=\"Solyra OS 0.1\"\n").as_deref(),
             Some("Solyra OS 0.1")
         );
+    }
+
+    #[test]
+    fn bluetooth_parsers_handle_available_and_missing_controllers() {
+        assert_eq!(parse_bluetooth_show("No default controller available\n"), None);
+        assert_eq!(
+            parse_bluetooth_show("Controller AA:BB:CC:DD:EE:FF\n\tPowered: yes\n"),
+            Some(true)
+        );
+        assert_eq!(
+            parse_bluetooth_show("Controller AA:BB:CC:DD:EE:FF\n\tPowered: no\n"),
+            Some(false)
+        );
+        let devs = parse_bluetooth_devices("Device 11:22:33:44:55:66 AirPods Pro\n");
+        assert_eq!(devs, vec![("11:22:33:44:55:66".into(), "AirPods Pro".into())]);
     }
 }

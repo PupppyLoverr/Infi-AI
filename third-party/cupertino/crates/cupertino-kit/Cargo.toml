@@ -9,7 +9,7 @@ autotests = false
 layer = "ui"
 
 [lib]
-test = false
+test = true
 
 [features]
 # `cupertino_kit::test`, the headless backend for program tests; enabled only in dev-dependencies

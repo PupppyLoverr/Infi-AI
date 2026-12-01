@@ -1,0 +1,7 @@
+=== idle memory (PSS, KiB) ===
+quickshell 698365
+Hyprland 249763
+pipewire 3376
+wireplumber 9056
+user_session_pss_kib=998624
+mem_used_mib=1429

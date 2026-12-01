@@ -121,13 +121,13 @@ QtObject {
             "  if [ -f \"$f\" ] && [ -s \"$f\" ]; then printf 'LOCAL\\n'; cat \"$f\"; exit 0; fi; " +
             "done; " +
             "if [ -f \"$cache\" ] && [ -s \"$cache\" ]; then printf 'CACHE\\n'; cat \"$cache\"; exit 0; fi; " +
-            "res=$(curl -fsSL --max-time 5 -G -H 'User-Agent: SolyraOS/0.1 (https://github.com/PupppyLoverr/Infi-AI)' " +
+            "res=$(curl -fsSL --max-time 5 -G -H 'User-Agent: nexiloopOS/0.1' " +
             "  'https://lrclib.net/api/get' --data-urlencode \"artist_name=$artist\" --data-urlencode \"track_name=$title\" 2>/dev/null || true); " +
             "if [ -n \"$res\" ] && printf '%s' \"$res\" | grep -qE 'syncedLyrics|plainLyrics'; then " +
             "  printf 'JSON\\n%s' \"$res\"; exit 0; " +
             "fi; " +
             "q=\"$artist $title\"; " +
-            "res=$(curl -fsSL --max-time 5 -G -H 'User-Agent: SolyraOS/0.1 (https://github.com/PupppyLoverr/Infi-AI)' " +
+            "res=$(curl -fsSL --max-time 5 -G -H 'User-Agent: nexiloopOS/0.1' " +
             "  'https://lrclib.net/api/search' --data-urlencode \"q=$q\" 2>/dev/null || true); " +
             "if [ -n \"$res\" ]; then printf 'JSON\\n%s' \"$res\"; fi",
             "sh", artist, title, pendingSlug

@@ -418,6 +418,7 @@ impl<A: Application, W: WindowSystem> Runtime<A, W> {
         id: WindowId,
         spec: WindowSpec,
     ) -> WindowState<A::Message> {
+        let app_effects = self.system.capabilities().app_effects;
         WindowState {
             key,
             id,
@@ -513,6 +514,7 @@ impl<A: Application, W: WindowSystem> Runtime<A, W> {
             opaque: Vec::new(),
             clipboard_text: self.clipboard_text.is_some(),
             owned_popup: false,
+            app_effects,
         }
     }
 

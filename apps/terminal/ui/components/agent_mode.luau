@@ -64,8 +64,9 @@ end)
 
 -- Append asynchronous replies pushed from the Rust host.
 ui.effect(function()
+	local seq = state.agent_reply_seq:get()
 	local reply = state.agent_reply:get()
-	if reply and reply ~= "" and state.agent_thinking:peek() then
+	if seq ~= "" and reply and reply ~= "" and state.agent_thinking:peek() then
 		local msgs = table.clone(state.agent_messages:peek())
 		table.insert(msgs, { role = "assistant", text = reply })
 		state.agent_messages:set(msgs)

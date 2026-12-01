@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4a6b"/><stop offset="1" stop-color="#141b2d"/></linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="tile"><path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z"/></clipPath>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset="1" stop-color="#b9c1cc"/></linearGradient>
+</defs>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#bg)"/>
+<g clip-path="url(#tile)">
+<g transform="translate(256 256)">
+<g fill="url(#steel)"><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(0)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(30)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(60)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(90)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(120)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(150)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(180)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(210)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(240)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(270)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(300)"/><rect x="-26" y="-178" width="52" height="70" rx="12" transform="rotate(330)"/></g>
+<circle r="132" fill="url(#steel)"/><circle r="132" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4"/>
+<circle r="80" fill="#4a5462"/><circle r="52" fill="url(#steel)"/></g></g>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#sheen)"/>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+</svg>

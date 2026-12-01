@@ -43,7 +43,8 @@ QtObject {
     // System plumbing that ships desktop entries but is not an app a person
     // looks for (Spotlight on macOS shows none of these).
     readonly property var hidden: ({
-        "qv4l2": true, "qvidcap": true, "footclient": true, "foot-server": true,
+        "qv4l2": true, "qvidcap": true, "foot": true, "footclient": true, "foot-server": true,
+        "solyra-term-classic": true,
         "avahi-discover": true, "bssh": true, "bvnc": true, "lstopo": true,
         "org.freedesktop.IBus.Setup": true, "xgps": true, "xgpsspeed": true,
         "assistant": true, "designer": true, "linguist": true, "qdbusviewer": true,
@@ -53,7 +54,7 @@ QtObject {
     readonly property var actions: [
         { title: "Lock Screen", sub: "Lock this session", icon: "lock", run: () => m.shell.lock() },
         { title: "Control Center", sub: "Wi-Fi, sound, display, glass", icon: "settings", run: () => m.shell.control() },
-        { title: "New Terminal", sub: "Open Solyra Terminal", icon: "terminal", run: () => Quickshell.execDetached(["solyra-term"]) },
+        { title: "New Terminal", sub: "Open Terminal", icon: "terminal", run: () => Quickshell.execDetached(["solyra-term"]) },
         { title: "Snap Layouts", sub: "Arrange the focused window", icon: "grid", run: () => m.shell.snap() },
         { title: "Mission Control", sub: "Show all windows", icon: "desktop", run: () => m.shell.menuAction("overview") },
         { title: "Auto-arrange Windows", sub: "Tile windows as they open, or float them", icon: "grid", run: () => m.shell.menuAction("arrange") },

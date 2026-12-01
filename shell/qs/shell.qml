@@ -32,7 +32,9 @@ ShellRoot {
     // Overlay visibility flags so Notifications never overlap open surfaces.
     readonly property bool spotlightOpen: spot.open
     readonly property bool controlOpen: cc.open
-    readonly property bool modalOpen: spot.open || cc.open || settingsWin.open || sessionAgent.mode !== "" || appSwitcher.open || screenshotTool.open
+    readonly property bool appSwitcherOpen: appSwitcher.open
+    readonly property bool sessionAgentOpen: sessionAgent.mode !== ""
+    readonly property bool screenshotOpen: screenshotTool.open
     property bool islandExpanded: false
     signal menuRequested(string name)
 
@@ -48,6 +50,48 @@ ShellRoot {
     property bool agentActive: false
     property string agentLabel: "Coding Agent"
     property bool agentPinned: false
+
+    // Priority-5 Notch Agent Approval prompt (never silently displaced by media/HUD/notifications).
+    property var pendingApproval: null
+
+    function stopAgentControl() {
+        agentPinned = false
+        agentActive = false
+        if (pendingApproval) resolveApproval(false)
+        Quickshell.execDetached([
+            "sh", "-c",
+            "mkdir -p \"$HOME/.local/share/solyra\" && date -Iseconds > \"$HOME/.local/share/solyra/agent-stop-requested\""
+        ])
+        ipc.toastRequested("Stopped Agent|Returned desktop control")
+    }
+
+    function requestApproval(id, agent, summary, detail, tokenFile) {
+        pendingApproval = {
+            id: id || String(Date.now()),
+            agent: agent || "nexiloop AI",
+            summary: summary || "Desktop change requested",
+            detail: detail || "",
+            tokenFile: tokenFile || (Theme.home + "/.local/share/solyra/approvals/" + (id || "latest") + ".json")
+        }
+        ipc.approvalRequested()
+    }
+
+    function resolveApproval(approved) {
+        if (!pendingApproval) return
+        const req = pendingApproval
+        pendingApproval = null
+        const verdict = JSON.stringify({
+            id: req.id,
+            approved: !!approved,
+            decidedAt: new Date().toISOString()
+        })
+        Quickshell.execDetached([
+            "sh", "-c",
+            "mkdir -p \"$(dirname \"$1\")\" && tmp=\"$1.tmp.$$\" && printf '%s' \"$2\" > \"$tmp\" && mv -f \"$tmp\" \"$1\"",
+            "sh", req.tokenFile, verdict
+        ])
+        ipc.toastRequested((approved ? "Approved|" : "Denied|") + req.summary)
+    }
 
     // Inline Reply-from-Island notification state.
     property var replyBanner: null
@@ -229,13 +273,13 @@ ShellRoot {
         ipc.toastRequested("Replied|" + text.trim())
     }
     function control() { cc.open = !cc.open; if (cc.open) centerOpen = false }
-    function openSettings(pane) { cc.open = false; settingsWin.show(pane || "appearance") }
     function lock() { lockSignInOpen = false; lockScreen.lock() }
     function setLockMode(m) {
         if (m === "depth" || m === "lyrics" || m === "queue") lockMode = m
     }
     function setLockSignIn(open) { lockSignInOpen = !!open }
     function snap() { snaps.open = !snaps.open }
+    function openScreenshot() { screenshotTool.toggle(true) }
     function toggleOverview() { overviewWin.open = !overviewWin.open }
     function setArrange(on) {
         Theme.autoArrange = on
@@ -277,13 +321,14 @@ ShellRoot {
         else if (a === "lock") lock()
         else if (a === "snap") snap()
         else if (a === "arrange") setArrange(!Theme.autoArrange)
-        else if (a === "settings") settingsWin.show("appearance")
+        else if (a === "stage") stageMgr.on = !stageMgr.on
+        else if (a === "settings") Quickshell.execDetached(["solyra-settings"])
         else if (a === "new") Quickshell.execDetached(["solyra-term"])
         else if (a === "spotlight") spotlight("")
         else if (a === "logout") sessionAgent.open("logout")
         else if (a === "restart") sessionAgent.open("restart")
         else if (a === "shutdown") sessionAgent.open("shutdown")
-        else if (a === "about") Quickshell.execDetached(["notify-send", "Solyra", "A macOS-style desktop on Hyprland"])
+        else if (a === "about") greeting.show(false)
         else if (a === "help") Quickshell.execDetached(["notify-send", "Shortcuts", "Super+Space Spotlight · Super+Z Snap · Super+L Lock · Super+C Control Center"])
     }
 
@@ -295,11 +340,10 @@ ShellRoot {
             id: perScreen
             required property var modelData
             Wallpaper { screenModel: perScreen.modelData }
-            ScreenCorners { screenModel: perScreen.modelData }
+            ScreenCorners { screenModel: perScreen.modelData; shell: root }
             Bar { screenModel: perScreen.modelData; shell: root }
             Dock { id: dock; screenModel: perScreen.modelData; shell: root }
             DesktopWidgets { screenModel: perScreen.modelData }
-            HotCorners { screenModel: perScreen.modelData; shell: root }
             Island { id: island; screenModel: perScreen.modelData; shell: root; shelf: sharedShelf }
             Connections {
                 target: ipc
@@ -321,6 +365,7 @@ ShellRoot {
                 }
                 function onPeekRequested(on) { island.peekOpen = on }
                 function onReplyRequested() { island.openReply() }
+                function onApprovalRequested() { island.openApproval() }
                 function onToastRequested(payload) {
                     const i = payload.indexOf("|")
                     island.showToast(i < 0 ? payload : payload.slice(0, i), i < 0 ? "" : payload.slice(i + 1))
@@ -329,11 +374,18 @@ ShellRoot {
                     if (act === "compress") island.triggerShelfCompress()
                     else if (act === "selectAll") island.triggerShelfSelectFirst()
                 }
+                function onCleanerActionRequested(payload) {
+                    const focused = Hyprland.focusedMonitor
+                    if (focused && focused.name !== perScreen.modelData.name) return
+                    if (payload.startsWith("drop:")) island.triggerCleanerDrop(payload.slice(5))
+                    else if (payload === "confirm") island.triggerCleanerConfirm()
+                    else if (payload === "cancel") island.triggerCleanerCancel()
+                }
+                function onUsageCompactRequested(on) { island.setUsageCompact(on) }
             }
         }
     }
     ControlCenter { id: cc; shell: root }
-    SettingsWindow { id: settingsWin; shell: root }
     Notifications { shell: root }
     NotificationCenter { shell: root }
     Spotlight {
@@ -345,8 +397,35 @@ ShellRoot {
     readonly property alias clipboard: clipboardModel
     SnapLayouts { id: snaps; shell: root }
     Overview { id: overviewWin }
+    StageManager { id: stageMgr }
     FloatingBasket { id: basket; shell: root; model: sharedShelf }
-    Lock { id: lockScreen; shell: root; lyrics: root.lyrics }
+    Lock { id: lockScreen; shell: root; lyrics: root.lyrics; onUnlocked: greeting.show(true) }
+    // The rotating nexiloopOS greeting: at session start and after unlocking.
+    StartupGreeting { id: greeting }
+    // First-run Setup on an installed system (until /var/lib/nexiloop/setup-done).
+    SetupAssistant { id: setupAssistant }
+    Process {
+        id: setupCheck
+        running: true
+        command: ["sh", "-c", "[ -f /var/lib/nexiloop/installed ] && [ ! -f /var/lib/nexiloop/setup-done ]"]
+        onExited: (code) => { if (code === 0) { root.setupMode = true; setupAssistant.open(false) } }
+    }
+    property bool setupMode: false
+    Timer { id: greetingPlay; interval: 1; onTriggered: greeting.playCurrent() }
+    Timer {
+        interval: 400; running: true
+        onTriggered: if (Quickshell.env("NEXILOOP_NO_GREETING") !== "1" && !root.setupMode) liveCheck.running = true
+    }
+    // The live installer medium always opens with the finalised greeting;
+    // an installed system rotates through all of them.
+    Process {
+        id: liveCheck
+        command: ["sh", "-c", "[ -d /run/archiso ] && [ ! -f /var/lib/nexiloop/installed ]"]
+        onExited: (code) => {
+            if (code === 0) { greeting.current = Greetings.all[0]; greeting.visible = true; greeting.welcomeBack = false; greeting.playCurrent() }
+            else greeting.show(false)
+        }
+    }
     SessionAgent { id: sessionAgent; shell: root }
     AppSwitcher { id: appSwitcher; shell: root }
     ScreenshotTool { id: screenshotTool; shell: root }
@@ -371,15 +450,20 @@ ShellRoot {
         signal dockHoverRequested(real x)
         signal peekRequested(bool on)
         signal replyRequested()
+        signal approvalRequested()
         signal toastRequested(string payload)
         signal shelfActionRequested(string act)
+        signal cleanerActionRequested(string payload)
+        signal usageCompactRequested(bool on)
         function spotlight(): void { root.spotlight("") }
         function query(text: string): void { root.spotlight(text) }
         function control(): void { root.control() }
         function ccDetail(name: string): void { cc.showDetail(name) }
         function ccEdit(on: bool): void { if (on) cc.startEdit(); else cc.finishEdit() }
+        function ccEscape(): void { cc.handleEscape() }
         function lock(): void { root.lock() }
         function lockMode(mode: string): void { root.setLockMode(mode) }
+        function lockLayout(name: string): void { Theme.lockLayout = name; Theme.save() }
         function lockSignIn(open: bool): void { root.setLockSignIn(open) }
         function snap(): void { root.snap() }
         function overview(): void { root.toggleOverview() }
@@ -400,37 +484,75 @@ ShellRoot {
         function reply(sender: string, message: string): void { root.triggerReplyBanner(sender, message, "Messages") }
         function shelfCompress(): void { shelfActionRequested("compress") }
         function shelfSelect(): void { shelfActionRequested("selectAll") }
-        function shelfAdd(path: string): void { sharedShelf.add("file://" + path, false) }
+        function shelfAdd(path: string): void { sharedShelf.add("file://" + path, false, true) }
+        function cleanerDrop(path: string): void { cleanerActionRequested("drop:" + path) }
+        function cleanerConfirm(): void { cleanerActionRequested("confirm") }
+        function cleanerCancel(): void { cleanerActionRequested("cancel") }
+        function usageCompact(on: bool): void { usageCompactRequested(on) }
         function basket(): void { root.basketOpen = !root.basketOpen }
         function record(): void { root.toggleRecording() }
+        function stopAgent(): void { root.stopAgentControl() }
+        function approvalPrompt(id: string, agent: string, summary: string, detail: string, tokenFile: string): void {
+            root.requestApproval(id, agent, summary, detail, tokenFile)
+        }
+        function approvalDecision(approved: bool): void { root.resolveApproval(approved) }
         function notifications(): void { root.notificationCenter() }
         function menu(name: string): void { root.menuRequested(name) }
         function search(text: string): void { root.spotlight(text) }
         function sessionDialog(kind: string): void { sessionAgent.open(kind) }
         function switcher(open: bool): void { appSwitcher.show(open) }
-        function switcherCycle(delta: int): void { appSwitcher.cycle(delta) }
         function screenshot(open: bool): void { screenshotTool.toggle(open) }
-        function settings(pane: string): void { if (pane === "close") settingsWin.open = false; else settingsWin.show(pane || "appearance") }
         function osd(kind: string, value: real): void { osdOverlay.show(kind, value) }
         function glass(value: int): void { Theme.glass = value; Theme.save() }
         function dark(on: bool): void { Theme.dark = on; Theme.save() }
         function wallpaper(path: string): void { Theme.wallpaperPath = path; Theme.save() }
         function layout(style: string): void { Theme.layoutStyle = style || "macos"; Theme.save() }
-        function material(style: string): void {
-            const value = Theme.validMaterial(style, false)
-            if (value !== "system") { Theme.materialMode = value; Theme.save() }
+        function widgets(on: bool): void { Theme.widgets = on; Theme.save() }
+        function arrange(on: bool): void { root.setArrange(on) }
+        function stage(on: bool): void { stageMgr.on = on }
+        function setAppearance(mode: string): void {
+            const m = String(mode || "").toLowerCase()
+            if (m !== "normal" && m !== "acrylic" && m !== "glass") return
+            Theme.appearanceMode = m
+            Theme.save()
+            reloadTimer.restart()
         }
-        function surfaceMaterial(surface: string, style: string): void {
-            const value = Theme.validMaterial(style, surface === "notch")
-            if (surface === "bar") Theme.barMaterial = value
-            else if (surface === "dock") Theme.dockMaterial = value
-            else if (surface === "control") Theme.controlCenterMaterial = value
-            else if (surface === "notch") Theme.notchMaterial = value
+        function setComponentAppearance(component: string, mode: string): void {
+            Theme.setComponentAppearance(component, mode)
+            reloadTimer.restart()
+        }
+        function setBarStyle(style: string): void {
+            const s = String(style || "").toLowerCase()
+            if (s === "standard" || s === "menubar") Theme.barStyle = "menubar"
+            else if (s === "compact" || s === "hidden") Theme.barStyle = s
             else return
             Theme.save()
         }
-        function topBar(on: bool): void { Theme.topBarVisible = on; Theme.save() }
-        function widgets(on: bool): void { Theme.widgets = on; Theme.save() }
-        function arrange(on: bool): void { root.setArrange(on) }
+        function reloadAppearance(): void {
+            Theme.reloadFromDisk()
+            reloadTimer.restart()
+        }
+        // Setup: `setup demo` shows it without applying; `setupPage <id>` jumps
+        // to a page; `setupFill` types a sample account (for screenshots).
+        function setup(mode: string): void { setupAssistant.open(mode !== "real") }
+        function setupPage(id: string): void { setupAssistant.goTo(id) }
+        function setupFill(): void {
+            setupAssistant.fullName = "Ada Lovelace"; setupAssistant.password = "correct horse"; setupAssistant.password2 = "correct horse"
+            setupAssistant.agreed = true
+            const t = {}; t["claude-code"] = true; t["pi"] = true; t["omp"] = true; t["fx"] = true; t["zed"] = true
+            setupAssistant.tools = t
+        }
+        function setupNext(): void { setupAssistant.next() }
+        function setupFinish(): void { setupAssistant.finish() }
+        // Show a greeting now: `qs ipc call shell greet <id|-1>` (-1 = next in rotation).
+        function greet(id: int): void {
+            if (id >= 0 && id < Greetings.all.length) { greeting.current = Greetings.all[id]; greeting.visible = true; greeting.welcomeBack = false; greetingPlay.restart() }
+            else greeting.show(false)
+        }
+        // The isolated Agent Desktop started or stopped (from solyra-control).
+        function agentDesktop(state: string): void {
+            toastRequested((state === "started" ? "Agent Desktop opened|" : "Agent Desktop closed|")
+                + (state === "started" ? "The agent works in its own desktop; your pointer and keyboard stay yours." : "Back to your desktop only."))
+        }
     }
 }

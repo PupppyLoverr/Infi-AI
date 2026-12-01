@@ -1,0 +1,10 @@
+[Unit]
+Description=Create the account and apply the choices made in Setup
+ConditionPathExists=!/var/lib/nexiloop/setup-done
+
+[Service]
+Type=oneshot
+Environment=SOLYRA_SETUP_REQUEST=/var/lib/nexiloop/setup-request.json
+Environment=SOLYRA_SETUP_DONE=/var/lib/nexiloop/setup-done
+Environment=SOLYRA_SETUP_UID=1000
+ExecStart=/usr/local/bin/nexiloop-setup-apply

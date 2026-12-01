@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13254f"/><stop offset="1" stop-color="#1e57e0"/></linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="tile"><path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z"/></clipPath>
+  <radialGradient id="globe" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#8ff1ff"/><stop offset=".55" stop-color="#2f8cff"/><stop offset="1" stop-color="#1a3fb8"/></radialGradient>
+</defs>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#bg)"/>
+<g clip-path="url(#tile)">
+<circle cx="256" cy="262" r="138" fill="url(#globe)"/>
+<g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="7">
+<ellipse cx="256" cy="262" rx="62" ry="138"/><path d="M118 262h276M136 196h240M136 328h240"/></g>
+<ellipse cx="256" cy="262" rx="198" ry="66" fill="none" stroke="#9be7ff" stroke-width="12" transform="rotate(-24 256 262)"/>
+<circle cx="420" cy="190" r="16" fill="#fff"/></g>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#sheen)"/>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+</svg>

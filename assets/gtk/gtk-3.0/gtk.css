@@ -1,0 +1,29 @@
+/* nexiloopOS: macOS-27-style traffic-light window buttons for GTK 3 apps
+ * (Firefox, GTK3 apps with client-side title bars). Original CSS. */
+headerbar button.titlebutton,
+.titlebar button.titlebutton,
+window.csd headerbar button.titlebutton {
+  min-width: 12px;
+  min-height: 12px;
+  padding: 0;
+  margin: 0 4px;
+  border: none;
+  border-radius: 9999px;
+  background-image: none;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+  color: transparent;
+  -gtk-icon-shadow: none;
+}
+headerbar button.titlebutton image,
+.titlebar button.titlebutton image { opacity: 0; }
+headerbar button.titlebutton:hover image,
+.titlebar button.titlebutton:hover image { opacity: 0.55; color: rgba(0, 0, 0, 0.7); }
+button.titlebutton.close { background-color: #ff5f57; }
+button.titlebutton.minimize { background-color: #febc2e; }
+button.titlebutton.maximize { background-color: #28c840; }
+button.titlebutton.close:active { background-color: #bf4741; }
+button.titlebutton.minimize:active { background-color: #be8d22; }
+button.titlebutton.maximize:active { background-color: #1e9630; }
+headerbar:backdrop button.titlebutton,
+.titlebar:backdrop button.titlebutton { background-color: rgba(128, 128, 132, 0.45); }
+headerbar .title { font-weight: 600; }

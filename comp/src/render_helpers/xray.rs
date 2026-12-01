@@ -271,9 +271,9 @@ impl Xray {
 }
 
 impl XrayElement {
-    fn compute_uniforms(&self) -> [Uniform<'static>; 19] {
-        let [g0, g1, g2, g3, g4, g5, g6, g7, g8] = self.glass.uniforms();
-        [
+    fn compute_uniforms(&self) -> Vec<Uniform<'static>> {
+        let mut out = Vec::with_capacity(10 + 2 * super::background_effect::MAX_GLASS_SHAPES + 2);
+        out.extend([
             Uniform::new("niri_scale", self.scale),
             Uniform::new("geo_size", <[f32; 2]>::from(self.clip_geo_size)),
             Uniform::new("corner_radius", <[f32; 4]>::from(self.corner_radius)),
@@ -284,16 +284,9 @@ impl XrayElement {
             Uniform::new("bg_color", self.bg_color.components()),
             Uniform::new("lens", self.lens),
             Uniform::new("refraction", self.refraction),
-            g0,
-            g1,
-            g2,
-            g3,
-            g4,
-            g5,
-            g6,
-            g7,
-            g8,
-        ]
+        ]);
+        self.glass.push_uniforms(&mut out);
+        out
     }
 }
 

@@ -151,6 +151,8 @@ fn shortcuts(
     disabled: &BTreeSet<ActionName>,
 ) -> CommandRegistry<Message> {
     let mut registry = CommandRegistry::new();
+    let mut bound = std::collections::HashSet::new();
+    let mut primary_chords = Vec::new();
     for (chord, action) in crate::menu_bar::chords(bar) {
         let Some(keysym) = crate::menu_bar::keysym(chord.key.name()) else {
             continue;
@@ -160,18 +162,34 @@ fn shortcuts(
                 mods: chord.modifiers,
                 keysym: Keysym(keysym),
             };
+            bound.insert(shortcut);
             registry.insert(shortcut, Message::Window(id, Event::Menu(action.name())));
+            primary_chords.push((chord.modifiers, Keysym(keysym), action.name()));
+        }
+    }
+    // On Linux compositors like Hyprland, Super+1..4 is typically claimed by workspace switching.
+    // Register non-colliding Ctrl aliases alongside Primary (Super) chords so Ctrl+1..4 (view
+    // modes), Ctrl+N/T/W/C/V/A/Up/Down work seamlessly in addition to macOS-style Primary chords.
+    for (mods, keysym, action_name) in primary_chords {
+        if mods.contains(Mods::PRIMARY) && !mods.contains(Mods::CTRL) {
+            let ctrl_mods = mods.without(Mods::PRIMARY).union(Mods::CTRL);
+            let alias = Shortcut {
+                mods: ctrl_mods,
+                keysym,
+            };
+            if bound.insert(alias) {
+                registry.insert(alias, Message::Window(id, Event::Menu(action_name)));
+            }
         }
     }
     if !disabled.contains(&MenuAction::Open.name()) {
-        let open_down = Shortcut {
-            mods: Mods::PRIMARY,
-            keysym: DOWN,
-        };
-        registry.insert(
-            open_down,
-            Message::Window(id, Event::Menu(MenuAction::Open.name())),
-        );
+        for mods in [Mods::PRIMARY, Mods::CTRL] {
+            let open_down = Shortcut { mods, keysym: DOWN };
+            registry.insert(
+                open_down,
+                Message::Window(id, Event::Menu(MenuAction::Open.name())),
+            );
+        }
     }
     // Space opens the preview of the selection, or closes it; a field takes it first
     let peek = win.peek.is_some();

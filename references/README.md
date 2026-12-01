@@ -1,6 +1,6 @@
 # Solyra OS — Design Reference Pack (macOS 27 Golden Gate + Droppy)
 
-All 32 user-provided visual & UX reference screenshots used to achieve pixel-level feature parity on `antigravity/macos27-droppy-liquid-glass`:
+All 32 user-provided visual & UX reference screenshots used to achieve pixel-level feature parity on `antigravity-masterplan-implementation`:
 
 | File | Feature / Surface |
 |---|---|

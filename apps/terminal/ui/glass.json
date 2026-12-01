@@ -6,7 +6,7 @@
 	"type": "dark",
 	"extends": "zgx-dark",
 	"tokens": {
-		"glass.tint": "#0c0f1396",
+		"glass.tint": "#0c0f135c",
 		"text": {
 			"primary": "#fffffff2",
 			"secondary": "#ffffffb8",
@@ -23,7 +23,7 @@
 		"font.sans": "Geist",
 		// Each terminal's card: deep smoky obsidian glass for crisp contrast on
 		// any wallpaper while letting Hyprland's subtle backdrop glow through.
-		"terminal.pane": "#0b0e14cc",
+		"terminal.pane": "#0b0e148c",
 		"terminal.wash": "#ffffff14",
 		// Frosted glass under the active tab and agent, clearer than the
 		// wash; a faint one under the pointer.

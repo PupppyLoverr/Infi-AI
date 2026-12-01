@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
+import Qt5Compat.GraphicalEffects as GE
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -93,7 +94,8 @@ Scope {
             else { root.status = "Incorrect password"; shake.restart() }
         }
     }
-    Timer { id: unlockDelay; interval: Theme.ms(420); onTriggered: { root.locked = false; root.unlocking = false } }
+    signal unlocked()
+    Timer { id: unlockDelay; interval: Theme.ms(420); onTriggered: { root.locked = false; root.unlocking = false; root.unlocked() } }
     SequentialAnimation { id: shake; property var target: null }
 
     WlSessionLock {
@@ -155,6 +157,8 @@ Scope {
 
                 // True edge-to-edge blurred ambient backdrop (1.36x + autoPaddingEnabled: false -> zero black edges)
                 Image {
+                    // Blurred heavily below: decode at half size. Saves RAM.
+                    sourceSize: Qt.size(Math.max(1, Math.round(width * 0.5)), Math.max(1, Math.round(height * 0.5)))
                     id: bg
                     anchors.centerIn: parent
                     width: stage.width * 1.36
@@ -174,8 +178,13 @@ Scope {
                     saturation: 0.45
                 }
 
+                // Decoration layer for the lock screen (skins, animated scenes).
+                DecorLayer { surface: "lockScreen" }
+
                 // Mode 1 ("Full Art & Vision Clock Depth"): seamless edge-to-edge full-bleed artwork
                 Image {
+                    // Decode at the size shown (×2 for HiDPI), not the full file: saves RAM.
+                    sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
                     visible: stage.isDepth && root.player && root.player.trackArtUrl
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop
@@ -219,26 +228,28 @@ Scope {
 
                 // ================================================================
                 // MODE 1: FULL ART & VISION CLOCK DEPTH (04, 14, 26, 29)
-                // Dramatic macOS 27 Glass Vision Clock below the notch, zero login clutter
+                // Neat single-line Vision Clock Depth header (Branch D win) with
+                // full-bleed motion art and zero login clutter until swipe-up.
                 // ================================================================
-                Column {
+                // Depth clock: time and date on one line above the artwork's
+                // subject (the reference's "14:30  Mon 23 Nov").
+                Row {
                     visible: stage.isDepth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 42
-                    spacing: 2
+                    y: 40
+                    spacing: 18
                     Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDateTime(clk.date, "dddd, d MMMM")
-                        color: Qt.rgba(1, 1, 1, 0.86)
-                        font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold
-                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
+                        text: Qt.formatDateTime(clk.date, Theme.clock24h ? "HH:mm" : "h:mm")
+                        color: Qt.rgba(1, 1, 1, 0.96)
+                        font.family: Theme.fontDisplay; font.pixelSize: 64; font.weight: Font.Bold; font.features: { "tnum": 1 }
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.22)
                     }
                     Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDateTime(clk.date, "HH:mm")
-                        color: Qt.rgba(1, 1, 1, 0.88)
-                        font.family: Theme.font; font.pixelSize: 84; font.weight: Font.Bold; font.letterSpacing: -2; font.features: { "tnum": 1 }
-                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.30)
+                        anchors.baseline: parent.children[0].baseline
+                        text: Qt.formatDateTime(clk.date, "ddd d MMM")
+                        color: Qt.rgba(1, 1, 1, 0.78)
+                        font.family: Theme.fontDisplay; font.pixelSize: 64; font.weight: Font.DemiBold
+                        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.22)
                     }
                 }
 
@@ -362,19 +373,70 @@ Scope {
                     Text { text: Qt.formatDateTime(clk.date, "ddd, d MMM"); color: Qt.rgba(1, 1, 1, 0.76); font.family: Theme.font; font.pixelSize: 15; font.weight: Font.Medium }
                 }
 
+                // Split modes: the album art fills the left side at full height and
+                // dissolves into the blurred backdrop toward the middle.
+                Item {
+                    id: splitArt
+                    visible: stage.isSplit && root.player && root.player.trackArtUrl
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                    width: stage.width * 0.60
+                    Image {
+                        id: splitArtImg
+                        anchors.fill: parent
+                        sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+                        fillMode: Image.PreserveAspectCrop
+                        horizontalAlignment: Image.AlignHCenter
+                        source: root.player ? root.player.trackArtUrl : ""
+                        asynchronous: true
+                        visible: false
+                    }
+                    Item {
+                        id: splitArtMask
+                        anchors.fill: parent
+                        visible: false
+                        layer.enabled: true
+                        Rectangle {
+                            anchors.fill: parent
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "white" }
+                                GradientStop { position: 0.58; color: "white" }
+                                GradientStop { position: 1.0; color: "transparent" }
+                            }
+                        }
+                    }
+                    // A soft alpha fade (MultiEffect's mask is a hard threshold).
+                    GE.OpacityMask {
+                        anchors.fill: parent
+                        source: splitArtImg
+                        maskSource: splitArtMask
+                    }
+                    // Darken the lower third so the title and controls read
+                    // (full width, so it leaves no seam where the art fades).
+                    Rectangle {
+                        x: 0; y: 0; width: stage.width; height: parent.height
+                        gradient: Gradient {
+                            GradientStop { position: 0.55; color: "transparent" }
+                            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.55) }
+                        }
+                    }
+                }
+
                 // Left media column (shared by Live Lyrics & Playing Next modes)
                 Column {
                     visible: stage.isSplit
-                    width: Math.min(392, stage.width * 0.36)
+                    width: Math.min(420, stage.width * 0.36)
                     anchors {
                         left: parent.left
                         leftMargin: Math.max(52, stage.width * 0.065)
-                        verticalCenter: parent.verticalCenter
-                        verticalCenterOffset: -20
+                        bottom: parent.bottom
+                        bottomMargin: Math.max(64, stage.height * 0.09)
                     }
                     spacing: 14
 
+                    // Shown only when the track has no art to fill the left side.
                     Item {
+                        visible: !splitArt.visible
                         width: Math.min(parent.width, 312)
                         height: width
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -394,7 +456,7 @@ Scope {
                                     GradientStop { position: 1.0; color: "#141824" }
                                 }
                             }
-                            Image { anchors.fill: parent; source: root.player ? root.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                            Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: root.player ? root.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                             Rectangle { anchors.fill: parent; radius: 24; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16) }
                         }
                     }
@@ -499,6 +561,7 @@ Scope {
                         Repeater {
                             model: [-1, 0, 1, 2, 3, 4]
                             Text {
+                                id: lyl
                                 required property int modelData
                                 readonly property int idx: (stage.lyricCur >= 0 ? stage.lyricCur : 0) + modelData
                                 visible: idx >= 0 && idx < stage.lyricLines.length
@@ -512,8 +575,14 @@ Scope {
                                      : modelData === 3 ? Qt.rgba(1, 1, 1, 0.24)
                                      : Qt.rgba(1, 1, 1, 0.16)
                                 font.family: Theme.font
-                                font.pixelSize: modelData === 0 ? 31 : 23
+                                font.pixelSize: modelData === 0 ? 34 : 26
                                 font.weight: modelData === 0 ? Font.Bold : Font.DemiBold
+                                layer.enabled: modelData > 0 && !Theme.reduceMotion
+                                layer.effect: MultiEffect {
+                                    blurEnabled: true
+                                    blurMax: 24
+                                    blur: Math.min(0.9, lyl.modelData * 0.24)
+                                }
                             }
                         }
                     }
@@ -550,15 +619,19 @@ Scope {
                         }
 
                         Column {
-                            width: parent.width; spacing: 10
+                            width: parent.width; spacing: 2
                             Repeater {
                                 model: root.queueItems
                                 Rectangle {
                                     required property var modelData
                                     required property int index
-                                    width: parent.width; height: 60; radius: 14
-                                    color: qh.hovered ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
-                                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08)
+                                    width: parent.width; height: 58; radius: 10
+                                    color: qh.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                                    // Hairline between rows, as in Music's Playing Next.
+                                    Rectangle {
+                                        anchors { left: parent.left; leftMargin: 66; right: parent.right; bottom: parent.bottom }
+                                        height: 1; color: Qt.rgba(1, 1, 1, 0.10)
+                                    }
                                     Row {
                                         anchors { left: parent.left; leftMargin: 10; right: durTxt.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                                         spacing: 12
@@ -577,12 +650,10 @@ Scope {
                                             Text { width: parent.width; elide: Text.ElideRight; text: modelData.artist; color: Qt.rgba(1, 1, 1, 0.62); font.family: Theme.font; font.pixelSize: 13; font.weight: Theme.wBody;}
                                         }
                                     }
-                                    Text {
+                                    Icon {
                                         id: durTxt
-                                        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                                        text: modelData.duration || "3:30"
-                                        color: Qt.rgba(1, 1, 1, 0.56); font.family: Theme.font; font.pixelSize: 12; font.features: { "tnum": 1 }
-                                        font.weight: Theme.wBody
+                                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                        name: "list"; size: 18; color: Qt.rgba(1, 1, 1, 0.62)
                                     }
                                     HoverHandler { id: qh }
                                     TapHandler { onTapped: if (root.shell) root.shell.playQueueItem(index) }
@@ -696,13 +767,80 @@ Scope {
                         TapHandler { onTapped: root.closeSignIn() }
                     }
 
-                    // Large macOS 27 Lock Clock
+                    // Lock layouts (Theme.lockLayout): Classic centres the clock;
+                    // Editorial sets a very large clock at the top left; Glance
+                    // puts the clock beside glass cards for the date and battery.
+                    readonly property string layoutName: Theme.lockLayout
                     Column {
+                        visible: signInPage.layoutName === "classic" || (signInPage.layoutName !== "editorial" && signInPage.layoutName !== "glance")
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height * 0.14
                         spacing: 0
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "dddd, d MMMM"); color: Qt.rgba(1, 1, 1, 0.85); font.family: Theme.font; font.pixelSize: 22; font.weight: Font.DemiBold }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "H:mm"); color: "white"; font.family: Theme.font; font.pixelSize: 112; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, Theme.clock24h ? "H:mm" : "h:mm"); color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 112; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                    }
+                    Column {
+                        visible: signInPage.layoutName === "editorial"
+                        x: Math.max(48, parent.width * 0.07)
+                        y: parent.height * 0.08
+                        spacing: -12
+                        Text { text: Qt.formatDateTime(clk.date, "dddd d MMMM").toUpperCase(); color: Qt.rgba(1, 1, 1, 0.80); font.family: Theme.font; font.pixelSize: 18; font.weight: Font.DemiBold; font.letterSpacing: 2 }
+                        Text { text: Qt.formatDateTime(clk.date, Theme.clock24h ? "HH" : "hh"); color: "white"; font.family: Theme.fontDisplay; font.pixelSize: Math.round(parent.parent.height * 0.24); font.weight: Font.Bold; font.features: { "tnum": 1 }; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.2) }
+                        Text { text: Qt.formatDateTime(clk.date, "mm"); color: Qt.rgba(1, 1, 1, 0.72); font.family: Theme.fontDisplay; font.pixelSize: Math.round(parent.parent.height * 0.24); font.weight: Font.Light; font.features: { "tnum": 1 } }
+                    }
+                    Row {
+                        visible: signInPage.layoutName === "glance"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height * 0.16
+                        spacing: 28
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: -4
+                            Text { text: Qt.formatDateTime(clk.date, "dddd"); color: Qt.rgba(1, 1, 1, 0.85); font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
+                            Text { text: Qt.formatDateTime(clk.date, Theme.clock24h ? "H:mm" : "h:mm"); color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 104; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                        }
+                        Glass {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 132; height: 132; r: 30; kind: "module"; surface: "overlays"; decorSurface: ""
+                            Column {
+                                anchors.centerIn: parent; spacing: -2
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "MMM").toUpperCase(); color: "#ff453a"; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.Bold }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clk.date, "d"); color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 58; font.weight: Font.Bold }
+                            }
+                        }
+                        Glass {
+                            id: battCard
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 132; height: 132; r: 30; kind: "module"; surface: "overlays"; decorSurface: ""
+                            readonly property real pct: UPower.displayDevice.isLaptopBattery ? Math.round(UPower.displayDevice.percentage * (UPower.displayDevice.percentage > 1 ? 1 : 100)) : -1
+                            Column {
+                                anchors.centerIn: parent; spacing: 6
+                                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: UPower.displayDevice.state === UPowerDeviceState.Charging ? "charging" : (battCard.pct < 0 ? "bolt" : "battery"); size: 30; color: "white" }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: battCard.pct < 0 ? "Power" : battCard.pct + "%"; color: "white"; font.family: Theme.fontDisplay; font.pixelSize: 26; font.weight: Font.Bold }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: battCard.pct < 0 ? "Adapter" : "Battery"; color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Medium }
+                            }
+                        }
+                    }
+
+                    // Layout switcher (bottom right): Classic · Editorial · Glance.
+                    Rectangle {
+                        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 24; bottomMargin: 24 }
+                        width: layoutRow.implicitWidth + 12; height: 36; radius: 18
+                        color: Qt.rgba(1, 1, 1, 0.12); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.20)
+                        Row {
+                            id: layoutRow
+                            anchors.centerIn: parent; spacing: 4
+                            Repeater {
+                                model: [["classic", "Classic"], ["editorial", "Editorial"], ["glance", "Glance"]]
+                                Rectangle {
+                                    required property var modelData
+                                    width: lt.implicitWidth + 20; height: 28; radius: 14
+                                    color: Theme.lockLayout === modelData[0] ? "white" : "transparent"
+                                    Text { id: lt; anchors.centerIn: parent; text: modelData[1]; color: Theme.lockLayout === modelData[0] ? "#16161a" : "white"; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                                    TapHandler { onTapped: { Theme.lockLayout = modelData[0]; Theme.save() } }
+                                }
+                            }
+                        }
                     }
 
                     // Centered PAM Password Unlock

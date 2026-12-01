@@ -3,9 +3,9 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// Cupertino Application Switcher (Alt+Tab / Alt+Shift+Tab): centered frosted
-// glass pill with 56px icons, rounded selection highlight, bold active app
-// name, Hyprland 0.57 Lua focus dispatch, and real fallback app launches.
+// Cupertino Application Switcher (Alt+Tab / Shift+Tab): centered frosted glass
+// pill with 56px icons, rounded selection highlight, bold active app name, and
+// Hyprland 0.57 Lua window focus (with direct app launch fallback).
 Scope {
     id: sw
     required property var shell
@@ -19,15 +19,16 @@ Scope {
         for (let i = 0; i < list.length; i++) {
             const t = list[i]
             if (!t) continue
-            const cls = (t.wayland && t.wayland.appId) ? t.wayland.appId
+            const cls = (t.wayland && t.wayland.appId)
+                ? t.wayland.appId
                 : ((t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : (t.title || "App"))
-            const key = String(cls).toLowerCase()
+            const key = cls.toLowerCase()
             if (seen[key]) continue
             seen[key] = true
             out.push({
                 label: key.indexOf("files") >= 0 ? "Finder"
                     : key.indexOf("term") >= 0 ? "Terminal"
-                    : key.indexOf("firefox") >= 0 ? "Safari"
+                    : key.indexOf("firefox") >= 0 ? "Firefox"
                     : key.indexOf("settings") >= 0 ? "Settings"
                     : cls,
                 icon: key.indexOf("files") >= 0 ? "folder"
@@ -47,30 +48,29 @@ Scope {
     }
 
     function show(on) {
+        if (on && open && apps.length > 0) {
+            selectedIndex = (selectedIndex + 1) % apps.length
+            return
+        }
         open = !!on
         if (open) selectedIndex = apps.length > 1 ? 1 : 0
     }
 
-    function cycle(delta) {
-        const n = apps.length
-        if (n === 0) return
-        if (!open) {
-            open = true
-            selectedIndex = n > 1 ? (delta < 0 ? n - 1 : 1) : 0
-        } else {
-            selectedIndex = (selectedIndex + delta + n) % n
-        }
+    function step(delta) {
+        if (apps.length === 0) return
+        selectedIndex = (selectedIndex + delta + apps.length) % apps.length
     }
 
     function activate(idx) {
+        if (apps.length === 0) { open = false; return }
         const i = Math.max(0, Math.min(apps.length - 1, idx))
         const item = apps[i]
         open = false
         if (!item) return
         if (item.address) {
-            const clean = String(item.address).replace(/^0x/i, "")
-            if (/^[0-9a-fA-F]{1,16}$/.test(clean)) {
-                Hyprland.dispatch("hl.dsp.focus({ window = 'address:0x" + clean + "' })")
+            const addr = String(item.address).replace(/^0x/i, "")
+            if (/^[0-9a-fA-F]{1,16}$/.test(addr)) {
+                Hyprland.dispatch("hl.dsp.focus({ window = 'address:0x" + addr + "' })")
             }
         } else if (item.cmd) {
             Quickshell.execDetached([item.cmd])
@@ -80,12 +80,11 @@ Scope {
     Loader {
         active: sw.open
         sourceComponent: PanelWindow {
-            visible: true
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "solyra-switcher"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-switcher", "overlays")
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             MouseArea { anchors.fill: parent; onClicked: sw.open = false }
@@ -95,14 +94,22 @@ Scope {
                 width: Math.max(240, row.implicitWidth + 36)
                 height: 132
                 focus: true
+                Component.onCompleted: forceActiveFocus()
                 Keys.onEscapePressed: sw.open = false
-                Keys.onLeftPressed: sw.cycle(-1)
-                Keys.onRightPressed: sw.cycle(1)
-                Keys.onTabPressed: sw.cycle(1)
-                Keys.onBacktabPressed: sw.cycle(-1)
+                Keys.onLeftPressed: sw.step(-1)
+                Keys.onRightPressed: sw.step(1)
+                Keys.onTabPressed: sw.step(1)
+                Keys.onBacktabPressed: sw.step(-1)
                 Keys.onReturnPressed: sw.activate(sw.selectedIndex)
+                Keys.onEnterPressed: sw.activate(sw.selectedIndex)
+                Keys.onReleased: event => {
+                    if (event.key === Qt.Key_Alt && sw.open) {
+                        sw.activate(sw.selectedIndex)
+                        event.accepted = true
+                    }
+                }
 
-                Glass { anchors.fill: parent; kind: "dock"; r: 24 }
+                Glass { anchors.fill: parent; surface: "overlays"; decorSurface: "switcher"; kind: "dock"; r: 24 }
 
                 Row {
                     id: row

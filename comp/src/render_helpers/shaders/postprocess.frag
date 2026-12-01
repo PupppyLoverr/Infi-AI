@@ -13,6 +13,14 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+float niri_is_linear() {
+    return linear_encode;
+}
+
+float niri_hash12(vec2 p) {
+    return hash12(p);
+}
+
 vec3 saturate(vec3 color, float sat) {
     const vec3 w = vec3(0.2126, 0.7152, 0.0722);
     return mix(vec3(dot(color, w)), color, sat);

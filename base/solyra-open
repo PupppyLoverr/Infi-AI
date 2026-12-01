@@ -9,7 +9,7 @@
 role=${1:-}
 [ $# -gt 0 ] && shift
 case $role in
-  terminal) default=foot; alternate=foot ;;
+  terminal) default=solyra-term; alternate=foot ;;
   files)    default=solyra-files; alternate=thunar ;;
   browser)  default=firefox; alternate=firefox ;;
   editor)   default=mousepad; alternate=mousepad ;;

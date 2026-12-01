@@ -42,3 +42,17 @@ Solyra keeps the upstream runtime assets and theme data, and adds a first-load
 asset pack for the Geist UI font under `data/assets/solyra`. The window-effects
 protocol is optional; without it, CupertinoKit paints its material fills in
 the window itself.
+
+## Added for System Settings (29 Nov 2026)
+
+`cupertino-settings`, `cupertino-radios` and `cupertino-displays` were copied
+from upstream `main` (Nov 2026) and build unchanged against the crates above.
+Local changes, all marked "nexiloopOS" in the source:
+
+- `cupertino-settings/src/nexiloop.rs` (new) and rows in the Appearance pane
+  (`pane_extras.rs`, `panes.rs`): Material (Normal/Acrylic/Glass), Notch
+  material, and AI Agents switches, stored in `~/.config/cupertino/nexiloop.conf`.
+
+`nexiloop-settingsd` (new, ours, GPL-3.0-or-later) serves
+`org.cupertino.Session1` on the session bus and mirrors Settings' files into
+the shell's `look.json` and agent policy.

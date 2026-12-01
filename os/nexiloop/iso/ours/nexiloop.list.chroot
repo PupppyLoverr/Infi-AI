@@ -1,0 +1,7 @@
+# nexiloopOS additions from Debian.
+# Icons for Windows programs.
+icoutils
+libglib2.0-bin
+# A software Vulkan driver: nexiloop Notes (GPUI) renders through Vulkan,
+# and the test VM only has llvmpipe's lavapipe.
+mesa-vulkan-drivers

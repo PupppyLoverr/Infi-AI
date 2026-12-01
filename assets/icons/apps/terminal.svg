@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f48"/><stop offset="1" stop-color="#121417"/></linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="tile"><path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z"/></clipPath>
+  
+</defs>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#bg)"/>
+<g clip-path="url(#tile)">
+<rect x="78" y="104" width="356" height="304" rx="34" fill="#0a0c0f" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>
+<path d="M136 196l64 52-64 52" fill="none" stroke="#3ce07a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="224" y="290" width="104" height="22" rx="11" fill="#f2f4f7"/></g>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="url(#sheen)"/>
+<path d="M256 16c118 0 166 0 203 37s37 85 37 203-0 166-37 203-85 37-203 37-166 0-203-37S16 374 16 256s0-166 37-203S138 16 256 16z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+</svg>

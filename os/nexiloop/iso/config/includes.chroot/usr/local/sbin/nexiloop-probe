@@ -1,0 +1,220 @@
+#!/bin/bash
+# Prints measurements to the first serial port as "NXP <stage> <value> <name>"
+# lines, which CI reads from QEMU's serial log:
+#   idle  - 60 s after the compositor starts, nothing opened
+#   apps  - 45 s after opening ten Cutefish apps
+# PSS is summed per process name; USER is every process of the live user
+# (compositor, shell and session run as that user), TOTAL is all of userspace.
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+
+pss() {
+    local stage="$1" uid
+    uid="$(id -u "$LIVEUSER" 2>/dev/null || echo 1000)"
+    for p in /proc/[0-9]*; do
+        k="$(awk '/^Pss:/ {print $2}' "$p/smaps_rollup" 2>/dev/null)" || continue
+        [[ -n "$k" ]] || continue
+        o="$(stat -c %u "$p" 2>/dev/null)" || continue
+        echo "$k $o $(tr ' ' _ < "$p/comm")"
+    done | awk -v u="$uid" '
+        { a[$3] += $1; t += $1; if ($2 == u) us += $1 }
+        END {
+            for (c in a) printf "%d %s\n", a[c] / 1024, c
+            printf "%d USER\n%d TOTAL\n", us / 1024, t / 1024
+        }' | sort -rn | head -40 | while read -r mb name; do say "$stage $mb $name"; done
+    say "$stage $(free -m | awk '/^Mem:/ {print $3}') USED_FREE_M"
+}
+
+say start
+for _ in $(seq 300); do
+    comp="$(pgrep -o -f cutefish-compositor)" && break
+    sleep 1
+done
+if [[ -z "$comp" ]]; then say error no-compositor; say done; exit 0; fi
+LIVEUSER="$(stat -c %U /proc/"$comp")"
+say compositor "$comp" "$LIVEUSER"
+sleep 30
+# Diagnostics: what the session is doing (the log is read in CI).
+diag() {
+    loginctl list-sessions --no-legend 2>/dev/null | while read -r l; do say diag 0 "session: $l"; done
+    for sid in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+        say diag 0 "session $sid: $(loginctl show-session "$sid" -p Name -p State -p LockedHint -p Type -p Class 2>/dev/null | tr '\n' ' ')"
+    done
+    ps -eo user:12,pid,args --sort=pid 2>/dev/null | grep -E 'cutefish|nexiloop' | grep -v grep | head -30 \
+        | while read -r l; do say diag 0 "ps: $l"; done
+    journalctl -b --no-pager -o cat -p warning 2>/dev/null | tail -60 | while read -r l; do say diag 0 "journal: $l"; done
+    coredumpctl list --no-pager 2>/dev/null | tail -5 | while read -r l; do say diag 0 "core: $l"; done
+    journalctl -b --no-pager -o cat -u cutefish-dm 2>/dev/null | tail -40 | while read -r l; do say diag 0 "dm: $l"; done
+    journalctl -b --no-pager -o cat _UID=1000 2>/dev/null | grep -iE 'seat|logind|vt|control|drm|kms|session|error|fail|warn|cannot' \
+        | grep -v 'Output scheduling' | head -80 | while read -r l; do say diag 0 "user: $l"; done
+    journalctl -b --no-pager -o short-monotonic 2>/dev/null | grep -iE 'cutefish-dm|systemd-logind|TakeControl|seat0|VT' | head -60 \
+        | while read -r l; do say diag 0 "sys: $l"; done
+    coredumpctl info --no-pager 2>/dev/null | grep -E 'Executable|Signal|#[0-9]+ ' | head -30 | while read -r l; do say diag 0 "crash: $l"; done
+    while read -r l; do say diag 0 "dm.conf: $l"; done < /etc/cutefish-dm.conf
+    ls /usr/share/wayland-sessions 2>/dev/null | while read -r l; do say diag 0 "sessions: $l"; done
+    dpkg-query -W -f '${Package} ${Version}\n' 'cutefish-*' 'nexiloop-*' 2>/dev/null | while read -r l; do say diag 0 "pkg: $l"; done
+    ls /var/lib/live/config 2>/dev/null | tr '\n' ' ' | while read -r l; do say diag 0 "live-config: $l"; done
+}
+diag
+# A live session has no password: unlock it so the surfaces can be seen.
+loginctl unlock-sessions 2>/dev/null || true
+sleep 3
+pss idle
+
+# The session's environment, taken from the compositor, lets us open apps.
+envs=()
+while IFS= read -r -d '' kv; do
+    case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|XDG_SESSION_TYPE=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
+done < /proc/"$comp"/environ
+# Record which DRM driver the session got: a virtual GPU hands clients no
+# dmabuf, and the toolkit apps then have no buffer to draw into.
+say render "$(awk -F= '/^DRIVER=/{print $2}' /sys/class/drm/card0/device/uevent 2>/dev/null)"
+as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
+bg_user() { as_user "$@" >/dev/null 2>&1 & }
+# Launch an app the way the desktop would, keep what it says on the way up
+# (a client that cannot get a buffer says so on stderr and nowhere else),
+# and leave it running for the frame that follows.
+bg_logged() {   # bg_logged TAG CMD...
+    local tag="$1"; shift
+    as_user "$@" > "/tmp/$tag.log" 2>&1 &
+    sleep 4
+    tail -n 6 "/tmp/$tag.log" | while IFS= read -r line; do say app "$tag: $line"; done
+}
+call() {   # call DEST PATH METHOD [ARGS...]
+    local dest="$1" path="$2" method="$3"; shift 3
+    as_user gdbus call --session --dest "$dest" --object-path "$path" --method "$method" "$@" >/dev/null 2>&1 || true
+}
+shot() { say shot "$1"; sleep 1.5; }
+click() { say click "$1" "$2"; sleep 1.2; }
+key() { say key "$1"; sleep 0.8; }
+LOOK_MATERIAL=glass
+LOOK_LOCK=classic
+look() {   # look material|lock VALUE: rewrites the user's look.conf
+    case "$1" in material) LOOK_MATERIAL="$2" ;; lock) LOOK_LOCK="$2" ;; esac
+    as_user sh -c 'd="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop"; mkdir -p "$d"; printf "[Look]\nMaterial=%s\n\n[Lock]\nLayout=%s\n" "$1" "$2" > "$d/look.conf"' \
+        sh "$LOOK_MATERIAL" "$LOOK_LOCK"
+    sleep 1
+}
+
+# Every surface, one screenshot each (the host's vm-driver takes them).
+# The driver dumps the moment it reads the line, so the settle happens before
+# the line is written: a frame must show the state the step just created, not
+# the one it is replacing.
+say scenario start
+shot() { sleep "${2:-1.6}"; say shot "$1"; }
+# Windows open centred at the same size, so each new app covers the last and
+# the frame before it would be lost. Close one before opening the next.
+# Closing a window by key proved unreliable here, so the probe ends the
+# process instead: deterministic, and the frame after it is clean.
+close_app() { pkill -u "$LIVEUSER" -f "$1" 2>/dev/null; sleep 1.5; }
+
+shot 01-desktop
+call org.nexiloop.Island /Island org.nexiloop.Island.Post demo "Building nexiloopOS" "Step 5 of 12: the Dynamic Island"
+shot 02-island-activity 2
+call org.nexiloop.Island /Island org.nexiloop.Island.Open
+shot 03-island-media
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab calendar
+shot 04-island-calendar
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab clipboard
+shot 05-island-clipboard
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab tools
+shot 06-island-tools
+call org.nexiloop.Island /Island org.nexiloop.Island.SetTab usage
+shot 07-island-usage
+call org.nexiloop.Island /Island org.nexiloop.Island.Close
+call org.nexiloop.Island /Island org.nexiloop.Island.Clear demo
+call org.nexiloop.Island /Island org.nexiloop.Island.Hud volume 0.62 ""
+shot 08-island-hud-volume 1.2
+call org.nexiloop.Island /Island org.nexiloop.Island.Hud brightness 0.35 ""
+shot 09-island-hud-brightness 1.2
+call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.show
+shot 10-launchpad
+call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad.hide
+call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
+shot 11-clipboard-picker
+call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory.toggle
+call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Notify \
+    nexiloopOS 0 "" "Welcome to nexiloopOS" "Debian 13 with the Cutefish stack" "[]" "{}" 8000
+shot 12-notification
+click 1097 16
+shot 13-control-center-glass 2
+look material acrylic
+shot 14-control-center-acrylic 2
+look material normal
+shot 15-control-center-normal 2
+look material glass
+key esc
+click 26 16
+shot 16-menu-nl 2
+key esc
+
+
+bg_logged editor cutefish-text-editor
+shot 17-window 1.2
+key meta_l+left
+shot 18-snap-left 2
+key meta_l+up
+shot 19-maximised 2
+key meta_l+tab
+shot 20-overview 2.5
+key meta_l+tab
+sleep 2
+close_app cutefish-text-editor
+
+# One frame per application, so every app the image ships is visible on its
+# own: launch it, let it settle, shoot it, then end the process (key
+# injection is unreliable in this VM).
+app_shot() {   # app_shot NAME COMMAND...
+    local name="$1"; shift
+    # Clear every application first: matching one process name missed half of
+    # them, and the window that stayed open covered the frame that followed.
+    pkill -u "$LIVEUSER" -f 'cutefish-(text-editor|calculator|calendar|clock|disk-utility|system-monitor|preview|filemanager|terminal)|nexiloop-(notes|terminal)|cupertino-settings' 2>/dev/null
+    sleep 1.5
+    bg_logged "$name" "$@" >/dev/null 2>&1
+    sleep 3
+    say shot "$name"
+}
+
+if command -v cupertino-settings >/dev/null; then app_shot 21-settings cupertino-settings; else app_shot 21-settings cutefish-settings; fi
+if command -v nexiloop-terminal >/dev/null; then app_shot 22-nexiloop-terminal nexiloop-terminal; fi
+app_shot 23-terminal-basic cutefish-terminal
+if command -v nexiloop-notes >/dev/null; then app_shot 24-notes nexiloop-notes /usr/share/doc/nexiloop-notes/WELCOME.md; fi
+app_shot 25-files cutefish-filemanager
+app_shot 26-text-editor cutefish-text-editor
+app_shot 27-calculator cutefish-calculator
+app_shot 28-calendar cutefish-calendar
+app_shot 29-clock cutefish-clock
+app_shot 30-disk-utility cutefish-disk-utility
+app_shot 31-system-monitor cutefish-system-monitor
+app_shot 32-preview cutefish-preview
+call org.cutefish.Screenshot /Screenshot org.cutefish.Screenshot.startCaptureMode
+shot 33-screenshot-tool 2
+key esc
+for pkg in filemanager terminal settings text-editor preview calendar calculator clock system-monitor disk-utility; do
+    desk="$(dpkg -L "cutefish-$pkg" 2>/dev/null | grep -m1 '/usr/share/applications/.*\.desktop$')" || true
+    [[ -n "$desk" ]] || { say apps-missing 0 "$pkg"; continue; }
+    exe="$(awk -F= '/^Exec=/ {print $2; exit}' "$desk" | sed 's/ %[a-zA-Z]//g')"
+    say open 0 "$pkg:$exe"
+    runuser -u "$LIVEUSER" -- env "${envs[@]}" sh -c "$exe" >/dev/null 2>&1 &
+    sleep 1
+done
+sleep 25
+pss apps
+# The lock screen's three layouts last; each stays up until it is unlocked.
+lock_shot() {   # lock_shot NAME LAYOUT
+    look lock "$2"
+    loginctl lock-sessions 2>/dev/null || true
+    sleep 5
+    key shift
+    sleep 2
+    say shot "$1"
+    loginctl unlock-sessions 2>/dev/null || true
+    sleep 4
+    key shift
+    sleep 2
+}
+lock_shot 34-lock-classic classic
+say scenario end
+
+say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB
+say done

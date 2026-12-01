@@ -92,6 +92,61 @@ choice! {
 }
 
 choice! {
+    /// Global rendering appearance mode across Solyra surfaces.
+    ///
+    /// - **Normal**: crisp, high-contrast surfaces with minimal/no backdrop blur.
+    /// - **Acrylic**: controlled translucent tint with backdrop blur and fine grain.
+    /// - **Glass**: Cupertino / macOS 27 Liquid Glass with backdrop-aware tinting,
+    ///   refraction lensing, and directional specular highlights.
+    AppearanceMode {
+        Normal = "normal" / "Normal",
+        Acrylic = "acrylic" / "Acrylic",
+        Glass = "glass" / "Glass",
+    } default Glass
+}
+
+choice! {
+    /// Per-component appearance override: either inherit the global mode or pin
+    /// a component to Normal, Acrylic, or Glass independently.
+    ComponentAppearance {
+        Inherit = "inherit" / "Inherit Global",
+        Normal = "normal" / "Normal",
+        Acrylic = "acrylic" / "Acrylic",
+        Glass = "glass" / "Glass",
+    } default Inherit
+}
+
+impl AppearanceMode {
+    /// Map the 3-mode appearance system to legacy panel `Material`.
+    pub fn to_material(self) -> Material {
+        match self {
+            Self::Normal => Material::Solid,
+            Self::Acrylic => Material::Acrylic,
+            Self::Glass => Material::Glass,
+        }
+    }
+
+    pub fn from_material(m: Material) -> Self {
+        match m {
+            Material::Solid => Self::Normal,
+            Material::Acrylic => Self::Acrylic,
+            Material::Glass | Material::Clear => Self::Glass,
+        }
+    }
+}
+
+impl ComponentAppearance {
+    pub fn resolve(self, global: AppearanceMode) -> AppearanceMode {
+        match self {
+            Self::Inherit => global,
+            Self::Normal => AppearanceMode::Normal,
+            Self::Acrylic => AppearanceMode::Acrylic,
+            Self::Glass => AppearanceMode::Glass,
+        }
+    }
+}
+
+choice! {
     /// What a shell surface is made of. Solid is an opaque fill; See-through
     /// is a light tint with the desktop sharp behind it; Glass blurs what is
     /// behind it and adds a lit edge; Acrylic blurs, takes its tint from the
@@ -105,7 +160,7 @@ choice! {
     } default Glass
 }
 
-/// Everything appearance-related the shell reads from `shell.conf`.
+/// Everything appearance-related the shell reads from `shell.conf` / `look.json`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
     pub bar: BarStyle,
@@ -141,6 +196,15 @@ pub struct Look {
     pub icon_style: IconStyle,
     pub lock: LockStyle,
     pub desktop: DesktopMode,
+    /// Global appearance mode: Normal, Acrylic, or Glass.
+    pub appearance_mode: AppearanceMode,
+    /// Per-component appearance overrides (Inherit, Normal, Acrylic, Glass).
+    pub top_bar_appearance: ComponentAppearance,
+    pub dock_appearance: ComponentAppearance,
+    pub control_center_appearance: ComponentAppearance,
+    pub finder_appearance: ComponentAppearance,
+    pub notch_appearance: ComponentAppearance,
+    pub overlays_appearance: ComponentAppearance,
     pub bar_material: Material,
     pub dock_material: Material,
     pub notch_material: Material,
@@ -155,7 +219,7 @@ impl Default for Look {
             notch: NotchStyle::default(),
             dock: DockKind::default(),
             dock_autohide: false,
-            dock_magnify: false,
+            dock_magnify: true,
             dock_position: DockPosition::Bottom,
             notch_hover: true,
             spotlight_in_notch: true,
@@ -174,6 +238,13 @@ impl Default for Look {
             icon_style: IconStyle::default(),
             lock: LockStyle::default(),
             desktop: DesktopMode::default(),
+            appearance_mode: AppearanceMode::Glass,
+            top_bar_appearance: ComponentAppearance::Inherit,
+            dock_appearance: ComponentAppearance::Inherit,
+            control_center_appearance: ComponentAppearance::Inherit,
+            finder_appearance: ComponentAppearance::Inherit,
+            notch_appearance: ComponentAppearance::Inherit,
+            overlays_appearance: ComponentAppearance::Inherit,
             bar_material: Material::Glass,
             dock_material: Material::Glass,
             notch_material: Material::Solid,
@@ -243,6 +314,27 @@ impl Look {
             desktop: get(text, "desktop_mode")
                 .and_then(DesktopMode::parse)
                 .unwrap_or(d.desktop),
+            appearance_mode: get(text, "appearance_mode")
+                .and_then(AppearanceMode::parse)
+                .unwrap_or(d.appearance_mode),
+            top_bar_appearance: get(text, "top_bar_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.top_bar_appearance),
+            dock_appearance: get(text, "dock_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.dock_appearance),
+            control_center_appearance: get(text, "control_center_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.control_center_appearance),
+            finder_appearance: get(text, "finder_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.finder_appearance),
+            notch_appearance: get(text, "notch_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.notch_appearance),
+            overlays_appearance: get(text, "overlays_appearance")
+                .and_then(ComponentAppearance::parse)
+                .unwrap_or(d.overlays_appearance),
             bar_material: get(text, "bar_material")
                 .and_then(Material::parse)
                 .unwrap_or(d.bar_material),
@@ -286,6 +378,13 @@ impl Look {
             ("icon_style", Some(self.icon_style.as_str().into())),
             ("lock_style", Some(self.lock.as_str().into())),
             ("desktop_mode", Some(self.desktop.as_str().into())),
+            ("appearance_mode", Some(self.appearance_mode.as_str().into())),
+            ("top_bar_appearance", Some(self.top_bar_appearance.as_str().into())),
+            ("dock_appearance", Some(self.dock_appearance.as_str().into())),
+            ("control_center_appearance", Some(self.control_center_appearance.as_str().into())),
+            ("finder_appearance", Some(self.finder_appearance.as_str().into())),
+            ("notch_appearance", Some(self.notch_appearance.as_str().into())),
+            ("overlays_appearance", Some(self.overlays_appearance.as_str().into())),
             ("bar_material", Some(self.bar_material.as_str().into())),
             ("dock_material", Some(self.dock_material.as_str().into())),
             ("notch_material", Some(self.notch_material.as_str().into())),
@@ -293,10 +392,125 @@ impl Look {
         ]
     }
 
+    /// Resolve a component's effective appearance mode, honouring global
+    /// appearance and accessibility (`opaque` / Reduce Transparency -> Normal).
+    pub fn effective_appearance(&self, comp: ComponentAppearance) -> AppearanceMode {
+        if self.opaque {
+            AppearanceMode::Normal
+        } else {
+            comp.resolve(self.appearance_mode)
+        }
+    }
+
     /// The material a surface really uses: "Solid surfaces" (the
     /// accessibility switch) overrides every per-surface choice.
     pub fn material(&self, chosen: Material) -> Material {
         if self.opaque { Material::Solid } else { chosen }
+    }
+
+    /// Map `Look` + theme/wallpaper into `~/.config/solyra/look.json` (used live
+    /// by Quickshell `Theme.qml`, Hyprland `hyprland.lua`, and Cupertino Finder).
+    /// Writes atomically via a temporary sibling file so live watchers never
+    /// observe a half-written JSON document.
+    pub fn write_look_json(&self, dark: bool, wallpaper_path: Option<&str>) -> std::io::Result<()> {
+        let Some(path) = crate::config_path("look.json") else {
+            return Ok(());
+        };
+        self.write_look_json_to(&path, dark, wallpaper_path)
+    }
+
+    pub fn write_look_json_to(
+        &self,
+        path: &std::path::Path,
+        dark: bool,
+        wallpaper_path: Option<&str>,
+    ) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let layout_style = match (self.dock, self.dock_position) {
+            (DockKind::Taskbar, _) => "taskbar",
+            (DockKind::Minimal, _) => "minimal",
+            (_, DockPosition::Left) => "unity",
+            _ => "macos",
+        };
+        let esc = |s: &str| {
+            let mut out = String::with_capacity(s.len());
+            for ch in s.chars() {
+                match ch {
+                    '\\' => out.push_str("\\\\"),
+                    '"' => out.push_str("\\\""),
+                    '\n' => out.push_str("\\n"),
+                    '\r' => out.push_str("\\r"),
+                    '\t' => out.push_str("\\t"),
+                    c if (c as u32) < 0x20 => {}
+                    c => out.push(c),
+                }
+            }
+            out
+        };
+        let wp = wallpaper_path.unwrap_or("");
+        let body = format!(
+            "{{\n\
+             \x20\x20\"appearanceMode\": \"{}\",\n\
+             \x20\x20\"componentAppearance\": {{\n\
+             \x20\x20\x20\x20\"topBar\": \"{}\",\n\
+             \x20\x20\x20\x20\"dock\": \"{}\",\n\
+             \x20\x20\x20\x20\"controlCenter\": \"{}\",\n\
+             \x20\x20\x20\x20\"finder\": \"{}\",\n\
+             \x20\x20\x20\x20\"notch\": \"{}\",\n\
+             \x20\x20\x20\x20\"overlays\": \"{}\"\n\
+             \x20\x20}},\n\
+             \x20\x20\"glass\": {},\n\
+             \x20\x20\"refractionIntensity\": {},\n\
+             \x20\x20\"blurIntensity\": {},\n\
+             \x20\x20\"reduceMotion\": {},\n\
+             \x20\x20\"reduceTransparency\": {},\n\
+             \x20\x20\"increasedContrast\": {},\n\
+             \x20\x20\"showBorders\": {},\n\
+             \x20\x20\"dark\": {},\n\
+             \x20\x20\"accent\": \"{}\",\n\
+             \x20\x20\"barStyle\": \"{}\",\n\
+             \x20\x20\"clock24h\": {},\n\
+             \x20\x20\"showDate\": {},\n\
+             \x20\x20\"showSeconds\": {},\n\
+             \x20\x20\"hideNotch\": {},\n\
+             \x20\x20\"widgets\": {},\n\
+             \x20\x20\"dockMagnify\": {},\n\
+             \x20\x20\"dockAutohide\": {},\n\
+             \x20\x20\"layoutStyle\": \"{}\",\n\
+             \x20\x20\"wallpaperPath\": \"{}\"\n\
+             }}\n",
+            self.appearance_mode.as_str(),
+            self.top_bar_appearance.as_str(),
+            self.dock_appearance.as_str(),
+            self.control_center_appearance.as_str(),
+            self.finder_appearance.as_str(),
+            self.notch_appearance.as_str(),
+            self.overlays_appearance.as_str(),
+            self.glass_tint.min(100),
+            self.refraction_intensity.min(200),
+            self.blur_intensity.min(200),
+            self.reduced_motion,
+            self.opaque,
+            self.increased_contrast,
+            self.increased_contrast,
+            dark,
+            esc(&self.accent),
+            self.bar.as_str(),
+            self.clock_24h,
+            self.show_date,
+            self.show_seconds,
+            self.notch == NotchStyle::Off,
+            self.desktop_widgets,
+            self.dock_magnify,
+            self.dock_autohide,
+            layout_style,
+            esc(wp),
+        );
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, body)?;
+        std::fs::rename(&tmp, &path)
     }
 
     /// Write compositor layer-rule overrides for accessibility (optional
@@ -429,8 +643,59 @@ mod tests {
     fn solid_surfaces_switch_overrides_materials() {
         let mut l = Look::default();
         assert_eq!(l.material(l.bar_material), Material::Glass);
+        assert_eq!(
+            l.effective_appearance(l.control_center_appearance),
+            AppearanceMode::Glass
+        );
         l.opaque = true;
         assert_eq!(l.material(l.bar_material), Material::Solid);
+        assert_eq!(
+            l.effective_appearance(ComponentAppearance::Acrylic),
+            AppearanceMode::Normal
+        );
+    }
+
+    #[test]
+    fn global_and_component_appearance_modes_resolve_and_round_trip() {
+        let mut l = Look::default();
+        l.appearance_mode = AppearanceMode::Acrylic;
+        l.dock_appearance = ComponentAppearance::Glass;
+        l.top_bar_appearance = ComponentAppearance::Normal;
+        l.control_center_appearance = ComponentAppearance::Inherit;
+        l.finder_appearance = ComponentAppearance::Normal;
+        l.notch_appearance = ComponentAppearance::Glass;
+        l.overlays_appearance = ComponentAppearance::Acrylic;
+
+        assert_eq!(l.effective_appearance(l.top_bar_appearance), AppearanceMode::Normal);
+        assert_eq!(l.effective_appearance(l.dock_appearance), AppearanceMode::Glass);
+        assert_eq!(l.effective_appearance(l.control_center_appearance), AppearanceMode::Acrylic);
+        assert_eq!(l.effective_appearance(l.finder_appearance), AppearanceMode::Normal);
+        assert_eq!(l.effective_appearance(l.notch_appearance), AppearanceMode::Glass);
+        assert_eq!(l.effective_appearance(l.overlays_appearance), AppearanceMode::Acrylic);
+
+        let text = crate::merge("", &l.pairs());
+        let parsed = Look::from_conf(&text);
+        assert_eq!(parsed, l);
+    }
+
+    #[test]
+    fn write_look_json_syncs_appearance_and_component_overrides() {
+        let dir = tempfile_dir();
+        let target = dir.join("solyra/look.json");
+        let mut l = Look::default();
+        l.appearance_mode = AppearanceMode::Acrylic;
+        l.dock_appearance = ComponentAppearance::Glass;
+        l.control_center_appearance = ComponentAppearance::Normal;
+        l.bar = BarStyle::Compact;
+        l.write_look_json_to(&target, true, Some("/usr/share/backgrounds/solyra/alpine.jpg"))
+            .unwrap();
+        let text = std::fs::read_to_string(&target).unwrap();
+        assert!(text.contains("\"appearanceMode\": \"acrylic\""), "{text}");
+        assert!(text.contains("\"dock\": \"glass\""), "{text}");
+        assert!(text.contains("\"controlCenter\": \"normal\""), "{text}");
+        assert!(text.contains("\"barStyle\": \"compact\""), "{text}");
+        assert!(text.contains("\"dark\": true"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1,0 +1,165 @@
+<title>nexiloopOS Night Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an overnight build report for the person who asked for it
+   IDEA a control-room board: one dominant readout (what works), thin target strips beside it
+   PICTURE the target strips (measured vs goal) beside a large tally of surfaces captured, then the screenshot wall
+   COLOUR steel panel, black ink, white, alarm red for missed targets, green for met
+   TYPE Inter Tight 600 + Inter
+   LAYOUT laptop: tally left 40%, strips right; phone: tally, strips, gallery stacked */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#16191c);--panel:light-dark(#d5dbe0,#22272b);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#4a535b,#9aa4ad);--line:light-dark(#b9c1c8,#363d43);--red:#e8251a;--ok:light-dark(#11804a,#3ccf7e);--card:light-dark(#fff,#1d2124)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);font-weight:700;max-width:22ch}
+h2{font-size:clamp(22px,2.6vw,30px);font-weight:700}
+.lede{font-size:17px;max-width:68ch;margin:14px 0 0;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:20px;margin-top:28px}
+.tally{background:var(--ink);color:var(--bg);border-radius:14px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.tally .big{font:700 clamp(64px,9vw,112px)/.9 "Inter Tight",sans-serif;letter-spacing:-.04em}
+.tally p{margin:0;font-size:15px;opacity:.8}
+.tally ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:14px}
+.tally li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--ok);margin-right:8px}
+.strips{background:var(--panel);border-radius:14px;padding:18px 20px;display:grid;gap:14px}
+.strip{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+.strip b{font-weight:600}
+.bar{position:relative;height:12px;background:color-mix(in srgb,var(--ink) 10%,transparent);border-radius:3px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.bar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.val{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.miss{color:var(--red)}.met{color:var(--ok)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.status{width:100%;border-collapse:collapse;font-size:15px;margin-top:16px}
+.status th,.status td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.status th{font-weight:600;font-size:13px;color:var(--mute)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.t-part{background:color-mix(in srgb,#d89a00 22%,transparent);color:light-dark(#7a5600,#f2c14e)}
+.t-no{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.scroll{overflow-x:auto}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;flex-wrap:wrap;padding-block:10px}
+nav a{font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 10px;border-radius:8px;background:var(--panel)}
+nav a:hover{background:var(--ink);color:var(--bg)}
+.group{margin-top:36px;scroll-margin-top:64px}
+.group header{display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap}
+.group header p{margin:0;color:var(--mute);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:14px}
+.shot{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0;cursor:zoom-in;text-align:left;color:var(--ink);font:inherit;overflow:hidden}
+.shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
+.shot span{display:block;padding:8px 10px;font-size:13px;font-weight:500}
+.shot:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1600px);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.82)}
+dialog img{width:100%;border-radius:8px;display:block}
+dialog p{color:#fff;margin:10px 4px 0;font-size:15px;display:flex;justify-content:space-between;gap:12px}
+dialog button{background:#fff;color:#000;border:0;border-radius:8px;padding:6px 12px;font:600 14px Inter,sans-serif;cursor:pointer}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px;margin-top:16px}
+.dl a{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--ink);text-decoration:none}
+.dl a b{display:block;font:700 18px "Inter Tight",sans-serif}
+.dl small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.limits{columns:2 22em;column-gap:32px;margin:14px 0 0;padding-left:1.1em}
+.limits li{margin-bottom:8px;break-inside:avoid}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.strip{grid-template-columns:minmax(0,1fr) auto}.strip .bar{grid-column:1/-1;grid-row:2}.status{font-size:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>nexiloopOS gets Liquid Glass, a new lock screen and its own icons</h1>
+  <p class="lede">Build on <code>Claude-consolidation-branch</code>, updated 30 Nov midday (Melbourne). Every screenshot below comes from a CI virtual machine running the real image. Speed and size targets are measured, and most are not met yet.</p>
+  <div class="top">
+    <div class="tally">
+      <div><div class="big" id="count">0</div><p>screenshots across <span id="gcount">0</span> surface groups</p></div>
+      <ul>
+        <li>Installer → Setup</li><li>All 19 greetings</li><li>Cupertino Settings</li><li>Every menu</li>
+        <li>All 22 notch screens</li><li>Window resizing</li><li>Forest skin, live</li><li>Stage Manager</li>
+      </ul>
+    </div>
+    <div class="strips" id="strips"></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-block-start:0"><div class="wrap">
+  <h2>What the plan asked for, and where it stands</h2>
+  <div class="scroll"><table class="status"><thead><tr><th>Item</th><th>State</th><th>Evidence</th></tr></thead><tbody id="status"></tbody></table></div>
+</div></div>
+
+<nav aria-label="Surfaces"><div class="wrap" id="nav"></div></nav>
+<div class="band" style="padding-block-start:8px"><div class="wrap" id="gallery"></div></div>
+
+<div class="band"><div class="wrap">
+  <h2>Try it</h2>
+  <div class="dl">
+    <a href="https://github.com/PupppyLoverr/Infi-AI/actions/runs/46321230271/artifacts/15335172333"><b>Installed disk</b><small>nexiloopOS-disk: raw .img.zst, VMware .vmdk, SHA256SUMS · 3.48 GB zip</small></a>
+    <a href="https://github.com/PupppyLoverr/Infi-AI/actions/runs/46321230271/artifacts/15334719348"><b>Live / installer ISO</b><small>solyra-iso · 1.85 GB zip · run nexiloop-install from the launcher</small></a>
+    <a href="https://github.com/PupppyLoverr/Infi-AI/tree/Claude-consolidation-branch"><b>Branch</b><small>Claude-consolidation-branch · main untouched</small></a>
+  </div>
+  <p class="note" style="margin-top:12px">VMware: unzip, then open the .vmdk as an existing disk (UEFI firmware). QEMU: <code>zstd -d nexiloopOS-disk.img.zst</code>, then boot it with OVMF. Downloads need a GitHub login and expire on 13 December.</p>
+  <h2 style="margin-top:36px">Honest limits</h2>
+  <ul class="limits" id="limits"></ul>
+</div></div>
+
+<dialog id="dlg"><img id="dimg" alt=""><p><span id="dcap"></span><button id="dclose">Close</button></p></dialog>
+
+<script>
+{
+const groups=/*GROUPS*/[];
+const T=[
+ ["Install time",17.7,1.8,30,"s","lower"],
+ ["Boot to Setup (CI VM)",47.3,3,90,"s","lower"],
+ ["Idle RAM, shell + compositor",355,300,800,"MB","lower"],
+ ["Image size (ISO)",1.76,1.5,3,"GB","lower"],
+ ["Glass midpoint",0.48,0.5,1,"","near"]
+];
+const S=[
+ ["Merge antigravity + consolidation","ok","Branch built on antigravity; all 22 consolidation bugs covered"],
+ ["Normal / Acrylic / Glass fixed","ok","Glass probe 0.48 (target 0.5); Normal opaque, Acrylic frosted"],
+ ["Top bar and dock like macOS 27","ok","30 px bar, Inter, dock sized to the screen; every menu opens"],
+ ["Cupertino System Settings","ok","All 16 panes, bridged to the shell"],
+ ["Traffic lights on Linux apps","part","GTK apps yes; Qt apps with their own title bars not yet"],
+ ["Ask as default browser","no","thisisask.com has no Linux build; Firefox stays default"],
+ ["One terminal like the recordings","part","Agents sidebar, split panes, command panel, tabs; not frame-compared to the videos"],
+ ["Agents control the desktop","ok","MCP tools, approvals, isolated Agent Desktop (your cursor untouched)"],
+ ["Agents restyle live, no rebuild","ok","Forest on the notch, then everywhere; hiding asks for approval; critical items refused; reset"],
+ ["Snap, split view, Stage Manager","ok","Snap Layouts, snapped and tiled split view, resizing, and the new Stage Manager"],
+ ["Setup Assistant with ADE + CLI choices","ok","16 pages; each tool skippable; installs from official sources"],
+ ["Rename, nL logo, 19 rotating greetings","ok","Rotation state survives reboots"],
+ ["Installer","part","Works (17.7 s); 1.8 s target not met"],
+ ["RAM 200–300 MB, disk 1.5 GB, boot 2–3 s","no","See the strips above"]
+];
+const L=[
+ "Install takes 17.7 s, mostly copying a 1.7 GB image. 1.8 s is not reachable by copying; it would need the image already on the disk.",
+ "Boot to Setup takes 47.3 s in GitHub's VM, which has no GPU and slow disks. Real hardware should be faster but is unmeasured.",
+ "Idle RAM is 228 MB for the shell and 127 MB for the compositor in the last CI VM that had GPU acceleration. CI VMs currently run without a GPU (software rendering), which inflates the shell to about 800 MB; those runs are only used to compare changes.",
+ "SF Pro can't ship in the image (Apple's licence); the shell switches to it automatically when you install it, otherwise Inter.",
+ "The ISO is 1.76 GB, down from 1.92 GB. Reaching 1.5 GB means dropping firmware or fonts, which the plan forbade.",
+ "Chinese and Japanese have no fonts in the image (about 300 MB), so Setup lists them by English name.",
+ "Ask has no Linux download, so it can't be the default browser.",
+ "Qt apps that draw their own title bars keep them.",
+ "Nothing has run on real hardware yet. Every screenshot is from QEMU in CI.",
+ "The Stage Manager screenshot shows its first version; thumbnails are now larger (next build)."
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const total=groups.reduce((a,g)=>a+g.s.length,0);
+document.getElementById("count").textContent=total;
+document.getElementById("gcount").textContent=groups.length;
+document.getElementById("strips").innerHTML=T.map(([n,v,g,max,u,mode])=>{
+  const met=mode==="near"?Math.abs(v-g)<=0.05:v<=g;
+  const col=met?"var(--ok)":"var(--red)";
+  return `<div class="strip"><b>${esc(n)}</b><div class="bar" title="goal ${g}${u}"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i><s style="left:${g/max*100}%"></s></div><span class="val ${met?"met":"miss"}">${v}${u?" "+u:""} <span class="note">/ ${g}${u?" "+u:""}</span></span></div>`}).join("")+`<p class="note">Black tick = target. Boot time includes VM firmware, in a VM without a GPU.</p>`;
+const tag={ok:["t-ok","Done"],part:["t-part","Partly"],no:["t-no","Not met"]};
+document.getElementById("status").innerHTML=S.map(([a,k,e])=>`<tr><td>${esc(a)}</td><td><span class="tag ${tag[k][0]}">${tag[k][1]}</span></td><td>${esc(e)}</td></tr>`).join("");
+document.getElementById("limits").innerHTML=L.map(x=>`<li>${esc(x)}</li>`).join("");
+document.getElementById("nav").innerHTML=groups.map(g=>`<a href="#${esc(g.id)}">${esc(g.t)} <span class="note">${g.s.length}</span></a>`).join("");
+document.getElementById("gallery").innerHTML=groups.map(g=>`<section class="group" id="${esc(g.id)}"><header><h2>${esc(g.t)}</h2>${g.n?`<p>${esc(g.n)}</p>`:""}</header><div class="grid">${g.s.map(s=>`<button class="shot" data-f="${esc(s.f)}" data-c="${esc(s.c)}"><img loading="lazy" src="${esc(s.f)}" alt="${esc(s.c)}"><span>${esc(s.c)}</span></button>`).join("")}</div></section>`).join("");
+const dlg=document.getElementById("dlg");
+document.getElementById("gallery").addEventListener("click",e=>{const b=e.target.closest(".shot");if(!b)return;document.getElementById("dimg").src=b.dataset.f;document.getElementById("dcap").textContent=b.dataset.c;dlg.showModal()});
+document.getElementById("dclose").addEventListener("click",()=>dlg.close());
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+}
+</script>

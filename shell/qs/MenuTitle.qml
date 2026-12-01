@@ -14,6 +14,7 @@ Item {
     property var items: []
     property var shell
     readonly property bool open: menu.visible
+    function toggle() { menu.visible = !menu.visible }
     width: (icon ? 16 : txt.implicitWidth) + 16; height: 28
 
     // The open-item capsule.
@@ -43,7 +44,7 @@ Item {
         implicitHeight: col.height + 12
         color: "transparent"
         Glass {
-            anchors.fill: parent; r: 14; kind: "clear"
+            anchors.fill: parent; surface: "overlays"; decorSurface: "menus"; r: 14; kind: "clear"
             Column {
                 id: col
                 x: 6; y: 6; width: parent.width - 12

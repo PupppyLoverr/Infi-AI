@@ -13,36 +13,50 @@ Item {
     id: it
     property var item
     property var dock
-    property var hostCard
-    property var hostRow
     property real centre
-    readonly property bool isUnity: dock && dock.isUnity
+    property real cardHeight: 62
+    property real rowY: 8
     readonly property bool sep: item.kind === "sep"
+    readonly property bool isVert: !!dock.isUnity
     readonly property var wins: item.kind === "app" ? dock.windowsOf(item.appId) : []
     readonly property real scaleF: {
-        if (sep || isUnity || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
-        const d = (dock.mx - centre) / (dock.cell + dock.gap)
-        return 1 + 0.56 * Math.exp(-(d * d) / (2 * 1.35 * 1.35))
+        if (sep || isVert || !!dock.isTaskbar || dock.mx < 0 || !Theme.dockMagnify || Theme.reduceMotion) return 1
+        // Cutefish DockMagnification (kRadiusSlots = 3.5): smooth cosine-bell curve
+        // peaking at 1.48x with zero jitter outside 3.5 slots.
+        const distSlots = Math.abs(dock.mx - centre) / (dock.cell + dock.gap)
+        if (distSlots >= 3.5) return 1
+        const t = distSlots / 3.5
+        const bell = 0.5 * (1 + Math.cos(Math.PI * t))
+        return 1 + 0.48 * bell * bell
     }
-    width: sep ? (isUnity ? 36 : 9) : dock.cell * scaleF
-    height: sep ? (isUnity ? 9 : 48) : dock.cell * scaleF
+    width: sep ? (isVert ? dock.cell : dock.separatorExtent) : dock.cell * scaleF
+    height: sep ? (isVert ? dock.separatorExtent : dock.cell) : dock.cell * scaleF
     Behavior on width {
         enabled: !Theme.reduceMotion
-        SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
+        NumberAnimation { duration: Theme.ms(140); easing.type: Easing.OutCubic }
     }
     Behavior on height {
         enabled: !Theme.reduceMotion
-        SpringAnimation { spring: 4.6; damping: 0.44; epsilon: 0.2 }
+        NumberAnimation { duration: Theme.ms(140); easing.type: Easing.OutCubic }
     }
 
-    // Tapered hairline glass divider (vertical on horizontal docks, horizontal on Unity)
+    // Tapered hairline glass divider (vertical on horizontal dock, horizontal on Unity rail)
     Rectangle {
-        visible: it.sep
+        visible: it.sep && !it.isVert
         anchors.centerIn: parent
-        width: it.isUnity ? 36 : 1
-        height: it.isUnity ? 1 : 36
+        width: 1; height: 36
         gradient: Gradient {
-            orientation: it.isUnity ? Gradient.Horizontal : Gradient.Vertical
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
+    Rectangle {
+        visible: it.sep && it.isVert
+        anchors.centerIn: parent
+        width: 34; height: 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "transparent" }
             GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
             GradientStop { position: 1.0; color: "transparent" }
@@ -85,37 +99,33 @@ Item {
     QtObject { id: bounce; property real offset: 0 }
     SequentialAnimation {
         id: bounceAnim
-        NumberAnimation { target: bounce; property: "offset"; to: -18; duration: Theme.ms(180); easing.type: Easing.OutQuad }
+        // Cutefish DockMetrics::bounceHeight() = round(iconSize * 0.35)
+        NumberAnimation { target: bounce; property: "offset"; to: -Math.round(dock.cell * 0.35); duration: Theme.ms(160); easing.type: Easing.OutQuad }
         NumberAnimation { target: bounce; property: "offset"; to: 0; duration: Theme.ms(220); easing.type: Easing.OutBounce }
     }
 
-    // Cutefish-inspired luminous running indicator (elongated pill when focused, compact dot when open)
+    // Cutefish dotAreaSize indicator (solid = running window, hollow = background tray app)
     Item {
         visible: it.wins.length > 0 || it.item.kind === "bg"
-        readonly property bool isFocused: it.wins.length > 0 && it.wins.some(w => w.activated)
-        anchors.horizontalCenter: it.isUnity ? undefined : parent.horizontalCenter
-        anchors.verticalCenter: it.isUnity ? parent.verticalCenter : undefined
-        x: it.isUnity ? -5 : 0
-        y: it.isUnity ? 0 : ((it.hostCard && it.hostRow) ? (it.hostCard.height - it.hostRow.y - it.y - 5) : (parent.height + 1))
-        width: it.isUnity ? 4 : (isFocused ? 14 : 5)
-        height: it.isUnity ? (isFocused ? 14 : 5) : 3.5
-        Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(160); easing.type: Easing.OutCubic } }
+        x: it.isVert ? -7 : Math.round((parent.width - width) / 2)
+        y: it.isVert ? Math.round((parent.height - height) / 2) : (parent.height + 3)
+        width: 4; height: 4
         Rectangle {
             visible: it.item.kind !== "bg"
-            anchors.fill: parent
-            radius: 2
-            color: parent.isFocused ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.58)
+            anchors.centerIn: parent
+            width: 4; height: 4; radius: 2
+            color: (Theme.effectiveAppearance("dock") === "normal" && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.72) : Qt.rgba(1, 1, 1, 0.82)
         }
         Rectangle {
             anchors.fill: parent
             radius: 2
             color: "transparent"
             border.width: it.item.kind === "bg" ? 1 : 0
-            border.color: Qt.rgba(1, 1, 1, 0.6)
+            border.color: (Theme.effectiveAppearance("dock") === "normal" && !Theme.dark) ? Qt.rgba(0, 0, 0, 0.65) : Qt.rgba(1, 1, 1, 0.72)
         }
     }
 
-    // macOS 27 Liquid Glass hover tooltip pill with downward caret
+    // Hover tooltip pill with downward caret (inherits dock surface material)
     readonly property bool forcedHover: dock.forcedMx >= 0 && Math.abs(dock.forcedMx - centre) <= (dock.cell + dock.gap) / 2
     Item {
         visible: (hover.hovered || it.forcedHover) && !it.sep && !downloadsPop.visible
@@ -125,6 +135,7 @@ Item {
         width: tip.implicitWidth + 24
         height: 34
         Glass {
+            surface: "dock"; decorSurface: ""
             kind: "module"
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
@@ -132,7 +143,7 @@ Item {
             Text {
                 id: tip
                 anchors.centerIn: parent
-                color: Theme.ink
+                color: (Theme.effectiveAppearance("dock") === "normal" && !Theme.dark) ? "#1d1d1f" : "white"
                 font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Medium
                 text: it.item.kind === "downloads" ? "Downloads"
                     : it.item.kind === "trash" ? "Trash"
@@ -193,13 +204,15 @@ Item {
     PopupWindow {
         id: downloadsPop
         anchor.item: it
-        anchor.rect.x: it.width / 2 - implicitWidth / 2
-        anchor.rect.y: (it.hostRow ? -it.hostRow.y : 0) - it.y - implicitHeight - 14
+        anchor.rect.x: it.isVert ? it.width + 14 : (it.width / 2 - implicitWidth / 2)
+        anchor.rect.y: it.isVert ? (it.height / 2 - implicitHeight / 2) : (-it.rowY - it.y - implicitHeight - 14)
         implicitWidth: 312
         implicitHeight: 268
         color: "transparent"
         visible: false
         Glass {
+            surface: "dock"; decorSurface: ""
+            kind: "elevated"
             anchors.fill: parent; r: 20
             Column {
                 anchors.fill: parent; anchors.margins: 14; spacing: 10
@@ -319,6 +332,8 @@ Item {
         implicitWidth: 236; implicitHeight: menuCol.implicitHeight + 12
         color: "transparent"
         Glass {
+            surface: "dock"; decorSurface: ""
+            kind: "elevated"
             anchors.fill: parent; r: 12
             Column {
                 id: menuCol
@@ -362,18 +377,14 @@ Item {
                                 onTapped: {
                                     ctx.visible = false
                                     const a = modelData[1]
-                                    if (a === "open") {
-                                        if (it.item.id === "solyra-settings" && it.dock.shell) it.dock.shell.openSettings("appearance")
-                                        else if (it.item.entry) it.item.entry.execute()
-                                        else Quickshell.execDetached([it.item.id])
-                                    }
+                                    if (a === "open") { if (it.item.entry) it.item.entry.execute(); else Quickshell.execDetached([it.item.id]) }
                                     else if (a === "open_dl") Quickshell.execDetached(["solyra-files", Theme.home + "/Downloads"])
                                     else if (a === "open_trash") Quickshell.execDetached(["xdg-open", "trash:///"])
                                     else if (a === "show") { for (const w of it.wins) w.activate() }
                                     else if (a === "quit") { for (const w of it.wins) w.close() }
                                     else if (a === "stop") stopProc.running = true
                                     else if (a === "toggle_mag") { Theme.dockMagnify = !Theme.dockMagnify; Theme.save() }
-                                    else if (a === "settings") { if (it.dock.shell) it.dock.shell.openSettings("desktop") }
+                                    else if (a === "settings") Quickshell.execDetached(["solyra-settings", "--page", "desktop"])
                                 }
                             }
                         }

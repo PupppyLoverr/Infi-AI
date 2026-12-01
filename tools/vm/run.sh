@@ -22,8 +22,9 @@ if [ ! -f base.qcow2 ]; then
   tail -2 setup.log
 fi
 # Payload: binaries, desktop entries, the QML shell, Hyprland config, wallpaper, scenario.
-P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/lib/cupertino $P/share/applications $P/share/dbus-1/services $P/share/cupertino/assets $P/share/cupertino/theme $P/wallpapers $P/fonts
+P=payload/stage; rm -rf $P; mkdir -p $P/bin $P/lib/cupertino $P/share/applications $P/share/dbus-1/services $P/share/cupertino/assets $P/share/cupertino/theme $P/wallpapers $P/fonts $P/udev
 cp "$repo"/assets/fonts/geist/Geist*.ttf "$repo/assets/fonts/60-solyra-geist.conf" $P/fonts/
+cp "$repo/iso/airootfs/etc/udev/rules.d/80-uinput-solyra.rules" $P/udev/
 cp "${TERM_BIN:-$repo/apps/terminal/target/release/solyra-term}" $P/bin/solyra-term
 files_bin="${FILES_BIN:-$repo/third-party/cupertino/target/release/cupertino-files}"
 if [ -f "$files_bin" ]; then
@@ -37,6 +38,58 @@ fi
 cp "$repo/iso/airootfs/usr/local/bin/solyra-app" $P/bin/solyra-app
 cp "$repo/iso/airootfs/usr/local/bin/solyra-control" $P/bin/solyra-control
 chmod +x $P/bin/solyra-app $P/bin/solyra-control
+# Ask browser (thisisask.com): found and downloaded on the CI host.
+python3 "$repo/tools/vm/fetch-ask.py" "$P/ask" || echo "WARN: Ask browser lookup failed"
+sa_bin="${SETUPAPPLY_BIN:-$repo/crates/solyra-setup-core/target/release/solyra-setup-apply}"
+[ -f "$sa_bin" ] && cp "$sa_bin" $P/bin/nexiloop-setup-apply && chmod +x $P/bin/nexiloop-setup-apply
+cp "$repo/iso/airootfs/usr/local/bin/nexiloop-ai-tools" $P/bin/ && chmod +x $P/bin/nexiloop-ai-tools
+mkdir -p $P/share/solyra && cp "$repo/iso/airootfs/usr/share/solyra/ai-tools.json" $P/share/solyra/
+mkdir -p $P/gtk && cp -r "$repo/assets/gtk/." $P/gtk/
+mkdir -p $P/skins && cp -r "$repo/iso/airootfs/usr/share/solyra/skins/." $P/skins/
+settings_bin="${SETTINGS_BIN:-$repo/apps/target/release/solyra-settings}"
+csettings_bin="${CSETTINGS_BIN:-$repo/third-party/cupertino/target/release/cupertino-settings}"
+settingsd_bin="${SETTINGSD_BIN:-$repo/third-party/cupertino/target/release/nexiloop-settingsd}"
+if [ -f "$csettings_bin" ]; then
+  # System Settings is Cupertino's Settings app; the previous one stays as Classic Settings.
+  cp "$csettings_bin" $P/lib/cupertino/cupertino-settings
+  cp "$repo/pkg/solyra-files/solyra-settings" $P/bin/solyra-settings
+  [ -f "$settingsd_bin" ] && cp "$settingsd_bin" $P/bin/nexiloop-settingsd
+  vp_bin="${VPOINTER_BIN:-$repo/third-party/cupertino/target/release/nexiloop-vpointer}"
+  [ -f "$vp_bin" ] && cp "$vp_bin" $P/bin/nexiloop-vpointer && chmod +x $P/bin/nexiloop-vpointer
+  chmod +x $P/lib/cupertino/cupertino-settings $P/bin/solyra-settings $P/bin/nexiloop-settingsd 2>/dev/null
+  printf '[Desktop Entry]\nName=System Settings\nComment=Appearance, Desktop & Dock, Wi-Fi, Bluetooth, Sound, Displays and more\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=cupertino-settings\n' > $P/share/applications/solyra-settings.desktop
+  if [ -f "$settings_bin" ]; then
+    cp "$settings_bin" $P/bin/solyra-settings-classic; chmod +x $P/bin/solyra-settings-classic
+    printf '[Desktop Entry]\nName=Classic Settings\nComment=The previous Solyra settings app (materials, notch, AI agents)\nExec=solyra-settings-classic\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings-classic.desktop
+  fi
+elif [ -f "$settings_bin" ]; then
+  cp "$settings_bin" $P/bin/solyra-settings
+  chmod +x $P/bin/solyra-settings
+  printf '[Desktop Entry]\nName=System Settings\nComment=Configure Solyra appearance, Dock, Control Center, Notch, and AI agents\nExec=solyra-settings\nIcon=preferences-system\nType=Application\nCategories=Settings;System;\nStartupWMClass=solyra-settings\n' > $P/share/applications/solyra-settings.desktop
+fi
+# Install OpenCode Linux x64 binary on CI runner host and pack into VM payload + MCP config
+oc_home="$out/oc-home"
+mkdir -p "$oc_home"
+if [ "${SHARD:-all}" != b ] && [ ! -x "$oc_home/.opencode/bin/opencode" ]; then
+  HOME="$oc_home" curl -fsSL https://opencode.ai/install | HOME="$oc_home" bash -s -- --no-modify-path || echo "WARN: opencode host install failed"
+fi
+if [ -x "$oc_home/.opencode/bin/opencode" ]; then
+  cp "$oc_home/.opencode/bin/opencode" $P/bin/opencode
+  chmod +x $P/bin/opencode
+fi
+cat > $P/opencode.json <<'OC'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "solyra-control": {
+      "type": "local",
+      "command": ["solyra-control", "--mcp"],
+      "enabled": true
+    }
+  }
+}
+OC
+[ -f "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" ] && cp "$repo/iso/airootfs/usr/local/share/applications/foot.desktop" $P/share/applications/foot.desktop
 printf '[Desktop Entry]\nName=Terminal\nComment=Solyra Terminal\nExec=solyra-term\nIcon=utilities-terminal\nType=Application\nStartupWMClass=solyra-term\n' > $P/share/applications/solyra-term.desktop
 cp "$repo/third-party/cupertino/crates/cupertino-files/data/applications/cupertino-files.desktop" $P/share/applications/solyra-files.desktop
 cp -r "$repo/shell/qs" $P/qs; cp -r "$repo/shell/hypr" $P/hypr
@@ -44,6 +97,7 @@ cp "$repo/assets/wallpapers/macos27-golden-gate-4k.jpg" $P/wallpaper.jpg
 cp "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpaper.png
 cp "$repo"/assets/wallpapers/*-4k.jpg "$repo/assets/wallpapers/galaxy-1920x1080.png" "$repo/assets/wallpapers/solyra-dusk-1920x1200.png" $P/wallpapers/
 cp "$here/scenario.sh" "$here/hook.sh" $P/
+echo "${SHARD:-all}" > $P/shard
 tar -C $P -cf payload/payload.tar .
 # "Play a song on the web": a page Firefox opens in the VM, the song and its
 # artwork, served beside the payload. A public-domain recording when the
@@ -66,7 +120,7 @@ cp base.qcow2 run.qcow2
 sudo modprobe vgem 2>/dev/null && sudo chmod 666 /dev/dri/* 2>/dev/null || true
 boot() {
   ( for t in 90 200 420; do sleep $(( t - ${last:-0} )); last=$t; echo "screendump $PWD/shots/display-${t}s.ppm" | socat - UNIX-CONNECT:$PWD/mon.sock || echo "screendump at ${t}s failed"; done ) &
-  timeout 16m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 $1 \
+  timeout 26m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 $1 \
     -drive file=run.qcow2,if=virtio -nic user,model=virtio -serial file:boot.log -monitor unix:mon.sock,server,nowait
 }
 start=$(date +%s)

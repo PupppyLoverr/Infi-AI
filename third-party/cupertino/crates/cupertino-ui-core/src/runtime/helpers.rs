@@ -215,6 +215,7 @@ pub(super) fn drag_image<M: 'static>(
             focus: None,
             focus_visible: false,
             window_active: true,
+            app_effects: false,
             background: WindowBackground::None,
             backdrop: false,
             // nothing draws a compositor material under a drag icon, so material nodes paint their own fill
@@ -365,6 +366,7 @@ pub(super) fn route<'a, M: 'static>(
             opening_press: w.opening_press.or(w.opening_touch.map(|(_, start)| start)),
             clipboard_text: w.clipboard_text,
             owned_popup: w.owned_popup,
+            app_effects: w.app_effects,
         },
         popups: &w.popups,
         effects,

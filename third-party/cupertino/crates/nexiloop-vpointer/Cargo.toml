@@ -1,0 +1,10 @@
+[package]
+name = "nexiloop-vpointer"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Click or move the pointer inside one Wayland session through wlr-virtual-pointer (used for the isolated Agent Desktop, so the user's own pointer is never touched)"
+
+[dependencies]
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }

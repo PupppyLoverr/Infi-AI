@@ -6,25 +6,42 @@ import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 
-// Anchor-immutable multi-layout Dock:
-// Uses separate Loaders for macOS/minimal (bottom-only), Unity (left-only),
-// and Taskbar (bottom+left+right) so no PanelWindow ever mutates its
-// WlrLayershell anchors at runtime (eliminates the full-height glass pillar
-// and anchor conflict warnings).
+// Solyra Dock — Cutefish OS proportions, magnification curve, dot-area layout,
+// and interaction discipline integrated into Solyra's shared 3-mode material
+// system (Normal | Acrylic | Glass) via Theme.effectiveAppearance("dock").
+//
+// Uses three separate Loader-backed, anchor-immutable PanelWindows:
+//   - macOS / Minimal: floating bottom shelf (anchors.bottom: true)
+//   - Taskbar: full-width bottom bar (anchors { bottom; left; right })
+//   - Unity: left-edge vertical rail (anchors { left; top; bottom })
+// Inactive loaders destroy and unmap their wlr-layer-surface cleanly so
+// switching layouts never leaves a stale vertical glass pillar or phantom buffer.
 Scope {
     id: dockScope
     property var screenModel
     property var shell
-
     readonly property bool isUnity: Theme.layoutStyle === "unity"
     readonly property bool isTaskbar: Theme.layoutStyle === "taskbar"
     readonly property bool isMinimal: Theme.layoutStyle === "minimal"
 
     readonly property var pinned: ["solyra-files", "firefox", "solyra-term", "org.gnome.TextEditor", "mpv", "solyra-settings"]
     readonly property var bundled: ({ "solyra-files": "Finder", "solyra-term": "Terminal", "solyra-settings": "Settings" })
-    readonly property int cell: 46
-    readonly property int gap: 6
 
+    // macOS 27 dock proportions (measured from the reference photos): icons
+    // about 3.2 % of the screen width, a slim clear shelf with small even
+    // gaps, tiny running dots and continuous 18 px corners.
+    readonly property real screenW: screenModel ? screenModel.width : 1280
+    readonly property int cell: isMinimal ? 40 : Math.max(36, Math.min(72, Math.round(screenW * 0.032 * Theme.dockScale)))
+    readonly property int gap: isMinimal ? 6 : 4
+    readonly property int lengthPadding: 6
+    readonly property int outerPadding: 6
+    readonly property int dotAreaSize: 7
+    readonly property int separatorExtent: 13
+    readonly property int cardThickness: dotAreaSize + cell + outerPadding
+    // macOS 26 dock: a deep, nearly capsule-round shelf.
+    readonly property real cardRadius: Math.round((cell + 14) * 0.46)
+
+    // Recently used apps that are not pinned: newest first, three kept.
     property var recent: []
     Connections {
         target: ToplevelManager
@@ -34,13 +51,22 @@ Scope {
             dockScope.recent = [w.appId].concat(dockScope.recent.filter(x => x !== w.appId)).slice(0, 3)
         }
     }
+    Connections {
+        target: Theme
+        function onLayoutStyleChanged() {
+            dockScope.pointerMx = -1
+            dockScope.forcedMx = -1
+        }
+    }
 
     property real pointerMx: -1
     property real forcedMx: -1
     readonly property real mx: forcedMx >= 0 ? forcedMx : pointerMx
-    readonly property bool hidden: (Theme.dockAutohide || isMinimal) && pointerMx < 0 && forcedMx < 0
+    readonly property bool activeHover: !isUnity && !isTaskbar && mx >= 0 && Theme.dockMagnify && !Theme.reduceMotion
+    readonly property bool hidden: (Theme.dockAutohide || isMinimal) && !isTaskbar && pointerMx < 0 && forcedMx < 0
     signal downloadsStackToggled()
 
+    // Bring a minimised window back to the focused desktop and focus it.
     function restore(address) {
         const clean = String(address || "").replace(/^0x/i, "")
         if (!/^[0-9a-fA-F]{1,16}$/.test(clean)) return
@@ -49,10 +75,12 @@ Scope {
         Hyprland.dispatch("hl.dsp.focus({ window = 'address:0x" + clean + "' })")
     }
 
+    // An item's resting centre along the dock (dividers occupy separatorExtent),
+    // used by the Cutefish magnification curve.
     function centreOf(i) {
-        let x = 8
-        for (let k = 0; k < i; k++) x += (items[k].kind === "sep" ? 9 : cell) + gap
-        return x + (items[i] && items[i].kind === "sep" ? 4.5 : cell / 2)
+        let pos = lengthPadding
+        for (let k = 0; k < i; k++) pos += (items[k].kind === "sep" ? separatorExtent : cell) + gap
+        return pos + (items[i] && items[i].kind === "sep" ? separatorExtent / 2 : cell / 2)
     }
 
     function entryFor(id) { return DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id) }
@@ -63,6 +91,7 @@ Scope {
                 || appId.toLowerCase().indexOf(w.appId.toLowerCase()) >= 0))
     }
 
+    // Three coherent dock sections: pinned apps | recent & running apps | minimised, Downloads, Trash.
     readonly property var items: {
         const out = []
         const seen = {}
@@ -82,14 +111,14 @@ Scope {
             seen[w.appId] = true
             middle.push({ kind: "app", id: w.appId, entry: entryFor(w.appId), appId: w.appId })
         }
-        for (const id of recent) {
+        for (const id of (Theme.isHidden("dock", "recent") ? [] : recent)) {
             if (seen[id]) continue
             const e = entryFor(id)
             if (!e) continue
             seen[id] = true
             middle.push({ kind: "app", id: id, entry: e, appId: id })
         }
-        for (const t of SystemTray.items.values) {
+        for (const t of (Theme.isHidden("dock", "background") ? [] : SystemTray.items.values)) {
             const id = (t.id || "").toLowerCase()
             if (!id || seen[id] || windowsOf(id).length) continue
             seen[id] = true
@@ -102,42 +131,41 @@ Scope {
             const appId = t.wayland ? t.wayland.appId : ""
             out.push({ kind: "min", id: "min-" + t.address, appId: appId, entry: entryFor(appId), title: t.title, address: t.address })
         }
-        out.push({ kind: "downloads", id: "downloads" })
-        out.push({ kind: "trash", id: "trash" })
+        if (!Theme.isHidden("dock", "downloads")) out.push({ kind: "downloads", id: "downloads" })
+        if (!Theme.isHidden("dock", "trash")) out.push({ kind: "trash", id: "trash" })
+        if (out.length && out[out.length - 1].kind === "sep") out.pop()
         return out
     }
 
-    // 1. macOS / Minimal Dock (anchor-immutable: bottom only)
+    // 1. Floating bottom Dock (Cutefish proportions + Solyra Normal/Acrylic/Glass material).
     Loader {
+        id: macosLoader
         active: !dockScope.isUnity && !dockScope.isTaskbar
         sourceComponent: PanelWindow {
-            id: macWin
+            id: macosWin
             screen: dockScope.screenModel
-            anchors { bottom: true }
-            readonly property bool activeHover: dockScope.mx >= 0 && Theme.dockMagnify && !Theme.reduceMotion
-            implicitWidth: activeHover ? macCard.width + 148 : macCard.width
-            implicitHeight: activeHover ? 140 : (dockScope.hidden ? 8 : macCard.height + 4)
-            exclusiveZone: (Theme.dockAutohide || dockScope.isMinimal) ? 0 : macCard.height + 4
+            anchors.bottom: true
+            implicitWidth: dockScope.activeHover ? macosCard.width + 160 : macosCard.width + 12
+            implicitHeight: dockScope.activeHover ? 148 : (dockScope.hidden ? 8 : macosCard.height + 10)
+            exclusiveZone: (Theme.dockAutohide || dockScope.isMinimal) ? 0 : macosCard.height + 8
             color: "transparent"
-            WlrLayershell.namespace: "solyra-dock-" + Theme.materialFor("dock")
-
-            property alias dockCard: macCard
-            property alias dockRow: macRow
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-dock", "dock")
 
             Glass {
-                id: macCard
+                id: macosCard
+                surface: "dock"
                 kind: "dock"
-                r: 20
+                r: dockScope.cardRadius
                 shadow: false
+                x: Math.round((parent.width - width) / 2)
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: dockScope.hidden ? -(height + 12) : 4
-                anchors.horizontalCenter: parent.horizontalCenter
-                Behavior on anchors.bottomMargin { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(220); easing.type: Easing.OutCubic } }
-                height: 62
-                width: macRow.width + 16
+                anchors.bottomMargin: dockScope.hidden ? -(height + 14) : 6
+                Behavior on anchors.bottomMargin { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(200); easing.type: Easing.OutCubic } }
+                height: dockScope.cardThickness
+                width: macosRow.width + dockScope.lengthPadding * 2
                 Behavior on width {
                     enabled: !Theme.reduceMotion
-                    SpringAnimation { spring: 4.8; damping: 0.48; epsilon: 0.3 }
+                    SpringAnimation { spring: 5.2; damping: 0.52; epsilon: 0.25 }
                 }
                 HoverHandler {
                     onPointChanged: dockScope.pointerMx = point.position.x
@@ -145,10 +173,10 @@ Scope {
                 }
 
                 Row {
-                    id: macRow
-                    x: 8
+                    id: macosRow
+                    x: dockScope.lengthPadding
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 6
+                    anchors.bottomMargin: dockScope.dotAreaSize
                     spacing: dockScope.gap
                     Repeater {
                         model: dockScope.items
@@ -157,9 +185,9 @@ Scope {
                             required property int index
                             item: modelData
                             dock: dockScope
-                            hostCard: macCard
-                            hostRow: macRow
                             centre: dockScope.centreOf(index)
+                            cardHeight: macosCard.height
+                            rowY: macosRow.y
                         }
                     }
                 }
@@ -167,84 +195,33 @@ Scope {
         }
     }
 
-    // 2. Unity Vertical Dock (anchor-immutable: left + top + bottom)
+    // 2. Full-width unified bottom Taskbar — anchors { bottom; left; right }
+    //    never mutate, guaranteeing unclipped right cluster (Spotlight, CC, Clock).
     Loader {
-        active: dockScope.isUnity
-        sourceComponent: PanelWindow {
-            id: unityWin
-            screen: dockScope.screenModel
-            anchors { left: true; top: true; bottom: true }
-            implicitWidth: dockScope.hidden ? 8 : unityCard.width + 12
-            exclusiveZone: Theme.dockAutohide ? 0 : unityCard.width + 12
-            color: "transparent"
-            WlrLayershell.namespace: "solyra-dock-unity-" + Theme.materialFor("dock")
-
-            Glass {
-                id: unityCard
-                kind: "dock"
-                r: 20
-                shadow: false
-                anchors.left: parent.left
-                anchors.leftMargin: dockScope.hidden ? -(width + 12) : 6
-                anchors.verticalCenter: parent.verticalCenter
-                width: 62
-                height: Math.min(parent.height - 80, unityCol.height + 16)
-                HoverHandler {
-                    onPointChanged: dockScope.pointerMx = point.position.y
-                    onHoveredChanged: if (!hovered) dockScope.pointerMx = -1
-                }
-
-                Column {
-                    id: unityCol
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: dockScope.gap
-                    Repeater {
-                        model: dockScope.items
-                        DockItem {
-                            required property var modelData
-                            required property int index
-                            item: modelData
-                            dock: dockScope
-                            hostCard: unityCard
-                            hostRow: unityCol
-                            centre: dockScope.centreOf(index)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 3. Taskbar Panel (anchor-immutable: bottom + left + right)
-    Loader {
+        id: taskbarLoader
         active: dockScope.isTaskbar
         sourceComponent: PanelWindow {
-            id: tbWin
+            id: taskbarWin
             screen: dockScope.screenModel
             anchors { bottom: true; left: true; right: true }
-            implicitHeight: 52
-            exclusiveZone: 52
+            implicitHeight: 54
+            exclusiveZone: 54
             color: "transparent"
-            WlrLayershell.namespace: "solyra-dock-taskbar-" + Theme.materialFor("dock")
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-dock", "dock")
 
             Glass {
-                id: tbCard
+                id: taskbarCard
+                surface: "dock"
                 kind: "dock"
                 r: 0
                 shadow: false
                 anchors.fill: parent
 
-                HoverHandler {
-                    onPointChanged: dockScope.pointerMx = point.position.x
-                    onHoveredChanged: if (!hovered) dockScope.pointerMx = -1
-                }
-
                 Row {
-                    id: tbRow
+                    id: taskbarRow
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 3
+                    anchors.bottomMargin: 4
                     spacing: dockScope.gap
                     Repeater {
                         model: dockScope.items
@@ -253,9 +230,9 @@ Scope {
                             required property int index
                             item: modelData
                             dock: dockScope
-                            hostCard: tbCard
-                            hostRow: tbRow
                             centre: dockScope.centreOf(index)
+                            cardHeight: taskbarCard.height
+                            rowY: taskbarRow.y
                         }
                     }
                 }
@@ -264,36 +241,85 @@ Scope {
                     anchors.right: parent.right
                     anchors.rightMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 12
-
+                    spacing: 6
                     Rectangle {
-                        width: 28; height: 28; radius: 8
-                        color: tbSearchHov.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
-                        Icon { anchors.centerIn: parent; name: "search"; size: 15; opacity: 0.92 }
+                        width: 30; height: 30; radius: 8
+                        color: tbSearchHov.hovered ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                        Icon { anchors.centerIn: parent; name: "search"; size: 15; color: Theme.ink; opacity: 0.92 }
                         HoverHandler { id: tbSearchHov }
                         TapHandler { onTapped: if (dockScope.shell) dockScope.shell.spotlight("") }
                     }
                     Rectangle {
-                        width: 28; height: 28; radius: 8
-                        color: tbCcHov.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
-                        Icon { anchors.centerIn: parent; name: "toggles"; size: 15; opacity: 0.92 }
+                        width: 30; height: 30; radius: 8
+                        color: tbCcHov.hovered ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                        Icon { anchors.centerIn: parent; name: "sliders"; size: 15; color: Theme.ink; opacity: 0.92 }
                         HoverHandler { id: tbCcHov }
                         TapHandler { onTapped: if (dockScope.shell) dockScope.shell.control() }
                     }
                     Rectangle {
-                        width: tbClockText.implicitWidth + 14; height: 28; radius: 8
-                        color: tbClockHov.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                        width: tbClock.implicitWidth + 16; height: 30; radius: 8
+                        color: tbClockHov.hovered ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
                         Text {
-                            id: tbClockText
+                            id: tbClock
                             anchors.centerIn: parent
-                            text: Qt.formatDateTime(tbClock.date, "h:mm AP")
-                            color: "white"
-                            font.family: Theme.font; font.pixelSize: 13; font.weight: Theme.wTitle
-                            font.features: { "tnum": 1 }
-                            SystemClock { id: tbClock; precision: SystemClock.Minutes }
+                            text: Qt.formatDateTime(taskbarClock.date, Theme.clock24h ? "HH:mm" : "h:mm AP")
+                            color: Theme.ink; font.family: Theme.font; font.pixelSize: 13; font.weight: Theme.wTitle
+                            SystemClock { id: taskbarClock; precision: SystemClock.Minutes }
                         }
                         HoverHandler { id: tbClockHov }
                         TapHandler { onTapped: if (dockScope.shell) dockScope.shell.notificationCenter() }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Left-edge vertical Unity dock — separate Loader destroys the
+    //    wlr-layer-surface cleanly when switching back to macOS or Taskbar.
+    Loader {
+        id: unityLoader
+        active: dockScope.isUnity
+        sourceComponent: PanelWindow {
+            id: unityWin
+            screen: dockScope.screenModel
+            anchors { left: true; top: true; bottom: true }
+            implicitWidth: dockScope.hidden ? 8 : unityCard.width + 12
+            exclusiveZone: Theme.dockAutohide ? 0 : unityCard.width + 12
+            color: "transparent"
+            WlrLayershell.namespace: Theme.layerNamespace("solyra-dock", "dock")
+
+            Glass {
+                id: unityCard
+                surface: "dock"
+                kind: "dock"
+                r: dockScope.cardRadius
+                shadow: false
+                x: dockScope.hidden ? -(width + 12) : 6
+                anchors.verticalCenter: parent.verticalCenter
+                Behavior on x { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.ms(200); easing.type: Easing.OutCubic } }
+                width: dockScope.cardThickness
+                height: Math.min(parent.height - 80, unityRow.height + dockScope.lengthPadding * 2)
+                HoverHandler {
+                    onPointChanged: dockScope.pointerMx = point.position.y
+                    onHoveredChanged: if (!hovered) dockScope.pointerMx = -1
+                }
+
+                Column {
+                    id: unityRow
+                    x: dockScope.dotAreaSize
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: dockScope.gap
+                    Repeater {
+                        model: dockScope.items
+                        DockItem {
+                            required property var modelData
+                            required property int index
+                            item: modelData
+                            dock: dockScope
+                            centre: dockScope.centreOf(index)
+                            cardHeight: unityCard.height
+                            rowY: unityRow.y
+                        }
                     }
                 }
             }

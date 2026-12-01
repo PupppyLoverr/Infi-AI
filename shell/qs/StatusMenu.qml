@@ -36,7 +36,7 @@ Item {
         implicitHeight: s.panelHeight
         color: "transparent"
         Glass {
-            anchors.fill: parent; r: 22; kind: "clear"
+            anchors.fill: parent; surface: "overlays"; decorSurface: "menus"; r: 22; kind: "clear"
             Item { id: holder; anchors.fill: parent; anchors.margins: 16 }
         }
     }

@@ -1,0 +1,21 @@
+Source: cutefish-terminal
+Section: devel
+Priority: optional
+Maintainer: Reion Wong <reionwong@gmail.com>
+Build-Depends: cmake,
+               debhelper-compat (= 13),
+               cutefish-toolkit,
+               cutefish-ghostty-vt-dev,
+               libpcre2-dev,
+               libxkbcommon-dev,
+               pkg-config
+Standards-Version: 4.7.2
+Homepage: https://github.com/cutefishos/terminal
+
+Package: cutefish-terminal
+Architecture: any
+Depends: cutefish-toolkit,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Provides: x-terminal-emulator
+Description: CutefishOS Terminal

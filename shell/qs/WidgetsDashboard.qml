@@ -27,27 +27,8 @@ Item {
         { id: "pomodoro", label: "Pomodoro",    icon: "timer",    tint: "#ff9f0a", tab: "pomodoro" },
         { id: "cleaner",  label: "Cleaner",     icon: "sparkles", tint: "#3ce8c5", tab: "cleaner" },
         { id: "mixer",    label: "Audio Mixer", icon: "volume",   tint: "#ff9f0a", tab: "mixer" },
-        { id: "usage",    label: "AI Usage",    icon: "gauge",    tint: "#30d158", tab: "usage" },
-        { id: "system",   label: "System",      icon: "bolt",     tint: "#64d2ff", tab: "tools" },
-        { id: "battery",  label: "Power",       icon: "battery",  tint: "#30d158", tab: "tools" },
-        { id: "notes",    label: "Quick Note",  icon: "document", tint: "#ffd60a", tab: "tools" }
+        { id: "usage",    label: "AI Usage",    icon: "gauge",    tint: "#30d158", tab: "usage" }
     ]
-
-    // Live system CPU load & RAM summary for the System widget
-    property string sysLoad: "—"
-    property string sysMem: "—"
-    Process {
-        id: sysProc
-        running: true
-        command: ["sh", "-c", "awk '{print $1}' /proc/loadavg 2>/dev/null; awk '/MemTotal:/{t=$2} /MemAvailable:/{a=$2} END{if(t>0) printf \"%d/%d MB\\n\", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n")
-                if (lines.length >= 1 && lines[0]) wd.sysLoad = lines[0].trim()
-                if (lines.length >= 2 && lines[1]) wd.sysMem = lines[1].trim()
-            }
-        }
-    }
 
     // Live wttr.in hourly weather for the Blue Sky Weather Card
     property string wPlace: "San Francisco"
@@ -177,7 +158,7 @@ Item {
                                             GradientStop { position: 1; color: "#5f27cd" }
                                         }
                                     }
-                                    Image { anchors.fill: parent; source: wd.player ? wd.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
+                                    Image { sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2))); anchors.fill: parent; source: wd.player ? wd.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop }
                                 }
                                 Column {
                                     width: parent.width - 50

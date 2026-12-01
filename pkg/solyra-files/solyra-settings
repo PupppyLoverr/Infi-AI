@@ -1,0 +1,35 @@
+#!/bin/sh
+# System Settings: Cupertino's Settings app, with nexiloop-settingsd bridging
+# its choices to the shell (look.json). The previous Settings app stays
+# available as solyra-settings-classic.
+
+: "${CUPERTINO_ASSET_SEARCH_PATH:=/usr/share/solyra/cupertino/assets/solyra:/usr/share/solyra/cupertino/assets/cupertino}"
+: "${CUPERTINO_SPEC_DIR:=/usr/share/solyra/cupertino/theme}"
+export CUPERTINO_ASSET_SEARCH_PATH CUPERTINO_SPEC_DIR
+
+if [ -z "${CUPERTINO_APPEARANCE:-}" ]; then
+  _look="${XDG_CONFIG_HOME:-$HOME/.config}/solyra/look.json"
+  if [ -f "$_look" ] && grep -Eq '"dark"[[:space:]]*:[[:space:]]*false' "$_look" 2>/dev/null; then
+    CUPERTINO_APPEARANCE="light"
+  else
+    CUPERTINO_APPEARANCE="dark"
+  fi
+  export CUPERTINO_APPEARANCE
+fi
+
+# The bridge normally starts with the session; start it if it is not running.
+if ! pgrep -u "$(id -u)" -x nexiloop-settingsd >/dev/null 2>&1 && command -v nexiloop-settingsd >/dev/null 2>&1; then
+  nexiloop-settingsd >/dev/null 2>&1 &
+fi
+
+# Old flags of the previous Settings app map onto Cupertino pane ids.
+if [ "${1:-}" = "--page" ]; then
+  case "${2:-}" in
+    desktop) set -- --pane desktop-dock ;;
+    notch|ai|agents|materials) set -- --pane appearance ;;
+    "") set -- ;;
+    *) set -- --pane "$2" ;;
+  esac
+fi
+
+exec /usr/lib/solyra/cupertino/cupertino-settings "$@"

@@ -1,47 +1,67 @@
 # Solyra OS
 
-A lightweight Arch-based Linux desktop environment combining **macOS 27 Golden Gate** visual craft, **Cupertino** Control Center & Finder fidelity, **xnulinux**-inspired restrained Dock & Top Bar geometry, and **Droppy** Dynamic Island productivity — built to stay under 3–4 GB installed and run smoothly on ordinary PCs.
+A modern, macOS 27 Golden Gate + Droppy inspired Linux desktop operating system built on **Arch Linux**, **Hyprland 0.57 (Lua)**, **Quickshell (Qt 6 / QML)**, and native **Rust** desktop apps (`cupertino-files` Finder and `zgx` Luau Terminal).
 
-## Architecture
+## Architecture & Current Stack
 
-- **Base OS**: Arch Linux live/install ISO (`iso/packages.solyra`, `iso/airootfs/`).
-- **Compositor**: Hyprland 0.57 with Lua configuration (`shell/hypr/hyprland.lua`) and Liquid Glass backdrop lensing.
-- **Desktop Shell**: Quickshell / Qt6 QML (`shell/qs/`):
-  - **Top Bar (`Bar.qml`)**: Transparent 28px menu bar with bold active app name, shadowed text over bright wallpapers, Spotlight search, Control Center toggle, and clock.
-  - **Dock (`Dock.qml`, `DockItem.qml`)**: Anchor-immutable layout windows for `macos` (default), `unity`, `taskbar`, and `minimal`, with spring-damped magnification and caret tooltips.
-  - **Control Center (`ControlCenter.qml`)**: Cupertino 308px grid with Wi-Fi, Bluetooth, Microphone, Now Playing, round quick toggles, Focus, adaptive Display/Sound pill sliders, detail panels, Escape/click-outside dismissal, and persisted Edit Controls.
-  - **Dynamic Island (`Island.qml`)**: Floating top-gap idle and expanded Notch with Media (Lyrics + Playing Next), File Tray (`ShelfModel.qml` + `inotifywait` Tracked Downloads), Rich Clipboard (`ClipHistory.qml`, `ClipView.qml`), Calendar Glance (`CalendarGlance.qml`), Audio Mixer, Pomodoro, Storage Cleaner (Trash-first with confirmation), Honest AI Usage (`UsageWidget.qml`), Tools (Screenshot, Markup via `satty`, Capture Area, OCR via `tesseract`), and concave-ear AirPods HUD.
-  - **Lock Screen (`Lock.qml`)**: 3 Droppy music modes (`Full Art & Depth`, `Live Lyrics`, `Playing Next`) with swipe-up Sign-In page and power controls.
-  - **Desktop Utilities**: Spotlight (`Spotlight.qml`), App Switcher (`AppSwitcher.qml`), Session Agent (`SessionAgent.qml`), Screenshot Tool (`ScreenshotTool.qml`), and OSD (`OsdOverlay.qml`).
-- **Finder (`solyra-files`)**: Vendored upstream Cupertino Files (`third-party/cupertino/`, GPL-3.0-or-later / MPL-2.0) with dark-mode theme sync (`CUPERTINO_APPEARANCE`), fallback macOS traffic-light CSD for non-Cupertino Wayland compositors, and XDG user directory seeding.
-- **Terminal + Agent Mode (`solyra-term`)**: Single Rust + Luau (`zgx`) application (`apps/terminal/`) combining split-pane tabbed terminal mode and in-place Agent Mode (`claude`/`codex` argv dispatch with model/effort/auto forwarding, live cancellation via `agent_stop`, and stale-generation suppression).
-- **Agent Desktop Control (`solyra-control`)**: Local desktop automation & MCP stdio server (`iso/airootfs/usr/local/bin/solyra-control`) bound to a private `0700`/`0600` `$XDG_RUNTIME_DIR` socket with strict input validation, Hyprland 0.57 Lua dispatchers, and `ydotool` pointer synthesis.
-- **Typography & Icons**: Bundled OFL **Geist** & **Geist Mono** (`assets/fonts/`) and Solar Pro SVG icons (`shell/qs/icons/`).
-- **App Compatibility**: Flatpak (`XDG_DATA_DIRS` exported), `xdg-desktop-portal-gtk`, `podman`, `distrobox`, `fuse2`, and `fuse3`.
+| Layer | Implementation | Location |
+|---|---|---|
+| Base OS & Live ISO | Arch Linux + `archiso` releng + Btrfs/Snapper installer (`solyra-install`) | `iso/`, `iso/packages.solyra`, `pkg/` |
+| Compositor & Glass Blur | Hyprland 0.57.2 (Lua config, acrylic curved-edge lensing, spring curves) | `shell/hypr/hyprland.lua` |
+| Desktop Shell | Quickshell 0.3.2 (Qt 6 / QML) — Menu Bar, Dynamic Island, Dock, Control Center, Spotlight, Lock Screen, Notifications, Mission Control, Snap Layouts, App Switcher, Session Agent, Screenshot Tool | `shell/qs/` |
+| Finder (File Manager) | Cupertino Files (`cupertino-files`) with Hyprland fallback CSD macOS traffic lights, live `look.json` Dark/Light sync, Icon/List/Column/Gallery views, and `solyra-term` integration | `third-party/cupertino/`, `pkg/solyra-files/` |
+| Terminal & AI Agent | `solyra-term` (`zgx` Rust + Luau) with split panes, session daemon, plugins, and in-place Agent Mode (`claude`/`codex` CLI argv wiring & cancellation) | `apps/terminal/`, `pkg/solyra-term/` |
+| Universal App Installer | `solyra-app` (Flathub Flatpak, Arch `pacman`, Distrobox containers, AppImage desktop registration) | `iso/airootfs/usr/local/bin/solyra-app` |
+| Desktop Automation / MCP | `solyra-control` (sandboxed socket IPC + MCP server + `ydotool` pointer injection + `hl.dsp.*` Lua dispatch) | `iso/airootfs/usr/local/bin/solyra-control` |
 
-## Repository Layout
+> **Legacy / secondary apps:** `apps/solyra-files` (classic zgx file manager), `apps/solyra-term` (`solyra-term-classic`), `apps/solyra-settings`, `apps/solyra-browse`, and `apps/solyra-setup` remain in-tree for reference/fallback (`solyra-settings` and `solyra-setup` target earlier `shell.conf` / experimental OOBE flows and are not the primary Hyprland shell path).
 
+## Desktop Highlights
+
+- **Unified Liquid Glass Material (`shell/qs/Glass.qml`):** 5-tier adaptive scrim & specular edge system (`obsidian`, `module`, `elevated`, `dock`, `frosted`, `smoke`) engineered for >= 4.5:1 WCAG AA contrast across dark and bright 4K wallpapers.
+- **Droppy Dynamic Island (`shell/qs/Island.qml`):** Floating idle/expanded notch with top gap (`notch-floating-gap-ref`), flush concave-ear AirPods battery-ring HUD, Tri-Island live activities + 2-row hover peek, inline Reply-from-Island, Media + LRCLIB synced lyrics + Playing Next queue, 6-action File Tray + Floating Basket + `inotifywait` Tracked Downloads, Rich Clipboard (Text/Link/Color/Video + expand), 2-Column Calendar Glance (with inline event creator + expand), 3-Column Widgets Dashboard + Customizer, Pomodoro dial, confirmation-gated Trash Storage Cleaner, PipeWire per-app Audio Mixer, honest AI Usage rings/compact bars, Notchface, and Tools (`Screenshot`, `Markup` via `satty`, `Capture Area`, `Text from Screen` OCR via `tesseract`, `Record` via `wf-recorder`, Termi-Notch, Quick Note).
+- **Cupertino Control Center (`shell/qs/ControlCenter.qml`):** Floating tiles, inline Wi-Fi/Bluetooth/Display/Sound detail views, live Edit Mode, keyboard `Escape` dismissal, adaptive Display hiding when no hardware backlight is present, and custom `keyboard.svg` backlight control.
+- **Multi-Layout Dock (`shell/qs/Dock.qml`):** Three lazy-loaded anchor-immutable layouts (`macos`, `taskbar`, `unity`, plus `minimal` autohide), active Gaussian spring magnification with glass caret tooltips, Downloads 3×2 glass stack popover, and minimized window restore.
+- **4-Stage Ambient Lock Screen (`shell/qs/Lock.qml`):** Full Art & Vision Clock Depth (single-line header), Live Synced Lyrics, Playing Next Queue, and Swipe-Up PAM Sign-In.
+
+## Install & Test Solyra OS on Your Device
+
+### Option 1: Bootable Live ISO & Disk Installer (Recommended)
+1. Download the `solyra-iso` artifact from the latest green **solyra-iso** GitHub Actions run (or build locally in an Arch Linux container via `iso/build.sh`).
+2. Flash the `.iso` to a USB drive:
+   - **Windows:** Use [Rufus](https://rufus.ie/) (DD mode) or [balenaEtcher](https://etcher.balena.io/).
+   - **Linux / macOS:** `sudo dd if=solyra-*.iso of=/dev/sdX bs=4M status=progress oflag=sync`
+3. Boot from USB (UEFI, Secure Boot disabled) — Solyra boots directly into the live Hyprland desktop (user `solyra`, password `solyra`).
+4. To install permanently to disk with Btrfs + Snapper rollback snapshots, open Terminal (`Super+Return`) and run:
+   ```bash
+   sudo solyra-install
+   ```
+
+### Option 2: Install onto an Existing Arch Linux System
+Run the automated Arch installer script from this repository:
+```bash
+bash tools/install-solyra.sh
 ```
-shell/                 — Hyprland 0.57 Lua config & Quickshell QML desktop shell
-apps/                  — First-party Rust/Luau apps (solyra-term, solyra-settings, dormant fallback solyra-files)
-third-party/cupertino/ — Vendored Cupertino Files & toolkit crates (GPL-3.0-or-later / MPL-2.0)
-pkg/                   — Arch PKGBUILDs (solyra-shell, solyra-files, solyra-term, solyra-settings)
-iso/                   — Archiso profile, package list (packages.solyra), and airootfs tools (solyra-control)
-assets/                — Geist fonts and 4K wallpapers (macOS 27 Golden Gate default)
-references/            — Visual reference packs (Golden Gate, Cupertino, xnu, Droppy, Terminal)
-tools/ci/              — Static gates (no-stubs, LF, Hyprland dispatchers, unit tests, contrast checks)
-docs/                  — Architecture notes, consolidation ledger/traceability, and live VM screenshots
-```
+This installs the Arch packages from `iso/packages.solyra`, builds/installs `solyra-shell`, `solyra-files` (`cupertino-files`), and `solyra-term`, configures `/etc/udev/rules.d/80-uinput-solyra.rules` + XDG user directories, and places the Hyprland + Quickshell configs into `~/.config/`.
 
-## Verification & Budgets
+## Key Shortcuts
 
-- **Installed disk budget**: `< 3–4 GB` (verified in `solyra-vm` CI).
-- **Memory**: Hardware-GPU idle RAM target is `150–200 MB` (note: headless GitHub Actions QEMU/KVM runners render via software `llvmpipe`, so CI VM RAM measurements report software-rendered RSS separately from hardware-GPU targets).
-- **Local checks**:
-  ```sh
-  bash tools/ci/no-stubs.sh
-  bash tools/ci/check-lf.sh
-  bash tools/ci/check-dispatchers.sh
-  python3 -m unittest -v tools/ci/test_solyra_control.py
-  ```
-- **CI workflows**: `.github/workflows/vm.yml` builds all packages, runs `cargo test` (`solyra-term` with `LUAU_CXXFLAGS=-DNDEBUG` and `cupertino-files`), boots the full Arch QEMU/KVM desktop, and captures live screenshots across every surface.
+| Shortcut | Action |
+|---|---|
+| `Super + Space` | Spotlight Search |
+| `Super + C` | Control Center |
+| `Super + N` | Dynamic Island |
+| `Super + Return` | Terminal (`solyra-term`) |
+| `Super + E` | Finder (`solyra-files`) |
+| `Super + Z` | Snap Layouts |
+| `Super + Up` / `F3` | Mission Control |
+| `Alt + Tab` | Application Switcher |
+| `Super + Shift + 5` | Screenshot & Recording Tool |
+| `Super + Shift + R` | Toggle Screen Recording |
+| `Super + ,` | Notification Center |
+| `Super + L` | Lock Screen |
+
+## Verification & CI
+
+- **`.github/workflows/vm.yml` (`solyra-vm`):** QML syntax gate (`tools/qmlcheck.sh`), zero-stub & LF hygiene gate (`tools/ci/no-stubs.sh`), `shellcheck`, Python unit tests (`tests/test_solyra_control.py`), Rust release build & unit tests (`solyra-term`, `cupertino-files`, `cupertino-ui-controls`, `cupertino-kit`, `solyra-term-classic`, `solyra-files`), Arch `makepkg` packages, QEMU/KVM full desktop visual & behavioral suite (`tools/vm/scenario.sh`), controlled clean-idle vs post-workload RAM benchmark, WCAG contrast check (`tools/vm/contrast_check.py`), and published screenshots in `docs/shots/vm/`.
+- **`.github/workflows/iso.yml` (`solyra-iso`):** Builds the complete < 3 GB bootable Arch ISO with `solyra-term`, `cupertino-files`, `solyra-shell`, Geist fonts, 4K wallpapers, and `solyra-install`, boots it in QEMU/KVM, captures boot proof shots in `docs/shots/iso/`, and uploads the downloadable `.iso` artifact.

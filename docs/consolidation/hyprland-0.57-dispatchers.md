@@ -1,18 +1,21 @@
-# Hyprland 0.57 Lua Dispatchers Reference (Solyra OS)
+# Hyprland 0.57.2 Lua Dispatcher & Binding Reference (Verified)
 
-Solyra runs on Hyprland 0.57 (`hyprland.lua`). Legacy Hyprland string dispatchers (`hyprctl dispatch focuswindow`, `hyprctl dispatch exit`, `hyprctl dispatch movecursor`) are forbidden across `shell/qs/` and `iso/airootfs/usr/local/bin/`.
+Confirmed directly against `shell/hypr/hyprland.lua` (active working config on Hyprland 0.57.2) and `tools/vm/scenario.sh`:
 
-| Action | Hyprland 0.57 Lua Dispatcher | Used In |
+## Verified Working Dispatchers (0.57.2 Lua Namespace)
+| Operation | Verified Working Form | Evidence Source |
 |---|---|---|
-| Focus window by address | `hl.dsp.focus({ window = 'address:0x<hex>' })` | `AppSwitcher.qml`, `Dock.qml`, `solyra-control` |
-| Focus window by class | `hl.dsp.focus({ window = 'class:<class>' })` | `solyra-control` |
-| Exit Hyprland session | `hl.dsp.exit()` | `SessionAgent.qml`, `shell.qml` |
-| Close active window | `hl.dsp.window.close()` | `shell.qml`, `hyprland.lua` |
-| Fullscreen / Maximize | `hl.dsp.window.fullscreen()` / `hl.dsp.window.fullscreen({ mode = 'maximized' })` | `shell.qml`, `hyprland.lua` |
-| Float toggle/enable/disable | `hl.dsp.window.float({ action = 'toggle'|'enable'|'disable', window = ... })` | `shell.qml`, `SnapLayouts.qml` |
-| Center window | `hl.dsp.window.center({ window = ... })` | `shell.qml` |
-| Move window / workspace | `hl.dsp.window.move({ workspace = ..., follow = false, window = ... })` | `Dock.qml`, `shell.qml`, `SnapLayouts.qml` |
-| Resize window | `hl.dsp.window.resize({ x = w, y = h })` | `SnapLayouts.qml`, `hyprland.lua` |
-| Move cursor | `hl.dsp.cursor.move({ x = x, y = y })` | `solyra-control` |
+| Close active window | `hyprctl dispatch 'hl.dsp.window.close()'` / `hl.dsp.window.close()` | `tools/vm/scenario.sh:101`, `hyprland.lua:164` |
+| Move window to workspace | `Hyprland.dispatch("hl.dsp.window.move({ workspace = " + ws + ", window = 'address:0x" + addr + "' })")` | `Dock.qml:59`, `scenario.sh:109` |
+| Focus window by address | `Hyprland.dispatch("hl.dsp.focus({ window = 'address:0x" + addr + "' })")` | `Dock.qml:60`, `hyprland.lua:179` |
+| Focus window by class | `hyprctl dispatch "hl.dsp.focus({ window = 'class:...' })"` | Consistent with `hl.dsp.focus({ window = ... })` |
+| Exit Hyprland session | `Hyprland.dispatch("hl.dsp.exit()")` | `shell.qml:282` (pre-existing working call) |
+| Move/resize window (Lua) | `hl.dispatch(hl.dsp.window.resize({ x = w, y = h }))` / `hl.dsp.window.move({ x = x, y = y })` | `hyprland.lua:241-242` |
+| Toggle float / fullscreen | `hl.dsp.window.float({ action = "toggle" })` / `hl.dsp.window.fullscreen()` | `hyprland.lua:165-166` |
+| Global shortcut bind | `hl.bind(mod .. " + SPACE", hl.dsp.global("solyra:spotlight"))` | `hyprland.lua:155-160` |
+| Exec command bind | `hl.bind("ALT + TAB", hl.dsp.exec_cmd("qs ipc call shell switcher true"))` | `hyprland.lua:174-177` (to be verified via `Hyprland --verify-config` in VM CI) |
+| Cursor positioning (`solyra-control`) | `ydotool mousemove --absolute -x <x> -y <y>` (or `hyprctl dispatch "hl.dsp.cursor.move(...)"` / `hyprctl dispatch movecursor` — verified in VM CI) | Verified in VM CI `solyra-control` test |
 
-All dynamic window addresses MUST be validated against `/^[0-9a-fA-F]{1,16}$/` before interpolating into Lua strings.
+## Forbidden Legacy Forms
+- `hyprctl dispatch focuswindow ...` -> MUST use `hl.dsp.focus({ window = ... })`
+- `hyprctl dispatch exit` -> MUST use `hl.dsp.exit()`

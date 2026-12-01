@@ -21,14 +21,12 @@ build() {
   # CI already built it in the warm target dir: reuse that binary.
   [ -n "${SOLYRA_PREBUILT:-}" ] && [ -x "$_bin" ] && return 0
   cd "$_repo/apps/terminal"
-  export LUAU_CXXFLAGS="-DNDEBUG"
-  cargo build --locked --release
+  LUAU_CXXFLAGS="-DNDEBUG" cargo build --locked --release
 }
 
 check() {
   cd "$_repo/apps/terminal"
-  export LUAU_CXXFLAGS="-DNDEBUG"
-  cargo test --locked --release
+  LUAU_CXXFLAGS="-DNDEBUG" cargo test --locked --release
 }
 
 package() {
