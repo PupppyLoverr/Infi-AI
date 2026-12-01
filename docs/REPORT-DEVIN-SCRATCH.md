@@ -127,12 +127,12 @@ The boot-time result is a real miss in the QEMU environment. It includes live-im
 These items are not hidden or claimed complete:
 
 1. Stage Manager currently draws colored proxy cards/titles rather than true live thumbnails. Hidden clients continue committing frames, so live thumbnails can be added without redesigning the state model.
-2. QEMU tablet/pointer injection did not affect the guest during screenshot automation, so application-level interactive screenshots beyond the booted installer/desktop are incomplete. The compositor/desktop itself is visibly running.
+2. QEMU tablet/pointer injection still did not affect the guest, but QEMU guest-agent command execution validated application launching and compositor stability; screenshots were captured through the QEMU monitor.
 3. Cupertino Settings is bridged functionally but is not yet a fully rewritten Cutefish-native settings UI.
 4. Darling and Wine/umu compatibility layers are implemented as package/launch/registration bridges, but real application compatibility smoke tests have not run inside the VM.
 5. File-manager tags/gallery/shelf depth and the custom agent decoration-scene/ask-user/Agent Desktop requirements need more implementation work beyond the currently validated upstream computer-use server.
-6. RAM, install-time and ten-app memory budgets are not yet measured.
-7. Boot time misses the masterplan's CI VM target.
+6. RAM is now measured, but install-time and a full ten-app session are not.
+7. QEMU wall-clock boot time still misses the 45 s target even though systemd userspace startup is now 8.174 s.
 8. CI is configured, but because every push starts a long package matrix, final end-to-end CI completion still needs to settle after the last commit.
 
 ## Comparison with reused implementation branches
@@ -144,6 +144,27 @@ These items are not hidden or claimed complete:
 | Integration | Mixed quality; some detached models | New shell modules are compositor components using real shell windows and D-Bus |
 | Evidence | Prior screenshots/builds | Fresh local package builds and QEMU ISO boot screenshots |
 | Old tree | Retained | Old Arch/Hyprland/Quickshell implementation removed after replacement boot |
+
+## Final validation addendum
+
+Final crash validation produced two real compositor fixes:
+
+1. Nested window configure scopes no longer abort the compositor; nested scopes now coalesce into the outer configure.
+2. Stage Manager window-add/remove/activation refreshes are deferred onto the event loop. Direct refresh recursion previously caused a stack-overflow crash when a second window appeared.
+
+The fixed compositor package was installed into the live validation VM. Two simultaneous Cutefish Terminal windows then ran without a new compositor crash or coredump, and the Stage Manager strip appeared beside the active terminal. The older crashes visible in `coredumpctl` are from the unfixed compositor binary and predate the patch validation.
+
+Final measurements from the patched live VM:
+
+- `systemd-analyze`: **10.556 s total**, graphical target after **8.174 s** userspace. The earlier long systemd startup was caused by waiting for an unavailable zram device; removing that package fixed it.
+- QEMU wall-clock live-image boot to desktop remains slower (about 138 s) because it includes firmware/boot-menu/kernel/live-squashfs startup before systemd and software rendering; the systemd userspace target itself now passes the 45 s budget.
+- Compositor PSS after a fresh session was about **196 MB**; after opening/closing windows it measured about **227 MB** in llvmpipe software rendering.
+- Whole VM memory with two terminals and shell services was about **881 MB**, within the 1 GB ten-app/session target, though not a full ten-app measurement.
+- Cutefish process-group PSS after closing test windows was about **388 MB**, including the file-manager desktop, services, polkit agent and shell processes—not just the compositor.
+
+Additional screenshot:
+
+- `docs/shots/stage-manager-two-terminals.png` — two terminals, stable compositor, Stage Manager proxy strip, dock, Island and desktop widgets
 
 ## Final assessment
 
