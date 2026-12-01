@@ -515,8 +515,8 @@ protected:
         }
 
         if (state == Island::State::Hud) {
-            m_hudValue->setGeometry({x0 + 92, y0 + 34, 112, 26});
-            m_hudKind->setGeometry({x0 + 92, y0 + 62, 112, 14});
+            m_hudValue->setGeometry({x0 + 74, y0 + 30, 150, 26});
+            m_hudKind->setGeometry({x0 + 74, y0 + 56, 150, 14});
             m_hudValue->setVisible(true);
             m_hudKind->setVisible(true);
             return;
@@ -529,7 +529,9 @@ protected:
             m_tabRects[i] = {x0 + 16 + i * (tabWidth + gap), y0 + 12, tabWidth, 30};
             m_tabs[i]->setGeometry({m_tabRects[i].x, m_tabRects[i].y + 7, tabWidth, 16});
             m_tabs[i]->setVisible(true);
-            m_tabs[i]->setColor(i == static_cast<int>(m_island->tab()) ? ink(0.98) : ink(0.5));
+            m_tabs[i]->setColor(i == static_cast<int>(m_island->tab())
+                                        ? ui::Color::rgb(0x000000)
+                                        : ink(0.62));
         }
 
         switch (m_island->tab()) {
@@ -611,22 +613,29 @@ protected:
         }
 
         if (state == Island::State::Hud) {
-            const ui::RectF ring {b.x + 24, b.y + 24, 60, 60};
-            painter.strokePath(ringPath(ring, 0.0, 360.0), ink(0.14), 5.0);
+            const ui::RectF ring {b.x + 22, b.y + 25, 40, 40};
+            painter.strokePath(ringPath(ring, 0.0, 360.0), ink(0.14), 4.0);
             const ui::Color tint = m_island->hudKind() == "brightness" ? kOrange
                     : m_island->hudKind() == "battery" ? kGreen
                                                        : kAccent;
-            painter.strokePath(ringPath(ring, -90.0, m_hudFill * 360.0), tint, 5.0);
-            paintHudGlyph(painter, {b.x + 42, b.y + 42, 24, 24}, tint);
+            painter.strokePath(ringPath(ring, -90.0, m_hudFill * 360.0), tint, 4.0);
+            paintHudGlyph(painter, {b.x + 32, b.y + 35, 20, 20}, tint);
             return;
         }
 
-        // The tab row.
+        // The tab row: Droppy's segmented trough (171205) — one 30 px trough,
+        // the selected segment a white capsule carrying a black label, every
+        // other label white at 62 %. No stroke anywhere.
+        painter.fillRoundedRect({m_tabRects[0].x, m_tabRects[0].y,
+                                 m_tabRects[static_cast<int>(Island::Tab::Count) - 1].x
+                                         + m_tabRects[static_cast<int>(Island::Tab::Count) - 1].width
+                                         - m_tabRects[0].x,
+                                 m_tabRects[0].height},
+                                15, ui::Color::rgb(0x1D1D1F));
         for (int i = 0; i < static_cast<int>(Island::Tab::Count); ++i) {
             const bool active = i == static_cast<int>(m_island->tab());
-            painter.fillRoundedRect(m_tabRects[i], 15, active ? ink(0.16) : ink(0.05));
             if (active)
-                painter.strokeRoundedRect(m_tabRects[i], 15, ink(0.1), 1);
+                painter.fillRoundedRect(m_tabRects[i], 15, ink(0.96));
         }
 
         switch (m_island->tab()) {
@@ -685,47 +694,70 @@ private:
         return labels;
     }
 
+    // Droppy's full-window player, at the drawer's size (references 171023
+    // and 171029): the cover as the ground of the leading half with the
+    // transport on it, the queue rail beside it, the clock and the pane
+    // switch along the top.
     void layoutMedia(const ui::RectF &b, double x0, double y0)
     {
-        const double left = x0 + 24;
-        const double top = y0 + 56;
+        const double pad = 18;
+        const double artW = std::floor(b.width * 0.46);
+
+        m_art->setCornerRadius(18);
         if (m_art->isVisible())
-            m_art->setGeometry({left, top, 88, 88});
-        const double textX = left + 100;
-        const double textW = b.width - 48 - 100;
-        m_title->setGeometry({textX, top + 2, textW, 22});
-        m_artist->setGeometry({textX, top + 28, textW, 18});
-        m_elapsed->setGeometry({textX, top + 54, 40, 14});
-        m_length->setGeometry({textX + textW - 40, top + 54, 40, 14});
+            m_art->setGeometry({x0, y0, artW, b.height});
+
+        // The rail: its heading, then the pane switch, both right of the art.
+        const double railX = x0 + artW + 18;
+        const double railW = std::max(0.0, b.width - artW - 36);
+        m_paneQueue->setGeometry({railX, y0 + 16, railW, 14});
+        m_paneLyrics->setGeometry({railX, y0 + 16, railW, 14});
+        m_paneQueue->setVisible(m_pane == Pane::Queue);
+        m_paneLyrics->setVisible(m_pane == Pane::Lyrics);
+
+        m_paneTroughRect = {railX, y0 + 36, railW, 28};
+        m_paneQueueRect = {railX + 3, y0 + 39, railW / 2 - 4, 22};
+        m_paneLyricsRect = {railX + railW / 2 + 1, y0 + 39, railW / 2 - 4, 22};
+
+        // The track block sits on the cover, low and left, as 171029 lays it.
+        const double textX = pad;
+        const double textW = std::max(0.0, artW - pad * 2 - 12);
+        m_title->setFontSize(22);
+        m_title->setWeight(600);
+        m_title->setColor(ink(0.97));
+        m_title->setGeometry({textX, y0 + b.height - 168, textW, 28});
+        m_artist->setFontSize(15);
+        m_artist->setColor(ink(0.62));
+        m_artist->setGeometry({textX, y0 + b.height - 138, textW, 20});
+        m_elapsed->setFontSize(10);
+        m_elapsed->setGeometry({textX, y0 + b.height - 84, 34, 14});
+        m_length->setFontSize(10);
         m_length->setTextAlignment(ui::Label::TextAlignment::Right);
+        m_length->setGeometry({textX + textW - 34, y0 + b.height - 84, 34, 14});
         m_title->setVisible(true);
         m_artist->setVisible(true);
         m_elapsed->setVisible(true);
         m_length->setVisible(true);
 
-        m_scrubberRect = {textX, top + 44, textW - 8, 4};
+        m_scrubberRect = {textX, y0 + b.height - 100, textW, 2};
 
-        const double size = 34;
-        const double gap = 26;
-        const double total = 3 * size + 2 * gap;
-        const double startX = x0 + (b.width - total) / 2;
+        const double size = 30;
+        const double pitch = 46;
+        const double total = 2 * pitch + size;
+        const double startX = textX + (textW - total) / 2;
         for (int i = 0; i < 3; ++i)
-            m_transportRects[i] = {startX + i * (size + gap), y0 + 158, size, size};
+            m_transportRects[i] = {startX + i * pitch, y0 + b.height - 62, size, size};
 
-        m_paneQueueRect = {b.width + x0 - 190, y0 + 202, 82, 22};
-        m_paneLyricsRect = {b.width + x0 - 102, y0 + 202, 82, 22};
-        m_paneQueue->setGeometry({x0 + 24, y0 + 206, 120, 14});
-        m_paneLyrics->setGeometry({x0 + 24, y0 + 206, 120, 14});
-        m_paneQueue->setVisible(m_pane == Pane::Queue);
-        m_paneLyrics->setVisible(m_pane == Pane::Lyrics);
-
+        // The queue: 22 px thumbs on Droppy's 30 px pitch, title over artist.
         for (int i = 0; i < 3; ++i) {
-            m_queueTitle[i]->setGeometry({x0 + 44, y0 + 236 + i * 36, b.width - 160, 18});
-            m_queueLength[i]->setGeometry({x0 + b.width - 100, y0 + 238 + i * 36, 76, 16});
+            const double rowTop = y0 + 76 + i * 30;
+            m_queueThumbRects[i] = {railX, rowTop + 4, 22, 22};
+            m_queueTitle[i]->setGeometry({railX + 30, rowTop + 1, railW - 30, 15});
+            m_queueLength[i]->setGeometry({railX + 30, rowTop + 15, railW - 30, 13});
             m_queueTitle[i]->setVisible(m_pane == Pane::Queue);
             m_queueLength[i]->setVisible(m_pane == Pane::Queue);
         }
-        m_paneEmpty->setGeometry({x0 + 24, y0 + 280, b.width - 48, 18});
+        m_paneEmpty->setGeometry({railX, y0 + 76, railW, 18});
         m_paneEmpty->setText(m_pane == Pane::Lyrics ? "No synced lyrics for this track" : std::string());
         m_paneEmpty->setVisible(m_pane == Pane::Lyrics);
     }
@@ -804,36 +836,53 @@ private:
 
     void paintMedia(ui::Painter &painter, const ui::RectF &b)
     {
-        // The scrubber.
-        painter.fillRoundedRect(m_scrubberRect, 2, ink(0.16));
-        const ui::RectF filled {m_scrubberRect.x, m_scrubberRect.y,
+        const double artW = std::floor(b.width * 0.46);
+        const double railX = b.x + artW + 18;
+        const double railW = std::max(0.0, b.width - artW - 36);
+
+        // The cover field: the artwork, darkened, so the track block reads on
+        // it — 171023's two materials (art ground, black rail beside it).
+        painter.fillRoundedRect({b.x, b.y, artW, b.height}, 18, ink(0.04));
+        painter.fillRoundedRect({railX - 9, b.y, railW + 27, b.height}, 18, ink(0.06));
+
+        // The scrubber: 2 px played over a 2 px rail, as the header module.
+        painter.fillRoundedRect(m_scrubberRect, 1, ink(0.14));
+        const ui::RectF played {m_scrubberRect.x, m_scrubberRect.y,
                                 m_scrubberRect.width * m_progress, m_scrubberRect.height};
-        painter.fillRoundedRect(filled, 2, ink(0.9));
-        painter.fillEllipse({filled.x + filled.width - 4, m_scrubberRect.y - 3, 10, 10}, kWhite);
+        painter.fillRoundedRect(played, 1, ink(0.92));
 
         MprisPlayer *player = m_island->players()->current();
         const bool isPlaying = playing(player);
         for (int i = 0; i < 3; ++i)
             paintTransport(painter, i, m_transportRects[i], isPlaying);
 
-        // The pane switch.
+        // The pane switch: a 28 px trough with the selected segment a white
+        // capsule and a black label, Droppy's control (reference 171205).
+        painter.fillRoundedRect(m_paneTroughRect, 14, ui::Color::rgb(0x1D1D1F));
         for (auto *rect : {&m_paneQueueRect, &m_paneLyricsRect}) {
             const bool active = (rect == &m_paneQueueRect) == (m_pane == Pane::Queue);
-            painter.fillRoundedRect(*rect, 11, active ? ink(0.18) : ink(0.05));
+            painter.fillRoundedRect(*rect, 11, active ? ink(0.96) : ink(0.0));
         }
+        m_paneQueue->setColor(m_pane == Pane::Queue ? ui::Color::rgb(0x000000) : ink(0.62));
+        m_paneLyrics->setColor(m_pane == Pane::Lyrics ? ui::Color::rgb(0x000000) : ink(0.62));
 
-        painter.drawHorizontalLine(b.x + 24, b.y + 218, b.width - 48, ink(0.08), 1);
-
+        // The queue rows: a thumb, the track, then its length.
         if (m_pane == Pane::Queue && !m_queueTitle[0]->text().empty()) {
             for (int i = 0; i < 3; ++i) {
                 if (m_queueTitle[i]->text().empty())
                     continue;
-                painter.fillEllipse({b.x + 28, b.y + 242 + i * 36, 8, 8}, ink(0.35));
+                painter.fillRoundedRect(m_queueThumbRects[i], 5, ink(0.1));
             }
         }
+        // Lyrics: three centred lines on Droppy's 19 px pitch, the active one
+        // full white and the neighbours dimmed (reference 170848).
         if (m_pane == Pane::Lyrics) {
             for (int i = 0; i < 4; ++i) {
-                painter.fillRoundedRect({b.x + 42, b.y + 240 + i * 24, b.width - 96 - i * 40, 10}, 5, ink(0.08));
+                const double alpha = i == 1 ? 0.95 : (i == 0 || i == 2) ? 0.4 : 0.25;
+                const double inset = i == 1 ? 0.0 : 12.0;
+                painter.fillRoundedRect({railX + inset, b.y + 84 + i * 19,
+                                         railW - inset * 2, 9},
+                                        4, ink(alpha * 0.35));
             }
         }
     }
@@ -1027,6 +1076,8 @@ private:
 
     ui::RectF m_tabRects[static_cast<int>(Island::Tab::Count)] = {};
     ui::RectF m_transportRects[3] = {};
+    ui::RectF m_paneTroughRect;
+    ui::RectF m_queueThumbRects[3];
     ui::RectF m_paneQueueRect;
     ui::RectF m_paneLyricsRect;
     ui::RectF m_clipRects[4] = {};

@@ -62,8 +62,10 @@ public:
     static constexpr double kPeekHeight = 116;
     static constexpr double kOpenWidth = 560;
     static constexpr double kOpenHeight = 404;
-    static constexpr double kHudWidth = 224;
-    static constexpr double kHudHeight = 108;
+    // Droppy's HUD (reference 171254's neighbours): 262 x 90, a ring at the
+    // leading edge and one reading beside it.
+    static constexpr double kHudWidth = 262;
+    static constexpr double kHudHeight = 90;
     static constexpr double kTopGap = 8;
     static constexpr std::chrono::milliseconds kHoverDelay {260};
     static constexpr std::chrono::milliseconds kCloseDelay {420};
