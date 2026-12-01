@@ -166,10 +166,13 @@ close_app cutefish-text-editor
 # injection is unreliable in this VM).
 app_shot() {   # app_shot NAME COMMAND...
     local name="$1"; shift
+    # Clear every application first: matching one process name missed half of
+    # them, and the window that stayed open covered the frame that followed.
+    pkill -u "$LIVEUSER" -f 'cutefish-(text-editor|calculator|calendar|clock|disk-utility|system-monitor|preview|filemanager|terminal)|nexiloop-(notes|terminal)|cupertino-settings' 2>/dev/null
+    sleep 1.5
     bg_logged "$name" "$@" >/dev/null 2>&1
-    sleep 2
+    sleep 3
     say shot "$name"
-    close_app "$(basename "$1")"
 }
 
 if command -v cupertino-settings >/dev/null; then app_shot 21-settings cupertino-settings; else app_shot 21-settings cutefish-settings; fi
