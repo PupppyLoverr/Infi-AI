@@ -26,3 +26,12 @@ Thumbs.db
 shell/out/
 apps/target-term/
 apps/terminal/target/
+
+# live-build generated state
+os/cutefish/packaging/iso/.lock
+os/cutefish/packaging/iso/binary.*
+os/cutefish/packaging/iso/chroot.*
+os/cutefish/packaging/iso/live-image-*
+os/cutefish/packaging/iso/*.packages
+os/cutefish/packaging/iso/config/hooks/live/
+os/cutefish/packaging/iso/config/hooks/normal/[0-9]*
