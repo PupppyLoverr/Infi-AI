@@ -5,6 +5,7 @@ Maintainer: Reion Wong <reionwong@gmail.com>
 Build-Depends: cmake,
                debhelper-compat (= 13),
                cutefish-toolkit,
+               libicu-dev,
                pkg-config
 Standards-Version: 4.7.2
 Homepage: https://github.com/cutefishos/cutefish-installer
@@ -19,6 +20,6 @@ Depends: cutefish-toolkit,
          util-linux,
          ${misc:Depends},
          ${shlibs:Depends}
-Description: Cutefish installer
- Installs Cutefish from the live system onto a disk. It is meant for the live
+Description: nexiloopOS installer
+ Installs nexiloopOS from the live system onto a disk. It is meant for the live
  image only: installing the system removes it.
