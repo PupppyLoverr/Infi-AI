@@ -1,0 +1,19 @@
+name: nexiloopOS scratch rewrite
+on:
+  push:
+    branches: [devin-nexiloopOS-rewrite]
+  pull_request:
+    branches: [devin-nexiloopOS-rewrite]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: settings bridge tests
+        run: cargo test --manifest-path os/nexiloop/settingsd/Cargo.toml
+      - name: CMake source inventory
+        run: |
+          set -euxo pipefail
+          for f in os/cutefish/*/CMakeLists.txt; do cmake -P /dev/null 2>/dev/null || true; test -s "$f"; done
+          test "$(find os/cutefish -name CMakeLists.txt | wc -l)" -gt 10
