@@ -1,6 +1,19 @@
 #!/usr/bin/env python3
 import argparse,json,os,pathlib,shutil,subprocess,sys
 
+CATALOG={
+ "steam":{"name":"Steam","url":"https://store.steampowered.com/about/","reason":"Valve publishes an official Linux build"},
+ "zoom":{"name":"Zoom","url":"https://zoom.us/download?os=linux","reason":"Zoom publishes an official Linux build"},
+ "discord":{"name":"Discord","url":"https://discord.com/download","reason":"Discord publishes an official Linux build"},
+ "chrome":{"name":"Google Chrome","url":"https://www.google.com/chrome/","reason":"Google publishes an official Linux build"},
+}
+
+def offer_for(name):
+    low=pathlib.Path(name).stem.lower()
+    for key,item in CATALOG.items():
+        if key in low: return item
+    return None
+
 def runner():
     for x in ('umu-run','wine64','wine'):
         p=shutil.which(x)
@@ -9,7 +22,11 @@ def runner():
 
 def cmd_install(a):
     r=runner()
-    if not r: print('wine-uninstalled: install wine64 or umu-proton first'); return 2
+    if not r:
+        offer=offer_for(a.installer)
+        if offer: print(f"linux-build-available: {offer['name']} — {offer['url']} ({offer['reason']})")
+        else: print('unsupported: install wine64 or umu-proton first; no official Linux build is catalogued')
+        return 2
     src=pathlib.Path(a.installer).expanduser().resolve()
     if not src.exists(): print(f'installer not found: {src}'); return 2
     appid=a.app or src.stem.lower().replace(' ','-')
@@ -75,4 +92,5 @@ x=sub.add_parser('install'); x.add_argument('installer'); x.add_argument('--app'
 x=sub.add_parser('run'); x.add_argument('app'); x.add_argument('executable'); x.add_argument('args',nargs='*'); x.set_defaults(f=cmd_run)
 x=sub.add_parser('register'); x.add_argument('app'); x.add_argument('--executable'); x.set_defaults(f=cmd_register)
 x=sub.add_parser('scan'); x.set_defaults(f=cmd_scan)
+x=sub.add_parser('offer'); x.add_argument('installer'); x.set_defaults(f=lambda a: (print((offer_for(a.installer) or {'url':'no official Linux build catalogued'})['url']),0)[1])
 r=p.parse_args(); sys.exit(r.f(r))
