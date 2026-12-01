@@ -746,7 +746,7 @@ void CompositorShell::initShell()
     auto *stageManager = m_shell->addComponent(std::make_unique<shell::StageManager>(m_shell.get()));
     stageManager->registerService();
     if (m_acceleratorDelegate)
-        m_acceleratorDelegate->stageManagerToggle = [stageManager] { stageManager->toggle(); };
+        m_acceleratorDelegate->stageManagerToggle = [stageManager] { stageManager->setEnabled(!stageManager->enabled()); };
     auto *screenshot = m_shell->addComponent(std::make_unique<shell::ScreenCapture>(
             m_shell.get(), screenCaptureServices(dockWindow, wallpaper)));
     auto *secrets = m_shell->addComponent(shell::SecretPrompts::create(m_shell.get()));
