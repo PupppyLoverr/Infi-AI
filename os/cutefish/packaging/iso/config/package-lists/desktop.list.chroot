@@ -1,6 +1,6 @@
 # Desktop
-cutefish-desktop
-cutefish-computer-use
+# The monorepo desktop and computer-use packages are installed from the
+# locally built package set by 0140-local-nexiloop-packages.hook.chroot.
 xwayland
 xdg-user-dirs
 
