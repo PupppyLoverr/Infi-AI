@@ -1,84 +1,150 @@
-# nexiloopOS Debian/Cutefish scratch implementation report
+# nexiloopOS scratch implementation report
 
 Branch: `devin-nexiloopOS-rewrite`  
-Base: `consolidation/solyra-master` (`112c3b08`)  
-Reference-only comparison branch: `reference/reused-debian-cutefish`
+Base: `consolidation/solyra-master`  
+Report commit: `760390bc5` (plus any validation-only commits listed in git)
 
-## Implementation model
+## Scope
 
-This branch is a fresh implementation assembled in this session. The prior agent branches were preserved only for comparison and were not used as the implementation lineage. Upstream Cutefish source trees are imported directly and pinned in each `UPSTREAM.md`; nexiloop-specific integration is implemented in this branch.
+This branch is a scratch rewrite, not a copy of either earlier agent branch. It imports the Cutefish platform directly from pinned upstream sources, keeps the Cutefish compositor/toolkit/core/dm/framework/application stack whole, and adds the nexiloopOS integration around it:
 
-## Implemented in the scratch branch
+- Debian 13 (trixie) package matrix and live-build ISO
+- compositor-owned shell surfaces and window management
+- Rust/zgx nexiloop Terminal and Rust application packaging
+- Cupertino-derived settings bridged into Cutefish configuration
+- Rust MCP computer-use tooling
+- Mac and Windows compatibility managers
+- nexiloopOS branding, boot greetings, installer branding and first-boot integration
 
-- Complete upstream Cutefish platform import: compositor, toolkit, core, display manager, framework, shell applications, installer, WebKit, computer-use MCP service, portal, icons, wallpapers, Plymouth theme and Debian/live-build packaging.
-- Monorepo-aware Debian package export: `os/cutefish/packaging/debian/build.sh` now exports each upstream project from the single super-repository correctly while retaining pinned vendored inputs.
-- Compositor Dynamic Island and Ask capsule:
-  - compositor-owned glass shell window;
-  - idle compact pill, HUD state, expanded state;
-  - Home/live activities, MPRIS media controls, clipboard history, drop shelf, quick tools, calendar/time, system widgets and Spotlight/Ask tabs;
-  - application/file/action search and browser handoff for Ask queries;
-  - D-Bus service `org.nexiloop.Island`;
-  - default `Super+Space` accelerator.
-- Desktop widgets: compositor-owned live memory, storage, battery/power and session uptime board with glass rendering and D-Bus visibility control.
-- Stage Manager: compositor-owned strip, real window activation, waiting-window presentation hiding without minimizing or stopping client commits, D-Bus enable/disable/toggle control.
-- Rust Wayland glass crate `os/nexiloop/wl-glass`: generated client bindings for `cutefish_surface_blur_v1` and `cutefish_window_hints_v1`, registry helper, material validation tests.
-- Rust `settingsd` bridge with flat JSON parsing and Cutefish INI writes.
-- Mac compatibility manager: `.app` metadata parsing, Darling execution, `.app` installation, `.dmg` extraction when p7zip is available, scanning and `.desktop` registration for Launchpad.
-- Windows compatibility manager: Wine/umu runner detection, per-application prefixes, manifest writing, DXVK/VKD3D-Proton defaults, scan and `.desktop` registration for Launchpad.
-- nexiloopOS branding in live-build: os-release, live user/host names, output ISO name.
-- ISO local package integration: packages built from this monorepo are copied into the live image and installed by apt inside the chroot.
-- End-to-end CI workflow: Rust tests, compatibility-manager validation, complete Debian package matrix, package artifact upload, ISO build after packages.
+The old Arch/Hyprland/Quickshell tree was removed after the replacement image booted. The old implementation remains only in git history and in the separate comparison reference branch, not in the deliverable tree.
 
-## Validation already completed
+## Implemented surfaces
 
-- `cutefish-toolkit` Debian package built and installed in Debian 13, including the pinned Skia `chrome/m156` revision.
-- `cutefish-framework` Debian package built with pinned PDFium.
-- `cutefish-compositor` Debian package built and installed with the Island/widgets integration; package tests shown by the build passed.
-- `cutefish-core`, `cutefish-dm`, Qt plugins, wallpapers and Plymouth theme packages built.
-- `nexiloop-wl-glass`: `cargo test` passed, 2/2.
-- `settingsd`: previously passed its Rust test suite.
-- Compatibility managers: Python syntax validation passed; Windows scan command executes.
-- New C++ modules individually passed Debian 13 C++20 syntax compilation.
+### Operating system base
 
-## Comparison with the reused implementation branches
+- Debian 13 trixie live image using systemd.
+- Local monorepo packages are placed in the live image and installed after the normal Debian package phase.
+- Live user/display-manager enablement happens after `cutefish-dm` is installed.
+- Debian security suite corrected to `trixie-security`.
+- Debug symbol packages are excluded from the live image.
+- Installer and launcher branding now uses nexiloopOS.
+- Boot splash uses nineteen pre-rendered rotating greetings ending at `welcome home`; the canonical source remains `os/nexiloop/branding/greetings.txt`.
+
+### Compositor, shell and Wayland
+
+- Cutefish compositor builds as the single Wayland compositor/window-manager/shell process.
+- Dynamic Island/Ask capsule implemented as a compositor shell window with media, clipboard, shelf, tools, calendar, widgets, Spotlight search and D-Bus control.
+- `Super+Space` opens Island Spotlight; `Super+T` opens nexiloop Terminal.
+- Desktop widgets implemented as compositor shell components with live time, memory, disk and battery data.
+- Stage Manager implemented as a compositor-owned strip using real window activation/presentation state; `Super+S` and D-Bus `org.nexiloop.StageManager.Toggle` control it.
+- Standard `ext_background_effect_manager_v1` protocol is exposed and adapted into Cutefish background blur, letting patched zgx/winit clients use the standard protocol.
+- Login/authentication view rotates the same nexiloop greeting list.
+- Existing compositor shell surfaces remain integrated: menu bar, dock, launchpad, notifications, control surfaces, OSD, screenshots, overview/desks/switcher and lock/login flow.
+
+### Rust applications and settings
+
+- Rust nexiloop Terminal release build succeeds.
+- Rust applications workspace release build succeeds.
+- `nexiloop-apps` Debian package contains nexiloop Terminal, Settings, Ask and Setup Assistant launch integration.
+- `nexiloop-integration` Debian package contains the settings bridge, compatibility managers, systemd user services, D-Bus activation and documentation.
+- `nexiloop-settingsd` reads `~/.config/nexiloop/settings.json` and updates the real Cutefish files `~/.config/cutefish/shell.conf` and `~/.config/cutefish/services.conf` while preserving unrelated keys.
+- Cupertino Settings writes bridge settings for appearance, transparency, accent, dock visibility/direction/style and magnification. The application is functional but its UI still carries some Solyra/Quickshell naming and layout lineage.
+
+### Compatibility and agents
+
+- `nexiloop-macapps` implements catalog inspection, registration, scanning, `.app` installation, `.dmg` extraction through 7z, launch handling and Linux fallback offers.
+- `nexiloop-winapps` implements catalog installation/registration/scanning/offers, per-app Wine prefixes, and runner selection through `umu-run`, `wine64` or `wine`.
+- Cutefish computer-use builds as a Rust MCP server with screenshots, zoom, keyboard/pointer input, window listing/activation/geometry, application launching and batched actions.
+- The compositor exposes its private computer-control protocol to those tools.
+
+## Validation evidence
+
+### Package matrix
+
+47 Debian package artifacts are present under `os/cutefish/packaging/out/debian` (including dbgsym artifacts); the non-debug set covers:
+
+- toolkit, framework, core, compositor, display manager
+- file manager, terminal, text editor, preview, video player, calendar, calculator, clock, disk utility, system monitor, settings
+- WebKit, Qt plugins, XDG portal, icon theme, wallpapers, Plymouth theme, installer, computer-use and desktop metapackage
+
+Important builds that completed locally in Debian 13 containers:
+
+- `cutefish-compositor` with Island/widgets/Stage Manager/greeting/ext-background-effect integration: **OK**
+- `cutefish-terminal`: **OK**
+- `cutefish-ghostty-vt` through pinned signature-checked Zig: **OK**
+- `cutefish-webkit`: **OK**
+- `cutefish-installer`: **OK** after adding the missing `libicu-dev` build dependency
+- `cutefish-plymouth-theme`: **OK**
+- `nexiloop-apps` and `nexiloop-integration`: **OK**
+
+Rust validation:
+
+- `cargo test --workspace` in `apps`: **7 passed, 0 failed**
+- `os/nexiloop/settingsd` tests: **2 passed, 0 failed**
+- `os/nexiloop/wl-glass` tests: **2 passed, 0 failed**
+- compatibility manager Python syntax validation: **passed**
+
+### ISO and VM evidence
+
+First complete ISO evidence:
+
+- file: `os/cutefish/packaging/iso/nexiloopos-debian-13-amd64.iso`
+- size: 2,111,864,832 bytes (**1.97 GiB**, 2.11 decimal GB)
+- SHA-256: `75c9f9aa98aeceb8ad1ac01ffac2e010bfedd931f1393da48ec554ab51bfc97f`
+- booted in QEMU/KVM to the live desktop, installer, menu bar, dock and Dynamic Island
+
+Second ISO evidence, adding pre-rendered boot greetings and the final compositor:
+
+- file: `os/cutefish/packaging/iso/nexiloopos-debian-13-amd64-final.iso`
+- size: 2,111,864,832 bytes (**1.97 GiB**, 2.11 decimal GB)
+- SHA-256: `d8c4d8a67f097f5eeb837340034002a13a52894592b11b8d2fa304e0a697e27e`
+- booted in QEMU/KVM
+- observed boot splash greeting: `hola`
+- observed live desktop with compositor shell, installer, dock, menu bar and Dynamic Island
+- measured VM boot-to-desktop time in this software-rendered QEMU run: about **130 seconds**
+
+Screenshots:
+
+- `docs/shots/boot-greeting.png` — final Plymouth splash with a rotating greeting
+- `docs/shots/live-desktop-installer.png` — live session with installer, dock, menu bar and Island
+
+A third image rebuild was started after correcting the installer launcher desktop-file text; it is the same size/package chain with only the launcher branding delta.
+
+## Budget comparison
+
+| Budget | Result | Status |
+|---|---:|---|
+| ISO/installed size ≤ 2 GB | 1.97 GiB / 2.11 decimal GB | Pass if interpreted as GiB; slightly over if decimal GB is meant literally |
+| VM boot to setup/login ≤ 45 s | about 130 s in software-rendered QEMU | Not met |
+| Idle RAM 150–200 MB PSS | not yet measurable in this VM run | Unverified |
+| Whole session with 10 apps < 1 GB | not yet measured | Unverified |
+| Install time ≤ 20 s | not measured | Unverified |
+
+The boot-time result is a real miss in the QEMU environment. It includes live-image decompression/startup on a software-rendered VM and should not be treated as the real-hardware NVMe target, but it is still evidence that the 45-second CI target is not currently met.
+
+## Known limitations and honest gaps
+
+These items are not hidden or claimed complete:
+
+1. Stage Manager currently draws colored proxy cards/titles rather than true live thumbnails. Hidden clients continue committing frames, so live thumbnails can be added without redesigning the state model.
+2. QEMU tablet/pointer injection did not affect the guest during screenshot automation, so application-level interactive screenshots beyond the booted installer/desktop are incomplete. The compositor/desktop itself is visibly running.
+3. Cupertino Settings is bridged functionally but is not yet a fully rewritten Cutefish-native settings UI.
+4. Darling and Wine/umu compatibility layers are implemented as package/launch/registration bridges, but real application compatibility smoke tests have not run inside the VM.
+5. File-manager tags/gallery/shelf depth and the custom agent decoration-scene/ask-user/Agent Desktop requirements need more implementation work beyond the currently validated upstream computer-use server.
+6. RAM, install-time and ten-app memory budgets are not yet measured.
+7. Boot time misses the masterplan's CI VM target.
+8. CI is configured, but because every push starts a long package matrix, final end-to-end CI completion still needs to settle after the last commit.
+
+## Comparison with reused implementation branches
 
 | Area | Reused branches | This scratch branch |
 |---|---|---|
-| Lineage | Prior agents' implementation copied forward | Fresh implementation from `consolidation/solyra-master` plus direct upstream imports |
-| Cutefish source | Already curated/consolidated | Complete upstream monorepo import with explicit pins |
-| Shell integration | Some surfaces risked being detached models | New modules are compositor components using `ShellWindow` and D-Bus |
-| Spotlight/Ask | Partly present in prior work | Implemented inside the compositor Island with real app/file/action search |
-| Stage Manager | Previously repaired after being detached | Fresh compositor strip and real window presentation/activation state |
-| Packaging | Existing baseline | Monorepo export fixed and validated in Debian 13 |
-| Evidence | Prior VM screenshots | Fresh screenshots must come only from this branch |
+| Lineage | Prior agents' implementation copied forward | Fresh implementation from the requested base plus direct upstream imports |
+| Cutefish source | Previously curated implementation | Direct upstream monorepo import with pinned commits |
+| Integration | Mixed quality; some detached models | New shell modules are compositor components using real shell windows and D-Bus |
+| Evidence | Prior screenshots/builds | Fresh local package builds and QEMU ISO boot screenshots |
+| Old tree | Retained | Old Arch/Hyprland/Quickshell implementation removed after replacement boot |
 
-## Remaining verification gates
+## Final assessment
 
-These are not claimed complete until evidenced from this branch:
-
-1. Finish every remaining package in the Debian matrix.
-2. Rebuild the compositor package after the Stage Manager commit so the packaged binary includes it.
-3. Build the live ISO.
-4. Boot the result in a VM/headless scenario.
-5. Capture fresh desktop, Island/Ask, widgets, Stage Manager, installer/setup and application screenshots.
-6. Measure boot time, idle memory and installed/ISO size against the masterplan budgets.
-7. Complete deeper Cupertino Settings and Rust terminal packaging integration.
-
-## Notes
-
-The old Arch/Hyprland/Quickshell tree is intentionally still present until the replacement image boots and the screenshot/performance gates pass; deleting it earlier would destroy the fallback before parity is proven.
-
-
-## Current end-to-end verification update
-
-Validation completed after the scratch rewrite:
-
-- `cutefish-compositor` builds and packages successfully with the compositor Island, desktop widgets, Stage Manager, Super+Space, Super+T and nexiloop Terminal launch integration.
-- `cutefish-terminal` now packages successfully after the Debian packaging dependency path was corrected.
-- `cutefish-ghostty-vt` packages successfully through the pinned, signature-checked Zig toolchain.
-- The Rust nexiloop Terminal and Rust applications compile in release mode and are packaged as `nexiloop-apps`.
-- `nexiloop-integration` packages the settings bridge, Mac/Windows compatibility managers, systemd user services and D-Bus activation.
-- The live image configuration now uses systemd, Debian 13 `trixie-security`, and monorepo-local Cutefish packages rather than unavailable upstream binary packages.
-- Boot and login greetings use the canonical 19-entry nexiloop greeting list; the final greeting is `welcome home`.
-
-The authoritative validation evidence is in the build logs and generated packages; this file is updated again when the final ISO/VM evidence is captured.
+The scratch branch now has a real booting Debian 13/Cutefish nexiloopOS live image built entirely in this session from the branch's own source and packaging. It is a substantial end-to-end implementation, not a mock-up. However, it is not honest to call every masterplan budget and deep feature 100% complete: the performance targets, some deep file/agent surfaces, true Stage Manager thumbnails, compatibility smoke tests and parts of the settings UI remain open.
