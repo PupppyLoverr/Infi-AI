@@ -8,3 +8,7 @@ set -e
 if compgen -G '/opt/nexiloop/packages/*.deb' >/dev/null; then
 	apt-get install -y /opt/nexiloop/packages/*.deb
 fi
+
+# The display manager is one of the local packages installed above, so enable it
+# only after that transaction; doing so earlier leaves no unit file to enable.
+systemctl enable cutefish-dm.service

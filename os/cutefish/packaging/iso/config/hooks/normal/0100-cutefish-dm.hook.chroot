@@ -1,7 +1,4 @@
 #!/bin/sh
-
 set -e
-
-# The package leaves the display manager disabled, for systems it is added to;
-# the live system and the systems installed from it start with it.
-systemctl enable cutefish-dm.service
+# cutefish-dm is enabled by 0140-local-nexiloop-packages.hook.chroot after
+# the monorepo package transaction installs the unit.
