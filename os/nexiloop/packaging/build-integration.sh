@@ -12,6 +12,7 @@ mkdir -p "$WORK/pkg/DEBIAN" \
   "$WORK/pkg/usr/bin" \
   "$WORK/pkg/usr/lib/systemd/user/graphical-session.target.wants" \
   "$WORK/pkg/usr/share/dbus-1/services" \
+  "$WORK/pkg/usr/share/nexiloop" \
   "$WORK/pkg/usr/share/doc/nexiloop-integration"
 
 cargo build --release --locked --manifest-path "$REPO/os/nexiloop/settingsd/Cargo.toml"
@@ -23,6 +24,7 @@ install -m0644 "$ROOT/packaging/integration/systemd/nexiloop-compat-scan.service
 ln -s ../nexiloop-settingsd.service "$WORK/pkg/usr/lib/systemd/user/graphical-session.target.wants/nexiloop-settingsd.service"
 ln -s ../nexiloop-compat-scan.service "$WORK/pkg/usr/lib/systemd/user/graphical-session.target.wants/nexiloop-compat-scan.service"
 install -m0644 "$ROOT/packaging/integration/dbus/org.nexiloop.Settings.service" "$WORK/pkg/usr/share/dbus-1/services/"
+install -m0644 "$REPO/os/nexiloop/branding/greetings.txt" "$WORK/pkg/usr/share/nexiloop/greetings.txt"
 cat > "$WORK/pkg/DEBIAN/control" <<CONTROL
 Package: nexiloop-integration
 Version: $VERSION

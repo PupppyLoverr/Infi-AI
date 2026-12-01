@@ -76,6 +76,7 @@ private:
     bool m_blocked = false;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
+    RaisedLabel *m_greeting = nullptr;
     ui::ColumnLayout *m_pod = nullptr;
     UserView *m_user = nullptr;
     UserNameField *m_userName = nullptr;

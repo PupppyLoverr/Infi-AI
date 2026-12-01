@@ -5,6 +5,7 @@
 #include "auth/auth_view.h"
 
 #include <algorithm>
+#include <fstream>
 #include <cmath>
 #include <functional>
 #include <string>
@@ -1306,6 +1307,8 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_date->setName("date");
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
+    m_greeting = addChild<RaisedLabel>(17, 500, white(0.86), kBlack.withAlpha(0.32));
+    m_greeting->setName("greeting");
     m_time->setLetterSpacing(kTimeLetterSpacing);
 
     m_pod = addChild<ui::ColumnLayout>();
@@ -1584,6 +1587,7 @@ void AuthScreen::tick()
     m_date->setText(locale.toString(
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d"));
     m_time->setText(locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm"));
+    m_greeting->setText(loginGreeting(seconds));
     requestLayout();
     // Just past the next minute, so the time never trails the real one.
     if (m_blocked)
@@ -1609,13 +1613,16 @@ void AuthScreen::layout()
     const double height = geometry().height;
     const ui::SizeF date = m_date->sizeHint();
     const ui::SizeF time = m_time->sizeHint();
+    const ui::SizeF greeting = m_greeting->sizeHint();
     // Label::setLetterSpacing adds trailing space after the last glyph; exclude it when centring.
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
-    const double column = std::max(date.width, timeWidth);
+    const double column = std::max(std::max(date.width, timeWidth), greeting.width);
     const double left = centeredStart(width, column);
     m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
     m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
                          time.height});
+    m_greeting->setGeometry({left + centeredStart(column, greeting.width), 56 + date.height + time.height - 1,
+                             greeting.width, greeting.height});
 
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);
