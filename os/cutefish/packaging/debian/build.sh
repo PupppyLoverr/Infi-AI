@@ -122,6 +122,18 @@ fi
 
 mkdir -p "$OUT"
 
+# libghostty-vt is a Zig project and Debian does not package Zig. Fetch the
+# release pinned by the packaging once, with its signature checked, when the
+# selected matrix includes it.
+if [[ " ${PROJECTS[*]} " == *" cutefish-ghostty-vt "* ]] && ! command -v zig >/dev/null; then
+  ZIG_DIR="$PACKAGING/out/zig"
+  export PATH="$ZIG_DIR:$PATH"
+  if ! command -v zig >/dev/null; then
+    mkdir -p "$ZIG_DIR"
+    export PATH="$("$PACKAGING/debian/cutefish-ghostty-vt/fetch-zig.sh" "$ZIG_DIR"):$PATH"
+  fi
+fi
+
 # Downloads the tarballs debian/$1/upstream pins as the .orig tarballs of
 # $2 $3, unless they are there already, and checks each one: its SHA-256 and
 # its minisign signature with the pinned key. The line named orig is the main
