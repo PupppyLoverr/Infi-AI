@@ -97,7 +97,7 @@ void setBlurRegion(wl_client *, wl_resource *resource, wl_resource *regionResour
     surface->setBackgroundBlurShape(regionPath(region));
 }
 
-const ext_background_effect_surface_v1_interface surfaceImplementation = {
+const struct ext_background_effect_surface_v1_interface surfaceImplementation = {
     effectDestroy,
     setBlurRegion,
 };
@@ -130,7 +130,7 @@ void getBackgroundEffect(wl_client *client, wl_resource *resource, uint32_t id,
     setImplementation(effect, &surfaceImplementation, std::move(data));
 }
 
-const ext_background_effect_manager_v1_interface managerImplementation = {
+const struct ext_background_effect_manager_v1_interface managerImplementation = {
     managerDestroy,
     getBackgroundEffect,
 };
