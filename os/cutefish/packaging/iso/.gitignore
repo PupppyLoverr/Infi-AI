@@ -7,3 +7,4 @@ config/chroot
 config/common
 config/includes.chroot/opt/
 config/source
+.build/
