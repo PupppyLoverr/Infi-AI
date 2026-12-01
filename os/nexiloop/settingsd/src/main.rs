@@ -2,7 +2,8 @@ use std::{collections::BTreeMap, env, fs, path::PathBuf, process::Command, threa
 
 fn home() -> PathBuf { PathBuf::from(env::var("HOME").unwrap_or_else(|_| "/tmp".into())) }
 fn nexiloop_settings() -> PathBuf { home().join(".config/nexiloop/settings.json") }
-fn cutefish_shell() -> PathBuf { home().join(".config/cutefish/shell.ini") }
+fn cutefish_shell() -> PathBuf { home().join(".config/cutefish/shell.conf") }
+fn cutefish_services() -> PathBuf { home().join(".config/cutefish/services.conf") }
 
 fn parse_flat_json(input: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -21,17 +22,19 @@ fn ini_value(value: &str) -> String {
 }
 
 fn write_shell_ini(map: &BTreeMap<String,String>) -> std::io::Result<()> {
-    let path = cutefish_shell();
-    if let Some(parent)=path.parent() { fs::create_dir_all(parent)?; }
-    let mut text = String::new();
-    let mut put = |group:&str,key:&str,value:&str| text.push_str(&format!("[{group}]\n{key}={}\n\n", ini_value(value)));
-    if let Some(v)=map.get("dock.visibility") { put("Dock","Visibility",v); }
-    if let Some(v)=map.get("dock.minimizedArea") { put("Dock","MinimizedArea",v); }
-    if let Some(v)=map.get("appearance.darkMode") { put("Appearance","DarkMode",v); }
-    if let Some(v)=map.get("appearance.reduceTransparency") { put("Appearance","ReduceTransparency",v); }
-    if let Some(v)=map.get("wm.stageManager") { put("WindowManager","StageManager",v); }
-    if let Some(v)=map.get("notifications.doNotDisturb") { put("Notifications","DoNotDisturb",v); }
-    fs::write(path,text)
+    let shell = cutefish_shell();
+    let services = cutefish_services();
+    for path in [&shell,&services] { if let Some(parent)=path.parent() { fs::create_dir_all(parent)?; } }
+    let mut shell_text = String::new();
+    let mut services_text = String::new();
+    if let Some(v)=map.get("dock.visibility") { shell_text.push_str(&format!("[Dock]\nVisibility={}\n\n", ini_value(v))); }
+    if let Some(v)=map.get("dock.minimizedArea") { shell_text.push_str(&format!("[Dock]\nMinimizedArea={}\n\n", ini_value(v))); }
+    if let Some(v)=map.get("wm.stageManager") { shell_text.push_str(&format!("[WindowManager]\nStageManager={}\n\n", ini_value(v))); }
+    if let Some(v)=map.get("notifications.doNotDisturb") { shell_text.push_str(&format!("[Notifications]\nDoNotDisturb={}\n\n", ini_value(v))); }
+    if let Some(v)=map.get("appearance.darkMode") { services_text.push_str(&format!("[Appearance]\nDarkMode={}\n\n", ini_value(v))); }
+    if let Some(v)=map.get("appearance.reduceTransparency") { services_text.push_str(&format!("[Appearance]\nReduceTransparency={}\n\n", ini_value(v))); }
+    fs::write(shell,shell_text)?;
+    fs::write(services,services_text)
 }
 
 fn apply_once() -> std::io::Result<bool> {
