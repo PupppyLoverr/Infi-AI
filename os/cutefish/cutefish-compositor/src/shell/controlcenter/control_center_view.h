@@ -17,6 +17,7 @@ class Animation;
 namespace cutefish::shell {
 
 class CardItem;
+class CircleToggle;
 class ControlCenterServices;
 class DeviceUsersTile;
 class MediaTile;
@@ -26,8 +27,8 @@ class TileSlider;
 class ControlCenterView : public ui::View
 {
 public:
-    static constexpr double kWidth = 360;
-    static constexpr double kGap = 10;
+    static constexpr double kWidth = 330;
+    static constexpr double kGap = 8;
 
     explicit ControlCenterView(ControlCenterServices &services);
     ~ControlCenterView() override;
@@ -38,9 +39,9 @@ public:
 
     CardItem *wirelessCard() const { return m_wireless; }
     CardItem *bluetoothCard() const { return m_bluetooth; }
-    CardItem *darkModeCard() const { return m_darkMode; }
+    CircleToggle *darkModeCard() const { return m_darkMode; }
     CardItem *doNotDisturbCard() const { return m_doNotDisturb; }
-    CardItem *cameraCard() const { return m_camera; }
+    CircleToggle *cameraCard() const { return m_camera; }
     MediaTile *media() const { return m_media; }
     TileSlider *brightnessSlider() const { return m_brightness; }
     TileSlider *soundSlider() const { return m_sound; }
@@ -60,9 +61,9 @@ private:
     DeviceUsersTile *m_users;
     CardItem *m_wireless;
     CardItem *m_bluetooth;
-    CardItem *m_darkMode;
+    CircleToggle *m_darkMode;
     CardItem *m_doNotDisturb;
-    CardItem *m_camera;
+    CircleToggle *m_camera;
     CardItem *m_microphone;
     MediaTile *m_media;
     TileSlider *m_brightness;

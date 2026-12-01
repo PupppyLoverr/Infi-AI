@@ -73,6 +73,50 @@ ui::Color accentBlue() { return ui::Color::rgb(0x7dd8ff); }
 
 } // namespace
 
+
+class IslandCard : public ui::View
+{
+public:
+    explicit IslandCard(ui::Color accent) : m_accent(accent)
+    {
+        m_title = addChild<ui::Label>();
+        m_title->setFontSize(11);
+        m_title->setWeight(750);
+        m_title->setColor(ui::Color {248, 250, 252, 235});
+        m_body = addChild<ui::Label>();
+        m_body->setFontSize(10.5);
+        m_body->setColor(ui::Color {184, 194, 207, 215});
+        m_body->setWrap(true);
+        m_body->setMaximumLineCount(5);
+    }
+
+    void setContent(std::string title, std::string body)
+    {
+        m_title->setText(std::move(title));
+        m_body->setText(std::move(body));
+        requestLayout();
+    }
+
+    void layout() override
+    {
+        m_title->setGeometry({16, 13, geometry().width - 32, 18});
+        m_body->setGeometry({16, 39, geometry().width - 32, geometry().height - 51});
+    }
+
+    void paint(ui::Painter &painter) override
+    {
+        const ui::RectF b = localRect();
+        painter.fillRoundedRect(b, 18, ui::Color {255, 255, 255, 22});
+        painter.drawSmoothRectangle(b, 18, ui::Color {0, 0, 0, 0}, 1, ui::Color {255, 255, 255, 32});
+        painter.fillRoundedRect({12, 12, 4, b.height - 24}, 2, m_accent);
+    }
+
+private:
+    ui::Color m_accent;
+    ui::Label *m_title = nullptr;
+    ui::Label *m_body = nullptr;
+};
+
 class IslandWindow::RootView : public ui::View
 {
 public:
@@ -103,6 +147,12 @@ public:
             m_tabLabels[i]->setTextAlignment(ui::Label::TextAlignment::Center);
             m_tabLabels[i]->setVerticallyCentered(true);
         }
+        static constexpr ui::Color cardColors[] = {
+            ui::Color::rgb(0x30d158), ui::Color::rgb(0xff9f0a),
+            ui::Color::rgb(0x64d2ff), ui::Color::rgb(0xbf5af2)
+        };
+        for (int i = 0; i < 4; ++i)
+            m_cards[i] = addChild<IslandCard>(cardColors[i]);
     }
 
     bool acceptsPointer() const override { return true; }
@@ -112,6 +162,8 @@ public:
         const ui::RectF b = localRect();
         for (auto *label : m_tabLabels)
             if (label) label->setVisible(m_owner->m_expanded);
+        for (auto *card : m_cards)
+            if (card) card->setVisible(false);
         if (!m_owner->m_expanded) {
             m_brand->setVisible(true);
             m_title->setVisible(true);
@@ -132,6 +184,23 @@ public:
             m_tabLabels[i]->setColor(int(m_owner->m_tab) == i ? ink() : dim(170));
         }
         m_title->setGeometry({24, 52, b.width - 48, 24});
+        if (m_owner->m_tab == Tab::Home) {
+            if (m_owner->m_searchField)
+                m_owner->m_searchField->setVisible(false);
+            m_body->setVisible(false);
+            const double cardWidth = (b.width - 60) / 2;
+            const double cardHeight = 145;
+            const double left = 24;
+            const double right = left + cardWidth + 12;
+            const double top = 88;
+            const double bottom = top + cardHeight + 12;
+            for (int i = 0; i < 4; ++i) {
+                if (!m_cards[i]) continue;
+                m_cards[i]->setVisible(true);
+                m_cards[i]->setGeometry({i % 2 ? right : left, i < 2 ? top : bottom, cardWidth, cardHeight});
+            }
+            return;
+        }
         if (m_owner->m_tab == Tab::Spotlight && m_owner->m_searchField) {
             m_owner->m_searchField->setVisible(true);
             m_owner->m_searchField->setGeometry({22, 86, b.width - 44, 40});
@@ -156,6 +225,51 @@ public:
         } else {
             m_title->setText(m_owner->pageTitle());
             m_body->setText(m_owner->pageBody());
+            if (m_owner->m_tab == Tab::Home) {
+                std::string activity = "No live activities\nRecording, agents and background work appear here.";
+                if (!m_owner->m_activities.empty()) {
+                    std::ostringstream text;
+                    for (const Activity &a : m_owner->m_activities)
+                        text << "● " << a.title << (a.subtitle.empty() ? "" : "\n" + a.subtitle) << '\n';
+                    activity = text.str();
+                }
+                m_cards[0]->setContent("LIVE ACTIVITY", activity);
+
+                std::string media = "Nothing playing\nMedia controls and artwork appear here.";
+                if (MprisPlayer *player = m_owner->m_mpris ? m_owner->m_mpris->current() : nullptr) {
+                    if (player->isReady()) {
+                        media = player->title();
+                        if (!player->artist().empty())
+                            media += "\n" + player->artist();
+                        media += player->playbackStatus() == MprisPlayer::PlaybackStatus::Playing ? "\nPlaying" : "\nPaused";
+                    }
+                }
+                m_cards[1]->setContent("NOW PLAYING", media);
+
+                std::string clip = "Clipboard is empty\nCopied text, images and files appear here.";
+                const auto &entries = m_owner->m_clipboard.entries();
+                if (!entries.empty()) {
+                    const ClipboardEntry &entry = entries.front();
+                    clip = oneLine(entry.kind == ClipboardEntry::Kind::Text ? entry.text
+                                   : entry.kind == ClipboardEntry::Kind::Files && !entry.files.empty() ? entry.files.front()
+                                   : entry.imageType, 90);
+                    clip += "\n" + std::to_string(entries.size()) + (entries.size() == 1 ? " item" : " items");
+                }
+                m_cards[2]->setContent("CLIPBOARD", clip);
+
+                std::string system = "System telemetry unavailable";
+                struct sysinfo info {};
+                if (sysinfo(&info) == 0) {
+                    const double total = double(info.totalram) * info.mem_unit / 1024 / 1024;
+                    const double freeish = double(info.freeram + info.bufferram) * info.mem_unit / 1024 / 1024;
+                    std::ostringstream text;
+                    text << int(total - freeish) << " / " << int(total) << " MB memory\n";
+                    text << info.uptime / 3600 << "h " << (info.uptime / 60) % 60 << "m uptime\n";
+                    text << "Tap Tools for actions";
+                    system = text.str();
+                }
+                m_cards[3]->setContent("SYSTEM", system);
+            }
         }
         layout();
         requestPaint();
@@ -277,6 +391,7 @@ private:
     ui::Label *m_title = nullptr;
     ui::Label *m_body = nullptr;
     ui::Label *m_tabLabels[8] = {};
+    IslandCard *m_cards[4] = {};
 };
 
 IslandWindow::IslandWindow(Shell *shell)

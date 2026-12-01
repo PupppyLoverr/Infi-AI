@@ -25,7 +25,7 @@ bool dark()
 
 ui::Color tileColor()
 {
-    return dark() ? rgba(1, 1, 1, 0.12) : rgba(1, 1, 1, 0.55);
+    return dark() ? rgba(1, 1, 1, 0.18) : rgba(1, 1, 1, 0.55);
 }
 
 ui::Color tileInkColor()

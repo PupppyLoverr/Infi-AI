@@ -4,6 +4,7 @@
 
 #include "shell/controlcenter/control_center_view.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -46,19 +47,17 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
             onBluetoothDetail();
     };
 
-    m_darkMode = addChild<CardItem>();
+    m_darkMode = addChild<CircleToggle>();
     m_darkMode->setArtwork("dark-mode");
-    m_darkMode->setTitle(tr("Dark Mode"));
     m_darkMode->onClicked = [this] { m_services.setDarkMode(!ui::Theme::current().darkMode); };
 
     m_doNotDisturb = addChild<CardItem>();
     m_doNotDisturb->setArtwork("do-not-disturb");
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_doNotDisturb->onClicked = [this] { m_services.setDoNotDisturb(!m_services.doNotDisturb()); };
 
-    m_camera = addChild<CardItem>();
+    m_camera = addChild<CircleToggle>();
     m_camera->setArtwork("camera");
-    m_camera->setTitle(tr("Camera"));
     m_camera->onClicked = [this] { m_services.setCameraEnabled(!m_camera->isChecked()); };
 
     m_microphone = addChild<CardItem>();
@@ -103,9 +102,7 @@ void ControlCenterView::retranslate()
 {
     m_wireless->setTitle(tr("Wi-Fi"));
     m_bluetooth->setTitle(tr("Bluetooth"));
-    m_darkMode->setTitle(tr("Dark Mode"));
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
-    m_camera->setTitle(tr("Camera"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_microphone->setTitle(tr("Microphone"));
     // TRANSLATORS: the title of the screen brightness slider.
     m_brightness->setTitle(tr("Display"));
@@ -121,21 +118,21 @@ void ControlCenterView::refresh()
     m_users->setUsers(m_services.deviceUsers());
     m_users->setVisible(!m_users->users().empty());
 
-    m_wireless->setVisible(m_services.wirelessHardwareEnabled());
+    m_wireless->setVisible(true);
     m_wireless->setChecked(m_services.wirelessEnabled());
     const std::string network = m_services.wirelessName();
-    m_wireless->setStatus(!m_wireless->isChecked() ? tr("Off") : !network.empty() ? network : tr("On"));
+    m_wireless->setStatus(!m_services.wirelessHardwareEnabled() ? tr("Unavailable")
+                          : !m_wireless->isChecked() ? tr("Off")
+                          : !network.empty() ? network : tr("On"));
 
-    m_bluetooth->setVisible(m_services.bluetoothAvailable());
+    m_bluetooth->setVisible(true);
     m_bluetooth->setChecked(m_services.bluetoothEnabled());
-    m_bluetooth->setStatus(m_bluetooth->isChecked() ? tr("On") : tr("Off"));
+    m_bluetooth->setStatus(!m_services.bluetoothAvailable() ? tr("Unavailable") : m_bluetooth->isChecked() ? tr("On") : tr("Off"));
 
     m_darkMode->setChecked(ui::Theme::current().darkMode);
-    m_darkMode->setStatus(m_darkMode->isChecked() ? tr("On") : tr("Off"));
     m_doNotDisturb->setChecked(m_services.doNotDisturb());
     m_doNotDisturb->setStatus(m_doNotDisturb->isChecked() ? tr("On") : tr("Off"));
     m_camera->setChecked(m_services.cameraEnabled());
-    m_camera->setStatus(m_camera->isChecked() ? tr("On") : tr("Off"));
     m_microphone->setChecked(m_services.microphoneEnabled());
     m_microphone->setStatus(m_microphone->isChecked() ? tr("On") : tr("Off"));
 
@@ -157,24 +154,23 @@ void ControlCenterView::refresh()
 double ControlCenterView::layoutHeight() const
 {
     const double width = kWidth - 2 * kGap;
-    std::vector<double> heights;
-    if (m_users->isVisible())
-        heights.push_back(m_users->heightForWidth(width));
-    int cards = 0;
-    for (const CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone})
-        cards += card->isVisible();
-    const int rows = (cards + 1) / 2;
-    if (rows > 0)
-        heights.push_back(rows * CardItem::kHeight + (rows - 1) * kGap);
-    heights.push_back(MediaTile::kHeight);
-    if (m_brightness->isVisible())
-        heights.push_back(m_brightness->heightForWidth(width));
-    if (m_sound->isVisible())
-        heights.push_back(m_sound->heightForWidth(width));
     double height = 0;
-    for (double value : heights)
-        height += value;
-    return height + (heights.size() - 1) * kGap;
+    if (m_users->isVisible())
+        height += m_users->heightForWidth(width) + kGap;
+
+    int stackCards = 0;
+    for (const CardItem *card : {m_wireless, m_bluetooth, m_microphone})
+        stackCards += card->isVisible();
+    const double stackHeight = stackCards ? stackCards * CardItem::kHeight + (stackCards - 1) * kGap : 0;
+    const double heroHeight = std::max(stackHeight, 3 * CardItem::kHeight + 2 * kGap);
+    height += heroHeight + kGap;
+    height += CircleToggle::kSize + kGap;
+
+    for (const TileSlider *slider : {m_brightness, m_sound}) {
+        if (slider->isVisible())
+            height += slider->heightForWidth(width) + kGap;
+    }
+    return height - kGap;
 }
 
 double ControlCenterView::windowHeight(double scale) const
@@ -190,11 +186,13 @@ void ControlCenterView::layout()
     if (m_darkModeShown != ui::Theme::current().darkMode) {
         m_darkModeShown = ui::Theme::current().darkMode;
         m_darkMode->setChecked(m_darkModeShown);
-        m_darkMode->setStatus(m_darkModeShown ? tr("On") : tr("Off"));
         m_media->setState(m_services.media());
     }
 
     const double width = kWidth - 2 * kGap;
+    const double columnWidth = (width - kGap) / 2;
+    const double leftX = kGap;
+    const double rightX = kGap + columnWidth + kGap;
     double y = kGap;
 
     if (m_users->isVisible()) {
@@ -203,23 +201,24 @@ void ControlCenterView::layout()
         y += height + kGap;
     }
 
-    const double cellWidth = (width - kGap) / 2;
+    const double top = y;
     int index = 0;
-    for (CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone}) {
+    for (CardItem *card : {m_wireless, m_bluetooth, m_microphone}) {
         if (!card->isVisible())
             continue;
-        const int row = index / 2;
-        const int column = index % 2;
-        card->setGeometry({kGap + column * (cellWidth + kGap), y + row * (CardItem::kHeight + kGap), cellWidth,
-                           CardItem::kHeight});
+        card->setGeometry({leftX, top + index * (CardItem::kHeight + kGap), columnWidth, CardItem::kHeight});
         ++index;
     }
-    const int rows = (index + 1) / 2;
-    if (rows > 0)
-        y += rows * CardItem::kHeight + (rows - 1) * kGap + kGap;
+    const double stackHeight = index ? index * CardItem::kHeight + (index - 1) * kGap : 0;
+    const double heroHeight = std::max(stackHeight, 3 * CardItem::kHeight + 2 * kGap);
+    m_media->setGeometry({rightX, top, columnWidth, heroHeight});
+    y = top + heroHeight + kGap;
 
-    m_media->setGeometry({kGap, y, width, MediaTile::kHeight});
-    y += MediaTile::kHeight + kGap;
+    const double circleY = y + (CircleToggle::kSize - CircleToggle::kSize) / 2;
+    m_darkMode->setGeometry({leftX, circleY, CircleToggle::kSize, CircleToggle::kSize});
+    m_camera->setGeometry({leftX + CircleToggle::kSize + kGap, circleY, CircleToggle::kSize, CircleToggle::kSize});
+    m_doNotDisturb->setGeometry({rightX, y, columnWidth, CircleToggle::kSize});
+    y += CircleToggle::kSize + kGap;
 
     for (TileSlider *slider : {m_brightness, m_sound}) {
         if (!slider->isVisible())

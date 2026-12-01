@@ -332,6 +332,81 @@ void IconButton::pointerRelease(const ui::PointerEvent &event)
         onClicked();
 }
 
+
+CircleToggle::CircleToggle()
+{
+    m_icon = addChild<SvgIcon>();
+    setTracksHover(true);
+}
+
+void CircleToggle::setArtwork(std::string name)
+{
+    m_artwork = std::move(name);
+    updateIcon();
+}
+
+void CircleToggle::setChecked(bool checked)
+{
+    if (checked == m_checked)
+        return;
+    m_checked = checked;
+    updateIcon();
+    requestPaint();
+}
+
+void CircleToggle::updateIcon()
+{
+    if (!m_artwork.empty())
+        m_icon->setFile(panel::artwork(m_artwork, panel::dark() || m_checked));
+}
+
+void CircleToggle::layout()
+{
+    updateIcon();
+    constexpr double glyph = 21;
+    m_icon->setGeometry({(geometry().width - glyph) / 2, (geometry().height - glyph) / 2, glyph, glyph});
+}
+
+void CircleToggle::paint(ui::Painter &painter)
+{
+    const ui::RectF rect = localRect();
+    const ui::Color surface = panel::tileInkColor();
+    const bool darkSurface = panel::isDark(surface);
+    const ui::Color highlight = ui::Theme::current().highlight;
+    ui::Color fill;
+    if (m_checked) {
+        fill = m_pressed ? panel::shade(highlight, 0.22) : highlight;
+    } else {
+        const double alpha = m_pressed ? (darkSurface ? 0.32 : 0.24) : isHovered() ? (darkSurface ? 0.24 : 0.18)
+                                                                                  : (darkSurface ? 0.17 : 0.12);
+        fill = panel::on(surface, alpha);
+    }
+    painter.drawOuterShadow(rect, rect.width / 2, ui::Corners::Circular, 7,
+                            panel::dark() ? ui::Color {0, 0, 0, 62} : ui::Color {0, 0, 0, 20}, {0, 2});
+    painter.fillRoundedRect(rect, rect.width / 2, fill, ui::Corners::Circular);
+}
+
+void CircleToggle::pointerPress(const ui::PointerEvent &event)
+{
+    if (event.button != ui::MouseButton::Left)
+        return;
+    m_pressed = true;
+    requestPaint();
+}
+
+void CircleToggle::pointerRelease(const ui::PointerEvent &event)
+{
+    if (event.button != ui::MouseButton::Left || !m_pressed)
+        return;
+    m_pressed = false;
+    requestPaint();
+    const ui::RectF rect = localRect();
+    const bool inside = event.position.x >= 0 && event.position.y >= 0 && event.position.x < rect.width
+            && event.position.y < rect.height;
+    if (inside && onClicked)
+        onClicked();
+}
+
 static constexpr double kButtonSize = 28;
 
 MediaTile::MediaTile()
@@ -418,6 +493,38 @@ void MediaTile::layout()
     const ui::Theme &theme = ui::Theme::current();
     updateArtwork();
     const double padding = theme.largeSpacing;
+    const double spacing = theme.smallSpacing;
+    const bool tall = geometry().height > 100;
+
+    if (tall) {
+        const double artSize = 56;
+        const double artX = (geometry().width - artSize) / 2;
+        const ui::RectF art {artX, padding + 4, artSize, artSize};
+        m_cover->setGeometry(art);
+        m_art->setGeometry(art);
+        m_art->setSourceSize({artSize, artSize});
+
+        m_title->setTextAlignment(ui::Label::TextAlignment::Center);
+        m_artist->setTextAlignment(ui::Label::TextAlignment::Center);
+        m_artist->setFontSize(theme.smallFontSize());
+        m_artist->setVisible(!m_artist->text().empty());
+        const double titleHeight = m_title->sizeHint().height;
+        const double artistHeight = m_artist->isVisible() ? m_artist->sizeHint().height : 0;
+        const double titleY = art.y + art.height + 9;
+        m_title->setGeometry({padding, titleY, geometry().width - 2 * padding, titleHeight});
+        m_artist->setGeometry({padding, titleY + titleHeight, geometry().width - 2 * padding, artistHeight});
+
+        const double buttonsWidth = 3 * kButtonSize + 2 * spacing;
+        const double buttonsX = (geometry().width - buttonsWidth) / 2;
+        const double buttonY = geometry().height - padding - kButtonSize;
+        m_previous->setGeometry({buttonsX, buttonY, kButtonSize, kButtonSize});
+        m_play->setGeometry({buttonsX + kButtonSize + spacing, buttonY, kButtonSize, kButtonSize});
+        m_next->setGeometry({buttonsX + 2 * (kButtonSize + spacing), buttonY, kButtonSize, kButtonSize});
+        return;
+    }
+
+    m_title->setTextAlignment(ui::Label::TextAlignment::Left);
+    m_artist->setTextAlignment(ui::Label::TextAlignment::Left);
     const double content = geometry().height - 2 * padding;
     const ui::RectF art {padding, padding, content, content};
     m_cover->setGeometry(art);
@@ -426,7 +533,6 @@ void MediaTile::layout()
 
     const double iconInset = (kButtonSize - kButtonSize * 0.75) / 2;
     const double rightMargin = -iconInset - (kButtonSize - iconInset * 2) * 3.125 / 16 + 2;
-    const double spacing = theme.smallSpacing;
     const double buttonsWidth = 3 * kButtonSize + 2 * spacing;
     const double buttonsX = geometry().width - padding - rightMargin - buttonsWidth;
     const double buttonY = padding + (content - kButtonSize) / 2;

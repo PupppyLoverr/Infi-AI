@@ -132,6 +132,37 @@ private:
     bool m_inside = false;
 };
 
+class CircleToggle : public ui::View
+{
+public:
+    static constexpr double kSize = 52;
+
+    CircleToggle();
+
+    void setArtwork(std::string name);
+    void setChecked(bool checked);
+    bool isChecked() const { return m_checked; }
+
+    std::function<void()> onClicked;
+
+    ui::SizeF sizeHint() const override { return {kSize, kSize}; }
+    bool acceptsPointer() const override { return true; }
+
+protected:
+    void layout() override;
+    void paint(ui::Painter &painter) override;
+    void pointerPress(const ui::PointerEvent &event) override;
+    void pointerRelease(const ui::PointerEvent &event) override;
+
+private:
+    void updateIcon();
+
+    std::string m_artwork;
+    bool m_checked = false;
+    bool m_pressed = false;
+    SvgIcon *m_icon;
+};
+
 class MediaTile : public ui::View
 {
 public:
