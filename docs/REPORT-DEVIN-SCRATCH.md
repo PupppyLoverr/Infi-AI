@@ -194,3 +194,22 @@ The scratch branch now has a real booting Debian 13/Cutefish nexiloopOS live ima
 ## nL visual completion pass
 
 Final6 ISO: SHA-256 `e257e3ddb17d3dc4caaca04ea0130083def0253d2969ace4bba8f8e6875c7cc8`, 2,105,671,680 bytes. It boots with the nL Plymouth logo and `starting nexiloopOS`, uses the supplied dark wallpaper by default, starts dark mode, and shows the nL notch pill, branded installer, exact Cutefish Files/Settings surfaces, Terminal (Basic) and the distinct Rust nexiloop Terminal in the dock. Validation in QEMU: systemd userspace graphical target 8.325 s; whole VM use during app validation 847 MB; compositor PSS about 260 MB in llvmpipe. Screenshots: `nl-boot-sequence.png`, `nl-live-desktop-installer.png`, `nl-both-terminals.png`, `nl-cutefish-settings.png`, `nl-cutefish-files.png`, `nl-notch-expanded.png`, `nl-control-center.png`. The control-center bridge opens the native panel, but the expanded island can overlap it in the QEMU screenshot; that z-order/focus interaction still needs polish. Deep masterplan gaps previously listed remain honestly open.
+
+
+## Final visual surface pass
+
+Final8 ISO: SHA-256 `0f564789ba017a1208088ea9e3a3463de8d91b8a6144bb7f633d011c014dee57`, 2,105,671,680 bytes. It adds the corrected Cupertino-style Control Center and the rebuilt notch dashboard after the user rejected the earlier unchanged surfaces. The compositor Control Center is now an asymmetric panel: Wi‑Fi/Bluetooth/Microphone cards on the left, a tall media tile on the right, circular toggles, Focus, and full-width Display/Sound sliders that remain visible in a disabled state when VM hardware is absent. The notch expanded Home view now shows four real data cards for live activity, media, clipboard and system state. The Ask browser is visibly branded `nexiloop Ask`, and Setup uses `Welcome to nexiloopOS`.
+
+Separate screenshots for each captured surface are in `docs/screenshots/final8/`:
+
+- `surface-01-live-installer.png`
+- `surface-02-notch-dashboard.png`
+- `surface-03-control-center.png`
+- `surface-04-spotlight.png`
+- `surface-05-notification.png`
+- `surface-06-stage-manager.png`
+- `app-01-files.png` through `app-13-setup.png`
+
+The screenshot set was captured in QEMU/KVM using the hot-installed final compositor/apps package, then recaptured for the corrected Control Center, Ask and Setup surfaces. This validates the actual rendered compositor UI rather than compile-only success.
+
+Remaining honest gaps are unchanged: this is not yet the full deep masterplan notch inventory, Stage Manager still lacks true live thumbnails, setup preference propagation is incomplete, and the compatibility layers still need real app smoke tests.
