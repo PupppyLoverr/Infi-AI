@@ -79,6 +79,15 @@ void DBusAcceleratorDelegate::openTerminal()
         terminalOpen();
 }
 
+void DBusAcceleratorDelegate::toggleStageManager()
+{
+    if (stageManagerToggle) {
+        stageManagerToggle();
+        return;
+    }
+    call("org.nexiloop.StageManager", "/StageManager", "Toggle");
+}
+
 void DBusAcceleratorDelegate::mediaPlayPause()
 {
     call("org.cutefish.MenuBar", "/MenuBar", "mediaPlayPause");

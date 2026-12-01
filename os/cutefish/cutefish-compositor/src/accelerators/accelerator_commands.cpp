@@ -258,6 +258,11 @@ void openTerminal(const CommandContext &context)
     context.delegate->openTerminal();
 }
 
+void toggleStageManager(const CommandContext &context)
+{
+    context.delegate->toggleStageManager();
+}
+
 void mediaPlayPause(const CommandContext &context)
 {
     context.delegate->mediaPlayPause();

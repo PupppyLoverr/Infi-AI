@@ -32,6 +32,9 @@ public:
     // Launches the user's terminal.
     virtual void openTerminal() = 0;
 
+    // org.nexiloop.StageManager.Toggle.
+    virtual void toggleStageManager() = 0;
+
     // org.cutefish.MenuBar: control the current MPRIS player.
     virtual void mediaPlayPause() = 0;
     virtual void mediaPause() = 0;
@@ -57,6 +60,7 @@ public:
     std::function<void()> launchpadToggle;
     std::function<void()> spotlightOpen;
     std::function<void()> terminalOpen;
+    std::function<void()> stageManagerToggle;
 
     void toggleAppList() override;
     void takeScreenshot(bool toClipboard) override;
@@ -66,6 +70,7 @@ public:
     void toggleClipboardHistory() override;
     void openSpotlight() override;
     void openTerminal() override;
+    void toggleStageManager() override;
     void mediaPlayPause() override;
     void mediaPause() override;
     void mediaPrevious() override;

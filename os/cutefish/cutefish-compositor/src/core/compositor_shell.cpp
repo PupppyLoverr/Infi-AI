@@ -743,7 +743,10 @@ void CompositorShell::initShell()
         m_acceleratorDelegate->terminalOpen = [] { shell::ApplicationLauncher::startDetached("nexiloop-terminal"); };
     }
     m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()))->registerService();
-    m_shell->addComponent(std::make_unique<shell::StageManager>(m_shell.get()))->registerService();
+    auto *stageManager = m_shell->addComponent(std::make_unique<shell::StageManager>(m_shell.get()));
+    stageManager->registerService();
+    if (m_acceleratorDelegate)
+        m_acceleratorDelegate->stageManagerToggle = [stageManager] { stageManager->toggle(); };
     auto *screenshot = m_shell->addComponent(std::make_unique<shell::ScreenCapture>(
             m_shell.get(), screenCaptureServices(dockWindow, wallpaper)));
     auto *secrets = m_shell->addComponent(shell::SecretPrompts::create(m_shell.get()));

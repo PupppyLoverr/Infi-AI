@@ -51,6 +51,7 @@ inline constexpr auto kAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_m, MetaDown | AltDown, AcceleratorAction::MoveActiveWindowBetweenDisplays},
         {true, XKB_KEY_space, MetaDown, AcceleratorAction::OpenSpotlight},
         {true, XKB_KEY_t, MetaDown, AcceleratorAction::OpenTerminal},
+        {true, XKB_KEY_s, MetaDown, AcceleratorAction::ToggleStageManager},
         {true, XKB_KEY_Tab, MetaDown, AcceleratorAction::ToggleOverview},
         {true, XKB_KEY_XF86LaunchA, NoModifier, AcceleratorAction::ToggleOverview},
 
@@ -148,6 +149,7 @@ inline constexpr auto kCommandAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_Escape, ControlDown | MetaDown, AcceleratorAction::StopScreenRecording},
 
         {true, XKB_KEY_t, MetaDown, AcceleratorAction::OpenTerminal},
+        {true, XKB_KEY_s, MetaDown, AcceleratorAction::ToggleStageManager},
         {true, XKB_KEY_v, ControlDown | MetaDown, AcceleratorAction::ToggleClipboardHistory},
 
         {true, XKB_KEY_XF86AudioPlay, NoModifier, AcceleratorAction::MediaPlayPause},

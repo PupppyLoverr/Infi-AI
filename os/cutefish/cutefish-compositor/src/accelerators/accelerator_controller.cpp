@@ -196,6 +196,9 @@ bool AcceleratorController::canPerformAction(AcceleratorAction action,
     case AcceleratorAction::ToggleClipboardHistory:
     case AcceleratorAction::OpenSpotlight:
     case AcceleratorAction::OpenTerminal:
+    case AcceleratorAction::ToggleStageManager:
+        commands::toggleStageManager(m_context);
+        break;
     case AcceleratorAction::MediaPlayPause:
     case AcceleratorAction::MediaPause:
     case AcceleratorAction::MediaPrevious:

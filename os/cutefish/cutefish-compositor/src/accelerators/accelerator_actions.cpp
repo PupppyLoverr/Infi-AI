@@ -14,7 +14,7 @@ namespace cutefish::accelerators {
 
 namespace {
 
-constexpr std::array<std::pair<AcceleratorAction, const char *>, 53> kActionNames = {{
+constexpr std::array<std::pair<AcceleratorAction, const char *>, 54> kActionNames = {{
         {AcceleratorAction::ToggleAppList, "toggle-app-list"},
         {AcceleratorAction::LockScreen, "lock-screen"},
         {AcceleratorAction::CycleForwardMru, "cycle-forward-mru"},
@@ -56,6 +56,7 @@ constexpr std::array<std::pair<AcceleratorAction, const char *>, 53> kActionName
         {AcceleratorAction::ToggleClipboardHistory, "toggle-clipboard-history"},
         {AcceleratorAction::OpenSpotlight, "open-spotlight"},
         {AcceleratorAction::OpenTerminal, "open-terminal"},
+        {AcceleratorAction::ToggleStageManager, "toggle-stage-manager"},
         {AcceleratorAction::MediaPlayPause, "media-play-pause"},
         {AcceleratorAction::MediaPause, "media-pause"},
         {AcceleratorAction::MediaPrevious, "media-previous"},
