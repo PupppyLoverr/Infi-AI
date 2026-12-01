@@ -1,0 +1,10 @@
+{
+  "name": "nexiloopOS Remote Desktop",
+  "short_name": "nexiloopOS",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "description": "Access nexiloopOS from iPhone, iPad, Android, macOS, Windows, Chromebook, or Linux."
+}

@@ -13,7 +13,6 @@
 //!
 //! It checks the files once a second (a `stat`, no reads unless one changed).
 
-mod cutefish;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -148,9 +147,6 @@ fn hidden_with(look: &Map<String, Value>, surface: &str, element: &str, hide: bo
 
 fn sync_dock() {
     let c = read_conf(&cupertino("dock.conf"));
-    if cutefish::active() {
-        let _ = cutefish::edit(&cutefish::shell_conf(), &cutefish::dock_edits(&c));
-    }
     let mut p = Map::new();
     if let Some(b) = on(c.get("magnification")) {
         p.insert("dockMagnify".into(), json!(b));
@@ -175,9 +171,6 @@ fn sync_dock() {
 
 fn sync_menubar() {
     let c = read_conf(&cupertino("menubar.conf"));
-    if cutefish::active() {
-        let _ = cutefish::edit(&cutefish::shell_conf(), &cutefish::menubar_edits(&c));
-    }
     let mut p = Map::new();
     if let Some(b) = on(c.get("clock.show_seconds")) {
         p.insert("showSeconds".into(), json!(b));
@@ -203,11 +196,6 @@ fn sync_menubar() {
 
 fn sync_appearance() {
     let c = read_conf(&cupertino("appearance.conf"));
-    if cutefish::active() {
-        if let Some(i) = c.get("accent").and_then(|a| cutefish::accent_index(a)) {
-            cutefish::set_accent(i);
-        }
-    }
     let mut p = Map::new();
     if let Some(a) = c.get("accent") {
         let name = match a.as_str() {
@@ -226,14 +214,6 @@ fn sync_appearance() {
 
 fn sync_accessibility() {
     let c = read_conf(&cupertino("accessibility.conf"));
-    if cutefish::active() {
-        if let Some(rt) = on(c.get("reduce_transparency")) {
-            cutefish::set_reduce_transparency(rt);
-            // Reduce Transparency also takes every nexiloop surface to Normal.
-            let n = read_conf(&cupertino("nexiloop.conf"));
-            let _ = cutefish::edit(&cutefish::look_conf(), &cutefish::look_edits(&n, rt));
-        }
-    }
     let mut p = Map::new();
     for (key, look_key) in [
         ("reduce_motion", "reduceMotion"),
@@ -270,10 +250,6 @@ fn sync_compositor() {
 /// (nexiloop.conf) → look.json and the agent policy.
 fn sync_nexiloop() {
     let c = read_conf(&cupertino("nexiloop.conf"));
-    if cutefish::active() {
-        let rt = on(read_conf(&cupertino("accessibility.conf")).get("reduce_transparency")).unwrap_or(false);
-        let _ = cutefish::edit(&cutefish::look_conf(), &cutefish::look_edits(&c, rt));
-    }
     let mut p = Map::new();
     if let Some(m) = c.get("material").filter(|m| ["normal", "acrylic", "glass"].contains(&m.as_str())) {
         p.insert("appearanceMode".into(), json!(m));
@@ -339,11 +315,6 @@ struct Session;
 impl Session {
     #[zbus(property)]
     fn appearance(&self) -> String {
-        if cutefish::active() {
-            if let Some(dark) = cutefish::is_dark() {
-                return if dark { "dark" } else { "light" }.to_string();
-            }
-        }
         let dark = read_look().get("dark").and_then(Value::as_bool).unwrap_or(true);
         if dark { "dark" } else { "light" }.to_string()
     }
@@ -366,9 +337,6 @@ impl Session {
             "light" => false,
             other => return Err(zbus::fdo::Error::InvalidArgs(format!("appearance must be dark or light, not {other:?}"))),
         };
-        if cutefish::active() && cutefish::set_dark(dark) {
-            return Ok(());
-        }
         let mut p = Map::new();
         p.insert("dark".into(), json!(dark));
         patch_look(p);

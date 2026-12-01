@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Setup Assistant
+Comment=nexiloopOS First-Run Setup Assistant (16 pages)
+Exec=nexiloop-setup
+Icon=preferences-system
+Type=Application
+Categories=System;Settings;
+NoDisplay=true

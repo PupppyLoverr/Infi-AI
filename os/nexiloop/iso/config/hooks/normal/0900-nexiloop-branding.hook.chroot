@@ -1,32 +1,61 @@
-#!/bin/sh
-# nexiloopOS identity on top of Debian 13 + Cutefish.
-set -e
-cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="nexiloopOS (Debian 13 + Cutefish)"
-NAME="nexiloopOS"
-VERSION_ID="1.0"
-VERSION="1.0 (trixie)"
-VERSION_CODENAME=trixie
-ID=nexiloop
-ID_LIKE=debian
-HOME_URL="https://github.com/PupppyLoverr/Infi-AI"
-OS
-ln -sf ../usr/lib/os-release /etc/os-release
-echo "nexiloopOS 1.0 \\n \\l" > /etc/issue
-echo nexiloop > /etc/hostname
-# Sessions take the seat through systemd-logind. A seatd daemon (pulled in as a
-# dependency) would otherwise win libseat's backend choice; it keeps the VT to
-# itself, logind never hands VT 2 to the session, and cutefish-dm ends the
-# automatic login ("Cannot switch to the session on VT 2").
-grep -q '^LIBSEAT_BACKEND=' /etc/environment 2>/dev/null || echo 'LIBSEAT_BACKEND=logind' >> /etc/environment
-systemctl mask seatd.service 2>/dev/null || true
-# The measurement probe runs only when the kernel command line asks for it.
-systemctl enable nexiloop-probe.service
+#!/usr/bin/env bash
+# Apply nexiloopOS branding, Plymouth splash, OpenCode CLI, and image trimming inside the live chroot.
+set -euo pipefail
 
-# nexiloop Terminal is the system terminal: the Dock, Super+T, the app menu
-# and x-terminal-emulator all reach it. Cutefish's stays as "Terminal (Basic)".
-if [ -x /usr/bin/nexiloop-terminal ]; then
-  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/nexiloop-terminal 60 >/dev/null
-  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/cutefish-terminal 40 >/dev/null
-  update-alternatives --set x-terminal-emulator /usr/bin/nexiloop-terminal >/dev/null
+if [[ -f /usr/share/nexiloop/branding/os-release ]]; then
+  cp /usr/share/nexiloop/branding/os-release /etc/os-release
+  ln -sf /etc/os-release /usr/lib/os-release
 fi
+
+echo "nexiloop" > /etc/hostname
+
+# Set original nexiloopOS Golden Gate wallpaper and Inter default typography (Rule D11).
+if [[ -f /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg ]]; then
+  mkdir -p /usr/share/backgrounds/cutefishos
+  ln -sf /usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg /usr/share/backgrounds/cutefishos/default.jpg
+fi
+mkdir -p /etc/skel/.config/nexiloop /etc/skel/.config/cutefish \
+  "/etc/skel/Applications (Mac)" "/etc/skel/Applications (Windows)" \
+  /etc/skel/.local/share/nexiloop/winapps/prefixes
+cat > /etc/skel/.config/nexiloop/look.json <<'LOOK'
+{
+  "dark": true,
+  "material": "glass",
+  "notchMaterial": "inherit",
+  "accent": "#007AFF",
+  "fontFamily": "Inter",
+  "wallpaper": "/usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg"
+}
+LOOK
+cat > /etc/skel/.config/cutefish/shell.conf <<'SCONF'
+[Appearance]
+darkMode=true
+fontFamily=Inter
+material=glass
+wallpaper=/usr/share/backgrounds/nexiloop/macos27-golden-gate-4k.jpg
+SCONF
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1 && [[ -d /usr/share/plymouth/themes/nexiloop-logo ]]; then
+  plymouth-set-default-theme nexiloop-logo || true
+fi
+
+# Enable nexiloop-probe (inert unless kernel cmdline contains nexiloop.probe).
+if [[ -f /etc/systemd/system/nexiloop-probe.service ]]; then
+  mkdir -p /etc/systemd/system/multi-user.target.wants
+  ln -sf /etc/systemd/system/nexiloop-probe.service /etc/systemd/system/multi-user.target.wants/nexiloop-probe.service
+fi
+
+# Install OpenCode CLI binary on amd64/arm64 if reachable during ISO build.
+if command -v curl >/dev/null 2>&1 && [[ ! -x /usr/local/bin/opencode ]]; then
+  oc_tmp="$(mktemp -d)"
+  if HOME="$oc_tmp" curl -fsSL --max-time 60 https://opencode.ai/install | HOME="$oc_tmp" bash -s -- --no-modify-path >/dev/null 2>&1; then
+    if [[ -x "$oc_tmp/.opencode/bin/opencode" ]]; then
+      install -Dm755 "$oc_tmp/.opencode/bin/opencode" /usr/local/bin/opencode
+    fi
+  fi
+  rm -rf "$oc_tmp"
+fi
+
+# Strip man/doc caches to keep the live squashfs well inside the <= 2 GB budget while keeping copyright files.
+find /usr/share/man /usr/share/info /usr/share/lintian -mindepth 1 -delete 2>/dev/null || true
+find /usr/share/doc -type f ! -name 'copyright*' -delete 2>/dev/null || true

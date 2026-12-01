@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""nexiloop-winapps: Windows (.exe / .msi) application layer using isolated
+per-app Wine prefixes, DXVK, VKD3D-Proton, umu/Proton, and icoutils icon
+extraction, integrated cleanly into Launchpad, Files, and Settings (§6.17 & D8b).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CATALOGUE_PATH = HERE / "catalogue.json"
+if not CATALOGUE_PATH.exists():
+    CATALOGUE_PATH = Path("/usr/share/nexiloop/winapps/catalogue.json")
+
+REPORT_URL = "https://github.com/PupppyLoverr/Infi-AI/issues/new?labels=windows-compat"
+
+
+@dataclass
+class WinOutcome:
+    kind: str  # "run" | "official_linux_build" | "unsupported"
+    runner: str
+    app_id: str
+    name: str
+    message: str
+    prefix: str | None = None
+    desktop_entry: str | None = None
+    recipes: list[str] | None = None
+    linux_alternative: dict | None = None
+    report_url: str = REPORT_URL
+
+
+def slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "winapp"
+
+
+def load_catalogue(path: Path = CATALOGUE_PATH) -> dict:
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"officialLinuxAlternatives": {}, "unsupportedPatterns": [], "recipes": {}, "compatibilityList": []}
+
+
+def detect_runner() -> str:
+    if shutil.which("umu-run"):
+        return "umu-proton"
+    if shutil.which("wine64") or shutil.which("wine"):
+        return "wine"
+    return "wine-uninstalled"
+
+
+def classify_installer(installer_path: Path, catalogue: dict) -> WinOutcome:
+    stem = installer_path.stem
+    norm = re.sub(r"[^a-z0-9 ]+", " ", stem.lower()).strip()
+    app_id = slugify(stem)
+
+    for key, alt in catalogue.get("officialLinuxAlternatives", {}).items():
+        if key in norm or alt["name"].lower() in norm:
+            return WinOutcome(
+                kind="official_linux_build",
+                runner="native",
+                app_id=app_id,
+                name=alt["name"],
+                message=f"Official Linux build available for {alt['name']} ({alt['installCmd']}).",
+                linux_alternative=alt,
+            )
+
+    for rule in catalogue.get("unsupportedPatterns", []):
+        if rule["match"].lower() in norm:
+            return WinOutcome(
+                kind="unsupported",
+                runner="none",
+                app_id=app_id,
+                name=stem,
+                message=rule["reason"],
+            )
+
+    runner = detect_runner()
+    return WinOutcome(
+        kind="run",
+        runner=runner,
+        app_id=app_id,
+        name=stem,
+        message=f"Ready to install '{stem}' in an isolated sandboxed prefix using {runner} + DXVK/VKD3D-Proton.",
+        recipes=catalogue.get("recipes", {}).get("default", ["dxvk", "vkd3d-proton"]),
+    )
+
+
+def prepare_prefix(
+    installer_path: Path,
+    home: Path | None = None,
+    recipe: str = "default",
+    catalogue_path: Path = CATALOGUE_PATH,
+    execute: bool = False,
+) -> WinOutcome:
+    catalogue = load_catalogue(catalogue_path)
+    out = classify_installer(installer_path, catalogue)
+    if out.kind != "run":
+        return out
+
+    user_home = home or Path.home()
+    prefix = user_home / ".local" / "share" / "nexiloop" / "winapps" / "prefixes" / out.app_id
+    prefix.mkdir(parents=True, exist_ok=True)
+    app_bin_dir = prefix / "drive_c" / "Program Files" / out.app_id
+    app_bin_dir.mkdir(parents=True, exist_ok=True)
+
+    # Record isolated prefix manifest (DXVK, VKD3D-Proton, recipe list).
+    recipes = catalogue.get("recipes", {}).get(recipe, ["dxvk", "vkd3d-proton"])
+    manifest = {
+        "appId": out.app_id,
+        "name": out.name,
+        "source": str(installer_path),
+        "runner": out.runner,
+        "recipes": recipes,
+        "dxvk": True,
+        "vkd3dProton": True,
+        "sandboxed": True,
+    }
+    (prefix / "nexiloop-prefix.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    # Extract .exe icon via wrestool + icotool when available.
+    icon_out = "application-x-ms-dos-executable"
+    icons_dir = user_home / ".local" / "share" / "icons" / "nexiloop-winapps"
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    if installer_path.exists() and shutil.which("wrestool") and shutil.which("icotool"):
+        ico_tmp = icons_dir / f"{out.app_id}.ico"
+        r = subprocess.run(["wrestool", "-x", "--type=14", str(installer_path)], capture_output=True)
+        if r.returncode == 0 and r.stdout:
+            ico_tmp.write_bytes(r.stdout)
+            subprocess.run(["icotool", "-x", "-o", str(icons_dir), str(ico_tmp)], capture_output=True)
+            pngs = sorted(icons_dir.glob(f"{out.app_id}*.png"))
+            if pngs:
+                icon_out = str(pngs[-1])
+
+    desktop_dir = user_home / ".local" / "share" / "applications"
+    desktop_dir.mkdir(parents=True, exist_ok=True)
+    desktop_file = desktop_dir / f"nexiloop-win-{out.app_id}.desktop"
+    desktop_file.write_text(
+        "[Desktop Entry]\n"
+        f"Name={out.name} (Windows)\n"
+        f"Comment=Windows application via {out.runner} (isolated prefix)\n"
+        f'Exec=nexiloop-winapps run "{out.app_id}" "{installer_path}"\n'
+        f"Icon={icon_out}\n"
+        "Type=Application\n"
+        "Categories=Utility;WindowsApps;\n"
+        f"X-Nexiloop-WinPrefix={prefix}\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    if execute and installer_path.exists():
+        env = os.environ.copy()
+        env["WINEPREFIX"] = str(prefix)
+        env["WINEDLLOVERRIDES"] = "d3d11,d3d10core,dxgi,d3d9,d3d12=n,b"
+        if shutil.which("umu-run"):
+            subprocess.run(["umu-run", str(installer_path)], env=env, check=False)
+        elif shutil.which("wine"):
+            cmd = ["msiexec", "/i", str(installer_path)] if installer_path.suffix.lower() == ".msi" else [str(installer_path)]
+            subprocess.run(["wine", *cmd], env=env, check=False)
+
+    out.prefix = str(prefix)
+    out.desktop_entry = str(desktop_file)
+    out.recipes = recipes
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="nexiloopOS Windows app handler (.exe / .msi via Wine/DXVK/Proton)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_ins = sub.add_parser("install", help="Prepare prefix and install a .exe or .msi")
+    p_ins.add_argument("path", type=Path)
+    p_ins.add_argument("--recipe", default="default")
+    p_ins.add_argument("--dry-run", action="store_true")
+
+    p_run = sub.add_parser("run", help="Run a Windows binary inside its isolated prefix")
+    p_run.add_argument("app_id")
+    p_run.add_argument("binary", type=Path)
+
+    sub.add_parser("list-compat", help="Emit Windows app compatibility JSON for Settings")
+
+    ns = ap.parse_args(argv)
+    if ns.cmd == "list-compat":
+        print(json.dumps(load_catalogue(), indent=2))
+        return 0
+    if ns.cmd == "install":
+        out = prepare_prefix(ns.path, recipe=ns.recipe, execute=not ns.dry_run)
+        print(json.dumps(asdict(out), indent=2))
+        return 0
+    if ns.cmd == "run":
+        prefix = Path.home() / ".local" / "share" / "nexiloop" / "winapps" / "prefixes" / ns.app_id
+        env = os.environ.copy()
+        env["WINEPREFIX"] = str(prefix)
+        env["WINEDLLOVERRIDES"] = "d3d11,d3d10core,dxgi,d3d9,d3d12=n,b"
+        runner = shutil.which("umu-run") or shutil.which("wine64") or shutil.which("wine")
+        if not runner:
+            print(json.dumps({"ok": False, "message": "Neither umu-run nor wine is installed."}))
+            return 1
+        r = subprocess.run([runner, str(ns.binary)], env=env)
+        return r.returncode
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

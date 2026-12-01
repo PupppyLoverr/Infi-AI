@@ -1,12 +1,11 @@
 [Unit]
-Description=nexiloopOS memory and disk probe (CI)
-ConditionKernelCommandLine=nexiloop.probe
-After=graphical.target
+Description=nexiloopOS CI boot, memory, and 10-app probe
+After=multi-user.target graphical.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/nexiloop-probe
-StandardOutput=journal
+TimeoutStartSec=360
 
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target

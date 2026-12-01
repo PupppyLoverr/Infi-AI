@@ -236,6 +236,9 @@ pub fn description(pane: PaneId, has_battery: Option<bool>) -> &'static str {
         PaneId::Keyboard => "Set key repeat, the modifier keys and what the fn key does.",
         PaneId::Mouse => "Set the pointer's speed and the way scrolling moves.",
         PaneId::Trackpad => "Set the pointer's speed and the way scrolling moves on the trackpad.",
+        PaneId::MacApps => "Run macOS .dmg, .app and .pkg software with Darling (Reef-ready) and review compatibility.",
+        PaneId::WindowsApps => "Run Windows .exe and .msi apps with isolated Wine prefixes, DXVK, VKD3D-Proton and umu-Proton.",
+        PaneId::DefaultApps => "Choose the default terminal, web browser and file manager for nexiloopOS.",
     }
 }
 

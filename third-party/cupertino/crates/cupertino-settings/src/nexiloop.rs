@@ -11,6 +11,60 @@ pub const MATERIALS: [(&str, &str); 3] = [("Normal", "normal"), ("Acrylic", "acr
 /// Notch material: label, stored value.
 pub const NOTCH_MATERIALS: [(&str, &str); 4] =
     [("Same as System", "inherit"), ("Normal", "normal"), ("Acrylic", "acrylic"), ("Glass", "glass")];
+/// Default terminal choices (Decision D5).
+pub const DEFAULT_TERMINALS: [(&str, &str); 2] = [
+    ("nexiloop Terminal (zgx)", "nexiloop-terminal"),
+    ("Terminal (Basic)", "cutefish-terminal"),
+];
+/// Default browser choices.
+pub const DEFAULT_BROWSERS: [(&str, &str); 2] = [
+    ("Ask Browser (WPE WebKit)", "nexiloop-ask"),
+    ("Firefox", "firefox"),
+];
+/// Default file manager choices (Decision D6).
+pub const DEFAULT_FILES: [(&str, &str); 1] = [("Cutefish Files", "cutefish-filemanager")];
+/// Mac app compatibility backend (Decision D8: Darling active, Reef adapter ready).
+pub const MAC_BACKENDS: [(&str, &str); 2] = [
+    ("Darling (Active, GPL-3)", "darling"),
+    ("Reef Adapter (Ready when published)", "reef"),
+];
+/// Windows app runtime choices (Decision D8b).
+pub const WIN_RUNTIMES: [(&str, &str); 2] = [
+    ("Wine + DXVK / VKD3D-Proton", "wine"),
+    ("umu-Proton (Steam / Proton)", "proton"),
+];
+
+/// Lightweight compatibility list reader for `/usr/share/nexiloop/{macapps,winapps}/catalogue.json`.
+pub fn read_compat_entries(path: &str, fallback: &[(&str, &str)]) -> Vec<(String, String)> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return fallback
+            .iter()
+            .map(|(n, s)| ((*n).to_owned(), (*s).to_owned()))
+            .collect();
+    };
+    let mut out = Vec::new();
+    let mut cur_name: Option<String> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if let Some(rest) = line.strip_prefix("\"name\"") {
+            if let Some(val) = rest.split('"').nth(2) {
+                cur_name = Some(val.to_owned());
+            }
+        } else if let Some(rest) = line.strip_prefix("\"status\"") {
+            if let (Some(name), Some(status)) = (cur_name.take(), rest.split('"').nth(2)) {
+                out.push((name, status.to_owned()));
+            }
+        }
+    }
+    if out.is_empty() {
+        fallback
+            .iter()
+            .map(|(n, s)| ((*n).to_owned(), (*s).to_owned()))
+            .collect()
+    } else {
+        out
+    }
+}
 
 fn path() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")

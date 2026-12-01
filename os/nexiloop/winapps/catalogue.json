@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "officialLinuxAlternatives": {
+    "vscode": { "name": "Visual Studio Code", "installCmd": "official-deb", "url": "https://code.visualstudio.com/download" },
+    "discord": { "name": "Discord", "installCmd": "official-deb", "url": "https://discord.com/download" },
+    "firefox": { "name": "Firefox", "installCmd": "apt install firefox-esr", "url": "https://www.mozilla.org/firefox/linux/" },
+    "spotify": { "name": "Spotify", "installCmd": "official-apt", "url": "https://www.spotify.com/download/linux/" },
+    "steam": { "name": "Steam (Native Linux + Proton)", "installCmd": "apt install steam-installer", "url": "https://store.steampowered.com/about/" },
+    "obsidian": { "name": "Obsidian", "installCmd": "official-deb", "url": "https://obsidian.md/download" },
+    "vlc": { "name": "VLC", "installCmd": "apt install vlc", "url": "https://www.videolan.org/vlc/" },
+    "blender": { "name": "Blender", "installCmd": "apt install blender", "url": "https://www.blender.org/download/" }
+  },
+  "unsupportedPatterns": [
+    { "match": "vanguard", "reason": "Uses Riot Vanguard ring-0 kernel anti-cheat driver (incompatible with Linux/Wine)." },
+    { "match": "faceit", "reason": "Uses FACEIT kernel anti-cheat driver (incompatible with Linux/Wine)." },
+    { "match": "valorant", "reason": "Requires Riot Vanguard ring-0 kernel anti-cheat driver." },
+    { "match": "adobe creative cloud", "reason": "Depends on Windows kernel licensing services and undocumented WinRT hooks; use native Linux alternatives (GIMP, Krita, DaVinci Resolve, Inkscape)." }
+  ],
+  "recipes": {
+    "default": ["dxvk", "vkd3d-proton", "corefonts"],
+    "dotnet": ["dxvk", "vcrun2022", "dotnet8"],
+    "directx12": ["dxvk", "vkd3d-proton", "vcrun2022"]
+  },
+  "compatibilityList": [
+    { "id": "notepadpp", "name": "Notepad++", "status": "works", "runner": "wine", "notes": "Runs smoothly in isolated Wine prefix." },
+    { "id": "7zip", "name": "7-Zip", "status": "works", "runner": "wine", "notes": "CLI and GUI work cleanly under Wine." },
+    { "id": "dx11-sample", "name": "DirectX 11 / 12 Apps & Games", "status": "works", "runner": "umu-proton", "notes": "Vulkan translation via DXVK and VKD3D-Proton." },
+    { "id": "vscode", "name": "Visual Studio Code", "status": "linux_native", "runner": "native", "notes": "Official Debian package offered automatically." },
+    { "id": "valorant", "name": "Valorant", "status": "fails", "runner": "none", "notes": "Kernel anti-cheat (Vanguard) unsupported on Linux." }
+  ]
+}

@@ -8,8 +8,8 @@ use std::cmp::Ordering;
 
 use crate::pane::PaneId;
 
-/// The sidebar groups of the minimum set, top to bottom. The second is the design's sortable group.
-pub const GROUPS: [&[PaneId]; 6] = [
+/// The sidebar groups of the minimum set (plus nexiloopOS Apps & Compatibility group), top to bottom.
+pub const GROUPS: [&[PaneId]; 7] = [
     &[PaneId::Account],
     &[
         PaneId::Wifi,
@@ -36,6 +36,7 @@ pub const GROUPS: [&[PaneId]; 6] = [
         PaneId::Users,
     ],
     &[PaneId::Keyboard, PaneId::Mouse, PaneId::Trackpad],
+    &[PaneId::DefaultApps, PaneId::MacApps, PaneId::WindowsApps],
 ];
 
 /// Index into [`GROUPS`] of the group whose rows sort by title.

@@ -31,4 +31,7 @@ apps/terminal/target/
 __pycache__/
 *.pyc
 *.pyo
-/.ccache/
+
+os/nexiloop/*/target/
+os/nexiloop/iso/work/
+

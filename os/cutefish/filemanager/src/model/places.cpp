@@ -85,11 +85,9 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     using base::paths::userDirectory;
     const std::vector<std::pair<std::string, std::string>> defaults = {
         {"/Applications", "folder"},
-        {homePath(), "folder-home"},
-        // The folders the Mac and Windows layers install into; shown once
-        // they exist, so Files carries the Cupertino sidebar to them.
         {homePath() + "/Applications (Mac)", "folder"},
         {homePath() + "/Applications (Windows)", "folder"},
+        {homePath(), "folder-home"},
         {userDirectory(UserDirectory::Desktop), "folder-desktop"},
         {userDirectory(UserDirectory::Documents), "folder-documents"},
         {userDirectory(UserDirectory::Downloads), "folder-download"},
@@ -102,7 +100,8 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         if (path.empty() || !isDirectory(path))
             continue;
         Place place;
-        place.name = standardFolderName(path);
+        const std::string stdName = standardFolderName(path);
+        place.name = stdName.empty() ? fileName(path) : stdName;
         place.url = base::url::fromLocalFile(path);
         place.iconName = icon;
         standard.push_back(place);

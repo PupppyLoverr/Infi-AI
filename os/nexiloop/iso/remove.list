@@ -1,5 +1,5 @@
-# Packages in Cutefish's ISO list that nexiloopOS leaves out of the default
-# install, to keep the image inside its 2 GB budget. They stay installable.
+# Trimmed from Cutefish's default live ISO list to meet the <= 2 GB budget:
+# Ask browser (WPE WebKit / cutefish-webkit) replaces bundled Chromium.
 chromium
 chromium-sandbox
-fastfetch
+man-db

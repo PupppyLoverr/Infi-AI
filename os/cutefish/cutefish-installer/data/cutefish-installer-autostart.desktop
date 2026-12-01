@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Install nexiloopOS
-Exec=cutefish-installer --autostart
-TryExec=cutefish-installer
-NoDisplay=true
-OnlyShowIn=Cutefish;

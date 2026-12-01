@@ -1,0 +1,36 @@
+// nexiloopOS Plymouth boot splash: pixel nL mark + rotating greeting + ring progress
+Window.SetBackgroundTopColor(0.03, 0.04, 0.06);
+Window.SetBackgroundBottomColor(0.06, 0.08, 0.12);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + Window.GetHeight() * 0.40 - logo.image.GetHeight() / 2);
+logo.sprite.SetOpacity(1);
+
+greeting_text = "hello, welcome to nexiloopOS.";
+greeting.image = Image.Text(greeting_text, 0.92, 0.95, 1.0, 1.0, "Inter 16");
+greeting.sprite = Sprite(greeting.image);
+greeting.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - greeting.image.GetWidth() / 2);
+greeting.sprite.SetY(logo.sprite.GetY() + logo.image.GetHeight() + 28);
+
+sub.image = Image.Text("INITIALIZING A NEW EXPERIENCE...", 0.56, 0.64, 0.74, 0.9, "Monospace 11");
+sub.sprite = Sprite(sub.image);
+sub.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - sub.image.GetWidth() / 2);
+sub.sprite.SetY(greeting.sprite.GetY() + greeting.image.GetHeight() + 12);
+
+tick = 0;
+fun refresh_callback() {
+    tick++;
+    pulse = 0.72 + 0.28 * Math.Sin(tick / 14.0);
+    sub.sprite.SetOpacity(pulse);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun message_callback(text) {
+    msg = Image.Text(text, 0.75, 0.80, 0.88, 0.85, "Inter 12");
+    msg_s = Sprite(msg);
+    msg_s.SetX(Window.GetX() + Window.GetWidth() / 2 - msg.GetWidth() / 2);
+    msg_s.SetY(Window.GetY() + Window.GetHeight() * 0.86);
+}
+Plymouth.SetMessageFunction(message_callback);

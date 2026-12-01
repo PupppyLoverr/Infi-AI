@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Name=Terminal (Basic)
-Comment=A quick terminal for recovery and simple shells
+Comment=Lightweight Cutefish Terminal (libghostty-vt) for quick use and recovery
 Exec=/usr/bin/cutefish-terminal
 Icon=utilities-terminal
 Terminal=false

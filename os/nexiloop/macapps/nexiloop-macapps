@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""nexiloop-macapps: Mac application (.dmg / .app / .pkg) compatibility layer.
+
+Architecture (§6.17 & D8):
+  - Swappable backend interface (`MacBackend`):
+      * `DarlingBackend` (active open-source GPL-3 backend: hdiutil, installer, darling shell)
+      * `ReefBackend` (clean adapter slot ready if Cutefish publishes Reef under a shippable licence)
+  - Every `.dmg` / `.app` / `.pkg` resolves to one of three clear outcomes:
+      1. `run`                  — mounts `.dmg` read-only, installs `.app` into `~/Applications (Mac)`,
+                                  extracts `.icns` -> PNG, creates `.desktop` Launchpad/Dock entry, runs via backend.
+      2. `official_linux_build` — matches bundle ID against catalogue and offers the official Debian/Linux build.
+      3. `unsupported`          — records/explains exact reason (iCloud, App Store, Metal, arch mismatch) + report URL.
+"""
+
+from __future__ import annotations
+
+import abc
+import argparse
+import json
+import os
+import platform
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CATALOGUE_PATH = HERE / "catalogue.json"
+if not CATALOGUE_PATH.exists():
+    CATALOGUE_PATH = Path("/usr/share/nexiloop/macapps/catalogue.json")
+
+REPORT_URL = "https://github.com/PupppyLoverr/Infi-AI/issues/new?labels=mac-compat"
+
+
+@dataclass
+class AppMetadata:
+    bundle_id: str
+    name: str
+    executable: str
+    icon_file: str | None
+    archs: list[str]
+    source_path: str
+
+
+@dataclass
+class Outcome:
+    kind: str  # "run" | "official_linux_build" | "unsupported"
+    backend: str
+    bundle_id: str
+    name: str
+    message: str
+    installed_app: str | None = None
+    desktop_entry: str | None = None
+    linux_alternative: dict | None = None
+    report_url: str = REPORT_URL
+
+
+class MacBackend(abc.ABC):
+    name: str
+
+    @abc.abstractmethod
+    def is_available(self) -> bool: ...
+
+    @abc.abstractmethod
+    def mount_dmg(self, dmg: Path, mountpoint: Path) -> bool: ...
+
+    @abc.abstractmethod
+    def unmount_dmg(self, mountpoint: Path) -> None: ...
+
+    @abc.abstractmethod
+    def install_pkg(self, pkg: Path) -> tuple[bool, str]: ...
+
+    @abc.abstractmethod
+    def run_app(self, app_bundle: Path, executable: str, extra_args: list[str]) -> tuple[bool, str]: ...
+
+
+class DarlingBackend(MacBackend):
+    name = "darling"
+
+    def is_available(self) -> bool:
+        return bool(shutil.which("darling"))
+
+    def mount_dmg(self, dmg: Path, mountpoint: Path) -> bool:
+        mountpoint.mkdir(parents=True, exist_ok=True)
+        if shutil.which("darling"):
+            r = subprocess.run(
+                ["darling", "shell", "hdiutil", "attach", "-readonly", "-mountpoint", str(mountpoint), str(dmg)],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 0:
+                return True
+        if shutil.which("7z"):
+            r = subprocess.run(["7z", "x", "-y", f"-o{mountpoint}", str(dmg)], capture_output=True, text=True)
+            if r.returncode == 0:
+                return True
+        return False
+
+    def unmount_dmg(self, mountpoint: Path) -> None:
+        if shutil.which("darling"):
+            subprocess.run(["darling", "shell", "hdiutil", "detach", str(mountpoint)], capture_output=True)
+
+    def install_pkg(self, pkg: Path) -> tuple[bool, str]:
+        if not self.is_available():
+            return False, "Darling is not installed yet. Install package 'darling' from nexiloop APT."
+        r = subprocess.run(
+            ["darling", "shell", "installer", "-pkg", str(pkg), "-target", "/"],
+            capture_output=True,
+            text=True,
+        )
+        return (r.returncode == 0, (r.stdout + "\n" + r.stderr).strip())
+
+    def run_app(self, app_bundle: Path, executable: str, extra_args: list[str]) -> tuple[bool, str]:
+        if not self.is_available():
+            return False, "Darling is not installed on this host."
+        bin_path = app_bundle / "Contents" / "MacOS" / executable
+        if not bin_path.exists():
+            return False, f"Executable not found inside bundle: {bin_path}"
+        r = subprocess.run(["darling", "shell", str(bin_path), *extra_args], capture_output=True, text=True)
+        return (r.returncode == 0, (r.stdout + "\n" + r.stderr).strip())
+
+
+class ReefBackend(MacBackend):
+    """Swappable adapter slot for Cutefish Reef when/if published under a shippable licence."""
+
+    name = "reef"
+
+    def is_available(self) -> bool:
+        return bool(shutil.which("reef-run"))
+
+    def mount_dmg(self, dmg: Path, mountpoint: Path) -> bool:
+        return False
+
+    def unmount_dmg(self, mountpoint: Path) -> None:
+        pass
+
+    def install_pkg(self, pkg: Path) -> tuple[bool, str]:
+        return False, "Reef backend is not installed (unreleased upstream); falling back to Darling."
+
+    def run_app(self, app_bundle: Path, executable: str, extra_args: list[str]) -> tuple[bool, str]:
+        if not self.is_available():
+            return False, "Reef backend is unavailable; switch backend to 'darling'."
+        r = subprocess.run(["reef-run", str(app_bundle), *extra_args], capture_output=True, text=True)
+        return (r.returncode == 0, (r.stdout + "\n" + r.stderr).strip())
+
+
+def select_backend(preferred: str = "auto") -> MacBackend:
+    if preferred == "reef":
+        b = ReefBackend()
+        if b.is_available():
+            return b
+    if preferred in ("auto", "darling"):
+        return DarlingBackend()
+    return DarlingBackend()
+
+
+def load_catalogue(path: Path = CATALOGUE_PATH) -> dict:
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"officialLinuxAlternatives": {}, "unsupportedRules": [], "compatibilityList": []}
+
+
+def parse_app_bundle(app_dir: Path) -> AppMetadata:
+    plist_path = app_dir / "Contents" / "Info.plist"
+    data = {}
+    if plist_path.exists():
+        with open(plist_path, "rb") as fh:
+            data = plistlib.load(fh)
+    bundle_id = str(data.get("CFBundleIdentifier") or f"local.{app_dir.stem.lower()}")
+    name = str(data.get("CFBundleDisplayName") or data.get("CFBundleName") or app_dir.stem)
+    executable = str(data.get("CFBundleExecutable") or app_dir.stem)
+    icon = data.get("CFBundleIconFile")
+    archs = [str(a) for a in data.get("LSArchitecturePriority", [])]
+    return AppMetadata(
+        bundle_id=bundle_id,
+        name=name,
+        executable=executable,
+        icon_file=str(icon) if icon else None,
+        archs=archs,
+        source_path=str(app_dir),
+    )
+
+
+def host_mac_arch() -> str:
+    m = platform.machine().lower()
+    if m in ("aarch64", "arm64"):
+        return "arm64"
+    return "x86_64"
+
+
+def classify_metadata(meta: AppMetadata, catalogue: dict, backend: MacBackend, host_arch: str | None = None) -> Outcome:
+    arch = host_arch or host_mac_arch()
+    alts = catalogue.get("officialLinuxAlternatives", {})
+    if meta.bundle_id in alts:
+        alt = alts[meta.bundle_id]
+        return Outcome(
+            kind="official_linux_build",
+            backend="native",
+            bundle_id=meta.bundle_id,
+            name=meta.name,
+            message=f"Official Linux build available for {meta.name} ({alt.get('installCmd')}).",
+            linux_alternative=alt,
+        )
+
+    for rule in catalogue.get("unsupportedRules", []):
+        if rule.get("bundleId") == meta.bundle_id:
+            return Outcome(
+                kind="unsupported",
+                backend=backend.name,
+                bundle_id=meta.bundle_id,
+                name=meta.name,
+                message=rule["reason"],
+            )
+        prefix = rule.get("bundlePrefix")
+        if prefix and meta.bundle_id.startswith(prefix):
+            return Outcome(
+                kind="unsupported",
+                backend=backend.name,
+                bundle_id=meta.bundle_id,
+                name=meta.name,
+                message=rule["reason"],
+            )
+
+    if meta.archs and arch not in meta.archs:
+        return Outcome(
+            kind="unsupported",
+            backend=backend.name,
+            bundle_id=meta.bundle_id,
+            name=meta.name,
+            message=f"Architecture mismatch: app ships {meta.archs}, host is {arch} (no cross-architecture translation).",
+        )
+
+    return Outcome(
+        kind="run",
+        backend=backend.name,
+        bundle_id=meta.bundle_id,
+        name=meta.name,
+        message=f"Ready to install and run '{meta.name}' via {backend.name}.",
+    )
+
+
+def install_app_bundle(
+    app_dir: Path,
+    home: Path | None = None,
+    backend_name: str = "auto",
+    catalogue_path: Path = CATALOGUE_PATH,
+) -> Outcome:
+    meta = parse_app_bundle(app_dir)
+    backend = select_backend(backend_name)
+    catalogue = load_catalogue(catalogue_path)
+    outcome = classify_metadata(meta, catalogue, backend)
+    if outcome.kind != "run":
+        return outcome
+
+    user_home = home or Path.home()
+    apps_dir = user_home / "Applications (Mac)"
+    apps_dir.mkdir(parents=True, exist_ok=True)
+    target = apps_dir / app_dir.name
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(app_dir, target)
+
+    # Extract .icns icon to PNG when icns2png / convert is available.
+    icon_out = "application-x-executable"
+    if meta.icon_file:
+        icon_name = meta.icon_file if meta.icon_file.endswith(".icns") else f"{meta.icon_file}.icns"
+        icns_src = target / "Contents" / "Resources" / icon_name
+        icons_dir = user_home / ".local" / "share" / "icons" / "nexiloop-macapps"
+        icons_dir.mkdir(parents=True, exist_ok=True)
+        png_dst = icons_dir / f"{meta.bundle_id}.png"
+        if icns_src.exists() and shutil.which("convert"):
+            subprocess.run(["convert", f"{icns_src}[0]", str(png_dst)], capture_output=True)
+            if png_dst.exists():
+                icon_out = str(png_dst)
+
+    desktop_dir = user_home / ".local" / "share" / "applications"
+    desktop_dir.mkdir(parents=True, exist_ok=True)
+    desktop_file = desktop_dir / f"nexiloop-mac-{meta.bundle_id}.desktop"
+    desktop_text = (
+        "[Desktop Entry]\n"
+        f"Name={meta.name} (Mac)\n"
+        f"Comment=Mac application ({meta.bundle_id}) via {backend.name}\n"
+        f'Exec=nexiloop-macapps run "{target}"\n'
+        f"Icon={icon_out}\n"
+        "Type=Application\n"
+        "Categories=Utility;MacApps;\n"
+        f"X-Nexiloop-BundleId={meta.bundle_id}\n"
+        f"X-Nexiloop-Backend={backend.name}\n"
+    )
+    desktop_file.write_text(desktop_text, encoding="utf-8", newline="\n")
+    outcome.installed_app = str(target)
+    outcome.desktop_entry = str(desktop_file)
+    return outcome
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="nexiloopOS Mac app handler (.dmg / .app / .pkg)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_ins = sub.add_parser("install", help="Install a .app bundle, .dmg image, or .pkg installer")
+    p_ins.add_argument("path", type=Path)
+    p_ins.add_argument("--backend", default="auto", choices=["auto", "darling", "reef"])
+
+    p_run = sub.add_parser("run", help="Launch an installed .app bundle")
+    p_run.add_argument("app", type=Path)
+    p_run.add_argument("args", nargs="*")
+
+    sub.add_parser("list-compat", help="Emit Mac app compatibility JSON for Settings")
+
+    ns = ap.parse_args(argv)
+    if ns.cmd == "list-compat":
+        print(json.dumps(load_catalogue(), indent=2))
+        return 0
+    if ns.cmd == "install":
+        p: Path = ns.path
+        if p.suffix.lower() == ".app" and p.is_dir():
+            out = install_app_bundle(p, backend_name=ns.backend)
+            print(json.dumps(asdict(out), indent=2))
+            return 0
+        if p.suffix.lower() == ".pkg":
+            ok, msg = select_backend(ns.backend).install_pkg(p)
+            print(json.dumps({"ok": ok, "message": msg}, indent=2))
+            return 0 if ok else 1
+        if p.suffix.lower() == ".dmg":
+            backend = select_backend(ns.backend)
+            with tempfile.TemporaryDirectory(prefix="nxp-dmg-") as tmp:
+                mnt = Path(tmp) / "mnt"
+                if not backend.mount_dmg(p, mnt):
+                    print(json.dumps({"ok": False, "kind": "unsupported", "message": "Could not mount DMG (install darling or p7zip-full).", "report_url": REPORT_URL}, indent=2))
+                    return 1
+                try:
+                    apps = list(mnt.rglob("*.app"))
+                    if not apps:
+                        print(json.dumps({"ok": False, "kind": "unsupported", "message": "No .app bundle found inside DMG.", "report_url": REPORT_URL}, indent=2))
+                        return 1
+                    out = install_app_bundle(apps[0], backend_name=ns.backend)
+                    print(json.dumps(asdict(out), indent=2))
+                    return 0
+                finally:
+                    backend.unmount_dmg(mnt)
+        print(json.dumps({"ok": False, "message": f"Unsupported Mac artifact: {p}"}))
+        return 1
+    if ns.cmd == "run":
+        meta = parse_app_bundle(ns.app)
+        ok, msg = select_backend("auto").run_app(ns.app, meta.executable, ns.args)
+        print(json.dumps({"ok": ok, "message": msg}, indent=2))
+        return 0 if ok else 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,53 +1,53 @@
 #!/usr/bin/env python3
-"""Summarise nexiloop-probe output (NXP lines) against the plan's budgets.
-Usage: nxp-report.py nxp-<label>.txt ..."""
-import os, sys
+"""Parse Step 0 / CI nexiloop-probe output files against §9 budgets."""
 
-BUDGET = {"idle": 200, "apps": 1024}
+from __future__ import annotations
 
-def parse(path):
-    st = {}
-    for line in open(path, errors="replace"):
-        p = line.split()
-        if len(p) >= 4 and p[0] == "NXP":
-            st.setdefault(p[1], []).append((p[2], " ".join(p[3:])))
-        elif len(p) >= 2 and p[0] == "NXP":
-            st.setdefault(p[1], [])
-    return st
+import re
+import sys
+from pathlib import Path
 
-print("## nexiloopOS on Debian 13 + Cutefish: measurements\n")
-for path in sys.argv[1:]:
-    label = os.path.basename(path)[4:-4]
-    if not os.path.exists(path) or not os.path.getsize(path):
-        print(f"### {label}\n\nNo probe output (the boot did not reach the desktop).\n")
-        continue
-    st = parse(path)
-    print(f"### {label}\n")
-    if "error" in st:
-        print("Probe error: " + ", ".join(n for _, n in st["error"]) + "\n")
-    for stage in ("idle", "apps"):
-        rows = st.get(stage, [])
-        if not rows:
+
+def parse_nxp(path: Path) -> dict[str, str]:
+    data: dict[str, str] = {}
+    if not path.exists():
+        return data
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.startswith("NXP "):
             continue
-        d = {n: v for v, n in rows}
-        user = int(d.get("USER", 0))
-        # The live ISO starts the installer for its user; an installed system
-        # has none, so the budget is judged without it.
-        live_only = int(d.get("cutefish-instal", 0))
-        user -= live_only
-        ok = "PASS" if user <= BUDGET[stage] else "MISS"
-        print(f"**{stage}**: session {user} MB PSS (live user's processes, less the live-only installer's {live_only} MB) (budget {BUDGET[stage]} MB: {ok}); "
-              f"all userspace {d.get('TOTAL', '?')} MB; `free` used {d.get('USED_FREE_M', '?')} MB\n")
-        print("| MB | process |\n|---:|---|")
-        for v, n in rows:
-            if n not in ("USER", "TOTAL", "USED_FREE_M"):
-                print(f"| {v} | {n} |")
-        print()
-    for v, n in st.get("disk", []):
-        print(f"Root file system: {v} MB\n")
-    diag = [n for _, n in st.get("diag", [])]
-    if diag:
-        print("<details><summary>Session diagnostics</summary>\n\n```\n" + "\n".join(diag) + "\n```\n</details>\n")
-    miss = [n for _, n in st.get("apps-missing", [])]
-    if miss:
-        print("Apps not found: " + ", ".join(miss) + "\n")
+        body = line[4:].strip()
+        for key, val in re.findall(r"([a-zA-Z0-9_]+)=([^\s]+)", body):
+            data[key] = val
+    return data
+
+
+def fmt_budget(val_str: str | None, limit: int, unit: str = "MB") -> str:
+    if not val_str or not val_str.isdigit():
+        return "n/a"
+    v = int(val_str)
+    tag = "PASS" if v <= limit else f"OVER (+{v - limit} {unit})"
+    return f"{v} {unit} (budget ≤ {limit} {unit}: **{tag}**)"
+
+
+def main(argv: list[str]) -> int:
+    print("## nexiloopOS Debian 13 + Cutefish — Step 0 / CI Measurements\n")
+    print("| Profile | Compositor+Stack Idle PSS | 10-App Session PSS | SquashFS / Root | Boot Wait | OpenCode |")
+    print("|---|---|---|---|---|---|")
+    for raw in argv:
+        p = Path(raw)
+        label = p.stem.replace("nxp-", "")
+        d = parse_nxp(p)
+        if not d:
+            print(f"| `{label}` | *(no probe lines captured)* | — | — | — | — |")
+            continue
+        idle = fmt_budget(d.get("cutefish_stack_pss_mb"), 200)
+        ten = fmt_budget(d.get("session_pss_mb"), 1024)
+        disk = f"{d.get('squashfs_mb', '?')} MB squashfs / {d.get('root_used_mb', '?')} MB root"
+        boot = f"{d.get('boot_wait_s', '?')} s"
+        oc = d.get("opencode", "n/a")
+        print(f"| `{label}` | {idle} | {ten} | {disk} | {boot} | `{oc}` |")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

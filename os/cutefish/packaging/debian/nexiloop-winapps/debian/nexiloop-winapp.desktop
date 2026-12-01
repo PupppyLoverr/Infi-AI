@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Windows Program Opener
-Comment=Opens Windows programs and installers with Wine
-Exec=nexiloop-winapp %f
-Icon=wine
-NoDisplay=true
-MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-installer;application/vnd.microsoft.portable-executable;application/x-ms-shortcut;

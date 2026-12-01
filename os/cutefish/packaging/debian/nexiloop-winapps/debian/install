@@ -1,3 +1,0 @@
-debian/nexiloop-winapp usr/bin
-debian/nexiloop-winapp.desktop usr/share/applications
-debian/catalogue.tsv usr/share/nexiloop/winapps

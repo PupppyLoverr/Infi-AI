@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Foot
-Comment=Emergency fallback terminal (hidden from launchers; Solyra Terminal is primary)
-Exec=foot
-Icon=foot
-NoDisplay=true
-Categories=System;TerminalEmulator;
