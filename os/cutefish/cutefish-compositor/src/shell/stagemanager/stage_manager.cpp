@@ -103,11 +103,14 @@ StageManager::StageManager(Shell *shell)
     m_timer.setSingleShot(false);
     m_timer.setInterval(std::chrono::milliseconds(500));
     m_timer.onTimeout = [this] { refresh(); };
+    m_refreshTimer.setSingleShot(true);
+    m_refreshTimer.setInterval(std::chrono::milliseconds(0));
+    m_refreshTimer.onTimeout = [this] { refresh(); };
     wm::WindowManager *manager = m_shell->windowManager();
-    m_subscriptions.push_back(manager->windowAdded.connect([this](wm::Window *) { refresh(); }));
-    m_subscriptions.push_back(manager->windowRemoved.connect([this](wm::Window *) { refresh(); }));
-    m_subscriptions.push_back(manager->activeWindowChanged.connect([this](wm::Window *) { refresh(); }));
-    m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { relayout(); }));
+    m_subscriptions.push_back(manager->windowAdded.connect([this](wm::Window *) { scheduleRefresh(); }));
+    m_subscriptions.push_back(manager->windowRemoved.connect([this](wm::Window *) { scheduleRefresh(); }));
+    m_subscriptions.push_back(manager->activeWindowChanged.connect([this](wm::Window *) { scheduleRefresh(); }));
+    m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { scheduleRefresh(); }));
     relayout();
     m_timer.start();
     refresh();
@@ -116,6 +119,7 @@ StageManager::StageManager(Shell *shell)
 StageManager::~StageManager()
 {
     m_timer.stop();
+    m_refreshTimer.stop();
     setEnabled(false);
     m_subscriptions.clear();
     if (m_service && m_shell->bus()) m_shell->bus()->releaseName("org.nexiloop.StageManager");
@@ -183,6 +187,12 @@ void StageManager::applyWindowStates()
     for (wm::Window *window : waiting)
         window->setPresentationHidden(true);
     m_waiting = waiting;
+}
+
+void StageManager::scheduleRefresh()
+{
+    if (!m_refreshTimer.isActive())
+        m_refreshTimer.start();
 }
 
 void StageManager::refresh()

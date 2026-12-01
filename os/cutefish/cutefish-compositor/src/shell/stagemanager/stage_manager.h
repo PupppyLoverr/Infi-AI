@@ -28,6 +28,7 @@ public:
     void setEnabled(bool enabled);
     bool enabled() const { return m_enabled; }
     void refresh();
+    void scheduleRefresh();
 
 private:
     class Strip;
@@ -41,6 +42,7 @@ private:
     Strip *m_strip = nullptr;
     std::unique_ptr<base::dbus::Object> m_service;
     base::Timer m_timer;
+    base::Timer m_refreshTimer;
     bool m_enabled = true;
     std::vector<wm::Window *> m_waiting;
     std::vector<base::Subscription> m_subscriptions;
