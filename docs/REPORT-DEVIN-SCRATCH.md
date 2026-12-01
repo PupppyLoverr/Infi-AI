@@ -190,3 +190,7 @@ Final screenshots:
 ## Final assessment
 
 The scratch branch now has a real booting Debian 13/Cutefish nexiloopOS live image built entirely in this session from the branch's own source and packaging. It is a substantial end-to-end implementation, not a mock-up. However, it is not honest to call every masterplan budget and deep feature 100% complete: the performance targets, some deep file/agent surfaces, true Stage Manager thumbnails, compatibility smoke tests and parts of the settings UI remain open.
+
+## nL visual completion pass
+
+Final6 ISO: SHA-256 `e257e3ddb17d3dc4caaca04ea0130083def0253d2969ace4bba8f8e6875c7cc8`, 2,105,671,680 bytes. It boots with the nL Plymouth logo and `starting nexiloopOS`, uses the supplied dark wallpaper by default, starts dark mode, and shows the nL notch pill, branded installer, exact Cutefish Files/Settings surfaces, Terminal (Basic) and the distinct Rust nexiloop Terminal in the dock. Validation in QEMU: systemd userspace graphical target 8.325 s; whole VM use during app validation 847 MB; compositor PSS about 260 MB in llvmpipe. Screenshots: `nl-boot-sequence.png`, `nl-live-desktop-installer.png`, `nl-both-terminals.png`, `nl-cutefish-settings.png`, `nl-cutefish-files.png`, `nl-notch-expanded.png`, `nl-control-center.png`. The control-center bridge opens the native panel, but the expanded island can overlap it in the QEMU screenshot; that z-order/focus interaction still needs polish. Deep masterplan gaps previously listed remain honestly open.
