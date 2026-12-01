@@ -161,6 +161,17 @@ key meta_l+tab
 sleep 2
 close_app cutefish-text-editor
 
+# One frame per application, so every app the image ships is visible on its
+# own: launch it, let it settle, shoot it, then end the process (key
+# injection is unreliable in this VM).
+app_shot() {   # app_shot NAME COMMAND...
+    local name="$1"; shift
+    bg_logged "$name" "$@" >/dev/null 2>&1
+    sleep 2
+    say shot "$name"
+    close_app "$(basename "$1")"
+}
+
 if command -v cupertino-settings >/dev/null; then app_shot 21-settings cupertino-settings; else app_shot 21-settings cutefish-settings; fi
 if command -v nexiloop-terminal >/dev/null; then app_shot 22-nexiloop-terminal nexiloop-terminal; fi
 app_shot 23-terminal-basic cutefish-terminal
@@ -200,8 +211,6 @@ lock_shot() {   # lock_shot NAME LAYOUT
     sleep 2
 }
 lock_shot 34-lock-classic classic
-lock_shot 35-lock-editorial editorial
-lock_shot 36-lock-glance glance
 say scenario end
 
 say disk "$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp / 2>/dev/null | cut -f1)" ROOTFS_MB

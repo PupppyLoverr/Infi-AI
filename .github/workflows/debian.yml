@@ -154,7 +154,14 @@ jobs:
           # QEMU a GL context with no X server, backed here by Mesa's software
           # driver, so virgl works on a runner without a GPU.
           export LIBGL_ALWAYS_SOFTWARE=1
-          boot virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot failed"
+          # QEMU needs a host render node for egl-headless, and a runner has
+          # none ("egl: no drm render node available"), so the GPU boot only
+          # runs where one exists.
+          if [ -e /dev/dri/renderD128 ]; then
+            boot virgl -device virtio-vga-gl -display egl-headless || echo "virgl boot failed"
+          else
+            echo "no host render node: skipping the GPU boot"
+          fi
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt nxp-virgl.txt | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
 
       - name: Upload screenshots and measurements
