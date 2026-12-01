@@ -67,3 +67,18 @@ These are not claimed complete until evidenced from this branch:
 ## Notes
 
 The old Arch/Hyprland/Quickshell tree is intentionally still present until the replacement image boots and the screenshot/performance gates pass; deleting it earlier would destroy the fallback before parity is proven.
+
+
+## Current end-to-end verification update
+
+Validation completed after the scratch rewrite:
+
+- `cutefish-compositor` builds and packages successfully with the compositor Island, desktop widgets, Stage Manager, Super+Space, Super+T and nexiloop Terminal launch integration.
+- `cutefish-terminal` now packages successfully after the Debian packaging dependency path was corrected.
+- `cutefish-ghostty-vt` packages successfully through the pinned, signature-checked Zig toolchain.
+- The Rust nexiloop Terminal and Rust applications compile in release mode and are packaged as `nexiloop-apps`.
+- `nexiloop-integration` packages the settings bridge, Mac/Windows compatibility managers, systemd user services and D-Bus activation.
+- The live image configuration now uses systemd, Debian 13 `trixie-security`, and monorepo-local Cutefish packages rather than unavailable upstream binary packages.
+- Boot and login greetings use the canonical 19-entry nexiloop greeting list; the final greeting is `welcome home`.
+
+The authoritative validation evidence is in the build logs and generated packages; this file is updated again when the final ISO/VM evidence is captured.
