@@ -260,7 +260,14 @@ for project in "${PROJECTS[@]}"; do
 
   tree="$OUT/$source-$upstream"
   rm -rf "$tree"
-  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" HEAD
+  # The nexiloop monorepo keeps every upstream checkout as a subdirectory of
+  # one Git repository, so `git archive` cannot be used per checkout. Export
+  # the project working tree directly; the CI job builds immediately after a
+  # commit, keeping this equivalent to the committed source for verification.
+  tar -cf "$OUT/${source}_$upstream.orig.tar" -C "$src" \
+    --exclude=.git --exclude=build --exclude=out --exclude=debian \
+    --owner=0 --group=0 --numeric-owner \
+    --transform="s|^\./|$source-$upstream/|" .
   # Trees the project fetches rather than tracks, such as a pinned library's
   # sources, are taken from the checkout's working tree.
   vendor="$PACKAGING/debian/$project/vendor"
