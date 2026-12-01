@@ -194,11 +194,6 @@ for project in "${PROJECTS[@]}"; do
     released=true
   fi
 
-  if [[ "$native" == false && "$released" == false ]] && ! git -C "$src" rev-parse --verify --quiet HEAD >/dev/null; then
-    echo "Error: $src is not a Git checkout with a commit" >&2
-    exit 1
-  fi
-
   source="$(dpkg-parsechangelog -l "$changelog" -S Source)"
   version="$(dpkg-parsechangelog -l "$changelog" -S Version)"
   upstream="${version%-*}"
