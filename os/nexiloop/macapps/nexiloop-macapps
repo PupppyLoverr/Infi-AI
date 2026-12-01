@@ -81,7 +81,10 @@ def cmd_install(a):
     elif src.suffix.lower()=='.dmg':
         seven=shutil.which('7z') or shutil.which('7zz')
         if not seven:
-            print('dmg-support-unavailable: install p7zip-full, or copy a .app bundle directly'); return 2
+            offer=offer_for(src)
+            if offer: print(f"linux-build-available: {offer['name']} — {offer['url']} ({offer['reason']})")
+            else: print('dmg-support-unavailable: install p7zip-full, or copy a .app bundle directly')
+            return 2
         root=pathlib.Path.home()/'Applications'; root.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory() as td:
             cp=subprocess.run([seven,'x','-y',f'-o{td}',str(src)],stdout=subprocess.DEVNULL)
@@ -103,4 +106,5 @@ x=s.add_parser('run'); x.add_argument('app'); x.add_argument('args',nargs='*'); 
 x=s.add_parser('register'); x.add_argument('app'); x.set_defaults(f=cmd_register)
 x=s.add_parser('scan'); x.set_defaults(f=cmd_scan)
 x=s.add_parser('install'); x.add_argument('bundle'); x.set_defaults(f=cmd_install)
+x=s.add_parser('offer'); x.add_argument('archive'); x.set_defaults(f=lambda a: (print((offer_for(a.archive) or {'url':'no official Linux build catalogued'})['url']),0)[1])
 r=p.parse_args(); sys.exit(r.f(r))
