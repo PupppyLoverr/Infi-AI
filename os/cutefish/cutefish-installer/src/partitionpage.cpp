@@ -645,7 +645,7 @@ void PartitionPage::newTable()
 {
     m_confirm = std::make_unique<ConfirmDialog>(
             m_window, tr("Create a new partition table?"),
-            format(tr("Every partition on {disk} will be deleted when Cutefish is installed."),
+            format(tr("Every partition on {disk} will be deleted when nexiloopOS is installed."),
                    {{"disk", m_plan.layout().disk}}));
     m_confirm->setConfirmText(tr("New Partition Table"));
     m_confirm->setDestructive(true);
