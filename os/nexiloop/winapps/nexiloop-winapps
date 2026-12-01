@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+import argparse,json,os,pathlib,shutil,subprocess,sys
+
+def runner():
+    for x in ('umu-run','wine64','wine'):
+        p=shutil.which(x)
+        if p: return x
+    return None
+
+def cmd_install(a):
+    r=runner()
+    if not r: print('wine-uninstalled: install wine64 or umu-proton first'); return 2
+    src=pathlib.Path(a.installer).expanduser().resolve()
+    if not src.exists(): print(f'installer not found: {src}'); return 2
+    appid=a.app or src.stem.lower().replace(' ','-')
+    prefix=pathlib.Path.home()/'.local/share/nexiloop/winapps/prefixes'/appid
+    prefix.mkdir(parents=True,exist_ok=True)
+    env=os.environ.copy(); env['WINEPREFIX']=str(prefix); env['WINEDLLOVERRIDES']='mscoree,mshtml='; env['DXVK_HUD']='compiler'
+    cp=subprocess.run([r,str(src)],env=env)
+    manifest={'appId':appid,'source':str(src),'runner':r,'prefix':str(prefix),'dxvk':True,'vkd3dProton':True,'exit':cp.returncode}
+    (prefix/'manifest.json').write_text(json.dumps(manifest,indent=2))
+    return cp.returncode
+
+def cmd_run(a):
+    appid=a.app; prefix=pathlib.Path.home()/'.local/share/nexiloop/winapps/prefixes'/appid
+    exe=pathlib.Path(a.executable).expanduser()
+    if not exe.is_absolute(): exe=prefix/'drive_c'/exe
+    r=runner()
+    if not r: print('wine-uninstalled'); return 2
+    env=os.environ.copy(); env['WINEPREFIX']=str(prefix)
+    return subprocess.run([r,str(exe),*a.args],env=env).returncode
+
+p=argparse.ArgumentParser(); sub=p.add_subparsers(required=True)
+x=sub.add_parser('install'); x.add_argument('installer'); x.add_argument('--app'); x.set_defaults(f=cmd_install)
+x=sub.add_parser('run'); x.add_argument('app'); x.add_argument('executable'); x.add_argument('args',nargs='*'); x.set_defaults(f=cmd_run)
+r=p.parse_args(); sys.exit(r.f(r))
