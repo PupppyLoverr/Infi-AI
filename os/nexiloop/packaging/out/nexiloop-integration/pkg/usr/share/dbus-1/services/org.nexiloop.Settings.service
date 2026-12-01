@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=org.nexiloop.Settings
-Exec=/usr/bin/nexiloop-settingsd
