@@ -128,7 +128,7 @@ These items are not hidden or claimed complete:
 
 1. Stage Manager currently draws colored proxy cards/titles rather than true live thumbnails. Hidden clients continue committing frames, so live thumbnails can be added without redesigning the state model.
 2. QEMU tablet/pointer injection still did not affect the guest, but QEMU guest-agent command execution validated application launching and compositor stability; screenshots were captured through the QEMU monitor.
-3. Cupertino Settings is bridged functionally but is not yet a fully rewritten Cutefish-native settings UI.
+3. Cupertino Settings now launches and renders in the final live image and is bridged functionally, but it is still not a fully rewritten Cutefish-native settings UI.
 4. Darling and Wine/umu compatibility layers are implemented as package/launch/registration bridges, but real application compatibility smoke tests have not run inside the VM.
 5. File-manager tags/gallery/shelf depth and the custom agent decoration-scene/ask-user/Agent Desktop requirements need more implementation work beyond the currently validated upstream computer-use server.
 6. RAM is now measured, but install-time and a full ten-app session are not.
@@ -165,6 +165,27 @@ Final measurements from the patched live VM:
 Additional screenshot:
 
 - `docs/shots/stage-manager-two-terminals.png` — two terminals, stable compositor, Stage Manager proxy strip, dock, Island and desktop widgets
+
+## Final corrected ISO evidence
+
+The final ISO containing both compositor crash fixes was rebuilt and booted after validation:
+
+- file: `os/cutefish/packaging/iso/nexiloopos-debian-13-amd64-final5.iso`
+- size: about **1.97 GiB**
+- SHA-256: `fdba5759ccc66f2df2f53dc0aa6c0fb7d210ac8b6854c74765385b0e8af63a88`
+- QEMU/KVM live boot reached the graphical session
+- `systemd-analyze` in the final image: **10.618 s total**, graphical target after **8.209 s** userspace
+- the compositor PID remained unchanged after opening two simultaneous terminal windows: no compositor crash or new coredump
+- whole-VM memory during that multi-window test was about **823 MB used** in a 2 GB VM
+- the Rust nexiloop Terminal launched on the Cutefish Wayland session and rendered its terminal surface, custom traffic lights and working shell prompt through the compositor's standard background-effect protocol path
+- Cupertino/nexiloop Settings launched and rendered its Appearance/material controls, including Normal/Acrylic/Liquid Glass choices
+
+Final screenshots:
+
+- `docs/shots/final-live-desktop.png` — corrected final ISO live desktop
+- `docs/shots/final-multiwindow-stable.png` — multi-window compositor stability validation
+- `docs/shots/nexiloop-terminal-final.png` — Rust nexiloop Terminal running on Cutefish Wayland
+- `docs/shots/cupertino-settings-final.png` — Rust/Cupertino Settings Appearance page running on the live desktop
 
 ## Final assessment
 
