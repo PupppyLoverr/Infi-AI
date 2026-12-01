@@ -200,6 +200,21 @@ public:
             }
         }
 
+        if (m_island->state() == Island::State::Activity && m_showsPlayer) {
+            MprisPlayer *player = m_island->players()->current();
+            for (int i = 0; i < 3; ++i) {
+                if (player && m_transportRects[i].contains(event.position)) {
+                    if (i == 0)
+                        player->previous();
+                    else if (i == 1)
+                        player->playPause();
+                    else
+                        player->next();
+                    return;
+                }
+            }
+        }
+
         if (m_island->tab() == Island::Tab::Media) {
             MprisPlayer *player = m_island->players()->current();
             for (int i = 0; i < 3; ++i) {
@@ -455,11 +470,30 @@ protected:
 
         if (state == Island::State::Activity) {
             if (m_showsPlayer && b.height > 48) {
-                m_art->setGeometry({x0 + 10, y0 + 12, 40, 40});
-                m_title->setGeometry({x0 + 60, y0 + 13, std::max(0.0, b.width - 122), 17});
-                m_artist->setGeometry({x0 + 60, y0 + 31, std::max(0.0, b.width - 122), 15});
+                // Droppy's compact player: art 32 at r 7 in the corner, the
+                // track at 13 over the artist at 11 beside it, the times at 9
+                // either side of the rail, the transport on a 30.75 pitch.
+                m_art->setCornerRadius(7);
+                m_art->setGeometry({x0 + 8, y0 + 8, 32, 32});
+                const double textWidth = std::max(0.0, b.width - 46 - 28);
+                m_title->setFontSize(13);
+                m_title->setColor(ink(0.93));
+                m_title->setGeometry({x0 + 46, y0 + 8, textWidth, 16});
+                m_artist->setFontSize(11);
+                m_artist->setColor(ink(0.58));
+                m_artist->setGeometry({x0 + 46, y0 + 24, textWidth, 14});
+                m_elapsed->setFontSize(9);
+                m_elapsed->setGeometry({x0 + 8, y0 + 44, 30, 12});
+                m_length->setFontSize(9);
+                m_length->setTextAlignment(ui::Label::TextAlignment::Right);
+                m_length->setGeometry({x0 + b.width - 42, y0 + 44, 34, 12});
+                m_scrubberRect = {x0 + 40, y0 + 50, std::max(0.0, b.width - 84), 2};
+                for (int i = 0; i < 3; ++i)
+                    m_transportRects[i] = {x0 + b.width / 2 - 30.75 + i * 30.75 - 12, y0 + 62, 24, 24};
                 m_title->setVisible(true);
                 m_artist->setVisible(true);
+                m_elapsed->setVisible(true);
+                m_length->setVisible(true);
             } else {
                 m_compact->setGeometry({x0 + 34, y0 + (b.height - 18) / 2, std::max(0.0, b.width - 68), 18});
                 m_compact->setVisible(true);
@@ -526,23 +560,38 @@ protected:
             return;
 
         const Island::State state = m_island->state();
-        const bool floating = state == Island::State::Open || state == Island::State::Hud;
-        const double radius = floating ? 26.0 : std::min(b.height / 2, 16.0);
+        const bool compactPlayer = m_showsPlayer && state == Island::State::Activity && b.height > 48;
+        const double radius = state == Island::State::Open ? Island::kOpenRadius
+                : compactPlayer                         ? Island::kCompactRadius
+                : state == Island::State::Hud           ? std::min(b.height / 2, 26.0)
+                                                        : std::min(b.height / 2, 16.0);
 
-        if (nexiloop::materialFor(nexiloop::Surface::Notch) == nexiloop::Material::Normal) {
-            painter.fillRoundedRect(b, radius, floating ? ui::Color::rgb(0x0B0B0D) : ui::Color::rgb(0x000000));
-        } else if (floating) {
-            painter.fillRoundedRect(b, radius, ui::Color {12, 12, 14, 150});
-            painter.strokeRoundedRect(b, radius, ink(0.08), 1);
+        // Droppy's fill is black: #000000 to #030306 flat across every state,
+        // opaque, nothing tinted by the cover. The only chrome it carries is a
+        // hairline along the top edge, so nothing is stroked round the body.
+        painter.fillRoundedRect(b, radius, ui::Color::rgb(0x000000));
+        {
+            const double inset = std::min(b.width * 0.2, radius * 1.3);
+            const double width = std::max(0.0, b.width - inset * 2);
+            if (width > 0)
+                painter.drawHorizontalLine(b.x + inset, b.y + 0.5, width, ink(0.30), 1);
         }
 
         if (state == Island::State::Idle)
             return;
 
         if (state == Island::State::Activity) {
-            if (m_showsPlayer && b.height > 48) {
-                painter.fillEllipse({b.x + 12, b.y + 50, 6, 6}, kGreen);
-                paintBars(painter, {b.x + b.width - 34, b.y + b.height / 2 - 8, 18, 16});
+            if (compactPlayer) {
+                // The header module's scrub row and its bare transport, on
+                // Droppy's 30.75 px pitch: where the track is, the rail, what
+                // is left of it, then previous, play/pause and next.
+                painter.fillRoundedRect(m_scrubberRect, 1, ink(0.12));
+                painter.fillRoundedRect({m_scrubberRect.x, m_scrubberRect.y,
+                                         m_scrubberRect.width * m_progress, m_scrubberRect.height},
+                                        1, ink(0.9));
+                const bool isPlaying = playing(m_island->players()->current());
+                for (int i = 0; i < 3; ++i)
+                    paintTransport(painter, i, m_transportRects[i], isPlaying);
                 return;
             }
             painter.fillEllipse({b.x + 14, b.y + b.height / 2 - 4, 8, 8},

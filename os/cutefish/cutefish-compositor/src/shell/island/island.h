@@ -49,8 +49,15 @@ public:
     static constexpr double kActivityWidth = 300;
     // While something plays, the resting pill becomes the compact media card
     // of the references: art, title, a live equaliser.
-    static constexpr double kMediaActivityWidth = 228;
-    static constexpr double kMediaActivityHeight = 64;
+    // Droppy's compact player (reference 170834): 171 x 91 with a 20 px
+    // corner, 8 px of padding, and a fixed header module every taller music
+    // state hangs from, so opening only ever grows the bottom edge.
+    static constexpr double kMediaActivityWidth = 171;
+    static constexpr double kMediaActivityHeight = 91;
+    static constexpr double kCompactRadius = 20;
+    // The drawer is an expanded surface: Droppy's panels keep one constant
+    // 47 px corner whatever their height (references 171111, 171137, 171238).
+    static constexpr double kOpenRadius = 47;
     static constexpr double kPeekWidth = 392;
     static constexpr double kPeekHeight = 116;
     static constexpr double kOpenWidth = 560;
