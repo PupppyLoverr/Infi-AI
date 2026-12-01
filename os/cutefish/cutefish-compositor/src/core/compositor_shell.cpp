@@ -61,6 +61,7 @@
 #include "shell/clipboard/clipboard_picker.h"
 #include "shell/common/task_manager.h"
 #include "shell/controlcenter/control_center.h"
+#include "shell/common/app_launcher.h"
 #include "shell/dock/dock.h"
 #include "shell/dock/dock_window.h"
 #include "shell/notresponding/not_responding_sheets.h"
@@ -737,8 +738,10 @@ void CompositorShell::initShell()
     m_shell->addComponent(std::make_unique<shell::NotRespondingSheets>(m_shell.get()));
     auto *island = m_shell->addComponent(std::make_unique<shell::IslandWindow>(m_shell.get()));
     island->registerService();
-    if (m_acceleratorDelegate)
+    if (m_acceleratorDelegate) {
         m_acceleratorDelegate->spotlightOpen = [island] { island->openSpotlight(); };
+        m_acceleratorDelegate->terminalOpen = [] { shell::ApplicationLauncher::startDetached("nexiloop-terminal"); };
+    }
     m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()))->registerService();
     m_shell->addComponent(std::make_unique<shell::StageManager>(m_shell.get()))->registerService();
     auto *screenshot = m_shell->addComponent(std::make_unique<shell::ScreenCapture>(

@@ -29,6 +29,9 @@ public:
     // org.nexiloop.Island.OpenSpotlight.
     virtual void openSpotlight() = 0;
 
+    // Launches the user's terminal.
+    virtual void openTerminal() = 0;
+
     // org.cutefish.MenuBar: control the current MPRIS player.
     virtual void mediaPlayPause() = 0;
     virtual void mediaPause() = 0;
@@ -53,6 +56,7 @@ public:
     // The launchpad drawn in this process; unset, the call goes over D-Bus.
     std::function<void()> launchpadToggle;
     std::function<void()> spotlightOpen;
+    std::function<void()> terminalOpen;
 
     void toggleAppList() override;
     void takeScreenshot(bool toClipboard) override;
@@ -61,6 +65,7 @@ public:
     void stopScreenRecording() override;
     void toggleClipboardHistory() override;
     void openSpotlight() override;
+    void openTerminal() override;
     void mediaPlayPause() override;
     void mediaPause() override;
     void mediaPrevious() override;

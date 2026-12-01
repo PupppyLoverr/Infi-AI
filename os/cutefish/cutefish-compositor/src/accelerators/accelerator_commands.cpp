@@ -253,6 +253,11 @@ void openSpotlight(const CommandContext &context)
     context.delegate->openSpotlight();
 }
 
+void openTerminal(const CommandContext &context)
+{
+    context.delegate->openTerminal();
+}
+
 void mediaPlayPause(const CommandContext &context)
 {
     context.delegate->mediaPlayPause();

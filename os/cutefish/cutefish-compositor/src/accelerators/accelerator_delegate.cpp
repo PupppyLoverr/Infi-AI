@@ -73,6 +73,12 @@ void DBusAcceleratorDelegate::openSpotlight()
     call("org.nexiloop.Island", "/Island", "OpenSpotlight");
 }
 
+void DBusAcceleratorDelegate::openTerminal()
+{
+    if (terminalOpen)
+        terminalOpen();
+}
+
 void DBusAcceleratorDelegate::mediaPlayPause()
 {
     call("org.cutefish.MenuBar", "/MenuBar", "mediaPlayPause");
