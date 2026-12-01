@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# build.sh copies the packages built from this monorepo into
+# /opt/nexiloop/packages before live-build runs. Install them with apt so
+# dependencies still come from Debian in one transaction; the network Cutefish
+# archive remains only a fallback for packages this branch has not rebuilt.
+if compgen -G '/opt/nexiloop/packages/*.deb' >/dev/null; then
+	apt-get install -y /opt/nexiloop/packages/*.deb
+fi

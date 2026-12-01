@@ -22,6 +22,14 @@ fi
 
 lb clean --purge || true
 
+# Prefer the exact packages built from this monorepo over the rolling upstream
+# archive. live-build copies includes.chroot verbatim before hooks run.
+mkdir -p config/includes.chroot/opt/nexiloop/packages
+rm -f config/includes.chroot/opt/nexiloop/packages/*.deb
+if compgen -G "../out/debian/*.deb" >/dev/null; then
+    cp ../out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
+fi
+
 lb config \
     --mode debian \
     --distribution trixie \
@@ -31,7 +39,7 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --apt-recommends false \
     --debootstrap-options "--include=ca-certificates" \
-    --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=cutefish hostname=cutefish nouveau.atomic=1"
+    --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexiloop hostname=nexiloopos nouveau.atomic=1"
 
 lb build
 
@@ -40,7 +48,7 @@ if [[ ! -f "$ISO" ]]; then
     exit 1
 fi
 
-NAME="${1:-cutefish-debian-13-$ARCH}"
+NAME="${1:-nexiloopos-debian-13-$ARCH}"
 mv "$ISO" "$NAME.iso"
 if [[ -f "live-image-$ARCH.packages" ]]; then
     mv "live-image-$ARCH.packages" "$NAME.packages"

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+# nexiloopOS is Debian 13 with the Cutefish system layer; the packaged
+# os-release names that plainly without pretending to be a different Debian.
+install -m 0644 /etc/os-release /usr/lib/os-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="nexiloopOS 1.0 (Debian 13 + Cutefish)"/' /usr/lib/os-release
+printf '%s\n' 'nexiloopOS' > /etc/hostname

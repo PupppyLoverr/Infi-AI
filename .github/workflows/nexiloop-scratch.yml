@@ -1,19 +1,74 @@
-name: nexiloopOS scratch rewrite
+name: nexiloopOS scratch implementation
+
 on:
   push:
     branches: [devin-nexiloopOS-rewrite]
   pull_request:
-    branches: [devin-nexiloopOS-rewrite]
+  workflow_dispatch:
+
+concurrency:
+  group: nexiloop-scratch-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate:
+  rust-and-compatibility:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: settings bridge tests
+      - name: Test nexiloop settings bridge
         run: cargo test --manifest-path os/nexiloop/settingsd/Cargo.toml
-      - name: CMake source inventory
+      - name: Test Cutefish Wayland glass bindings
+        run: cargo test --manifest-path os/nexiloop/wl-glass/Cargo.toml
+      - name: Validate compatibility managers
         run: |
-          set -euxo pipefail
-          for f in os/cutefish/*/CMakeLists.txt; do cmake -P /dev/null 2>/dev/null || true; test -s "$f"; done
-          test "$(find os/cutefish -name CMakeLists.txt | wc -l)" -gt 10
+          python3 -m py_compile os/nexiloop/macapps/nexiloop-macapps os/nexiloop/winapps/nexiloop-winapps
+          os/nexiloop/winapps/nexiloop-winapps scan
+          test "$(os/nexiloop/winapps/nexiloop-winapps scan | tail -1 | awk '{print $2}')" -ge 0
+
+  debian-package-matrix:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install package build tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends devscripts equivs dpkg-dev git xz-utils sudo curl ca-certificates minisign
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Fetch pinned vendored sources
+        run: |
+          os/cutefish/cutefish-toolkit/scripts/fetch-skia.sh
+          os/cutefish/cutefish-framework/scripts/fetch-pdfium.sh
+      - name: Build and install the package matrix
+        run: os/cutefish/packaging/debian/build.sh --install
+        timeout-minutes: 240
+      - name: Upload Debian packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopos-debian-packages
+          path: os/cutefish/packaging/out/debian/*.deb
+          if-no-files-found: error
+
+  iso-image:
+    runs-on: ubuntu-latest
+    needs: debian-package-matrix
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexiloopos-debian-packages
+          path: os/cutefish/packaging/out/debian
+      - name: Install live-build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq live-build xorriso squashfs-tools
+      - name: Build the nexiloopOS live ISO
+        run: sudo os/cutefish/packaging/iso/build.sh nexiloopos-debian-13-amd64
+        timeout-minutes: 120
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopos-live-iso
+          path: os/cutefish/packaging/iso/nexiloopos-debian-13-amd64.iso

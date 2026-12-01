@@ -63,6 +63,13 @@ target_link_libraries(cutefish-shell-island PUBLIC cutefish-shell cutefish-shell
     cutefish-shell-clipboard)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island)
 
+add_library(cutefish-shell-widgets STATIC
+    src/shell/widgets/desktop_widgets.cpp
+    src/shell/widgets/desktop_widgets.h
+)
+target_link_libraries(cutefish-shell-widgets PUBLIC cutefish-shell)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-widgets)
+
 add_library(cutefish-shell-screenshot STATIC
     src/shell/screenshot/capture_clipboard.cpp
     src/shell/screenshot/capture_clipboard.h
