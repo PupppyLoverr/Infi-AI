@@ -27,6 +27,11 @@ jobs:
           test "$(os/nexiloop/winapps/nexiloop-winapps scan | tail -1 | awk '{print $2}')" -ge 0
       - name: Build the nexiloop integration Debian package
         run: os/nexiloop/packaging/build-integration.sh
+      - name: Build the nexiloop Rust applications package
+        run: |
+          cargo build --release --manifest-path apps/Cargo.toml -p solyra-settings -p solyra-browse -p solyra-setup -p solyra-setup-core
+          cargo build --release --manifest-path apps/terminal/Cargo.toml
+          os/nexiloop/packaging/build-apps.sh
       - name: Upload the integration package
         uses: actions/upload-artifact@v4
         with:
