@@ -41,6 +41,7 @@ lb config \
     "${OPTIONS[@]}" \
     --archive-areas "main contrib non-free-firmware" \
     --apt-recommends false \
+    --initsystem systemd \
     --security false \
     --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexiloop hostname=nexiloopos nouveau.atomic=1"
 
