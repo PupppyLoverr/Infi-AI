@@ -29,8 +29,8 @@ rm -f config/includes.chroot/opt/nexiloop/packages/*.deb
 if compgen -G "../out/debian/*.deb" >/dev/null; then
     cp ../out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
 fi
-if compgen -G "../../../os/nexiloop/packaging/out/debian/*.deb" >/dev/null; then
-    cp ../../../os/nexiloop/packaging/out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
+if compgen -G "../../../nexiloop/packaging/out/debian/*.deb" >/dev/null; then
+    cp ../../../nexiloop/packaging/out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
 fi
 
 lb config \
@@ -41,7 +41,6 @@ lb config \
     "${OPTIONS[@]}" \
     --archive-areas "main contrib non-free-firmware" \
     --apt-recommends false \
-    --debootstrap-options "--include=ca-certificates" \
     --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexiloop hostname=nexiloopos nouveau.atomic=1"
 
 lb build
