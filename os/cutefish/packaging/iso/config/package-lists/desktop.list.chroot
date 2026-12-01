@@ -28,6 +28,7 @@ lsof
 man-db
 nano
 openssh-client
+qemu-guest-agent
 psmisc
 ripgrep
 unzip
