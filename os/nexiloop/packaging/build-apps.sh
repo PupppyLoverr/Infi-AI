@@ -6,7 +6,7 @@ VERSION="1.0-1"
 WORK="$REPO/os/nexiloop/packaging/out/nexiloop-apps"
 mkdir -p "$OUT"
 rm -rf "$WORK"
-mkdir -p "$WORK/pkg/DEBIAN" "$WORK/pkg/usr/bin" "$WORK/pkg/usr/share/applications" "$WORK/pkg/usr/lib/systemd/system" "$WORK/pkg/usr/share/doc/nexiloop-apps"
+mkdir -p "$WORK/pkg/DEBIAN" "$WORK/pkg/usr/bin" "$WORK/pkg/usr/share/applications" "$WORK/pkg/usr/lib/systemd/system/multi-user.target.wants" "$WORK/pkg/usr/lib/systemd/user" "$WORK/pkg/usr/lib/systemd/user/graphical-session.target.wants" "$WORK/pkg/usr/share/doc/nexiloop-apps"
 missing=0
 for b in solyra-settings solyra-browse solyra-setup solyra-setup-apply; do
   if [[ -x "$REPO/apps/target/release/$b" ]]; then install -m0755 "$REPO/apps/target/release/$b" "$WORK/pkg/usr/bin/"; else echo "missing $b"; missing=1; fi
@@ -59,6 +59,21 @@ install -m0644 "$REPO/base/systemd/solyra-setup-apply.service" "$WORK/pkg/usr/li
 sed -i 's/solyra-setup-apply/solyra-setup-apply/g' "$WORK/pkg/usr/lib/systemd/system/nexiloop-setup-apply.service"
 install -m0644 "$REPO/base/systemd/solyra-setup-apply.path" "$WORK/pkg/usr/lib/systemd/system/nexiloop-setup-apply.path"
 sed -i 's/solyra-setup-apply/solyra-setup-apply/g; s/solyra-setup-apply.service/nexiloop-setup-apply.service/g' "$WORK/pkg/usr/lib/systemd/system/nexiloop-setup-apply.path"
+ln -s ../nexiloop-setup-apply.path "$WORK/pkg/usr/lib/systemd/system/multi-user.target.wants/nexiloop-setup-apply.path"
+cat > "$WORK/pkg/usr/lib/systemd/user/nexiloop-setup.service" <<'SERVICE'
+[Unit]
+Description=nexiloopOS first-boot Setup Assistant
+ConditionPathExists=!/var/lib/solyra/setup-done
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nexiloop-setup
+
+[Install]
+WantedBy=graphical-session.target
+SERVICE
+ln -s ../nexiloop-setup.service "$WORK/pkg/usr/lib/systemd/user/graphical-session.target.wants/nexiloop-setup.service"
 cat > "$WORK/pkg/DEBIAN/control" <<CONTROL
 Package: nexiloop-apps
 Version: $VERSION
