@@ -61,6 +61,7 @@ enum class AcceleratorAction : uint32_t {
     StopScreenRecording,
 
     ToggleClipboardHistory,
+    OpenSpotlight,
 
     MediaPlayPause,
     MediaPause,

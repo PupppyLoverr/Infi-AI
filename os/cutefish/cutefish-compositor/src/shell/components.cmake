@@ -54,6 +54,15 @@ add_library(cutefish-shell-notresponding STATIC
 )
 target_link_libraries(cutefish-shell-notresponding PUBLIC cutefish-shell)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-notresponding)
+
+add_library(cutefish-shell-island STATIC
+    src/shell/island/island_window.cpp
+    src/shell/island/island_window.h
+)
+target_link_libraries(cutefish-shell-island PUBLIC cutefish-shell cutefish-shell-menubar
+    cutefish-shell-clipboard)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island)
+
 add_library(cutefish-shell-screenshot STATIC
     src/shell/screenshot/capture_clipboard.cpp
     src/shell/screenshot/capture_clipboard.h

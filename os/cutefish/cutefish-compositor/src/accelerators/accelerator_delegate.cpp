@@ -64,6 +64,15 @@ void DBusAcceleratorDelegate::toggleClipboardHistory()
     call("org.cutefish.ClipboardHistory", "/ClipboardHistory", "toggle");
 }
 
+void DBusAcceleratorDelegate::openSpotlight()
+{
+    if (spotlightOpen) {
+        spotlightOpen();
+        return;
+    }
+    call("org.nexiloop.Island", "/Island", "OpenSpotlight");
+}
+
 void DBusAcceleratorDelegate::mediaPlayPause()
 {
     call("org.cutefish.MenuBar", "/MenuBar", "mediaPlayPause");

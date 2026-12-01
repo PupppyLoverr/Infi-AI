@@ -64,6 +64,7 @@
 #include "shell/dock/dock.h"
 #include "shell/dock/dock_window.h"
 #include "shell/notresponding/not_responding_sheets.h"
+#include "shell/island/island_window.h"
 #include "shell/notification/notification_ui.h"
 #include "shell/notification/notifications.h"
 #include "shell/launchpad/launchpad.h"
@@ -732,6 +733,10 @@ void CompositorShell::initShell()
     auto *clipboard = m_shell->addComponent(std::make_unique<shell::ClipboardPicker>(
             m_shell.get(), std::make_unique<shell::ClipboardHistory>(environment.bus, *m_seat.selection())));
     m_shell->addComponent(std::make_unique<shell::NotRespondingSheets>(m_shell.get()));
+    auto *island = m_shell->addComponent(std::make_unique<shell::IslandWindow>(m_shell.get()));
+    island->registerService();
+    if (m_acceleratorDelegate)
+        m_acceleratorDelegate->spotlightOpen = [island] { island->openSpotlight(); };
     auto *screenshot = m_shell->addComponent(std::make_unique<shell::ScreenCapture>(
             m_shell.get(), screenCaptureServices(dockWindow, wallpaper)));
     auto *secrets = m_shell->addComponent(shell::SecretPrompts::create(m_shell.get()));

@@ -13,7 +13,7 @@ def cmd_install(a):
     src=pathlib.Path(a.installer).expanduser().resolve()
     if not src.exists(): print(f'installer not found: {src}'); return 2
     appid=a.app or src.stem.lower().replace(' ','-')
-    prefix=pathlib.Path.home()/'.local/share/nexiloop/winapps/prefixes'/appid
+    prefix=prefixes_root()/appid
     prefix.mkdir(parents=True,exist_ok=True)
     env=os.environ.copy(); env['WINEPREFIX']=str(prefix); env['WINEDLLOVERRIDES']='mscoree,mshtml='; env['DXVK_HUD']='compiler'
     cp=subprocess.run([r,str(src)],env=env)
@@ -22,7 +22,7 @@ def cmd_install(a):
     return cp.returncode
 
 def cmd_run(a):
-    appid=a.app; prefix=pathlib.Path.home()/'.local/share/nexiloop/winapps/prefixes'/appid
+    appid=a.app; prefix=prefixes_root()/appid
     exe=pathlib.Path(a.executable).expanduser()
     if not exe.is_absolute(): exe=prefix/'drive_c'/exe
     r=runner()
@@ -30,7 +30,49 @@ def cmd_run(a):
     env=os.environ.copy(); env['WINEPREFIX']=str(prefix)
     return subprocess.run([r,str(exe),*a.args],env=env).returncode
 
-p=argparse.ArgumentParser(); sub=p.add_subparsers(required=True)
+def prefixes_root():
+    return pathlib.Path.home()/'.local/share/nexiloop/winapps/prefixes'
+
+def desktop_escape(text):
+    return str(text).replace('\n',' ').replace(';',' ')
+
+def register_app(appid, executable=None):
+    prefix=prefixes_root()/appid
+    manifest=prefix/'manifest.json'
+    data={}
+    if manifest.exists():
+        try: data=json.loads(manifest.read_text())
+        except Exception: data={}
+    exe=executable or data.get('executable') or 'Program Files/'+appid+'/'+appid+'.exe'
+    applications=pathlib.Path.home()/'.local/share/applications'
+    applications.mkdir(parents=True,exist_ok=True)
+    target=applications/f'nexiloop-win-{appid}.desktop'
+    runner=shutil.which('nexiloop-winapps') or 'nexiloop-winapps'
+    target.write_text('\n'.join([
+        '[Desktop Entry]','Type=Application',f'Name={desktop_escape(appid)}',
+        'Comment=Windows application running through Wine/Proton',
+        f'Exec={runner} run {appid} {exe} %U','Icon=wine','Categories=Utility;','NoDisplay=false','']))
+    data.setdefault('appId',appid); data['executable']=exe; data['desktopEntry']=str(target)
+    prefix.mkdir(parents=True,exist_ok=True)
+    manifest.write_text(json.dumps(data,indent=2))
+    return target
+
+def cmd_register(a):
+    print(register_app(a.app,a.executable))
+    return 0
+
+def cmd_scan(a):
+    root=prefixes_root(); count=0
+    if root.exists():
+        for prefix in sorted(root.iterdir()):
+            if (prefix/'manifest.json').exists():
+                print(register_app(prefix.name)); count+=1
+    print(f'registered {count} Windows applications')
+    return 0
+
+p=argparse.ArgumentParser(prog='nexiloop-winapps'); sub=p.add_subparsers(required=True)
 x=sub.add_parser('install'); x.add_argument('installer'); x.add_argument('--app'); x.set_defaults(f=cmd_install)
 x=sub.add_parser('run'); x.add_argument('app'); x.add_argument('executable'); x.add_argument('args',nargs='*'); x.set_defaults(f=cmd_run)
+x=sub.add_parser('register'); x.add_argument('app'); x.add_argument('--executable'); x.set_defaults(f=cmd_register)
+x=sub.add_parser('scan'); x.set_defaults(f=cmd_scan)
 r=p.parse_args(); sys.exit(r.f(r))

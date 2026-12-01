@@ -1,0 +1,12 @@
+[package]
+name = "nexiloop-wl-glass"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+publish = false
+description = "Cutefish surface blur and window hints bindings for nexiloop Rust clients"
+
+[dependencies]
+wayland-client = "0.31"
+wayland-backend = "0.3"
+wayland-scanner = "0.31"

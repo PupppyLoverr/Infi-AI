@@ -1,0 +1,599 @@
+// SPDX-FileCopyrightText: 2026 nexiloopOS contributors
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include "shell/island/island_window.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <ctime>
+#include <sstream>
+#include <sys/sysinfo.h>
+
+#include "base/dbus.h"
+#include "base/logging.h"
+#include "base/process.h"
+#include "base/paths.h"
+#include "shell/shell_data.h"
+#include "shell/common/app_launcher.h"
+#include "shell/shell_window.h"
+#include "ui/window.h"
+#include "ui/label.h"
+#include "ui/painter.h"
+#include "ui/text_field.h"
+#include "ui/theme.h"
+
+namespace cutefish::shell {
+
+namespace {
+const base::LogCategory cfIsland("nexiloop.shell.island");
+constexpr int kPillWidth = 176;
+constexpr int kPillHeight = 34;
+constexpr int kExpandedWidth = 620;
+constexpr int kExpandedHeight = 380;
+constexpr int kHudWidth = 320;
+constexpr int kHudHeight = 64;
+constexpr double kRadius = 22.0;
+
+std::string lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return s;
+}
+
+bool containsCase(const std::string &haystack, const std::string &needle)
+{
+    return lower(haystack).find(lower(needle)) != std::string::npos;
+}
+
+std::string oneLine(std::string text, size_t maximum = 120)
+{
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    while (text.find("  ") != std::string::npos)
+        text.erase(text.find("  "), 1);
+    if (text.size() > maximum)
+        text = text.substr(0, maximum - 1) + "…";
+    return text;
+}
+
+std::string shellQuote(const std::string &text)
+{
+    std::string out = "'";
+    for (char c : text) out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    out += "'";
+    return out;
+}
+
+ui::Color ink(uint8_t alpha = 255) { return {248, 250, 252, alpha}; }
+ui::Color dim(uint8_t alpha = 210) { return {184, 194, 207, alpha}; }
+ui::Color accent() { return ui::Color::rgb(0x3385ff); }
+
+} // namespace
+
+class IslandWindow::RootView : public ui::View
+{
+public:
+    explicit RootView(IslandWindow *owner) : m_owner(owner)
+    {
+        setTracksHover(true);
+        m_title = addChild<ui::Label>();
+        m_title->setFontSize(13);
+        m_title->setWeight(650);
+        m_title->setColor(ink());
+        m_body = addChild<ui::Label>();
+        m_body->setFontSize(11.5);
+        m_body->setColor(dim());
+        m_body->setWrap(true);
+        m_body->setMaximumLineCount(10);
+    }
+
+    bool acceptsPointer() const override { return true; }
+
+    void layout()
+    {
+        const ui::RectF b = localRect();
+        if (!m_owner->m_expanded) {
+            m_title->setVisible(true);
+            m_body->setVisible(false);
+            if (m_owner->m_searchField)
+                m_owner->m_searchField->setVisible(false);
+            m_title->setGeometry({42, 8, b.width - 52, 18});
+            return;
+        }
+        m_title->setVisible(true);
+        m_body->setVisible(true);
+        m_title->setGeometry({18, 48, b.width - 36, 22});
+        if (m_owner->m_tab == Tab::Spotlight && m_owner->m_searchField) {
+            m_owner->m_searchField->setVisible(true);
+            m_owner->m_searchField->setGeometry({16, 48, b.width - 32, 36});
+            m_title->setGeometry({18, 10, b.width - 36, 22});
+            m_body->setGeometry({18, 92, b.width - 36, b.height - 108});
+        } else {
+            if (m_owner->m_searchField)
+                m_owner->m_searchField->setVisible(false);
+            m_body->setGeometry({18, 82, b.width - 36, b.height - 98});
+        }
+    }
+
+    void syncText()
+    {
+        if (!m_owner->m_expanded) {
+            if (m_owner->m_hudVisible)
+                m_title->setText(m_owner->m_hudLabel);
+            else if (!m_owner->m_activities.empty())
+                m_title->setText(m_owner->m_activities.front().title);
+            else
+                m_title->setText("nexiloop");
+            m_body->setText({});
+        } else {
+            m_title->setText(m_owner->pageTitle());
+            m_body->setText(m_owner->pageBody());
+        }
+        layout();
+        requestPaint();
+    }
+
+    void pointerPress(const ui::PointerEvent &event) override
+    {
+        const ui::PointF p = event.position;
+        if (!m_owner->m_expanded) {
+            m_owner->openTab(Tab::Home);
+            return;
+        }
+        if (p.y <= 38) {
+            static constexpr const char *names[] = {"Home","Media","Clip","Shelf","Tools","Cal","Widgets","Ask"};
+            const double cell = (localRect().width - 24) / 8.0;
+            int index = int((p.x - 12) / cell);
+            if (index >= 0 && index < 8) {
+                (void)names[index];
+                m_owner->openTab(Tab(index));
+                return;
+            }
+        }
+        if (m_owner->m_tab == Tab::Media) {
+            MprisPlayer *player = m_owner->m_mpris ? m_owner->m_mpris->current() : nullptr;
+            if (!player)
+                return;
+            const ui::RectF b = localRect();
+            const double y = b.height - 44;
+            if (p.y >= y) {
+                if (p.x < b.width / 3)
+                    player->previous();
+                else if (p.x < 2 * b.width / 3)
+                    player->playPause();
+                else
+                    player->next();
+                m_owner->refresh();
+                return;
+            }
+        }
+        if (m_owner->m_tab == Tab::Spotlight && !m_owner->m_results.empty()) {
+            const int row = int((p.y - 130) / 34);
+            if (row >= 0 && row < int(m_owner->m_results.size())) {
+                m_owner->activateResult(row);
+                return;
+            }
+        }
+        if (m_owner->m_tab == Tab::Tools) {
+            const int row = int((p.y - 106) / 34);
+            if (row == 0)
+                ApplicationLauncher::startDetached("cutefish-screenshot");
+            else if (row == 1)
+                m_owner->m_shell->openSettings();
+            else if (row == 2)
+                ApplicationLauncher::startDetached("cutefish-terminal");
+            else if (row == 3)
+                ApplicationLauncher::startDetached("cutefish-filemanager");
+        }
+    }
+
+    void paint(ui::Painter &painter) override
+    {
+        const ui::RectF b = localRect();
+        painter.drawSmoothRectangle(b, m_owner->m_expanded ? kRadius : b.height / 2,
+                                    ui::Color {9, 11, 16, uint8_t(m_owner->m_expanded ? 232 : 218)},
+                                    1.2, ui::Color {255, 255, 255, 54});
+        if (!m_owner->m_expanded) {
+            painter.fillEllipse({14, b.height / 2 - 4, 8, 8}, ui::Color::rgb(0x30d158));
+            if (m_owner->m_hudVisible) {
+                painter.fillRoundedRect({74, b.height - 9, b.width - 88, 4}, 2, ui::Color {255,255,255,44});
+                painter.fillRoundedRect({74, b.height - 9, (b.width - 88) * std::clamp(m_owner->m_hudLevel, 0.0, 1.0), 4}, 2, ink());
+            }
+            return;
+        }
+        static constexpr const char *names[] = {"Home","Media","Clip","Shelf","Tools","Cal","Widgets","Ask"};
+        const double cell = (b.width - 24) / 8.0;
+        for (int i = 0; i < 8; ++i) {
+            const bool active = int(m_owner->m_tab) == i;
+            painter.fillRoundedRect({12 + i * cell + 2, 8, cell - 4, 24}, 12,
+                                    active ? accent() : ui::Color {255,255,255,22});
+        }
+        // Tab glyphs are intentionally simple geometric markers; labels are in
+        // the accessible title text and avoid depending on icon availability.
+        for (int i = 0; i < 8; ++i) {
+            const double cx = 12 + i * cell + cell / 2;
+            painter.fillEllipse({cx - 3, 17, 6, 6}, activeTabColor(i, int(m_owner->m_tab) == i));
+        }
+        if (m_owner->m_tab == Tab::Spotlight) {
+            double y = 132;
+            for (size_t i = 0; i < m_owner->m_results.size() && i < 7; ++i, y += 34) {
+                if (int(i) == m_owner->m_selectedResult)
+                    painter.fillRoundedRect({14, y - 3, b.width - 28, 31}, 9, ui::Color {255,255,255,28});
+                const auto &r = m_owner->m_results[i];
+                painter.fillRoundedRect({20, y + 2, 42, 20}, 7, r.kind == "Ask" ? accent() : ui::Color {255,255,255,24});
+                (void)r;
+            }
+        } else if (m_owner->m_tab == Tab::Media) {
+            const double y = b.height - 44;
+            for (int i = 0; i < 3; ++i)
+                painter.fillRoundedRect({b.width * i / 3 + 8, y, b.width / 3 - 16, 30}, 15, ui::Color {255,255,255,28});
+        }
+    }
+
+private:
+    ui::Color activeTabColor(int tab, bool active) const
+    {
+        if (active)
+            return ink();
+        static constexpr ui::Color colors[] = {
+            ui::Color::rgb(0x3385ff), ui::Color::rgb(0xff9f0a), ui::Color::rgb(0x30d158),
+            ui::Color::rgb(0xbf5af2), ui::Color::rgb(0x64d2ff), ui::Color::rgb(0xff453a),
+            ui::Color::rgb(0xffd60a), ui::Color::rgb(0xac8e68)
+        };
+        return colors[tab];
+    }
+
+    IslandWindow *m_owner;
+    ui::Label *m_title = nullptr;
+    ui::Label *m_body = nullptr;
+};
+
+IslandWindow::IslandWindow(Shell *shell)
+    : m_shell(shell)
+{
+    m_window = std::make_unique<ShellWindow>(shell, wm::WindowRole::Osd);
+    m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
+    auto root = std::make_unique<RootView>(this);
+    m_root = root.get();
+    m_window->setContentView(std::move(root));
+    if (shell->bus())
+        m_mpris = std::make_unique<MprisManager>(shell->bus());
+    if (m_mpris) {
+        m_subscriptions.push_back(m_mpris->currentPlayerChanged.connect([this] { refresh(); }));
+        m_subscriptions.push_back(m_mpris->currentChanged.connect([this] { refresh(); }));
+    }
+    m_clipboardSubscription = m_clipboard.changed.connect([this] { refresh(); });
+    m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { relayout(); }));
+    m_refreshTimer.setSingleShot(false);
+    m_refreshTimer.setInterval(std::chrono::seconds(1));
+    m_refreshTimer.onTimeout = [this] { refresh(); };
+    m_hudTimer.setSingleShot(true);
+    m_hudTimer.setInterval(std::chrono::milliseconds(1800));
+    m_hudTimer.onTimeout = [this] {
+        m_hudVisible = false;
+        relayout();
+    };
+    relayout();
+    m_window->show();
+    m_refreshTimer.start();
+}
+
+IslandWindow::~IslandWindow()
+{
+    m_refreshTimer.stop();
+    m_hudTimer.stop();
+    m_subscriptions.clear();
+    if (m_service && m_shell->bus())
+        m_shell->bus()->releaseName("org.nexiloop.Island");
+    m_service.reset();
+    m_window.reset();
+}
+
+bool IslandWindow::registerService()
+{
+    if (m_service)
+        return true;
+    base::dbus::Connection *bus = m_shell->bus();
+    if (!bus)
+        return false;
+    auto object = std::make_unique<base::dbus::Object>(bus, "/Island", "org.nexiloop.Island");
+    object->addMethod("Toggle", [this] { toggle(); });
+    object->addMethod("OpenSpotlight", [this] { openSpotlight(); });
+    object->addMethod("Collapse", [this] { collapse(); });
+    object->addMethod("ShowHud", [this](const std::string &label, double level) { showHud(label, level); });
+    object->addMethod("SetActivity", [this](const std::string &kind, const std::string &title, const std::string &subtitle) {
+        setActivity(kind, title, subtitle);
+    });
+    object->addMethod("ClearActivity", [this](const std::string &kind) { clearActivity(kind); });
+    if (!object->publish() || !bus->requestName("org.nexiloop.Island", base::dbus::Connection::DoNotQueue)) {
+        CF_WARNING(cfIsland) << "Cannot own org.nexiloop.Island";
+        return false;
+    }
+    m_service = std::move(object);
+    return true;
+}
+
+void IslandWindow::toggle()
+{
+    m_expanded ? collapse() : openTab(Tab::Home);
+}
+
+void IslandWindow::openSpotlight()
+{
+    openTab(Tab::Spotlight);
+}
+
+void IslandWindow::openTab(Tab tab)
+{
+    m_tab = tab;
+    m_expanded = true;
+    m_hudVisible = false;
+    if (tab == Tab::Spotlight && !m_searchField) {
+        m_searchField = m_root->addChild<ui::TextField>();
+        m_searchField->setPlaceholder("Search or Ask");
+        m_searchField->setFontSize(14);
+        m_searchField->onTextEdited = [this] { updateSearch(); };
+        m_searchField->onAccepted = [this] {
+            if (!m_results.empty())
+                activateResult(std::max(0, m_selectedResult));
+        };
+    }
+    if (tab == Tab::Spotlight) {
+        m_window->setFocusPolicy(wm::FocusPolicy::Normal);
+        updateSearch();
+    } else {
+        m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
+    }
+    relayout();
+    if (m_searchField && tab == Tab::Spotlight)
+        m_searchField->setFocus();
+}
+
+void IslandWindow::collapse()
+{
+    m_expanded = false;
+    m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
+    relayout();
+}
+
+void IslandWindow::showHud(const std::string &label, double level)
+{
+    m_hudLabel = label;
+    m_hudLevel = std::clamp(level, 0.0, 1.0);
+    m_hudVisible = true;
+    m_expanded = false;
+    m_hudTimer.start();
+    relayout();
+}
+
+void IslandWindow::setActivity(const std::string &kind, const std::string &title, const std::string &subtitle)
+{
+    std::erase_if(m_activities, [&](const Activity &a) { return a.kind == kind; });
+    m_activities.insert(m_activities.begin(), {kind, title, subtitle});
+    if (m_activities.size() > 3)
+        m_activities.resize(3);
+    refresh();
+}
+
+void IslandWindow::clearActivity(const std::string &kind)
+{
+    std::erase_if(m_activities, [&](const Activity &a) { return a.kind == kind; });
+    refresh();
+}
+
+void IslandWindow::relayout()
+{
+    const Shell::Output *output = m_shell->output({});
+    if (!output)
+        return;
+    const int width = m_expanded ? kExpandedWidth : (m_hudVisible ? kHudWidth : kPillWidth);
+    const int height = m_expanded ? kExpandedHeight : (m_hudVisible ? kHudHeight : kPillHeight);
+    const int x = output->bounds.x() + (output->bounds.width() - width) / 2;
+    const int y = output->bounds.y() + 5;
+    m_window->setGeometry({x, y, width, height});
+    m_window->setBackgroundBlur({0, 0, width, height}, m_expanded ? int(kRadius) : height / 2,
+                                m_expanded ? popupGlass(0.06, 0.07, 0.09, 0.72)
+                                           : popupGlass(0.05, 0.06, 0.08, 0.62));
+    refresh();
+}
+
+void IslandWindow::refresh()
+{
+    if (m_root) {
+        m_root->syncText();
+    }
+}
+
+std::string IslandWindow::pageTitle() const
+{
+    switch (m_tab) {
+    case Tab::Home: return "Agents & system";
+    case Tab::Media: return "Now playing";
+    case Tab::Clipboard: return "Clipboard history";
+    case Tab::Shelf: return "Drop shelf";
+    case Tab::Tools: return "Quick tools";
+    case Tab::Calendar: return "Calendar";
+    case Tab::Widgets: return "System widgets";
+    case Tab::Spotlight: return "Search or Ask";
+    }
+    return {};
+}
+
+std::string IslandWindow::pageBody() const
+{
+    std::ostringstream out;
+    switch (m_tab) {
+    case Tab::Home: {
+        out << "Computer-use consent is controlled by Cutefish's agent permission service.\n";
+        if (m_activities.empty())
+            out << "No live activities. Recording, agents and background tasks appear here.";
+        for (const Activity &a : m_activities)
+            out << "● " << a.title << (a.subtitle.empty() ? "" : " — " + a.subtitle) << '\n';
+        break;
+    }
+    case Tab::Media: {
+        MprisPlayer *p = m_mpris ? m_mpris->current() : nullptr;
+        if (!p || !p->isReady()) {
+            out << "No MPRIS player is active.\nStart music or video and controls appear here.";
+        } else {
+            out << p->title() << (p->artist().empty() ? "" : "\n" + p->artist()) << '\n';
+            out << "Status: " << (p->playbackStatus() == MprisPlayer::PlaybackStatus::Playing ? "Playing" : "Paused") << '\n';
+            out << "Controls: previous · play/pause · next";
+        }
+        break;
+    }
+    case Tab::Clipboard: {
+        const auto &entries = m_clipboard.entries();
+        if (entries.empty())
+            out << "Clipboard history is empty. Copy text, images or files first.";
+        for (size_t i = 0; i < entries.size() && i < 7; ++i) {
+            const ClipboardEntry &e = entries[i];
+            out << (e.kind == ClipboardEntry::Kind::Text ? "Text: " : e.kind == ClipboardEntry::Kind::Image ? "Image" : "Files: ")
+                << oneLine(e.kind == ClipboardEntry::Kind::Text ? e.text : e.kind == ClipboardEntry::Kind::Files && !e.files.empty() ? e.files.front() : e.imageType, 100) << '\n';
+        }
+        break;
+    }
+    case Tab::Shelf: {
+        namespace fs = std::filesystem;
+        const fs::path shelf = base::paths::dataHome() + "/nexiloop/shelf";
+        std::error_code ec;
+        if (!fs::exists(shelf, ec))
+            out << "Drop shelf is empty. Files dragged here are staged locally before reuse.";
+        else {
+            int count = 0;
+            for (const auto &entry : fs::directory_iterator(shelf, ec)) {
+                out << entry.path().filename().string() << '\n';
+                if (++count == 8) break;
+            }
+            if (!count) out << "Drop shelf is empty.";
+        }
+        break;
+    }
+    case Tab::Tools:
+        out << "1  Screenshot tool\n2  Settings\n3  Terminal\n4  Files\n\nEach row performs the real system action when clicked.";
+        break;
+    case Tab::Calendar: {
+        std::time_t now = std::time(nullptr);
+        std::tm tm = *std::localtime(&now);
+        char buf[128];
+        std::strftime(buf, sizeof(buf), "%A %d %B %Y\n%H:%M", &tm);
+        out << buf << "\n\nCalendar events are read when Cutefish Calendar publishes them; the date and time here are live.";
+        break;
+    }
+    case Tab::Widgets: {
+        struct sysinfo info {};
+        if (sysinfo(&info) == 0) {
+            double total = double(info.totalram) * info.mem_unit / 1024 / 1024;
+            double freeish = double(info.freeram + info.bufferram) * info.mem_unit / 1024 / 1024;
+            out << "Memory: " << int(total - freeish) << " / " << int(total) << " MB used\n";
+            out << "Uptime: " << info.uptime / 3600 << " h " << (info.uptime / 60) % 60 << " m\n";
+        }
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        for (const auto &bat : fs::directory_iterator("/sys/class/power_supply", ec)) {
+            std::ifstream capacity(bat.path() / "capacity");
+            int value = -1;
+            if (capacity >> value)
+                out << "Battery " << bat.path().filename().string() << ": " << value << "%\n";
+        }
+        break;
+    }
+    case Tab::Spotlight: {
+        if (m_results.empty())
+            out << "Type to search applications, files and actions. Prefix or choose Ask to hand the question to the browser.";
+        else {
+            for (size_t i = 0; i < m_results.size() && i < 7; ++i)
+                out << m_results[i].kind << "  " << m_results[i].title << (m_results[i].detail.empty() ? "" : " — " + m_results[i].detail) << '\n';
+        }
+        break;
+    }
+    }
+    return out.str();
+}
+
+std::vector<IslandWindow::SearchResult> IslandWindow::searchResults(const std::string &query) const
+{
+    std::vector<SearchResult> out;
+    if (query.empty())
+        return out;
+    for (const DesktopEntryPtr &entry : m_shell->applications().applications()) {
+        if (!entry || (!containsCase(entry->name, query) && !containsCase(entry->genericName, query) && !containsCase(entry->id, query)))
+            continue;
+        out.push_back({"App", entry->name, entry->comment, {}, entry});
+        if (out.size() >= 5)
+            break;
+    }
+    namespace fs = std::filesystem;
+    const fs::path home = base::paths::home();
+    std::error_code ec;
+    int files = 0;
+    for (fs::recursive_directory_iterator it(home, fs::directory_options::skip_permission_denied, ec), end;
+         it != end && files < 4 && out.size() < 10; it.increment(ec)) {
+        if (it.depth() > 2) {
+            it.disable_recursion_pending();
+            continue;
+        }
+        const std::string name = it->path().filename().string();
+        if (!name.empty() && name[0] != '.' && containsCase(name, query)) {
+            out.push_back({"File", name, it->path().parent_path().string(), it->path().string(), {}});
+            ++files;
+        }
+    }
+    static constexpr struct { const char *name; const char *command; } actions[] = {
+        {"Open Settings", "cutefish-settings"}, {"Open Terminal", "cutefish-terminal"},
+        {"Open Files", "cutefish-filemanager"}, {"Take Screenshot", "cutefish-screenshot"},
+    };
+    for (const auto &a : actions) {
+        if (containsCase(a.name, query))
+            out.push_back({"Action", a.name, "System action", a.command, {}});
+    }
+    out.push_back({"Ask", "Ask: " + query, "Open the question in the browser", "ask:" + query, {}});
+    if (out.size() > 8)
+        out.resize(8);
+    return out;
+}
+
+void IslandWindow::updateSearch()
+{
+    const std::string query = m_searchField ? m_searchField->text() : std::string();
+    m_results = searchResults(query);
+    m_selectedResult = m_results.empty() ? -1 : 0;
+    refresh();
+}
+
+void IslandWindow::activateResult(int row)
+{
+    if (row < 0 || row >= int(m_results.size()))
+        return;
+    SearchResult result = m_results[size_t(row)];
+    if (result.application) {
+        m_shell->launcher().launch(*result.application);
+    } else if (result.action.rfind("ask:", 0) == 0) {
+        launchAsk(result.action.substr(4));
+    } else if (!result.action.empty() && result.kind == "File") {
+        ApplicationLauncher::startDetached("xdg-open", {result.action});
+    } else if (!result.action.empty()) {
+        ApplicationLauncher::startDetached(result.action);
+    }
+    collapse();
+}
+
+void IslandWindow::launchAsk(const std::string &query)
+{
+    std::string encoded;
+    static constexpr char hex[] = "0123456789ABCDEF";
+    for (unsigned char c : query) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
+            encoded += char(c);
+        else {
+            encoded += '%';
+            encoded += hex[c >> 4];
+            encoded += hex[c & 15];
+        }
+    }
+    ApplicationLauncher::startDetached("xdg-open", {"https://duckduckgo.com/?q=" + encoded});
+}
+
+} // namespace cutefish::shell

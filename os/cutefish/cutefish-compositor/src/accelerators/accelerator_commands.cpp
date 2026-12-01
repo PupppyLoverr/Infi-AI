@@ -248,6 +248,11 @@ void toggleClipboardHistory(const CommandContext &context)
     context.delegate->toggleClipboardHistory();
 }
 
+void openSpotlight(const CommandContext &context)
+{
+    context.delegate->openSpotlight();
+}
+
 void mediaPlayPause(const CommandContext &context)
 {
     context.delegate->mediaPlayPause();
