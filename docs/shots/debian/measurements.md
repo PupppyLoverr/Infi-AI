@@ -2,15 +2,15 @@
 
 ### llvmpipe
 
-**idle**: session 389 MB PSS (live user's processes, less the live-only installer's 97 MB) (budget 200 MB: MISS); all userspace 573 MB; `free` used 836 MB
+**idle**: session 382 MB PSS (live user's processes, less the live-only installer's 96 MB) (budget 200 MB: MISS); all userspace 565 MB; `free` used 826 MB
 
 | MB | process |
 |---:|---|
-| 212 | cutefish-compos |
-| 97 | cutefish-instal |
-| 60 | cutefish-filema |
+| 207 | cutefish-compos |
+| 96 | cutefish-instal |
+| 58 | cutefish-filema |
 | 36 | cutefish-servic |
-| 33 | cutefish-polkit |
+| 34 | cutefish-polkit |
 | 24 | packagekitd |
 | 10 | systemd |
 | 9 | NetworkManager |
@@ -20,10 +20,10 @@
 | 6 | ModemManager |
 | 4 | systemd-udevd |
 | 4 | systemd-journal |
-| 4 | dbus-daemon |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
 | 3 | gnome-keyring-d |
+| 3 | dbus-daemon |
 | 3 | cutefish-sessio |
 | 3 | cutefish-clock- |
 | 3 | cutefish-calend |
@@ -45,23 +45,23 @@
 | 0 | rtkit-daemon |
 | 0 | mpris-proxy |
 
-**apps**: session 1090 MB PSS (live user's processes, less the live-only installer's 101 MB) (budget 1024 MB: MISS); all userspace 1286 MB; `free` used 1608 MB
+**apps**: session 1094 MB PSS (live user's processes, less the live-only installer's 100 MB) (budget 1024 MB: MISS); all userspace 1288 MB; `free` used 1614 MB
 
 | MB | process |
 |---:|---|
-| 293 | cutefish-compos |
-| 101 | cutefish-instal |
-| 95 | cutefish-clock |
-| 73 | cutefish-settin |
+| 292 | cutefish-compos |
+| 100 | cutefish-instal |
+| 96 | cutefish-clock |
+| 74 | cutefish-settin |
 | 72 | cutefish-system |
-| 71 | cutefish-calend |
-| 62 | cutefish-disk-u |
-| 57 | cutefish-filema |
+| 69 | cutefish-calend |
+| 63 | cutefish-disk-u |
+| 58 | cutefish-filema |
 | 55 | cutefish-termin |
 | 53 | cutefish-text-e |
+| 52 | cutefish-previe |
 | 48 | cutefish-servic |
-| 48 | cutefish-previe |
-| 48 | cutefish-calcul |
+| 47 | cutefish-calcul |
 | 45 | cutefish-polkit |
 | 28 | packagekitd |
 | 12 | cutefish-mountd |
@@ -104,13 +104,13 @@ ps: nexiloop 1065 /usr/lib/systemd/systemd --user
 ps: nexiloop 1067 (sd-pam)
 ps: nexiloop 1087 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
 ps: nexiloop 1088 /usr/bin/pipewire
-ps: nexiloop 1090 /usr/bin/pipewire -c filter-chain.conf
+ps: nexiloop 1089 /usr/bin/pipewire -c filter-chain.conf
 ps: nexiloop 1091 /usr/bin/wireplumber
 ps: nexiloop 1092 /usr/bin/pipewire-pulse
 ps: nexiloop 1093 /usr/bin/gnome-keyring-daemon --foreground --components=pkcs11,secrets --control-directory=/run/user/1000/keyring
-ps: nexiloop 1094 /usr/bin/mpris-proxy
-ps: nexiloop 1105 /usr/bin/cutefish-session
-ps: nexiloop 1128 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-sq0qi0/ready.json
+ps: nexiloop 1096 /usr/bin/mpris-proxy
+ps: nexiloop 1109 /usr/bin/cutefish-session
+ps: nexiloop 1128 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-lfwapM/ready.json
 ps: root 1141 /bin/bash /usr/local/sbin/nexiloop-probe
 ps: nexiloop 1158 cutefish-appruntime
 ps: nexiloop 1159 cutefish-services
@@ -118,11 +118,11 @@ ps: nexiloop 1195 cutefish-filemanager --daemon --desktop-socket 3
 ps: nexiloop 1196 cutefish-polkit-agent
 ps: nexiloop 1212 /usr/libexec/at-spi-bus-launcher --launch-immediately
 ps: nexiloop 1214 cutefish-calendar-reminders
-ps: nexiloop 1217 cutefish-clock-alarms
-ps: nexiloop 1222 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus_0
+ps: nexiloop 1221 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus_0
+ps: nexiloop 1222 cutefish-clock-alarms
 ps: nexiloop 1223 cutefish-installer --autostart
 ps: nexiloop 1225 nexiloop-settingsd
-ps: root 1308 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: root 1307 /bin/bash /usr/local/sbin/nexiloop-probe
 journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
 journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
 journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
@@ -166,21 +166,21 @@ user: libEGL warning: egl: failed to create dri2 screen
 user: libEGL warning: egl: failed to create dri2 screen
 user: libEGL warning: egl: failed to create dri2 screen
 user: libEGL warning: egl: failed to create dri2 screen
-sys: [ 3.285406] nexiloop kernel: devtmpfs: initialized
-sys: [ 7.846715] nexiloop live-config[654]: cutefish-dm keyboard-configuration policykit util-linux login.
-sys: [ 7.887903] nexiloop systemd[1]: Starting systemd-logind.service - User Login Management...
-sys: [ 8.002746] nexiloop systemd-logind[992]: New seat seat0.
-sys: [ 8.005476] nexiloop systemd-logind[992]: Watching system buttons on /dev/input/event1 (Power Button)
-sys: [ 8.005507] nexiloop systemd-logind[992]: Watching system buttons on /dev/input/event0 (AT Translated Set 2 keyboard)
-sys: [ 8.005739] nexiloop systemd[1]: Started systemd-logind.service - User Login Management.
-sys: [ 8.227357] nexiloop systemd[1]: Started cutefish-dm.service - Cutefish Display Manager.
-sys: [ 8.291697] nexiloop cutefish-dm-helper[1061]: pam_unix(cutefish-dm:session): session opened for user nexiloop(uid=1000) by nexiloop(uid=0)
-sys: [ 8.302792] nexiloop systemd-logind[992]: New session 1 of user nexiloop.
-sys: [ 8.364134] nexiloop systemd-logind[992]: New session 2 of user nexiloop.
-sys: [ 8.579044] nexiloop cutefish-dm-helper[1061]: gkr-pam: couldn't unlock the login keyring.
-sys: [ 8.582331] nexiloop cutefish-dm-helper[1061]: pam_env(cutefish-dm:session): deprecated reading of user environment enabled
-sys: [ 8.935326] nexiloop cutefish-compositor[1128]: cutefish.session: Seat: seat0
-sys: [ 9.781034] nexiloop cutefish-compositor[1128]: cutefish.input: libinput opened on seat seat0
+sys: [ 3.059032] nexiloop kernel: devtmpfs: initialized
+sys: [ 7.537877] nexiloop live-config[653]: cutefish-dm keyboard-configuration policykit util-linux login.
+sys: [ 7.590743] nexiloop systemd[1]: Starting systemd-logind.service - User Login Management...
+sys: [ 7.690380] nexiloop systemd-logind[992]: New seat seat0.
+sys: [ 7.695305] nexiloop systemd-logind[992]: Watching system buttons on /dev/input/event1 (Power Button)
+sys: [ 7.695347] nexiloop systemd-logind[992]: Watching system buttons on /dev/input/event0 (AT Translated Set 2 keyboard)
+sys: [ 7.695552] nexiloop systemd[1]: Started systemd-logind.service - User Login Management.
+sys: [ 7.947226] nexiloop systemd[1]: Started cutefish-dm.service - Cutefish Display Manager.
+sys: [ 8.014690] nexiloop cutefish-dm-helper[1061]: pam_unix(cutefish-dm:session): session opened for user nexiloop(uid=1000) by nexiloop(uid=0)
+sys: [ 8.027151] nexiloop systemd-logind[992]: New session 1 of user nexiloop.
+sys: [ 8.119403] nexiloop systemd-logind[992]: New session 2 of user nexiloop.
+sys: [ 8.349146] nexiloop cutefish-dm-helper[1061]: gkr-pam: couldn't unlock the login keyring.
+sys: [ 8.351702] nexiloop cutefish-dm-helper[1061]: pam_env(cutefish-dm:session): deprecated reading of user environment enabled
+sys: [ 8.704193] nexiloop cutefish-compositor[1128]: cutefish.session: Seat: seat0
+sys: [ 9.578462] nexiloop cutefish-compositor[1128]: cutefish.input: libinput opened on seat seat0
 dm.conf: [Autologin]
 dm.conf: User=nexiloop
 dm.conf: Relogin=true
@@ -188,7 +188,7 @@ sessions: cutefish-wayland.desktop
 pkg: cutefish-calculator 1.0~git20261130025351.00d77d2-1
 pkg: cutefish-calendar 1.0~git20261130025351.00d77d2-1
 pkg: cutefish-clock 1.0~git20261130025351.00d77d2-1
-pkg: cutefish-compositor 1.0~git20261130113336.1e57253-1
+pkg: cutefish-compositor 1.0~git20261201073514.3038a38-1
 pkg: cutefish-computer-use 1.0~git20261130033056.402e802-1
 pkg: cutefish-core 1.0~git20261130025351.00d77d2-1
 pkg: cutefish-desktop 1.0+git20261130025126.b067dbf
