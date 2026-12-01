@@ -138,11 +138,15 @@ void ControlCenterView::refresh()
 
     m_media->setState(m_services.media());
 
-    m_brightness->setVisible(m_services.brightnessEnabled());
+    m_brightness->setVisible(true);
+    m_brightness->setEnabled(m_services.brightnessEnabled());
+    m_brightness->setOpacity(m_services.brightnessEnabled() ? 1 : 0.55);
     m_brightness->slider()->setValue(m_services.brightness());
 
     const bool sink = m_services.hasSink();
-    m_sound->setVisible(sink);
+    m_sound->setVisible(true);
+    m_sound->setEnabled(sink);
+    m_sound->setOpacity(sink ? 1 : 0.55);
     m_sound->slider()->setValue(sink ? m_services.volume() : 0);
     m_sound->slider()->setIcon(panel::artwork(volumeIconName(sink, m_services.volume()), false));
 

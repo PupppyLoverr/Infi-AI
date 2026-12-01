@@ -172,7 +172,7 @@ pub fn home_html(bookmarks: &[Entry], recent: &[Entry]) -> String {
         main{{max-width:720px;margin:0 auto}}h1{{font-size:22px;margin:0 0 24px}}h2{{font-size:12px;letter-spacing:.08em;color:#a098aa;margin:32px 0 8px;text-transform:uppercase}}\
         ul{{list-style:none;padding:0;margin:0}}li{{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #2a2430}}\
         a{{color:#dcd6e2;text-decoration:none}}a:hover{{color:#b48aad}}span{{color:#8b8394;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}}\
-        .empty{{color:#8b8394}}</style><main><h1>Solyra Browse</h1><h2>Bookmarks</h2>{}<h2>Recent</h2>{}</main>",
+        .empty{{color:#8b8394}}</style><main><h1>nexiloop Ask</h1><h2>Bookmarks</h2>{}<h2>Recent</h2>{}</main>",
         list(bookmarks, "No bookmarks yet. Use the star in the toolbar."),
         list(&recent[..recent.len().min(15)], "Nothing visited yet."),
     )

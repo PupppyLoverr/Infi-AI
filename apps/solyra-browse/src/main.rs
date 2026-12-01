@@ -326,7 +326,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let theme = style.theme;
     Application::new()
         .window(WindowOptions {
-            title: "Browse".into(),
+            title: "Ask".into(),
             width: 1100.,
             height: 720.,
             min_size: Some((560., 360.)),
@@ -351,7 +351,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let panel_b = b.clone();
             let strip = tabs(
-                "Browser tabs",
+                "Ask tabs",
                 b.items.clone(),
                 b.selected.clone(),
                 TabsOptions {
@@ -396,7 +396,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             w_zoom.set_maximized(m);
                         }),
                     };
-                    let bar = solyra_ui::chrome::titlebar(&cx.ui.runtime.clone(), &style, "Browser", ctl, None);
+                    let bar = solyra_ui::chrome::titlebar(&cx.ui.runtime.clone(), &style, "Ask", ctl, None);
                     column()
                         .w_full()
                         .h_full()
