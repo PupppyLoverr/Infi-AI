@@ -44,3 +44,12 @@ terminal-border: "0"
 	# Taken off the list's width even when no scroll bar is drawn.
 	scrollbar_left_pad = 0
 }
+
+# nL's mark sits opposite the boot entries.
++ image {
+	left = 78%
+	top = 78%
+	width = 128
+	height = 60
+	file = "logo.png"
+}

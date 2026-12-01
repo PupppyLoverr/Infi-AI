@@ -1,7 +1,7 @@
 //! Root helper: apply the first-boot request, once.
 //!
 //! Started by systemd (`solyra-setup-apply.service`) only while
-//! `/var/lib/solyra/setup-done` does not exist. It refuses a request file that
+//! `/var/lib/nexiloop/setup-done` does not exist. It refuses a request file that
 //! is a symlink, not a regular file, group- or world-readable, or not owned by
 //! the setup user, validates it again, deletes it before doing anything (it
 //! holds a password), runs the planned commands, and writes the done marker

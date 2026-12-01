@@ -1,5 +1,5 @@
 //! The shell's bundled app and place icons (Solyra's own, drawn by
-//! `shell/panel/assets/icons/make_icons.py`), for Solyra apps, so an app and the
+//! the archived panel icon set), for Solyra apps, so an app and the
 //! dock show the same folder, trash and app artwork.
 
 use std::sync::{Arc, OnceLock};
@@ -8,7 +8,7 @@ use zgx::image::ImageData;
 
 macro_rules! bundle {
     ($($name:literal),+ $(,)?) => {
-        &[$(($name, include_bytes!(concat!("../../../shell/panel/assets/icons/", $name, ".png")) as &[u8])),+]
+        &[$(($name, include_bytes!(concat!("../assets/icons/", $name, ".png")) as &[u8])),+]
     };
 }
 

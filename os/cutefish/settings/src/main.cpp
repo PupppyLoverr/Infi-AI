@@ -18,7 +18,7 @@ static constexpr const char* kPath = "/SettingsUI";
 static void printHelp(const char* program)
 {
     printf("Usage: %s [options]\n"
-           "Cutefish Settings\n"
+           "nL Settings\n"
            "\n"
            "Options:\n"
            "  -h, --help                     Displays help on commandline options.\n"

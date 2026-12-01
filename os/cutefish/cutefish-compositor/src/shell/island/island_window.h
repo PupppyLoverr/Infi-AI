@@ -4,6 +4,7 @@
 #ifndef CUTEFISH_SHELL_ISLAND_ISLAND_WINDOW_H_
 #define CUTEFISH_SHELL_ISLAND_ISLAND_WINDOW_H_
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +36,7 @@ public:
     void openTab(Tab tab);
     void collapse();
     bool isExpanded() const { return m_expanded; }
+    std::function<void()> openControlCenter;
 
     void showHud(const std::string &label, double level);
     void setActivity(const std::string &kind, const std::string &title, const std::string &subtitle);

@@ -38,6 +38,11 @@ logo.sprite.SetY (Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
 logo.sprite.SetOpacity (1);
 logo.sprite.SetZ (10000);
 
+boot_status.image = Image("boot-status.png");
+boot_status.sprite = Sprite(boot_status.image);
+boot_status.sprite.SetPosition(Window.GetWidth() / 2 - boot_status.image.GetWidth() / 2,
+                               Window.GetHeight() / 2 + logo.image.GetHeight() / 2 + 24, 9999);
+
 # nexiloopOS greetings: one of the nineteen rotating greetings, ending at
 # "welcome home" as boot completes. Plymouth has no file reader, so the
 # canonical list in os/nexiloop/branding/greetings.txt is mirrored here.

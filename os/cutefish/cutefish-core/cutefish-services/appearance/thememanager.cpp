@@ -67,6 +67,13 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
         updateGtk3Config();
     }));
 
+    // nexiloopOS starts in dark mode. This seeds only an absent preference;
+    // a user's explicit light/dark choice is preserved.
+    if (!m_settings.contains("Appearance/DarkMode")) {
+        m_settings.setValue("Appearance/DarkMode", true);
+        m_settings.sync();
+    }
+
     // Ash's DarkLightModeControllerImpl: the same schedule as the night
     // light, without custom times.
     m_darkMode = std::make_unique<ScheduledFeature>(

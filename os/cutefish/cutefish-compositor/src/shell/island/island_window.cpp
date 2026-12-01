@@ -29,13 +29,13 @@ namespace cutefish::shell {
 
 namespace {
 const base::LogCategory cfIsland("nexiloop.shell.island");
-constexpr int kPillWidth = 176;
-constexpr int kPillHeight = 34;
-constexpr int kExpandedWidth = 620;
-constexpr int kExpandedHeight = 380;
-constexpr int kHudWidth = 320;
-constexpr int kHudHeight = 64;
-constexpr double kRadius = 22.0;
+constexpr int kPillWidth = 224;
+constexpr int kPillHeight = 38;
+constexpr int kExpandedWidth = 680;
+constexpr int kExpandedHeight = 420;
+constexpr int kHudWidth = 340;
+constexpr int kHudHeight = 68;
+constexpr double kRadius = 26.0;
 
 std::string lower(std::string s)
 {
@@ -68,7 +68,8 @@ std::string shellQuote(const std::string &text)
 
 ui::Color ink(uint8_t alpha = 255) { return {248, 250, 252, alpha}; }
 ui::Color dim(uint8_t alpha = 210) { return {184, 194, 207, alpha}; }
-ui::Color accent() { return ui::Color::rgb(0x3385ff); }
+ui::Color accent() { return ui::Color::rgb(0x4b7cff); }
+ui::Color accentBlue() { return ui::Color::rgb(0x7dd8ff); }
 
 } // namespace
 
@@ -78,6 +79,12 @@ public:
     explicit RootView(IslandWindow *owner) : m_owner(owner)
     {
         setTracksHover(true);
+        m_brand = addChild<ui::Label>("nL");
+        m_brand->setFontSize(12);
+        m_brand->setWeight(800);
+        m_brand->setColor(ink());
+        m_brand->setTextAlignment(ui::Label::TextAlignment::Center);
+        m_brand->setVerticallyCentered(true);
         m_title = addChild<ui::Label>();
         m_title->setFontSize(13);
         m_title->setWeight(650);
@@ -86,7 +93,16 @@ public:
         m_body->setFontSize(11.5);
         m_body->setColor(dim());
         m_body->setWrap(true);
-        m_body->setMaximumLineCount(10);
+        m_body->setMaximumLineCount(12);
+        static constexpr const char *tabNames[] = {"Home","Media","Clip","Shelf","Tools","Cal","Widgets","Ask"};
+        for (int i = 0; i < 8; ++i) {
+            m_tabLabels[i] = addChild<ui::Label>(tabNames[i]);
+            m_tabLabels[i]->setFontSize(10.5);
+            m_tabLabels[i]->setWeight(650);
+            m_tabLabels[i]->setColor(dim());
+            m_tabLabels[i]->setTextAlignment(ui::Label::TextAlignment::Center);
+            m_tabLabels[i]->setVerticallyCentered(true);
+        }
     }
 
     bool acceptsPointer() const override { return true; }
@@ -94,26 +110,36 @@ public:
     void layout()
     {
         const ui::RectF b = localRect();
+        for (auto *label : m_tabLabels)
+            if (label) label->setVisible(m_owner->m_expanded);
         if (!m_owner->m_expanded) {
+            m_brand->setVisible(true);
             m_title->setVisible(true);
             m_body->setVisible(false);
             if (m_owner->m_searchField)
                 m_owner->m_searchField->setVisible(false);
-            m_title->setGeometry({42, 8, b.width - 52, 18});
+            m_brand->setGeometry({9, 6, 34, 26});
+            m_title->setGeometry({52, 9, b.width - 68, 19});
             return;
         }
+        m_brand->setVisible(false);
         m_title->setVisible(true);
         m_body->setVisible(true);
-        m_title->setGeometry({18, 48, b.width - 36, 22});
+        const double cell = (b.width - 32) / 8.0;
+        for (int i = 0; i < 8; ++i) {
+            if (!m_tabLabels[i]) continue;
+            m_tabLabels[i]->setGeometry({16 + i * cell + 2, 12, cell - 4, 24});
+            m_tabLabels[i]->setColor(int(m_owner->m_tab) == i ? ink() : dim(170));
+        }
+        m_title->setGeometry({24, 52, b.width - 48, 24});
         if (m_owner->m_tab == Tab::Spotlight && m_owner->m_searchField) {
             m_owner->m_searchField->setVisible(true);
-            m_owner->m_searchField->setGeometry({16, 48, b.width - 32, 36});
-            m_title->setGeometry({18, 10, b.width - 36, 22});
-            m_body->setGeometry({18, 92, b.width - 36, b.height - 108});
+            m_owner->m_searchField->setGeometry({22, 86, b.width - 44, 40});
+            m_body->setGeometry({26, 140, b.width - 52, b.height - 158});
         } else {
             if (m_owner->m_searchField)
                 m_owner->m_searchField->setVisible(false);
-            m_body->setGeometry({18, 82, b.width - 36, b.height - 98});
+            m_body->setGeometry({26, 96, b.width - 52, b.height - 126});
         }
     }
 
@@ -193,42 +219,43 @@ public:
     {
         const ui::RectF b = localRect();
         painter.drawSmoothRectangle(b, m_owner->m_expanded ? kRadius : b.height / 2,
-                                    ui::Color {9, 11, 16, uint8_t(m_owner->m_expanded ? 232 : 218)},
-                                    1.2, ui::Color {255, 255, 255, 54});
+                                    ui::Color {6, 8, 13, uint8_t(m_owner->m_expanded ? 238 : 226)},
+                                    1.1, ui::Color {150, 205, 255, 72});
         if (!m_owner->m_expanded) {
-            painter.fillEllipse({14, b.height / 2 - 4, 8, 8}, ui::Color::rgb(0x30d158));
+            painter.fillRoundedRect({8, 5, 36, 28}, 14, ui::Color {75, 124, 255, 58});
+            painter.drawSmoothRectangle({8, 5, 36, 28}, 14, ui::Color {0, 0, 0, 0}, 1, ui::Color {125, 216, 255, 96});
+            const bool live = !m_owner->m_activities.empty() || m_owner->m_hudVisible;
+            painter.fillEllipse({b.width - 18, b.height / 2 - 4, 8, 8}, live ? ui::Color::rgb(0x30d158) : ui::Color {255,255,255,54});
             if (m_owner->m_hudVisible) {
-                painter.fillRoundedRect({74, b.height - 9, b.width - 88, 4}, 2, ui::Color {255,255,255,44});
-                painter.fillRoundedRect({74, b.height - 9, (b.width - 88) * std::clamp(m_owner->m_hudLevel, 0.0, 1.0), 4}, 2, ink());
+                painter.fillRoundedRect({76, b.height - 8, b.width - 100, 4}, 2, ui::Color {255,255,255,44});
+                painter.fillRoundedRect({76, b.height - 8, (b.width - 100) * std::clamp(m_owner->m_hudLevel, 0.0, 1.0), 4}, 2, accentBlue());
             }
             return;
         }
-        static constexpr const char *names[] = {"Home","Media","Clip","Shelf","Tools","Cal","Widgets","Ask"};
-        const double cell = (b.width - 24) / 8.0;
+        painter.fillRoundedRect({14, 8, b.width - 28, 36}, 18, ui::Color {255,255,255,18});
+        const double cell = (b.width - 32) / 8.0;
         for (int i = 0; i < 8; ++i) {
             const bool active = int(m_owner->m_tab) == i;
-            painter.fillRoundedRect({12 + i * cell + 2, 8, cell - 4, 24}, 12,
-                                    active ? accent() : ui::Color {255,255,255,22});
+            if (active) {
+                painter.fillRoundedRect({16 + i * cell + 2, 11, cell - 4, 30}, 15, accent());
+                painter.drawSmoothRectangle({16 + i * cell + 2, 11, cell - 4, 30}, 15, ui::Color {0, 0, 0, 0}, 1, accentBlue());
+            }
         }
-        // Tab glyphs are intentionally simple geometric markers; labels are in
-        // the accessible title text and avoid depending on icon availability.
-        for (int i = 0; i < 8; ++i) {
-            const double cx = 12 + i * cell + cell / 2;
-            painter.fillEllipse({cx - 3, 17, 6, 6}, activeTabColor(i, int(m_owner->m_tab) == i));
-        }
+        painter.fillRoundedRect({18, 78, b.width - 36, b.height - 96}, 20, ui::Color {255,255,255,14});
+        painter.drawSmoothRectangle({18, 78, b.width - 36, b.height - 96}, 20, ui::Color {0, 0, 0, 0}, 1, ui::Color {255,255,255,24});
         if (m_owner->m_tab == Tab::Spotlight) {
-            double y = 132;
+            double y = 142;
             for (size_t i = 0; i < m_owner->m_results.size() && i < 7; ++i, y += 34) {
                 if (int(i) == m_owner->m_selectedResult)
-                    painter.fillRoundedRect({14, y - 3, b.width - 28, 31}, 9, ui::Color {255,255,255,28});
+                    painter.fillRoundedRect({24, y - 4, b.width - 48, 31}, 10, ui::Color {75,124,255,52});
                 const auto &r = m_owner->m_results[i];
-                painter.fillRoundedRect({20, y + 2, 42, 20}, 7, r.kind == "Ask" ? accent() : ui::Color {255,255,255,24});
+                painter.fillRoundedRect({30, y + 1, 42, 20}, 8, r.kind == "Ask" ? accent() : ui::Color {255,255,255,24});
                 (void)r;
             }
         } else if (m_owner->m_tab == Tab::Media) {
-            const double y = b.height - 44;
+            const double y = b.height - 48;
             for (int i = 0; i < 3; ++i)
-                painter.fillRoundedRect({b.width * i / 3 + 8, y, b.width / 3 - 16, 30}, 15, ui::Color {255,255,255,28});
+                painter.fillRoundedRect({b.width * i / 3 + 10, y, b.width / 3 - 20, 32}, 16, ui::Color {255,255,255,30});
         }
     }
 
@@ -246,8 +273,10 @@ private:
     }
 
     IslandWindow *m_owner;
+    ui::Label *m_brand = nullptr;
     ui::Label *m_title = nullptr;
     ui::Label *m_body = nullptr;
+    ui::Label *m_tabLabels[8] = {};
 };
 
 IslandWindow::IslandWindow(Shell *shell)
@@ -302,6 +331,9 @@ bool IslandWindow::registerService()
     object->addMethod("Toggle", [this] { toggle(); });
     object->addMethod("OpenSpotlight", [this] { openSpotlight(); });
     object->addMethod("Collapse", [this] { collapse(); });
+    object->addMethod("OpenControlCenter", [this] {
+        if (openControlCenter) openControlCenter();
+    });
     object->addMethod("ShowHud", [this](const std::string &label, double level) { showHud(label, level); });
     object->addMethod("SetActivity", [this](const std::string &kind, const std::string &title, const std::string &subtitle) {
         setActivity(kind, title, subtitle);
@@ -394,8 +426,8 @@ void IslandWindow::relayout()
     const int y = output->bounds.y() + 5;
     m_window->setGeometry({x, y, width, height});
     m_window->setBackgroundBlur({0, 0, width, height}, m_expanded ? int(kRadius) : height / 2,
-                                m_expanded ? popupGlass(0.06, 0.07, 0.09, 0.72)
-                                           : popupGlass(0.05, 0.06, 0.08, 0.62));
+                                m_expanded ? popupGlass(0.035, 0.045, 0.075, 0.78)
+                                           : popupGlass(0.025, 0.035, 0.065, 0.68));
     refresh();
 }
 

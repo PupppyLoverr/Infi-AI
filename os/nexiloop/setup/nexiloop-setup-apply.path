@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for the nexiloopOS first-boot setup request
+ConditionPathExists=!/var/lib/nexiloop/setup-done
+
+[Path]
+PathExists=/var/lib/nexiloop/setup-request.json
+
+[Install]
+WantedBy=multi-user.target

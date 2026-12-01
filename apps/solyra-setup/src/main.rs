@@ -68,7 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let style = solyra_ui::current();
     let theme = style.theme;
     Application::new()
-        .window(WindowOptions { title: "Welcome".into(), width: 640., height: 560., transparent: style.glass, ..Default::default() })
+        .window(WindowOptions { title: "Welcome to nexiloopOS".into(), width: 640., height: 560., transparent: style.glass, ..Default::default() })
         .run(move |cx| {
             let rt = cx.ui.runtime.clone();
             let step = rt.signal(0usize);
@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let full = rt.signal(String::new());
             let password = rt.signal(String::new());
             let again = rt.signal(String::new());
-            let host = rt.signal("solyra".to_string());
+            let host = rt.signal("nexiloopos".to_string());
             let theme_sel = rt.signal(0usize);
             // The look: top bar, notch, dock style and dock edge.
             let bar_sel = rt.signal(0usize);
@@ -92,8 +92,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let welcome = || column()
                 .gap(12.)
-                .child(text("Welcome to Solyra").text_size(26.).font_bold())
-                .child(text("A few questions, then your desktop. You can change all of this later in Settings."));
+                .child(text("Welcome to nexiloopOS").text_size(26.).font_bold())
+                .child(text("A few questions, then your nL desktop. You can change all of this later in Settings."));
 
             let account = {
                 let (full, username, password, again, host) = (full.clone(), username.clone(), password.clone(), again.clone(), host.clone());
@@ -125,7 +125,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .child(text("Notch"))
                 .child(segmented("Notch", notch_sel.clone(), ["Notch", "Dynamic Island", "Off"]))
                 .child(text("Dock"))
-                .child(segmented("Dock", dock_sel.clone(), ["Floating", "Solyra", "Taskbar", "Minimal"]))
+                .child(segmented("Dock", dock_sel.clone(), ["Floating", "Docked", "Compact", "Minimal"]))
                 .child(text("Dock position"))
                 .child(segmented("Dock position", pos_sel.clone(), ["Bottom", "Left", "Right"]))
                 .child(text("Everything here, and the background, can be changed later in Settings."))
@@ -228,7 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             w_zoom.set_maximized(m);
                         }),
                     };
-                    let bar = solyra_ui::chrome::titlebar(&cx.ui.runtime.clone(), &style, "Welcome", ctl, None);
+                    let bar = solyra_ui::chrome::titlebar(&cx.ui.runtime.clone(), &style, "Welcome to nexiloopOS", ctl, None);
                     column()
                         .w_full()
                         .h_full()

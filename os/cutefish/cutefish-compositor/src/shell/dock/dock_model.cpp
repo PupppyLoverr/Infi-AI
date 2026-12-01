@@ -29,8 +29,8 @@ static constexpr const char *kKey = "Dock/Pinned";
 const std::vector<std::string> &defaults()
 {
     static const std::vector<std::string> list = {
-            "cutefish-filemanager", "nexiloop-terminal",     "chromium",            "cutefish-settings",
-            "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
+            "cutefish-filemanager", "nexiloop-terminal",     "cutefish-terminal",     "chromium",
+            "cutefish-settings",  "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
     };
     return list;
 }

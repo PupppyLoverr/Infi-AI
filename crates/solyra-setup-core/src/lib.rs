@@ -2,14 +2,14 @@
 //! applying it runs.
 //!
 //! The wizard (unprivileged) writes a request file; `solyra-setup-apply`
-//! (root, started by systemd only while `/var/lib/solyra/setup-done` is
+//! (root, started by systemd only while `/var/lib/nexiloop/setup-done` is
 //! absent) validates it again from scratch, so a bad request file cannot do
 //! more than a bad wizard could. Nothing here trusts its input.
 
 use serde_json::Value;
 
-pub const REQUEST_PATH: &str = "/var/lib/solyra/setup-request.json";
-pub const DONE_PATH: &str = "/var/lib/solyra/setup-done";
+pub const REQUEST_PATH: &str = "/var/lib/nexiloop/setup-request.json";
+pub const DONE_PATH: &str = "/var/lib/nexiloop/setup-done";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
