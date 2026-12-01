@@ -35,3 +35,5 @@ os/cutefish/packaging/iso/live-image-*
 os/cutefish/packaging/iso/*.packages
 os/cutefish/packaging/iso/config/hooks/live/
 os/cutefish/packaging/iso/config/hooks/normal/[0-9]*
+
+__pycache__/
