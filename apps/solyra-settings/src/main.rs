@@ -150,6 +150,44 @@ fn sync_qml_look(conf: &str) -> std::io::Result<()> {
     std::fs::rename(tmp, path)
 }
 
+
+/// Mirror the supported part of Settings' canonical configuration into the
+/// nexiloop bridge format. nexiloop-settingsd owns the translation into
+/// Cutefish's real shell.conf/services.conf keys; keeping the conversion here
+/// would duplicate that system service in every client.
+fn sync_cutefish_bridge(conf: &str) -> std::io::Result<()> {
+    let Some(home) = std::env::var_os("HOME") else { return Ok(()); };
+    let dir = PathBuf::from(home).join(".config/nexiloop");
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join("settings.json");
+    let look = Look::from_conf(conf);
+    let dark = solyra_conf::get(conf, "theme") != Some("light");
+    let accent = match look.accent.as_str() {
+        "blue" => 0,
+        "rose" => 4,
+        "green" | "teal" => 2,
+        "mauve" => 3,
+        "amber" => 5,
+        "graphite" => 6,
+        _ => 0,
+    };
+    let direction = match look.dock_position.as_str() {
+        "left" => 0,
+        "right" => 2,
+        _ => 1,
+    };
+    let docked = matches!(look.dock.as_str(), "windows" | "minimal");
+    let visibility = if look.dock_autohide { 2 } else { 0 };
+    let magnification = if look.dock_magnify { 96 } else { 0 };
+    let json = format!(
+        "{{\"appearance.darkMode\":{},\"appearance.reduceTransparency\":{},\"appearance.accentColor\":{},\"dock.visibility\":{},\"dock.direction\":{},\"dock.style\":{},\"dock.magnifiedIconSize\":{}}}",
+        dark, look.opaque, accent, visibility, direction, i32::from(docked), magnification
+    );
+    let tmp = dir.join("settings.json.tmp");
+    std::fs::write(&tmp, json)?;
+    std::fs::rename(tmp, path)
+}
+
 /// Write `pairs` into shell.conf and report the result in `status`.
 fn save_conf(pairs: &[(&str, Option<String>)], status: &Signal<String>) {
     let Some(path) = conf_path() else {
@@ -161,6 +199,10 @@ fn save_conf(pairs: &[(&str, Option<String>)], status: &Signal<String>) {
             let conf = read(conf_path());
             let look = solyra_conf::look::Look::from_conf(&conf);
             let _ = look.write_glass_kdl();
+            if let Err(e) = sync_cutefish_bridge(&conf) {
+                status.put(format!("Saved, but the Cutefish settings bridge failed: {e}"));
+                return;
+            }
             match sync_qml_look(&conf) {
                 Ok(()) => status.put(String::new()),
                 Err(e) => status.put(format!("Saved, but live appearance sync failed: {e}")),
