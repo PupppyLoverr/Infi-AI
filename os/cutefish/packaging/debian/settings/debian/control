@@ -1,0 +1,30 @@
+Source: cutefish-settings
+Section: devel
+Priority: optional
+Maintainer: Reion Wong <reionwong@gmail.com>
+Build-Depends: cmake,
+               debhelper-compat (= 13),
+               cutefish-toolkit,
+               cutefish-framework,
+               libicu-dev,
+               libcrypt-dev,
+               libexpat1-dev,
+               libfontconfig-dev,
+               libpipewire-0.3-dev,
+               libspa-0.2-dev,
+               libsystemd-dev,
+               libxcursor-dev,
+               libxkbcommon-dev,
+               pkg-config
+Standards-Version: 4.7.2
+Homepage: https://github.com/cutefishos/settings
+
+Package: cutefish-settings
+Architecture: any
+Depends: power-profiles-daemon,
+         cutefish-toolkit,
+         cutefish-framework,
+         cutefish-wallpapers,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: Cutefish Settings
