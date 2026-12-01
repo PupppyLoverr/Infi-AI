@@ -33,6 +33,30 @@ using cutefish::i18n::tr;
 namespace cutefish::auth {
 
 namespace {
+std::string loginGreeting(std::time_t now)
+{
+    static const std::vector<std::string> fallback = {
+        "hello", "welcome", "bonjour", "hola", "ciao", "hallo", "olá", "hej", "namaste",
+        "konnichiwa", "annyeong", "nǐ hǎo", "merhaba", "shalom", "salaam", "g’day", "haai",
+        "welcome back", "welcome home",
+    };
+    std::vector<std::string> greetings;
+    std::ifstream file("/usr/share/nexiloop/greetings.txt");
+    for (std::string line; std::getline(file, line);) {
+        if (!line.empty())
+            greetings.push_back(line);
+    }
+    if (greetings.empty())
+        greetings = fallback;
+    std::tm local {};
+    localtime_r(&now, &local);
+    const size_t slot = size_t(local.tm_yday * 24 + local.tm_hour);
+    return greetings[slot % greetings.size()];
+}
+}
+
+
+namespace {
 
 using ui::rounding::centeredStart;
 
