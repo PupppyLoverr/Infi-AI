@@ -27,7 +27,9 @@ lb clean --purge || true
 mkdir -p config/includes.chroot/opt/nexiloop/packages
 rm -f config/includes.chroot/opt/nexiloop/packages/*.deb
 if compgen -G "../out/debian/*.deb" >/dev/null; then
-    cp ../out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
+    for package in ../out/debian/*.deb; do
+        [[ "$package" == *-dbgsym_* ]] || cp "$package" config/includes.chroot/opt/nexiloop/packages/
+    done
 fi
 if compgen -G "../../../nexiloop/packaging/out/debian/*.deb" >/dev/null; then
     cp ../../../nexiloop/packaging/out/debian/*.deb config/includes.chroot/opt/nexiloop/packages/
