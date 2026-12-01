@@ -7,7 +7,7 @@ name: nexiloopOS Debian 13 + Cutefish
 on:
   workflow_dispatch:
   push:
-    branches: [antigravity/nexiloop-debian-cutefish]
+    branches: [devin-nexiloopOS-rewrite, antigravity/nexiloop-debian-cutefish]
     paths:
       - 'os/**'
       - 'apps/terminal/**'
