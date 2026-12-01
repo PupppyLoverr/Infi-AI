@@ -183,7 +183,7 @@ public:
             else if (row == 1)
                 m_owner->m_shell->openSettings();
             else if (row == 2)
-                ApplicationLauncher::startDetached("cutefish-terminal");
+                ApplicationLauncher::startDetached("nexiloop-terminal");
             else if (row == 3)
                 ApplicationLauncher::startDetached("cutefish-filemanager");
         }
@@ -551,7 +551,7 @@ std::vector<IslandWindow::SearchResult> IslandWindow::searchResults(const std::s
         }
     }
     static constexpr struct { const char *name; const char *command; } actions[] = {
-        {"Open Settings", "cutefish-settings"}, {"Open Terminal", "cutefish-terminal"},
+        {"Open Settings", "cutefish-settings"}, {"Open Terminal", "nexiloop-terminal"},
         {"Open Files", "cutefish-filemanager"}, {"Take Screenshot", "cutefish-screenshot"},
     };
     for (const auto &a : actions) {
