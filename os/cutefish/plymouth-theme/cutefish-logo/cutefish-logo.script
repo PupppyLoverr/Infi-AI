@@ -60,6 +60,25 @@ greetings[15] = "g’day";
 greetings[16] = "haai";
 greetings[17] = "welcome back";
 greetings[18] = "welcome home";
+greeting_files[0] = "greetings/greeting-00.png";
+greeting_files[1] = "greetings/greeting-01.png";
+greeting_files[2] = "greetings/greeting-02.png";
+greeting_files[3] = "greetings/greeting-03.png";
+greeting_files[4] = "greetings/greeting-04.png";
+greeting_files[5] = "greetings/greeting-05.png";
+greeting_files[6] = "greetings/greeting-06.png";
+greeting_files[7] = "greetings/greeting-07.png";
+greeting_files[8] = "greetings/greeting-08.png";
+greeting_files[9] = "greetings/greeting-09.png";
+greeting_files[10] = "greetings/greeting-10.png";
+greeting_files[11] = "greetings/greeting-11.png";
+greeting_files[12] = "greetings/greeting-12.png";
+greeting_files[13] = "greetings/greeting-13.png";
+greeting_files[14] = "greetings/greeting-14.png";
+greeting_files[15] = "greetings/greeting-15.png";
+greeting_files[16] = "greetings/greeting-16.png";
+greeting_files[17] = "greetings/greeting-17.png";
+greeting_files[18] = "greetings/greeting-18.png";
 global.greeting_sprite = Sprite();
 global.greeting_index = -1;
 
@@ -68,7 +87,7 @@ fun show_greeting(index)
     if (index == global.greeting_index)
       return;
     global.greeting_index = index;
-    image = Image.Text(greetings[index], 0.86, 0.86, 0.9);
+    image = Image(greeting_files[index]);
     global.greeting_sprite.SetImage(image);
     global.greeting_sprite.SetPosition(Window.GetWidth() / 2 - image.GetWidth() / 2,
                                        Window.GetHeight() * 0.72, 9999);
