@@ -70,6 +70,13 @@ add_library(cutefish-shell-widgets STATIC
 target_link_libraries(cutefish-shell-widgets PUBLIC cutefish-shell)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-widgets)
 
+add_library(cutefish-shell-stagemanager STATIC
+    src/shell/stagemanager/stage_manager.cpp
+    src/shell/stagemanager/stage_manager.h
+)
+target_link_libraries(cutefish-shell-stagemanager PUBLIC cutefish-shell)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-stagemanager)
+
 add_library(cutefish-shell-screenshot STATIC
     src/shell/screenshot/capture_clipboard.cpp
     src/shell/screenshot/capture_clipboard.h
