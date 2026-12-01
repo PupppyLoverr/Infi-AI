@@ -272,7 +272,7 @@ for project in "${PROJECTS[@]}"; do
   # the project working tree directly; the CI job builds immediately after a
   # commit, keeping this equivalent to the committed source for verification.
   tar -cf "$OUT/${source}_$upstream.orig.tar" -C "$src" \
-    --exclude=.git --exclude=build --exclude=out --exclude=debian \
+    --exclude=.git --exclude=./build --exclude=./out --exclude=./debian \
     --owner=0 --group=0 --numeric-owner \
     --transform="s|^\./|$source-$upstream/|" .
   # Trees the project fetches rather than tracks, such as a pinned library's
