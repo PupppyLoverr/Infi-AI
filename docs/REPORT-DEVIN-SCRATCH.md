@@ -210,6 +210,6 @@ Separate screenshots for each captured surface are in `docs/screenshots/final8/`
 - `surface-06-stage-manager.png`
 - `app-01-files.png` through `app-13-setup.png`
 
-The screenshot set was captured in QEMU/KVM using the hot-installed final compositor/apps package, then recaptured for the corrected Control Center, Ask and Setup surfaces. This validates the actual rendered compositor UI rather than compile-only success.
+The screenshot set was captured in QEMU/KVM using the hot-installed final compositor/apps package, then the Control Center, Ask, Setup, notification and Stage Manager surfaces were recaptured. Final8 itself was also booted directly in QEMU/KVM; the installer desktop appeared and the notch dashboard/Control Center screenshots were recaptured from that final ISO, validating the actual rendered compositor UI rather than compile-only success.
 
 Remaining honest gaps are unchanged: this is not yet the full deep masterplan notch inventory, Stage Manager still lacks true live thumbnails, setup preference propagation is incomplete, and the compatibility layers still need real app smoke tests.
