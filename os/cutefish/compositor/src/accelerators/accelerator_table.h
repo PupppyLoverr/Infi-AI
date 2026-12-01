@@ -34,6 +34,8 @@ struct AcceleratorData {
 // is fullscreen.
 inline constexpr auto kAcceleratorData = std::to_array<AcceleratorData>({
         {false, XKB_KEY_Super_L, NoModifier, AcceleratorAction::ToggleAppList},
+        // Spotlight-style application search uses the launchpad search surface.
+        {true, XKB_KEY_space, MetaDown, AcceleratorAction::ToggleAppList},
         {true, XKB_KEY_l, MetaDown, AcceleratorAction::LockScreen},
 
         {true, XKB_KEY_Tab, AltDown, AcceleratorAction::CycleForwardMru},

@@ -43,6 +43,8 @@ Important limitation: the Stage Manager strip visual/input surface still needs d
 
 ### Shell surfaces
 
+`Super+Space` now opens the launchpad search surface directly, giving the Spotlight interaction a real keyboard entry point for application search while the full multi-source Spotlight controller is completed.
+
 | Surface | Implementation/evidence |
 |---|---|
 | Dynamic Island / Notch | Priority state machine, approval flow, compact live activities, HUD, tabs, declarative scene overlay, D-Bus service `org.nexiloop.Island`; screenshots: `docs/shots/debian/llvmpipe-island_expanded.jpg`, `docs/shots/debian/llvmpipe-island_approval.jpg` |
