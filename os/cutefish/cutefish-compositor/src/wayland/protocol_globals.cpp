@@ -15,6 +15,7 @@
 #include "wayland/input_method_launcher.h"
 #include "wayland/privileged_client.h"
 #include "wayland/protocols/application_menu.h"
+#include "wayland/protocols/background_effect.h"
 #include "wayland/protocols/main_menu.h"
 #include "wayland/protocols/cursor_shape.h"
 #include "wayland/protocols/cutefish_computer_control.h"
@@ -107,6 +108,7 @@ bool ProtocolGlobals::registerCoreGlobals()
         || (m_deps.windowManager
             && !createXdgToplevelDragGlobal(display, m_deps.windowManager))
         || !createXdgImporterV2Global(display) || !createSurfaceBlurGlobal(display)
+        || !createBackgroundEffectGlobal(display)
         || !createWindowHintsGlobal(display, m_deps.windowManager) || !createAppMenuGlobal(display)
         || !createGtkShellGlobal(display)
         || !createMainMenuGlobal(display, m_seat.get()) || !createFractionalScaleGlobal(display)
