@@ -17,12 +17,14 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #include "base/event_loop.h"
+#include "base/settings.h"
 #include "base/strings.h"
 #include "compositor/compositor.h"
 #include "compositor/output.h"
 #include "compositor/surface.h"
 #include "core/logging.h"
 #include "core/main_loop.h"
+#include "core/preferences.h"
 #include "display/display_manager.h"
 #include "input/hit_test.h"
 #include "input/key_translator.h"
@@ -150,6 +152,7 @@ WindowManager::WindowManager(compositor::Compositor *compositor, input::Seat *se
     m_overview = std::make_unique<OverviewController>(this);
     m_showDesktop = std::make_unique<ShowDesktopController>(this);
     m_statusItems = std::make_unique<StatusItems>(this);
+    m_stageManager.setEnabled(base::Settings(preferencesFile("shell")).boolValue("WindowManager/StageManager", false));
 }
 
 WindowManager::~WindowManager()
@@ -415,14 +418,16 @@ base::Rect WindowManager::restingWorkAreaForOutput(const base::Rect &outputBound
     if (m_displayManager && m_displayManager->applied()) {
         for (const auto &logical : m_displayManager->applied()->logicalDisplays) {
             if (logical.bounds == outputBounds) {
-                return m_exclusiveZones.apply(logical.workArea, logical.waylandName,
-                                              logical.primary);
+                const base::Rect area = m_exclusiveZones.apply(logical.workArea, logical.waylandName,
+                                                        logical.primary);
+                return m_stageManager.enabled() ? m_stageManager.activeStageArea(area) : area;
             }
         }
     }
     if (outputBounds != m_outputBounds)
         return base::Rect();
-    return m_exclusiveZones.apply(m_outputBounds).intersected(m_outputBounds);
+    const base::Rect area = m_exclusiveZones.apply(m_outputBounds).intersected(m_outputBounds);
+    return m_stageManager.enabled() ? m_stageManager.activeStageArea(area) : area;
 }
 
 base::Rect WindowManager::placementWorkAreaForOutput(const base::Rect &outputBounds) const
@@ -683,6 +688,8 @@ Window *WindowManager::createWindow(compositor::Surface *rootSurface, const Wind
 
     CF_DEBUG(cfCompositor) << "Window created;" << toString(window->role()) << "total"
                           << m_stackingOrder.size();
+    if (!window->isShellWindow() && !window->isPopup())
+        m_stageManager.registerWindow(window->id(), window->applicationId(), window->title());
     windowAdded(window);
     return window;
 }
@@ -809,6 +816,7 @@ void WindowManager::destroyWindow(Window *window)
     if (grabbed)
         releaseKeyboardGrab();
     pointerTargetsChanged();
+    m_stageManager.unregisterWindow(window->id());
 
     windowRemoved(window);
 }
@@ -1900,6 +1908,8 @@ bool WindowManager::onKey(input::Timestamp, uint32_t evdevCode, bool pressed)
 
 void WindowManager::onWindowActivated(Window *gainedActive, Window *)
 {
+    if (gainedActive && !gainedActive->isShellWindow() && !gainedActive->isPopup())
+        m_stageManager.activateWindow(gainedActive->id());
     if (m_keyboardGrab
         && (m_keyboardGrab->role() == WindowRole::Picker || m_keyboardGrab == m_popupKeyboardRoot))
         m_keyboardGrab = nullptr;

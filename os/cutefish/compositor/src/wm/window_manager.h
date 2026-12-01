@@ -26,6 +26,7 @@
 #include "wm/activation.h"
 #include "wm/placement.h"
 #include "wm/stacking.h"
+#include "wm/stage_manager.h"
 #include "wm/types.h"
 #include "wm/window_frame.h"
 #include "wm/window_modality_controller.h"
@@ -147,6 +148,9 @@ public:
     DesksController *desks() const { return m_desks.get(); }
 
     OverviewController *overview() const { return m_overview.get(); }
+
+    StageManager *stageManager() { return &m_stageManager; }
+    const StageManager *stageManager() const { return &m_stageManager; }
 
     ShowDesktopController *showDesktop() const { return m_showDesktop.get(); }
 
@@ -398,6 +402,7 @@ private:
     std::unique_ptr<MruWindowTracker> m_mruTracker;
     std::unique_ptr<DesksController> m_desks;
     std::unique_ptr<OverviewController> m_overview;
+    StageManager m_stageManager;
     std::unique_ptr<ShowDesktopController> m_showDesktop;
     std::unique_ptr<StatusItems> m_statusItems;
     std::vector<scene::Node *> m_deskOverlays;
