@@ -23,6 +23,7 @@
 #include "accelerators/menu_shortcut.h"
 #include "auth/auth_view.h"
 #include "shell/desktopwidgets/desktop_widgets.h"
+#include "shell/stagemanager/stage_manager.h"
 #include "shell/snaplayouts/snap_layouts_popover.h"
 #include "auth/login_sessions.h"
 #include "backend/drm/drm_backend.h"
@@ -874,6 +875,10 @@ void CompositorShell::initShell()
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
     if (shell::nexiloop::Config::instance().flag("Appearance/DesktopWidgets", true))
         m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
+    // nexiloop: Stage Manager (off until turned on: Control Center tile or dock.conf stage_manager).
+    m_shell->addComponent(std::make_unique<shell::StageManager>(
+            m_shell.get(), m_globals ? shell::createScreenGrabber(m_globals->imageCapture(), m_globals->toplevelList())
+                                     : nullptr));
     island->setRecording(screenshot->isRecording());
     m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
             [island, screenshot] { island->setRecording(screenshot->isRecording()); }));

@@ -65,6 +65,7 @@ private:
     CardItem *m_doNotDisturb;
     CardItem *m_camera;
     CardItem *m_microphone;
+    CardItem *m_stageManager;
     MediaTile *m_media;
     TileSlider *m_brightness;
     TileSlider *m_sound;

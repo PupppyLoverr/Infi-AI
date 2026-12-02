@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "shell/controlcenter/control_center_view.h"
+#include "shell/stagemanager/stage_manager.h"
 
 #include <cmath>
 #include <vector>
@@ -72,6 +73,17 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     m_microphone->setTitle(tr("Microphone"));
     m_microphone->onClicked = [this] { m_services.setMicrophoneEnabled(!m_microphone->isChecked()); };
 
+    // nexiloop: Stage Manager.
+    m_stageManager = addChild<CardItem>();
+    m_stageManager->setArtwork("stage-manager");
+    m_stageManager->setTitle(tr("Stage Manager"));
+    m_stageManager->onClicked = [this] {
+        if (StageManager *stage = StageManager::instance()) {
+            stage->setEnabled(!stage->isEnabled());
+            refresh();
+        }
+    };
+
     m_media = addChild<MediaTile>();
     m_media->onPrevious = [this] { m_services.mediaPrevious(); };
     m_media->onPlay = [this] { m_services.mediaPlay(); };
@@ -113,6 +125,7 @@ void ControlCenterView::retranslate()
     m_doNotDisturb->setTitle(tr("Do Not Disturb"));
     m_camera->setTitle(tr("Camera"));
     m_microphone->setTitle(tr("Microphone"));
+    m_stageManager->setTitle(tr("Stage Manager"));
     // TRANSLATORS: the title of the screen brightness slider.
     m_brightness->setTitle(tr("Display"));
     m_sound->setTitle(tr("Sound"));
@@ -144,6 +157,9 @@ void ControlCenterView::refresh()
     m_camera->setStatus(m_camera->isChecked() ? tr("On") : tr("Off"));
     m_microphone->setChecked(m_services.microphoneEnabled());
     m_microphone->setStatus(m_microphone->isChecked() ? tr("On") : tr("Off"));
+    m_stageManager->setVisible(StageManager::instance() != nullptr);
+    m_stageManager->setChecked(StageManager::instance() && StageManager::instance()->isEnabled());
+    m_stageManager->setStatus(m_stageManager->isChecked() ? tr("On") : tr("Off"));
 
     m_media->setState(m_services.media());
 
@@ -167,7 +183,7 @@ double ControlCenterView::layoutHeight() const
     if (m_users->isVisible())
         heights.push_back(m_users->heightForWidth(width));
     int cards = 0;
-    for (const CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone})
+    for (const CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_stageManager})
         cards += card->isVisible();
     const int rows = (cards + 1) / 2;
     if (rows > 0)
@@ -211,7 +227,7 @@ void ControlCenterView::layout()
 
     const double cellWidth = (width - kGap) / 2;
     int index = 0;
-    for (CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone}) {
+    for (CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_stageManager}) {
         if (!card->isVisible())
             continue;
         const int row = index / 2;

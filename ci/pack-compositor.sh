@@ -8,6 +8,11 @@ OUT="${OUT:-/workspace/infi-ai-debs}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/cutefish-compositor" "$root/usr/bin/cutefish-compositor"
+# Artwork the fork adds (new files only: the rest comes from the stock package).
+SRC="$(cd "$(dirname "$0")/.." && pwd)/os/cutefish/compositor/data/shell"
+for f in controlcenter/light/stage-manager.svg controlcenter/dark/stage-manager.svg; do
+  install -Dm644 "$SRC/$f" "$root/usr/share/cutefish-compositor/shell/$f"
+done
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor

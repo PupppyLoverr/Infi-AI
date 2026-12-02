@@ -134,6 +134,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(style) = get("style") {
                 out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
             }
+            // Desktop & Dock > Stage Manager (also the Control Center tile).
+            if let Some(stage) = on("stage_manager") {
+                out.push(shell("WindowManager", "StageManager", stage.to_string()));
+            }
         }
         "menubar.conf" => {
             if let Some(show) = on("show.battery_percentage").or(on("battery.percentage")) {
@@ -469,6 +473,8 @@ mod tests {
         let g = translate("agents.conf", &BTreeMap::from([("computer_use".to_string(), "off".to_string()), ("show_activity".to_string(), "on".to_string())]));
         assert!(g.contains(&shell("Agents", "ComputerUse", "false")));
         assert!(g.contains(&shell("Agents", "ShowActivity", "true")));
+        let d = translate("dock.conf", &BTreeMap::from([("stage_manager".to_string(), "on".to_string())]));
+        assert!(d.contains(&shell("WindowManager", "StageManager", "true")));
     }
 
     #[test]
