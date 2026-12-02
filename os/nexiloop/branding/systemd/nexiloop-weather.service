@@ -1,0 +1,7 @@
+[Unit]
+Description=Fetch the desktop weather widget's forecast (Open-Meteo)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nexiloop-weather

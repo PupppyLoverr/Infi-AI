@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the desktop weather widget's forecast every 30 minutes
+
+[Timer]
+OnStartupSec=20s
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

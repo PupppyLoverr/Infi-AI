@@ -1,0 +1,23 @@
+#!/bin/sh
+# Fetches the forecast the desktop weather widget shows from Open-Meteo (no key, no account)
+# into ~/.cache/nexiloop/weather.json. The place comes from ~/.config/nexiloop/weather.conf:
+#   place=Melbourne
+#   latitude=-37.81
+#   longitude=144.96
+# Melbourne when unset. Run by nexiloop-weather.timer every 30 minutes; offline leaves the
+# last report, which the widget marks out of date after 3 hours.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/weather.conf"
+get() { sed -n "s/^$1=//p" "$conf" 2>/dev/null | tail -n1; }
+place=$(get place); lat=$(get latitude); lon=$(get longitude)
+[ -n "$lat" ] && [ -n "$lon" ] || { place=${place:-Melbourne}; lat=-37.81; lon=144.96; }
+out="${XDG_CACHE_HOME:-$HOME/.cache}/nexiloop/weather.json"
+mkdir -p "$(dirname "$out")"
+tmp="$out.tmp.$$"
+url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+if curl -fsS --max-time 20 "$url" -o "$tmp" && grep -q '"current"' "$tmp"; then
+  # Append the place and the fetch time to the object.
+  body=$(sed 's/}[[:space:]]*$//' "$tmp")
+  printf '%s,"place":"%s","updated":%s}\n' "$body" "$place" "$(date +%s)" > "$tmp" && mv "$tmp" "$out"
+else
+  rm -f "$tmp"; echo "nexiloop-weather: no forecast (offline?)" >&2; exit 1
+fi
