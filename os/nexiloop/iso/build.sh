@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # nexiloopOS live ISO: Cutefish's live-build profile (os/cutefish/packaging/iso) kept whole, with the
 # nexiloop layer on top: our .debs as local packages, the Reef APT suite, the nexiloop package list,
-# the nexiloop Plymouth theme and live user "nexi".
+# the nexiloop Plymouth theme and live user "nexi". Host needs live-build, apt-utils, zstd.
 #   sudo os/nexiloop/iso/build.sh [WORKDIR] [DEBDIR]
 set -Eeuo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
 WORK="${1:-/workspace/infi-ai-iso/work}"; DEBS="${2:-/workspace/infi-ai-debs}"
 ARCH=amd64
 mkdir -p "$WORK"; cd "$WORK"
-lb clean --purge >/dev/null 2>&1 || true
+if [[ -n "${PURGE:-}" ]]; then lb clean --purge; else lb clean; fi >/dev/null 2>&1 || true
 rm -rf config auto
 cp -a "$REPO/os/cutefish/packaging/iso/config" config
 # Reef (Cutefish's Mac compatibility layer) suite
