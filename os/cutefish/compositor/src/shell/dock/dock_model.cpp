@@ -67,7 +67,7 @@ const std::vector<std::string> &defaults()
 {
     static std::vector<std::string> list;
     list = {
-            "cutefish-filemanager", "cutefish-terminal",     "chromium",            "cutefish-settings",
+            "cutefish-filemanager", "cutefish-terminal",     "nexiloop-ask",        "cutefish-settings",
             "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
     };
     useDefaultTerminal(list);

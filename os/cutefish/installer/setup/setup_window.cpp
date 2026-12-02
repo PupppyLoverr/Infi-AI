@@ -181,9 +181,9 @@ SetupWindow::SetupWindow()
     m_pages[Browser] = m_browser = p->addChild<OptionsPage>(
             tr("Default Browser"), tr("Links open here. Change it in Settings > Default Apps."), "web-browser",
             std::vector<SetupOption> {{"ask", tr("Ask"), tr("nexiloop's browser with the agent, on WPE WebKit"), "web-browser"},
-                                      {"chromium", "Chromium", tr("Installed with nexiloopOS"), "chromium"},
+                                      {"chromium", "Chromium", tr("Installed from Debian after setup"), "chromium"},
                                       {"firefox", "Firefox", tr("Installed from Debian after setup"), "firefox-esr"}},
-            false, std::vector<std::string> {"chromium"});
+            false, std::vector<std::string> {"ask"});
     m_pages[Finish] = m_finish = p->addChild<FinishPage>();
     m_pages[Done] = p->addChild<GreetingPage>(false, tr("You're all set. Enjoy nexiloopOS."));
     m_window.setContentView(std::move(root));
@@ -394,10 +394,13 @@ void SetupWindow::apply()
     // after the window is gone, so a slow download never holds the first run.
     const ::TimeZone* zone = m_timeZone->selectedZone();
     std::string command = "mkdir -p ~/.local/state/nexiloop; (";
-    if (zone || !m_aiTools->selected().empty() || m_browser->selected() == std::vector<std::string> {"firefox"})
+    // Ask ships with the system; another browser picked here is installed from Debian.
+    const std::vector<std::string> browser = m_browser->selected();
+    const bool installBrowser = browser == std::vector<std::string> {"firefox"} || browser == std::vector<std::string> {"chromium"};
+    if (zone || !m_aiTools->selected().empty() || installBrowser)
         command += "pkexec /usr/libexec/nexiloop-setup-helper" + (zone ? " --timezone '" + zone->id + "'" : std::string())
                 + (m_aiTools->selected().empty() ? std::string() : " --install " + join(m_aiTools->selected()))
-                + (m_browser->selected() == std::vector<std::string> {"firefox"} ? " --install firefox" : "") + "; ";
+                + (installBrowser ? " --install " + browser.front() : std::string()) + "; ";
     if (!m_agents->selected().empty())
         command += "/usr/libexec/nexiloop-setup-helper --user-install " + join(m_agents->selected()) + "; ";
     command += "true) >> ~/.local/state/nexiloop/setup.log 2>&1 &";

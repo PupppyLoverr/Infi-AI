@@ -1,0 +1,5 @@
+# nexiloop: Ask is the default browser until another is picked (Setup Assistant, Settings > Default Apps).
+[Default Applications]
+x-scheme-handler/http=nexiloop-ask.desktop
+x-scheme-handler/https=nexiloop-ask.desktop
+text/html=nexiloop-ask.desktop

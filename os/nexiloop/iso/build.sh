@@ -26,6 +26,9 @@ cp "$HERE"/package-lists/*.list.chroot config/package-lists/
 # server-only SmartNIC/switch blobs (firmware-netronome 144 MB, firmware-marvell-prestera 60 MB);
 # --firmware-chroot false stops live-build adding every non-free-firmware package back.
 sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/' config/package-lists/firmware.list.chroot
+# Ask (tabs, history, agent panel) is the browser; Chromium (~330 MB installed) is installed on
+# demand from the Setup Assistant's browser page instead of shipping on the image.
+sed -i '/^chromium$/d; /^chromium-sandbox$/d' config/package-lists/*.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 lb config \

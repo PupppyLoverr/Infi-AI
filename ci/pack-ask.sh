@@ -9,6 +9,7 @@ root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/nexiloop-ask" "$root/usr/bin/nexiloop-ask"
 strip --strip-debug "$root/usr/bin/nexiloop-ask"
 install -Dm644 "$SRC/nexiloop-ask.desktop" "$root/usr/share/applications/nexiloop-ask.desktop"
+install -Dm644 "$SRC/mimeapps.list" "$root/etc/xdg/mimeapps.list"
 install -Dm644 "$SRC/data/nexiloop-ask.svg" "$root/usr/share/icons/hicolor/scalable/apps/nexiloop-ask.svg"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL

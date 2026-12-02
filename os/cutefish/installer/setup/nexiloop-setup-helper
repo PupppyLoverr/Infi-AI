@@ -15,6 +15,7 @@ install_system() {
     jetbrains) tmp=$(mktemp -d); fetch -o "$tmp/tb.tar.gz" "https://data.services.jetbrains.com/products/download?platform=linux&code=TBA" &&
                mkdir -p /opt/jetbrains-toolbox && tar -xzf "$tmp/tb.tar.gz" -C /opt/jetbrains-toolbox --strip-components=1; rm -rf "$tmp" ;;
     firefox)   apt-get install -y firefox-esr ;;
+    chromium)  apt-get install -y chromium ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }
