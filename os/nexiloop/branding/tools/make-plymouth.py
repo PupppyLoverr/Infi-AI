@@ -41,13 +41,15 @@ logo.sprite.SetX(Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
 logo.sprite.SetY(Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 40);
 logo.sprite.SetZ(100);
 
+// Plymouth script: a name assigned in a function is local unless written global.name, and a
+// sprite whose last reference goes out of scope disappears.
 fun show_greeting(i) {{
-  if (use_png) greeting.image = Image(greeting_files[i]);
-  else greeting.image = Image.Text(greetings[i], 1, 1, 1, 0.92, "Inter 22");
-  greeting.sprite = Sprite(greeting.image);
-  greeting.sprite.SetX(Window.GetWidth() / 2 - greeting.image.GetWidth() / 2);
-  greeting.sprite.SetY(Window.GetHeight() / 2 + logo.image.GetHeight() / 2 + 8);
-  greeting.sprite.SetZ(100);
+  if (use_png) global.greeting.image = Image(greeting_files[i]);
+  else global.greeting.image = Image.Text(greetings[i], 1, 1, 1, 0.92, "Inter 22");
+  global.greeting.sprite = Sprite(global.greeting.image);
+  global.greeting.sprite.SetX(Window.GetWidth() / 2 - global.greeting.image.GetWidth() / 2);
+  global.greeting.sprite.SetY(Window.GetHeight() / 2 + logo.image.GetHeight() / 2 + 8);
+  global.greeting.sprite.SetZ(100);
 }}
 show_greeting(0);
 
@@ -57,10 +59,10 @@ bar.x = Window.GetWidth() / 2 - bar_width / 2;
 bar.y = Window.GetHeight() - 96;
 
 fun refresh() {{
-  ticks++;
+  global.ticks++;
   // About 50 refreshes a second: a new greeting every ~0.7 s until the final one.
   if (ticks % 35 == 0 && greeting_index < greeting_count - 1) {{
-    greeting_index++;
+    global.greeting_index++;
     show_greeting(greeting_index);
   }}
 }}
@@ -69,31 +71,31 @@ Plymouth.SetRefreshFunction(refresh);
 fun progress_cb(duration, progress) {{
   w = Math.Int(bar_width * progress);
   if (w < 1) w = 1;
-  fill.image = Image("bar.png").Scale(w, 3);
-  fill.sprite = Sprite(fill.image);
-  fill.sprite.SetPosition(bar.x, bar.y, 100);
+  global.fill.image = Image("bar.png").Scale(w, 3);
+  global.fill.sprite = Sprite(global.fill.image);
+  global.fill.sprite.SetPosition(bar.x, bar.y, 100);
 }}
 Plymouth.SetBootProgressFunction(progress_cb);
 
 // Password prompt (disk unlock): a glass entry under the mark.
 fun display_password(prompt, bullets) {{
   prompt_image = Image.Text(prompt, 1, 1, 1, 0.8, "Inter 13");
-  prompt_sprite = Sprite(prompt_image);
-  prompt_sprite.SetPosition(Window.GetWidth() / 2 - prompt_image.GetWidth() / 2, Window.GetHeight() / 2 + 90, 200);
+  global.prompt_sprite = Sprite(prompt_image);
+  global.prompt_sprite.SetPosition(Window.GetWidth() / 2 - prompt_image.GetWidth() / 2, Window.GetHeight() / 2 + 90, 200);
   s = "";
   for (i = 0; i < bullets; i++) s += "•";
   bullets_image = Image.Text(s, 1, 1, 1, 1, "Inter 18");
-  bullets_sprite = Sprite(bullets_image);
-  bullets_sprite.SetPosition(Window.GetWidth() / 2 - bullets_image.GetWidth() / 2, Window.GetHeight() / 2 + 120, 200);
+  global.bullets_sprite = Sprite(bullets_image);
+  global.bullets_sprite.SetPosition(Window.GetWidth() / 2 - bullets_image.GetWidth() / 2, Window.GetHeight() / 2 + 120, 200);
 }}
 Plymouth.SetDisplayPasswordFunction(display_password);
-fun display_normal() {{ prompt_sprite = NULL; bullets_sprite = NULL; }}
+fun display_normal() {{ global.prompt_sprite = NULL; global.bullets_sprite = NULL; }}
 Plymouth.SetDisplayNormalFunction(display_normal);
 
 fun message_cb(text) {{
   msg_image = Image.Text(text, 1, 1, 1, 0.6, "Inter 11");
-  msg_sprite = Sprite(msg_image);
-  msg_sprite.SetPosition(16, Window.GetHeight() - 28, 200);
+  global.msg_sprite = Sprite(msg_image);
+  global.msg_sprite.SetPosition(16, Window.GetHeight() - 28, 200);
 }}
 Plymouth.SetMessageFunction(message_cb);
 '''
