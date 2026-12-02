@@ -6,6 +6,7 @@
 #include "core/mounts.h"
 #include "core/preferences.h"
 #include "model/foldermodel.h"
+#include "views/galleryview.h"
 #include "views/gridview.h"
 #include "views/listview.h"
 #include "views/pathbar.h"
@@ -270,11 +271,22 @@ void FolderPage::createView()
         view = addChild<FolderListView>(*m_model);
     else
         view = addChild<FolderGridView>(*m_model);
+    // nexiloop: the gallery is the grid as a strip under a large preview.
+    if (m_viewMethod == Preferences::Gallery) {
+        if (!m_gallery)
+            m_gallery = addChild<GalleryPreview>(*m_model);
+        m_gallery->setVisible(true);
+    } else if (m_gallery) {
+        m_gallery->attach(nullptr);
+        m_gallery->setVisible(false);
+    }
     if (auto* grid = dynamic_cast<FolderGridView*>(view))
         grid->setArrangement(m_arrangement);
     view->setBottomCornerRadius(ui::Theme::current().windowRadius);
     m_view = view;
     m_preview->attach(m_model.get(), view);
+    if (m_gallery && m_viewMethod == Preferences::Gallery)
+        m_gallery->attach(view);
     view->onContextMenu = [this](ui::PointF position) {
         if (onContextMenu)
             onContextMenu(position);
@@ -307,7 +319,15 @@ void FolderPage::setHeaderHeight(double height)
 void FolderPage::layout()
 {
     const ui::RectF rect = localRect();
-    if (m_view) {
+    if (m_view && m_viewMethod == Preferences::Gallery && m_gallery) {
+        const double strip = std::min(kGalleryStrip, std::max(0.0, rect.height - m_headerHeight - 120));
+        m_gallery->setGeometry({0, m_headerHeight, rect.width, std::max(0.0, rect.height - m_headerHeight - strip)});
+        m_view->setGeometry({0, rect.height - strip, rect.width, strip});
+        m_view->setTopInset(0);
+        m_backdrop->setVisible(false);
+        m_pathStrip->setVisible(false);
+        m_view->setBottomInset(0);
+    } else if (m_view) {
         m_view->setGeometry(rect);
         if (m_viewMethod == Preferences::List)
             m_view->setTopInset(m_headerHeight + kSmallSpacing);

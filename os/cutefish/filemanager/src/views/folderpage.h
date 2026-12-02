@@ -91,6 +91,8 @@ private:
     std::unique_ptr<FolderModel> m_model;
     std::unique_ptr<PreviewClient> m_preview;
     FolderView* m_view = nullptr;
+    class GalleryPreview* m_gallery = nullptr;  // nexiloop: gallery view
+    static constexpr double kGalleryStrip = 150;
     ui::HeaderBackdrop* m_backdrop = nullptr;
     ui::Label* m_noResults;
     class SearchPathStrip* m_pathStrip = nullptr;

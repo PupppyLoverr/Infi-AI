@@ -25,6 +25,8 @@ public:
     enum ViewMethod {
         List = 0,
         Grid = 1,
+        // nexiloop: a large preview over a strip of the items.
+        Gallery = 2,
     };
 
     // Sort columns, the directory model's.
