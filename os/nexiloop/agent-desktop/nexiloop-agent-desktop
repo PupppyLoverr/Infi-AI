@@ -27,9 +27,9 @@ agent_env() {
   if command -v bwrap >/dev/null && [ "${AGENT_DESKTOP_SANDBOX:-1}" = 1 ]; then
     # The user's home and runtime folder are replaced by empty ones; only the agent's home and
     # the Agent Desktop's own display socket are put back. So the apps can neither read your
-    # files nor reach your desktop's display or session bus.
+    # files nor reach your desktop's display (Wayland or X11) or session bus.
     exec bwrap --dev-bind / / --tmpfs "$HOME" --bind "$AHOME" "$AHOME" \
-      --tmpfs "$RUN" --bind "$RUN/$SOCKET" "$RUN/$SOCKET" --chdir "$AHOME" --die-with-parent -- "$@"
+      --tmpfs "$RUN" --bind "$RUN/$SOCKET" "$RUN/$SOCKET" --tmpfs /tmp/.X11-unix --chdir "$AHOME" --die-with-parent -- "$@"
   fi
   exec "$@"
 }
