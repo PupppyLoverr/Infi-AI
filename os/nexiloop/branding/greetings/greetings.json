@@ -1,0 +1,25 @@
+{
+  "comment": "nexiloopOS greetings. Rotated at install (Plymouth), boot (Plymouth), login (cutefish-dm) and first run (Setup Assistant). Index 0 is always shown last and stays on screen.",
+  "final": 0,
+  "greetings": [
+    {"text": "hello", "lang": "en"},
+    {"text": "hola", "lang": "es"},
+    {"text": "bonjour", "lang": "fr"},
+    {"text": "hallo", "lang": "de"},
+    {"text": "ciao", "lang": "it"},
+    {"text": "olá", "lang": "pt"},
+    {"text": "привет", "lang": "ru"},
+    {"text": "こんにちは", "lang": "ja"},
+    {"text": "你好", "lang": "zh"},
+    {"text": "안녕하세요", "lang": "ko"},
+    {"text": "नमस्ते", "lang": "hi"},
+    {"text": "مرحبا", "lang": "ar"},
+    {"text": "merhaba", "lang": "tr"},
+    {"text": "γεια σου", "lang": "el"},
+    {"text": "hej", "lang": "sv"},
+    {"text": "xin chào", "lang": "vi"},
+    {"text": "sawubona", "lang": "zu"},
+    {"text": "kia ora", "lang": "mi"},
+    {"text": "halo", "lang": "id"}
+  ]
+}

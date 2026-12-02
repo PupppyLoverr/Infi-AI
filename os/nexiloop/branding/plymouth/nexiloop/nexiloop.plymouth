@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=nexiloop
+Description=nexiloopOS boot splash: pixel nL mark with rotating greetings
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nexiloop
+ScriptFile=/usr/share/plymouth/themes/nexiloop/nexiloop.script

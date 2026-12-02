@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 tools/make-logo.py logo
+	python3 tools/make-plymouth.py . plymouth/nexiloop
+
+override_dh_auto_install:
+	install -d debian/nexiloop-branding/usr/share/backgrounds/cutefishos
+	install -m644 wallpapers/* debian/nexiloop-branding/usr/share/backgrounds/cutefishos/
+	install -d debian/nexiloop-branding/usr/share/plymouth/themes/nexiloop
+	install -m644 plymouth/nexiloop/* debian/nexiloop-branding/usr/share/plymouth/themes/nexiloop/
+	install -Dm644 greetings/greetings.json debian/nexiloop-branding/usr/share/nexiloop/greetings.json
+	install -Dm644 os-release/os-release debian/nexiloop-branding/usr/lib/nexiloop/os-release
+	install -Dm644 os-release/lsb-release debian/nexiloop-branding/usr/lib/nexiloop/lsb-release
+	install -Dm644 logo/nexiloop-icon-256.png debian/nexiloop-branding/usr/share/icons/hicolor/256x256/apps/nexiloop.png
+	install -Dm644 logo/nexiloop-icon-256.png debian/nexiloop-branding/usr/share/pixmaps/nexiloop.png
+	install -d debian/nexiloop-branding/usr/share/nexiloop/logo
+	install -m644 logo/*.png debian/nexiloop-branding/usr/share/nexiloop/logo/

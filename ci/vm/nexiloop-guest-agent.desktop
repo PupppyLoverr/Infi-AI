@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=nexiloop scenario agent
+Exec=/usr/local/bin/nexiloop-guest-agent
+NoDisplay=true
+X-Cutefish-Autostart-Phase=Applications
