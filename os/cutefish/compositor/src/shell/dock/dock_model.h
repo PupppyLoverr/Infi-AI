@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_DOCK_DOCK_MODEL_H_
 #define CUTEFISH_SHELL_DOCK_DOCK_MODEL_H_
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -52,6 +53,9 @@ struct DockItem {
     bool fixed = false;
     bool uninstalled = false;
     bool missing = false;
+    // nexiloop: when the Dock last started this app; a second click while it is still
+    // coming up (no window yet) does not start another copy.
+    std::chrono::steady_clock::time_point launchedAt{};
 
     bool pinnable() const { return !fixed && !desktopPath.empty() && !uninstalled; }
 };
@@ -63,6 +67,13 @@ public:
     static constexpr std::chrono::milliseconds kQuitGrace{3000};
     // An upgrade can remove a desktop file and put it back seconds later.
     static constexpr std::chrono::milliseconds kUninstallGrace{3000};
+    // How long a click on an app that is starting, with no window yet, is ignored.
+    static constexpr std::chrono::milliseconds kLaunchGrace{10000};
+    static bool stillLaunching(const DockItem &item, std::chrono::steady_clock::time_point now)
+    {
+        return item.windows.empty() && item.launchedAt != std::chrono::steady_clock::time_point{}
+                && now - item.launchedAt < kLaunchGrace;
+    }
 
     // Everything must outlive the model; without `running`, applications run
     // while they have windows.

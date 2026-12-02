@@ -276,7 +276,11 @@ void DockModel::clicked(const std::string &id)
         hideLaunchpad();
 
     if (item->windows.empty()) {
-        openNewInstance(item->id);
+        if (stillLaunching(*item, std::chrono::steady_clock::now()))
+            return;
+        if (openNewInstance(item->id))
+            if (DockItem *started = findById(id))
+                started->launchedAt = std::chrono::steady_clock::now();
     } else if (unhide(item)) {
         if (item->currentActive >= item->windows.size())
             item->currentActive = 0;

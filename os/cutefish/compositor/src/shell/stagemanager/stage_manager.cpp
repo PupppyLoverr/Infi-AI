@@ -348,9 +348,6 @@ void StageManager::leaveStage(wm::Window *window)
     const std::string app = appOf(window);
     m_grabber->grabWindow(window, false, [this, app, hideIt](std::vector<ui::Bitmap> images) {
         const bool got = !images.empty() && !images.front().isNull();
-        fprintf(stderr, "stage-manager: picture of %s: %s\n", app.c_str(),
-                got ? (std::to_string(images.front().width()) + "x" + std::to_string(images.front().height())).c_str()
-                    : "none");
         if (got)
             setPicture(app, images.front());
         hideIt();
