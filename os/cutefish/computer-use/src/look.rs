@@ -294,6 +294,12 @@ pub fn undo() -> Result<String, String> {
         if value.is_null() {
             continue;
         }
+        // An element the agent hid or showed (with the user's approval) goes back as it was.
+        if let Some(element) = key.strip_prefix("element:") {
+            apply_element(element, value.as_bool().unwrap_or(true))?;
+            restored.push(key.clone());
+            continue;
+        }
         set_raw(key, value)?;
         restored.push(key.clone());
     }
@@ -332,6 +338,20 @@ pub fn ask_island(agent: &str, action: &str, detail: &str, timeout: Duration) ->
     Ok(None)
 }
 
+fn apply_element(element: &str, visible: bool) -> Result<(), String> {
+    match element {
+        "dock" => {
+            busctl_call(DOCK, "setVisibility", "i", &[if visible { "0" } else { "1" }.to_string()])?;
+        }
+        "menubar.battery-percentage" => {
+            busctl_call(MENUBAR, "setBatteryPercentage", "b", &[visible.to_string()])?;
+        }
+        "menubar.focus" => ini_set(&cutefish_shell_conf(), "MenuBar", "ShowFocus", &visible.to_string())?,
+        other => return Err(format!("Unknown element \"{other}\"")),
+    }
+    Ok(())
+}
+
 pub fn set_element(agent: &str, element: &str, visible: bool) -> Result<String, String> {
     if CRITICAL.contains(&element) {
         return Err(format!("\"{element}\" is critical to using and stopping the computer and cannot be hidden by an agent."));
@@ -345,16 +365,10 @@ pub fn set_element(agent: &str, element: &str, visible: bool) -> Result<String, 
         Some(false) => return Err("The user declined.".into()),
         None => return Err("The user did not answer within a minute.".into()),
     }
-    match element {
-        "dock" => {
-            busctl_call(DOCK, "setVisibility", "i", &[if visible { "0" } else { "1" }.to_string()])?;
-        }
-        "menubar.battery-percentage" => {
-            busctl_call(MENUBAR, "setBatteryPercentage", "b", &[visible.to_string()])?;
-        }
-        "menubar.focus" => ini_set(&cutefish_shell_conf(), "MenuBar", "ShowFocus", &visible.to_string())?,
-        _ => unreachable!(),
-    }
+    apply_element(element, visible)?;
+    let mut before = Map::new();
+    before.insert(format!("element:{element}"), Value::Bool(!visible));
+    push_undo(&format!("{verb} {element}"), before);
     Ok(format!("{verb} {element}: done, with the user's approval."))
 }
 
