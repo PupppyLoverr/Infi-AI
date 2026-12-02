@@ -16,5 +16,6 @@ override_dh_auto_install:
 	install -Dm644 os-release/lsb-release debian/nexiloop-branding/usr/lib/nexiloop/lsb-release
 	install -Dm644 logo/nexiloop-icon-256.png debian/nexiloop-branding/usr/share/icons/hicolor/256x256/apps/nexiloop.png
 	install -Dm644 logo/nexiloop-icon-256.png debian/nexiloop-branding/usr/share/pixmaps/nexiloop.png
+	install -Dm755 bin/nexiloop-open-terminal debian/nexiloop-branding/usr/bin/nexiloop-open-terminal
 	install -d debian/nexiloop-branding/usr/share/nexiloop/logo
 	install -m644 logo/*.png debian/nexiloop-branding/usr/share/nexiloop/logo/

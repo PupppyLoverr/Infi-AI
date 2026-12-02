@@ -62,6 +62,7 @@ enum class AcceleratorAction : uint32_t {
 
     ToggleClipboardHistory,
     ToggleSpotlight,
+    OpenTerminal,
 
     MediaPlayPause,
     MediaPause,

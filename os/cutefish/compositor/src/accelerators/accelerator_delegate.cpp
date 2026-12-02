@@ -6,6 +6,9 @@
 
 #include "base/dbus.h"
 
+#include <sys/wait.h>
+#include <unistd.h>
+
 namespace cutefish::accelerators {
 
 namespace {
@@ -67,6 +70,22 @@ void DBusAcceleratorDelegate::toggleClipboardHistory()
 void DBusAcceleratorDelegate::toggleSpotlight()
 {
     call("org.nexiloop.Spotlight", "/Spotlight", "toggle");
+}
+
+void DBusAcceleratorDelegate::openTerminal()
+{
+    // Detached: the child forks the terminal and exits, so nothing is left for the compositor to reap.
+    const pid_t child = fork();
+    if (child == 0) {
+        if (fork() == 0) {
+            setsid();
+            execlp("nexiloop-open-terminal", "nexiloop-open-terminal", static_cast<char *>(nullptr));
+            _exit(127);
+        }
+        _exit(0);
+    }
+    if (child > 0)
+        waitpid(child, nullptr, 0);
 }
 
 void DBusAcceleratorDelegate::mediaPlayPause()

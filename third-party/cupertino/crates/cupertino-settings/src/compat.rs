@@ -201,7 +201,7 @@ pub fn default_apps_sections(live: &Live) -> Vec<Section> {
             Control::Popup { choices, selected: default_terminal() },
             Backend::Service("default-apps.conf"),
         )],
-        Some("Used for ⌘T / Super+T and by agents that open a terminal."),
+        Some("Opened by Super+T and Ctrl+Alt+T (Control+Option+T), the Dock’s terminal and agents (nexiloop-open-terminal)."),
     ));
     out
 }

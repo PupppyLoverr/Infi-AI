@@ -5,6 +5,8 @@
 #include "shell/dock/dock_model.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 
 #include "base/application_bundle.h"
@@ -26,12 +28,49 @@ namespace pinned_applications {
 
 static constexpr const char *kKey = "Dock/Pinned";
 
+// nexiloop: the Dock's terminal is the one chosen in Settings > Default Apps
+// (~/.config/nexiloop/default-apps.conf, terminal=<desktop id>); nexiloop Terminal when unset.
+static std::string defaultTerminal()
+{
+    const char *config = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    const std::string dir = config && *config ? std::string(config) : std::string(home ? home : "/tmp") + "/.config";
+    std::string id;
+    if (FILE *f = fopen((dir + "/nexiloop/default-apps.conf").c_str(), "r")) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            std::string l(line);
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
+                l.pop_back();
+            if (l.rfind("terminal=", 0) == 0)
+                id = l.substr(9);
+        }
+        fclose(f);
+    }
+    if (id.size() > 8 && id.compare(id.size() - 8, 8, ".desktop") == 0)
+        id.resize(id.size() - 8);
+    if (id.empty())
+        id = std::filesystem::exists("/usr/share/applications/nexiloop-terminal.desktop") ? "nexiloop-terminal"
+                                                                                          : "cutefish-terminal";
+    return id;
+}
+
+static void useDefaultTerminal(std::vector<std::string> &ids)
+{
+    for (std::string &id : ids) {
+        if (id == "cutefish-terminal" || id == "nexiloop-terminal")
+            id = defaultTerminal();
+    }
+}
+
 const std::vector<std::string> &defaults()
 {
-    static const std::vector<std::string> list = {
+    static std::vector<std::string> list;
+    list = {
             "cutefish-filemanager", "cutefish-terminal",     "chromium",            "cutefish-settings",
             "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
     };
+    useDefaultTerminal(list);
     return list;
 }
 
@@ -40,7 +79,9 @@ std::optional<std::vector<std::string>> load(const std::string &path)
     const base::Settings settings(path);
     if (!settings.contains(kKey))
         return std::nullopt;
-    return settings.stringListValue(kKey);
+    std::vector<std::string> ids = settings.stringListValue(kKey);
+    useDefaultTerminal(ids);
+    return ids;
 }
 
 void save(const std::string &path, const std::vector<std::string> &desktopIds)

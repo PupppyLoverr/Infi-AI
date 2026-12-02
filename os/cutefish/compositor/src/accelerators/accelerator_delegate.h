@@ -28,6 +28,8 @@ public:
 
     // org.nexiloop.Spotlight.toggle.
     virtual void toggleSpotlight() {}
+    // nexiloop: starts nexiloop-open-terminal, which opens the Default Apps terminal.
+    virtual void openTerminal() {}
 
     // org.cutefish.MenuBar: control the current MPRIS player.
     virtual void mediaPlayPause() = 0;
@@ -60,6 +62,7 @@ public:
     void stopScreenRecording() override;
     void toggleClipboardHistory() override;
     void toggleSpotlight() override;
+    void openTerminal() override;
     void mediaPlayPause() override;
     void mediaPause() override;
     void mediaPrevious() override;

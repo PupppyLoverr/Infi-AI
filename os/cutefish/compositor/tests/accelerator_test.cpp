@@ -1794,7 +1794,7 @@ TEST_F(AcceleratorTest, ServiceListsActionsWithTheirDefaultsOverTheBus)
     const auto reply = proxy.call("accelerators");
     ASSERT_FALSE(reply.isError()) << reply.error().message;
     const base::json::Value actions = parse(reply.value<std::string>().value_or(""))["actions"];
-    EXPECT_EQ(52u, actions.size());
+    EXPECT_EQ(53u, actions.size());
     bool sawMaximize = false;
     bool sawOverview = false;
     for (const base::json::Value &action : actions.toArray()) {
@@ -1898,4 +1898,21 @@ TEST(AcceleratorConfiguration, NexiloopSpotlightOnSuperSpace)
     configuration.setConvention(input::ShortcutConvention::Command);
     ASSERT_TRUE(configuration.findAcceleratorAction(superSpace));
     EXPECT_EQ(AcceleratorAction::ToggleSpotlight, *configuration.findAcceleratorAction(superSpace));
+}
+
+TEST(AcceleratorConfiguration, NexiloopOpenTerminal)
+{
+    input_test::TemporaryDirectory directory;
+    AcceleratorConfiguration configuration(directory.filePath("compositor.conf"));
+    configuration.initialize();
+    const Accelerator superT(XKB_KEY_t, MetaDown);
+    const Accelerator ctrlAltT(XKB_KEY_t, ControlDown | AltDown);
+    ASSERT_TRUE(configuration.findAcceleratorAction(superT));
+    EXPECT_EQ(AcceleratorAction::OpenTerminal, *configuration.findAcceleratorAction(superT));
+    EXPECT_EQ(AcceleratorAction::OpenTerminal, *configuration.findAcceleratorAction(ctrlAltT));
+    configuration.setConvention(input::ShortcutConvention::Command);
+    // Command+T stays the applications' new tab; Control+Option+T opens the terminal.
+    EXPECT_FALSE(configuration.findAcceleratorAction(superT));
+    ASSERT_TRUE(configuration.findAcceleratorAction(ctrlAltT));
+    EXPECT_EQ(AcceleratorAction::OpenTerminal, *configuration.findAcceleratorAction(ctrlAltT));
 }
