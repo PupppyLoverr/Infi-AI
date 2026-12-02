@@ -1626,7 +1626,7 @@ void AuthScreen::tick()
     if (m_layout == "depth") {
         // One line over the full art.
         m_date->setVisible(false);
-        m_time->setFontSize(56);
+        m_time->setFontSize(44);
         m_time->setText(date + "  " + time);
     } else if (m_layout == "editorial") {
         m_date->setVisible(true);
@@ -1654,6 +1654,9 @@ void AuthScreen::tick()
                 std::chrono::milliseconds(60000 - local.tm_sec * 1000 - milliseconds + 20));
     else
         m_clockTimer.stop();
+    // The layout may have changed with the text and font: place the clock now rather than wait
+    // for a layout pass that an unchanged panel size never triggers.
+    placeClock();
 }
 
 void AuthScreen::closeMenus(ui::PointF position)
@@ -1666,7 +1669,7 @@ void AuthScreen::closeMenus(ui::PointF position)
     }
 }
 
-void AuthScreen::layout()
+void AuthScreen::placeClock()
 {
     const double width = geometry().width;
     const double height = geometry().height;
@@ -1692,6 +1695,13 @@ void AuthScreen::layout()
                              time.height});
     }
 
+}
+
+void AuthScreen::layout()
+{
+    placeClock();
+    const double width = geometry().width;
+    const double height = geometry().height;
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);
     const double podHeight = m_pod->verticalExtent(podWidth).preferred;

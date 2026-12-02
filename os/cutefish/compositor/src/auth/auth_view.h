@@ -61,6 +61,7 @@ protected:
 
 private:
     void tick();
+    void placeClock();
     void retranslate();
     void updateFingerprint();
     void closeMenus(ui::PointF position);
