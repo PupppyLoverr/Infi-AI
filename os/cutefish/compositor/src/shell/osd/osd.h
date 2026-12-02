@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_OSD_OSD_H_
 #define CUTEFISH_SHELL_OSD_OSD_H_
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -92,6 +93,9 @@ public:
     void keyboardBrightnessDown();
 
     Kind kind() const { return m_kind; }
+    OsdLevels *levels() const { return m_levels.get(); }
+    // nexiloop: the island shows the HUD instead when this returns true.
+    std::function<bool(Kind kind, double position)> onPresented;
     ShellWindow *window() const { return m_window.get(); }
     LevelTrack *track() const { return m_track; }
     bool isShown() const;

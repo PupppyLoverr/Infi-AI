@@ -43,6 +43,10 @@ private:
 
     Shell *m_shell;
     std::unique_ptr<ClipboardHistory> m_history;
+public:
+    // nexiloop: the island and Spotlight read the history.
+    ClipboardHistory &history() { return *m_history; }
+private:
     std::unique_ptr<ShellWindow> m_window;
     ClipboardPickerView *m_view = nullptr;
     // The keyboard arrives after the window maps; only losing it counts.

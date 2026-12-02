@@ -188,3 +188,13 @@ target_link_libraries(cutefish-shell-menubar-view PUBLIC cutefish-shell cutefish
     cutefish-shell-menubar cutefish-shell-wallpaper Cutefish::AudioClient)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-menubar-view)
 include(src/shell/menubar/app_menus.cmake)
+
+# nexiloop shell modules: the notch / Dynamic Island and the Spotlight capsule.
+add_library(cutefish-shell-nexiloop STATIC
+    src/shell/island/island.cpp
+    src/shell/island/island.h
+    src/shell/spotlight/spotlight.cpp
+    src/shell/spotlight/spotlight.h
+)
+target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-nexiloop)

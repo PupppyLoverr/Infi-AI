@@ -138,6 +138,10 @@ void Osd::present(Kind kind)
 {
     m_kind = kind;
     update();
+    if (onPresented && onPresented(kind, position())) {
+        hide();
+        return;
+    }
     place();
     applyGlass();
     m_window->show();

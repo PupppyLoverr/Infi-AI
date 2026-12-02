@@ -6,6 +6,8 @@
 
 #include <cmath>
 
+#include "shell/nexiloop/liquid_glass.h"
+
 namespace cutefish::shell {
 
 static std::string &dataDirectory()
@@ -58,7 +60,8 @@ render::GlassParams fishuiGlass()
     glass.tintGreen = glassFixed(1);
     glass.tintBlue = glassFixed(1);
     glass.tintAlpha = glassFixed(colorComponent(0.12));
-    return glass;
+    // nexiloop: the selected material (Normal leaves Cutefish's as it is).
+    return nexiloop::applyMaterial(glass);
 }
 
 render::GlassParams popupGlass(double red, double green, double blue, double alpha)
@@ -72,7 +75,7 @@ render::GlassParams popupGlass(double red, double green, double blue, double alp
     glass.tintGreen = glassFixed(colorComponent(green));
     glass.tintBlue = glassFixed(colorComponent(blue));
     glass.tintAlpha = glassFixed(colorComponent(alpha));
-    return glass;
+    return nexiloop::applyMaterial(glass);
 }
 
 } // namespace cutefish::shell

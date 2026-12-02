@@ -70,6 +70,12 @@
 #include "shell/launchpad/launchpad_window.h"
 #include "shell/menubar/app_menus_view.h"
 #include "shell/osd/osd.h"
+#include "shell/island/island.h"
+#include "shell/common/app_launcher.h"
+#include "shell/spotlight/spotlight.h"
+#include "shell/nexiloop/nexiloop_config.h"
+#include "shell/clipboard/clipboard_store.h"
+#include "shell/menubar/mpris.h"
 #include "shell/screenshot/screen_capture.h"
 #include "shell/screenshot/screen_grabber.h"
 #include "shell/secrets/secret_prompts.h"
@@ -785,7 +791,86 @@ void CompositorShell::initShell()
                 usage->applicationsChanged.connect([controlCenter] { controlCenter->deviceUsersChanged(); }));
     }
     bar->addPanels(notifications);
+
+    // nexiloop: Dynamic Island and Spotlight.
+    const auto runCommand = [this](const std::vector<std::string> &command) {
+        const char *home = getenv("HOME");
+        m_shell->launcher().launchCommand(command, home ? home : "/", "nexiloop-shell");
+    };
+    const auto clipboardTexts = [clipboard] {
+        std::vector<std::string> texts;
+        for (const auto &entry : clipboard->history().store().entries()) {
+            if (entry.kind == shell::ClipboardEntry::Kind::Text)
+                texts.push_back(entry.text);
+            else if (entry.kind == shell::ClipboardEntry::Kind::Files && !entry.files.empty())
+                texts.push_back(entry.files.front());
+            if (texts.size() >= 20)
+                break;
+        }
+        return texts;
+    };
+    shell::IslandSources islandSources;
+    shell::MenuBar *menuBarModel = &bar->menuBar();
+    islandSources.track = [menuBarModel] {
+        shell::IslandSources::Track track;
+        if (shell::MprisPlayer *player = menuBarModel->mpris().current()) {
+            track.present = player->isReady();
+            track.playing = player->playbackStatus() == shell::MprisPlayer::PlaybackStatus::Playing;
+            track.title = player->title();
+            track.artist = player->artist();
+            track.player = player->identity();
+        }
+        return track;
+    };
+    islandSources.media = [menuBarModel](const std::string &command) {
+        shell::MprisPlayer *player = menuBarModel->mpris().current();
+        if (!player)
+            return;
+        if (command == "prev")
+            player->previous();
+        else if (command == "next")
+            player->next();
+        else
+            player->playPause();
+    };
+    islandSources.clipboard = clipboardTexts;
+    islandSources.copyClipboard = [clipboard](int row) { clipboard->history().copy(row); };
+    islandSources.volume = [osd] {
+        shell::OsdLevels *levels = osd->levels();
+        return levels && levels->hasSink() ? (levels->muted() ? 0.0 : std::min(1.0, levels->volume())) : -1.0;
+    };
+    islandSources.setVolume = [osd](double value) {
+        if (shell::OsdLevels *levels = osd->levels())
+            levels->setVolume(value);
+    };
+    islandSources.microphone = [osd] {
+        shell::OsdLevels *levels = osd->levels();
+        return levels && levels->hasMicrophone() ? std::min(1.0, levels->microphoneVolume()) : -1.0;
+    };
+    islandSources.run = runCommand;
+    auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
+    island->setRecording(screenshot->isRecording());
+    m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
+            [island, screenshot] { island->setRecording(screenshot->isRecording()); }));
+    osd->onPresented = [island](shell::Osd::Kind kind, double position) {
+        if (!shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
+            !shell::nexiloop::Config::instance().flag("Island/Enabled", true))
+            return false;
+        island->hud(kind == shell::Osd::Kind::Brightness || kind == shell::Osd::Kind::KeyboardBrightness
+                            ? "brightness"
+                            : kind == shell::Osd::Kind::Microphone ? "microphone" : "volume",
+                    position);
+        return true;
+    };
+    shell::Spotlight::Sources spotlightSources;
+    spotlightSources.clipboard = clipboardTexts;
+    spotlightSources.copyClipboard = [clipboard](int row) { clipboard->history().copy(row); };
+    spotlightSources.run = runCommand;
+    auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), spotlightSources));
+
     if (!m_options.noDrm) {
+        island->registerService();
+        spotlight->registerService();
         osd->registerService();
         dockService->registerService();
         clipboard->history().registerService();

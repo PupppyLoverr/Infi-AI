@@ -412,8 +412,11 @@ double DockWindow::cornerRadius() const
     const DockSettings &settings = m_dock->settings();
     const bool bottom = settings.direction() == DockSettings::Bottom;
     const double thickness = bottom ? m_restPanelRect.height() : m_restPanelRect.width();
-    const double baseRadius = settings.style() == DockSettings::Docked ? 20.0 : 28.0;
-    return (thickness > 0 ? thickness : m_metrics.thickness()) * baseRadius / 86.0;
+    const double cell = thickness > 0 ? thickness : m_metrics.thickness();
+    // nexiloop: the floating dock is a rounder capsule, radius 0.46 of its cell.
+    if (settings.style() != DockSettings::Docked)
+        return cell * 0.46;
+    return cell * 20.0 / 86.0;
 }
 
 base::Rect DockWindow::windowRect(int thickness) const

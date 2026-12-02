@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Scenario helper inside the nexiloop session (installed as /usr/local/bin/nxctl).
+
+Drives the compositor through Cutefish's own window debug service
+(org.cutefish.WindowDebug1; input injection needs the root-owned gate file
+/etc/cutefish/window-debug-input) and takes real screenshots through the
+shell's org.cutefish.Screenshot path (cutefish-screenshot).
+  nxctl windows | click X Y [button] | move X Y | key KEY[+KEY...] | type TEXT
+  nxctl shot NAME | snap ID left|right | bounds ID X Y W H | activate ID | wait-window APPID [secs]
+"""
+import json, subprocess, sys, time
+
+SVC, PATH, IFACE = "org.cutefish.WindowDebug1", "/org/cutefish/WindowDebug1", "org.cutefish.WindowDebug1"
+KEYS = {"esc": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "tab": 15, "enter": 28, "ctrl": 29,
+        "shift": 42, "alt": 56, "space": 57, "super": 125, "meta": 125, "left": 105, "right": 106,
+        "up": 103, "down": 108, "f1": 59, "f3": 61, "f4": 62, "f11": 87, "f12": 88, "backspace": 14,
+        "l": 38, "q": 16, "t": 20, "w": 17, "n": 49, "a": 30, "s": 31, "d": 32, "f": 33, "c": 46, "v": 47}
+for i, ch in enumerate("qwertyuiop"): KEYS.setdefault(ch, 16 + i)
+for i, ch in enumerate("asdfghjkl"): KEYS.setdefault(ch, 30 + i)
+for i, ch in enumerate("zxcvbnm"): KEYS.setdefault(ch, 44 + i)
+
+def call(method, sig="", *args):
+    cmd = ["busctl", "--user", "--json=short", "call", SVC, PATH, IFACE, method]
+    if sig:
+        cmd += [sig] + [str(a) for a in args]
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    if out.returncode:
+        raise SystemExit(f"{method}: {out.stderr.strip()}")
+    return json.loads(out.stdout)["data"] if out.stdout.strip() else None
+
+def key(combo):
+    codes = [KEYS[k.lower()] for k in combo.split("+")]
+    for c in codes: call("Key", "ub", c, "true")
+    for c in reversed(codes): call("Key", "ub", c, "false")
+
+def main(a):
+    op = a[0]
+    if op == "windows":
+        print(json.dumps(json.loads(call("ListWindows")[0]) if isinstance(call("ListWindows")[0], str) else call("ListWindows"), indent=1))
+    elif op == "move":
+        call("PointerMotion", "dd", a[1], a[2])
+    elif op == "click":
+        call("PointerMotion", "dd", a[1], a[2]); time.sleep(0.15)
+        btn = {"left": 272, "right": 273, "middle": 274}[a[3] if len(a) > 3 else "left"]
+        call("PointerButton", "ub", btn, "true"); time.sleep(0.05); call("PointerButton", "ub", btn, "false")
+    elif op == "key":
+        for combo in a[1:]: key(combo); time.sleep(0.2)
+    elif op == "type":
+        for ch in a[1]:
+            if ch == " ": key("space")
+            elif ch.isupper(): key("shift+" + ch.lower())
+            else: key(ch)
+            time.sleep(0.05)
+    elif op == "shot":
+        out = f"/mnt/share/shots/{a[1]}.png"
+        r = subprocess.run(["cutefish-screenshot", out], capture_output=True, text=True)
+        print(r.stdout, r.stderr); sys.exit(r.returncode)
+    elif op == "snap":
+        call("SnapWindow", "tb", a[1], "true" if a[2] == "left" else "false")
+    elif op == "bounds":
+        call("SetWindowBounds", "tiiii", *a[1:6])
+    elif op == "activate":
+        call("ActivateWindow", "t", a[1])
+    elif op == "wait-window":
+        end = time.time() + float(a[2] if len(a) > 2 else 60)
+        while time.time() < end:
+            data = call("ListWindows")
+            if a[1] in json.dumps(data):
+                print("found"); return
+            time.sleep(1)
+        raise SystemExit("timeout waiting for " + a[1])
+    else:
+        raise SystemExit(__doc__)
+
+main(sys.argv[1:])

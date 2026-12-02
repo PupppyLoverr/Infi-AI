@@ -908,7 +908,9 @@ add_library(cutefish-shell STATIC
     src/shell/shell_input.cpp src/shell/shell_input.h
     src/shell/shell_text_input.cpp src/shell/shell_text_input.h
     src/shell/shell_window.cpp src/shell/shell_window.h
-    src/shell/window_renderer.cpp src/shell/window_renderer.h)
+    src/shell/window_renderer.cpp src/shell/window_renderer.h
+    src/shell/nexiloop/nexiloop_config.cpp src/shell/nexiloop/nexiloop_config.h
+    src/shell/nexiloop/liquid_glass.cpp src/shell/nexiloop/liquid_glass.h)
 target_include_directories(cutefish-shell PUBLIC src)
 target_link_libraries(cutefish-shell PUBLIC cutefish-wm cutefish-input cutefish-display
     cutefish-decoration cutefish-toolkit-host cutefish-shell-common PRIVATE cutefish-wayland-shell)
