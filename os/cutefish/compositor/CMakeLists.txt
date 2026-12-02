@@ -122,6 +122,8 @@ cutefish_wayland_protocol(cutefish-window-hints-v1
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/cutefish-window-hints-v1.xml)
 cutefish_wayland_protocol(cutefish-surface-blur-v1
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/cutefish-surface-blur-v1.xml)
+cutefish_wayland_protocol(org-kde-kwin-blur
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/org-kde-kwin-blur.xml)
 cutefish_wayland_protocol(cutefish-status-item-v1
     ${CUTEFISH_PRIVATE_PROTOCOL_DIR}/cutefish-status-item-v1.xml)
 cutefish_wayland_protocol(cutefish-main-menu-v1
@@ -172,7 +174,7 @@ add_library(cutefish-protocols STATIC
     ${fractional-scale-v1_SOURCES}
     ${xdg-output-unstable-v1_SOURCES}
     ${ext-data-control-v1_SOURCES} ${wlr-data-control-unstable-v1_SOURCES}
-    ${cutefish-window-hints-v1_SOURCES} ${cutefish-surface-blur-v1_SOURCES} ${xdg-shell_SOURCES} ${xdg-decoration_SOURCES}
+    ${cutefish-window-hints-v1_SOURCES} ${cutefish-surface-blur-v1_SOURCES} ${org-kde-kwin-blur_SOURCES} ${xdg-shell_SOURCES} ${xdg-decoration_SOURCES}
     ${cutefish-status-item-v1_SOURCES}
     ${cutefish-main-menu-v1_SOURCES}
     ${cutefish-window-placement-v1_SOURCES}
@@ -689,6 +691,8 @@ add_library(cutefish-wayland-shell STATIC
     src/wayland/protocols/window_placement.h
     src/wayland/protocols/surface_blur.cpp
     src/wayland/protocols/surface_blur.h
+    src/wayland/protocols/kwin_blur.cpp
+    src/wayland/protocols/kwin_blur.h
     src/wayland/protocols/xdg_decoration.cpp
     src/wayland/protocols/xdg_decoration.h
     src/wayland/protocols/xdg_dialog.cpp

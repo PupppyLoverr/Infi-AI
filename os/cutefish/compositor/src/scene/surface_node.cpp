@@ -129,7 +129,9 @@ void SurfaceNode::paintBackdrop(render::Renderer &renderer, const base::Rect &ab
                                          absoluteGeometry, m_glass, damageId());
         return;
     }
-    renderer.drawBackgroundBlur(m_blurRect.translated(absoluteGeometry.topLeft()), m_blurRadius, absoluteGeometry,
+    // nexiloop: a "whole surface" blur (org_kde_kwin_blur with no region) is clipped to the surface.
+    const base::Rect blurRect = m_blurRect.intersected(base::Rect(0, 0, absoluteGeometry.width(), absoluteGeometry.height()));
+    renderer.drawBackgroundBlur(blurRect.translated(absoluteGeometry.topLeft()), m_blurRadius, absoluteGeometry,
                                 m_glass, m_blurShape.translated(absoluteGeometry.x(), absoluteGeometry.y()),
                                 damageId());
 }

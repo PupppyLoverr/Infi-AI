@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdio>
+#include <cstdlib>
 #include "auth/auth_view.h"
 
 #include <algorithm>
@@ -1297,6 +1299,42 @@ private:
     double m_availableWidth = 0;
 };
 
+namespace {
+// nexiloop: the lock layout chosen in Settings > Lock Screen, written by nexiloop-settingsd to
+// ~/.config/cutefish/shell.conf [Lock] Layout (classic, depth, editorial, glance; lyrics and
+// playing-next fall back to depth until the media rows land). Read each time the clock ticks, so a
+// change applies on the next lock (the lockLayout IPC goes through this file).
+std::string nexiloopLockLayout()
+{
+    const char *home = getenv("HOME");
+    if (!home)
+        return "classic";
+    FILE *f = fopen((std::string(home) + "/.config/cutefish/shell.conf").c_str(), "r");
+    if (!f)
+        return "classic";
+    char line[512];
+    bool inLock = false;
+    std::string layout = "classic";
+    while (fgets(line, sizeof line, f)) {
+        std::string l(line);
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
+            l.pop_back();
+        if (!l.empty() && l.front() == '[') {
+            inLock = l == "[Lock]";
+            continue;
+        }
+        if (inLock && l.rfind("Layout=", 0) == 0)
+            layout = l.substr(7);
+    }
+    fclose(f);
+    if (layout == "lyrics" || layout == "playing-next")
+        return "depth";
+    if (layout != "depth" && layout != "editorial" && layout != "glance")
+        return "classic";
+    return layout;
+}
+} // namespace
+
 AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     : m_window(window)
     , m_controller(controller)
@@ -1581,9 +1619,34 @@ void AuthScreen::tick()
     std::tm local {};
     localtime_r(&seconds, &local);
     const base::Locale &locale = base::Locale::system();
-    m_date->setText(locale.toString(
-            base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d"));
-    m_time->setText(locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm"));
+    const std::string date = locale.toString(
+            base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
+    const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
+    m_layout = nexiloopLockLayout();
+    if (m_layout == "depth") {
+        // One line over the full art.
+        m_date->setVisible(false);
+        m_time->setFontSize(56);
+        m_time->setText(date + "  " + time);
+    } else if (m_layout == "editorial") {
+        m_date->setVisible(true);
+        m_date->setFontSize(26);
+        m_time->setFontSize(132);
+        m_date->setText(date);
+        m_time->setText(time);
+    } else if (m_layout == "glance") {
+        m_date->setVisible(true);
+        m_date->setFontSize(15);
+        m_time->setFontSize(40);
+        m_date->setText(date);
+        m_time->setText(time);
+    } else {
+        m_date->setVisible(true);
+        m_date->setFontSize(20);
+        m_time->setFontSize(84);
+        m_date->setText(date);
+        m_time->setText(time);
+    }
     requestLayout();
     // Just past the next minute, so the time never trails the real one.
     if (m_blocked)
@@ -1613,9 +1676,21 @@ void AuthScreen::layout()
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
     const double column = std::max(date.width, timeWidth);
     const double left = centeredStart(width, column);
-    m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
-    m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
-                         time.height});
+    if (m_layout == "depth") {
+        m_time->setGeometry({centeredStart(width, timeWidth), 72, time.width, time.height});
+    } else if (m_layout == "editorial") {
+        // Left-aligned, magazine style: date over a very large time.
+        m_date->setGeometry({72, height * 0.22, date.width, date.height});
+        m_time->setGeometry({64, height * 0.22 + date.height - 8, time.width, time.height});
+    } else if (m_layout == "glance") {
+        // Small, top-right, out of the way of the art.
+        m_date->setGeometry({width - 48 - date.width, 44, date.width, date.height});
+        m_time->setGeometry({width - 48 - timeWidth, 44 + date.height - 2, time.width, time.height});
+    } else {
+        m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
+        m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
+                             time.height});
+    }
 
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);

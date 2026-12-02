@@ -29,6 +29,17 @@ if op == "screendump":
 elif op == "keys":
     for combo in sys.argv[3:]:
         keys = [{"type": "qcode", "data": k} for k in combo.split("-")]
-        cmd(f, "send-key", keys=keys)
+        cmd(f, "send-key", keys=keys, **({"hold-time": int(__import__("os").environ["HOLD"])} if __import__("os").environ.get("HOLD") else {}))
+        __import__("time").sleep(float(__import__("os").environ.get("GAP", "0")))
+elif op == "click":
+    # click X Y in screen pixels of a W x H scanout (default 1920x1080): absolute tablet events
+    import time
+    x, y = float(sys.argv[3]), float(sys.argv[4])
+    W, H = (float(sys.argv[5]), float(sys.argv[6])) if len(sys.argv) > 6 else (1920.0, 1080.0)
+    ax, ay = int(x / W * 32767), int(y / H * 32767)
+    move = [{"type": "abs", "data": {"axis": "x", "value": ax}}, {"type": "abs", "data": {"axis": "y", "value": ay}}]
+    cmd(f, "input-send-event", events=move); time.sleep(0.3)
+    cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.15)
+    cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
 elif op == "quit":
     cmd(f, "quit")

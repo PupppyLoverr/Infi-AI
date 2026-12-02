@@ -102,6 +102,8 @@ inline constexpr auto kCommandAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_Tab, MetaDown, AcceleratorAction::CycleForwardMru},
         {true, XKB_KEY_Tab, MetaDown | ShiftDown, AcceleratorAction::CycleBackwardMru},
         {true, XKB_KEY_m, MetaDown, AcceleratorAction::WindowMinimize},
+        // nexiloop: Spotlight on Command+Space, as on a Mac.
+        {true, XKB_KEY_space, MetaDown, AcceleratorAction::ToggleSpotlight},
         {true, XKB_KEY_q, MetaDown, AcceleratorAction::QuitApplication},
         {true, XKB_KEY_h, MetaDown, AcceleratorAction::HideApplication},
         {true, XKB_KEY_h, MetaDown | AltDown, AcceleratorAction::HideOtherApplications},

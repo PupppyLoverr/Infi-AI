@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_AUTH_AUTH_VIEW_H
 #define CUTEFISH_AUTH_AUTH_VIEW_H
 
+#include <string>
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -74,6 +75,7 @@ private:
     std::vector<base::Subscription> m_subscriptions;
     std::optional<std::time_t> m_fixedClock;
     bool m_blocked = false;
+    std::string m_layout = "classic";
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;
