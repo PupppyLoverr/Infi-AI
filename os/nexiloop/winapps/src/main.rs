@@ -103,11 +103,18 @@ fn ensure_wine() -> Result<PathBuf, String> {
     }
     if core::which("notify-send").is_some() {
         let _ = Command::new("notify-send")
-            .args(["-a", "Windows Apps", "Getting Wine", "The first Windows app needs Wine (about 700 MB). You will be asked for your password."])
+            .args(["-a", "Windows Apps", "Getting Wine", "The first Windows app needs Wine and Vulkan drivers (about 800 MB). You will be asked for your password."])
             .status();
     }
+    // The live image ships without APT package lists (fetched first when missing) and without
+    // Vulkan drivers, which DXVK and vkd3d need.
     let status = Command::new("pkexec")
-        .args(["apt-get", "install", "-y", "--no-install-recommends", "wine", "wine64", "winetricks"])
+        .args([
+            "sh",
+            "-c",
+            "{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && \
+             apt-get install -y --no-install-recommends wine wine64 winetricks mesa-vulkan-drivers",
+        ])
         .env("DEBIAN_FRONTEND", "noninteractive")
         .status()
         .map_err(|e| format!("could not start pkexec: {e}"))?;

@@ -5,7 +5,10 @@
 set -u
 log() { echo "[$(date '+%F %T')] $*"; }
 fetch() { curl -fsSL --retry 2 "$@"; }
+# The live image ships without APT package lists; fetch them once before the first install.
+lists() { compgen -G '/var/lib/apt/lists/*_Packages*' >/dev/null || { log "apt-get update"; apt-get update -q; }; }
 install_system() {
+  lists
   case "$1" in
     cursor)    tmp=$(mktemp --suffix=.deb); fetch -o "$tmp" "https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest" && apt-get install -y "$tmp"; rm -f "$tmp" ;;
     vscode)    fetch https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft.gpg &&

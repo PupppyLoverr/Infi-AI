@@ -1,3 +1,10 @@
+nexiloop-tools (1.0~20261203) trixie; urgency=medium
+
+  * Windows Apps: on first use, fetch the APT lists when the image has none, and install
+    mesa-vulkan-drivers with Wine (DXVK, vkd3d); the live image no longer carries either.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Thu, 03 Dec 2026 07:35:00 +1100
+
 nexiloop-tools (1.0~20261202) trixie; urgency=medium
 
   * Mac layer (nexiloop-macapps) and Windows layer (nexiloop-winapps).

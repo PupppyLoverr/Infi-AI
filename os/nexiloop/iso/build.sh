@@ -28,7 +28,12 @@ cp "$HERE"/package-lists/*.list.chroot config/package-lists/
 sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/' config/package-lists/firmware.list.chroot
 # Ask (tabs, history, agent panel) is the browser; Chromium (~330 MB installed) is installed on
 # demand from the Setup Assistant's browser page instead of shipping on the image.
+# The APT package lists (~150 MB installed, stale soon after the build) are left out too
+# (--apt-indices false); what installs packages on demand fetches them first when missing.
 sed -i '/^chromium$/d; /^chromium-sandbox$/d' config/package-lists/*.list.chroot
+# Vulkan drivers (~80 MB installed): nothing on the desktop uses Vulkan (the compositor, toolkit and
+# Ask draw with GL); Windows Apps installs them with Wine, for DXVK and vkd3d.
+sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 lb config \
@@ -37,6 +42,7 @@ lb config \
   --archive-areas "main contrib non-free-firmware" \
   --firmware-chroot false \
   --apt-recommends false \
+  --apt-indices false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
   --chroot-squashfs-compression-type zstd \
   --debootstrap-options "--include=ca-certificates" \
