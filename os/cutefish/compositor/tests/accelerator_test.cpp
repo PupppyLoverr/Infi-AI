@@ -512,7 +512,7 @@ TEST(AcceleratorConfiguration, EachConventionKeepsItsOwnOverrides)
     const auto maximize = toActionId(AcceleratorAction::ToggleMaximized);
     const auto launchpad = toActionId(AcceleratorAction::ToggleAppList);
     const Accelerator pcBinding(XKB_KEY_k, MetaDown | ControlDown);
-    const Accelerator commandBinding(XKB_KEY_space, MetaDown);
+    const Accelerator commandBinding(XKB_KEY_apostrophe, MetaDown);
 
     AcceleratorConfiguration configuration(file);
     configuration.initialize();
@@ -992,11 +992,11 @@ TEST_F(AcceleratorTest, UnderTheCommandConventionApplicationsGetCommandAsCtrl)
     EXPECT_EQ(expected, keyboardDelegate->keys);
 
     keyboardDelegate->keys.clear();
-    chord({KEY_LEFTALT}, KEY_SPACE);
+    chord({KEY_LEFTALT}, KEY_APOSTROPHE);
     EXPECT_EQ(0, delegate.appListToggles);
     const std::vector<std::pair<uint32_t, bool>> space = {{KEY_LEFTCTRL, true},
-                                                          {KEY_SPACE, true},
-                                                          {KEY_SPACE, false},
+                                                          {KEY_APOSTROPHE, true},
+                                                          {KEY_APOSTROPHE, false},
                                                           {KEY_LEFTCTRL, false}};
     EXPECT_EQ(space, keyboardDelegate->keys);
 
@@ -1709,15 +1709,15 @@ TEST_F(AcceleratorTest, ServiceValidatesConfirmsAndReportsConflicts)
     EXPECT_EQ("1", answer["keyText"].toString());
 
     EXPECT_EQ("success",
-              parse(service.addAccelerator("toggle-app-list", KEY_SPACE, 0,
+              parse(service.addAccelerator("toggle-app-list", KEY_APOSTROPHE, 0,
                                            MetaDown))
                       ["result"].toString());
-    chord({KEY_LEFTMETA}, KEY_SPACE);
+    chord({KEY_LEFTMETA}, KEY_APOSTROPHE);
     EXPECT_EQ(1, delegate.appListToggles);
     EXPECT_EQ("success",
               parse(service.restoreDefault("toggle-app-list"))
                       ["result"].toString());
-    chord({KEY_LEFTMETA}, KEY_SPACE);
+    chord({KEY_LEFTMETA}, KEY_APOSTROPHE);
     EXPECT_EQ(1, delegate.appListToggles);
 
     const Accelerator metaTap(XKB_KEY_Super_L, NoModifier, Accelerator::KeyState::Released);
@@ -1794,7 +1794,7 @@ TEST_F(AcceleratorTest, ServiceListsActionsWithTheirDefaultsOverTheBus)
     const auto reply = proxy.call("accelerators");
     ASSERT_FALSE(reply.isError()) << reply.error().message;
     const base::json::Value actions = parse(reply.value<std::string>().value_or(""))["actions"];
-    EXPECT_EQ(51u, actions.size());
+    EXPECT_EQ(52u, actions.size());
     bool sawMaximize = false;
     bool sawOverview = false;
     for (const base::json::Value &action : actions.toArray()) {
@@ -1885,6 +1885,8 @@ TEST_F(AcceleratorTest, MediaKeysDispatchAndCanBeReassignedWithoutRepeating)
 
 // nexiloop: Spotlight ("Search or Ask") is on Super+Space by default and on Command+Space in the
 // Command convention.
+// nexiloop: Super+Space and Command+Space open Spotlight, so the tests
+// above that need an unbound key use apostrophe instead of space.
 TEST(AcceleratorConfiguration, NexiloopSpotlightOnSuperSpace)
 {
     input_test::TemporaryDirectory directory;
