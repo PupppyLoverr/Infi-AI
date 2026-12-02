@@ -358,7 +358,8 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_FALSE(center->controlCenterPager()->isShowingDetail());
     clickView(Panel::ControlCenter, view->doNotDisturbCard());
     clickView(Panel::ControlCenter, view->cameraCard());
-    clickView(Panel::ControlCenter, view->darkModeCard());
+    // nexiloop: the dark mode card has the Appearance detail; its plate toggles.
+    clickPlate(view->darkModeCard());
     test::runFor(std::chrono::milliseconds(5));
     EXPECT_TRUE(services->dnd);
     EXPECT_TRUE(services->camera);
@@ -389,7 +390,7 @@ TEST_F(ControlCenterTest, TheWifiBluetoothAndSoundTilesOpenTheirPanelsAsDetailPa
     shell::CardItem *wireless = view->wirelessCard();
     EXPECT_TRUE(wireless->hasDetail());
     EXPECT_TRUE(view->bluetoothCard()->hasDetail());
-    EXPECT_FALSE(view->darkModeCard()->hasDetail());
+    EXPECT_TRUE(view->darkModeCard()->hasDetail());  // nexiloop: the Appearance detail
     shell::ShellWindow *window = center->popupWindow(Panel::ControlCenter);
     const int mainHeight = window->drawnBounds().height();
 
