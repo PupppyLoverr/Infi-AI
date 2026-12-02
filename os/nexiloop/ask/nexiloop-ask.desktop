@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ask
+GenericName=Web Browser
+Comment=nexiloop's browser on WPE WebKit: type an address or ask a question
+Exec=nexiloop-ask %u
+Icon=web-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=nexiloop-ask
