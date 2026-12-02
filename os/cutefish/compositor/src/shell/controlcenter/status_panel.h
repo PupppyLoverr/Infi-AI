@@ -6,6 +6,7 @@
 #define CUTEFISH_SHELL_CONTROLCENTER_STATUS_PANEL_H_
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -280,6 +281,44 @@ private:
     // power-saver, balanced, performance.
     std::vector<PanelRow *> m_rows;
     std::vector<std::string> m_profiles;
+};
+
+// nexiloop: the Appearance detail behind the Dark Mode card: material, notch material and the
+// agent switches. Choices are written to Cupertino's ~/.config/cupertino/appearance.conf and
+// agents.conf, which nexiloop-settingsd applies to the shell (shell.conf), as Settings does.
+class AppearancePanel : public StatusPanelView
+{
+public:
+    explicit AppearancePanel(ControlCenterServices &services);
+    ~AppearancePanel() override;
+
+    void refresh() override;
+    void retranslate() override;
+
+    // "normal", "acrylic", "glass"; "black", "glass"; agents: computer_use, show_activity.
+    void setMaterial(const std::string &material);
+    void setNotchMaterial(const std::string &material);
+    void setAgentSwitch(const std::string &key, bool on);
+
+    const std::vector<PanelRow *> &rows() const { return m_rows; }
+    // Sets `key = value` in a Cupertino flat conf file, keeping the other lines.
+    static bool writeCupertino(const std::string &file, const std::string &key, const std::string &value);
+
+protected:
+    double bodyHeight() const override;
+    void layoutBody(double top) override;
+    double bodyInkInset() const override;
+
+private:
+    struct Section {
+        ui::Label *heading = nullptr;
+        ui::View *separator = nullptr;
+        std::vector<PanelRow *> rows;
+    };
+    std::vector<Section> m_sections;
+    std::vector<PanelRow *> m_rows;
+    // Shown until settingsd has applied the change (it polls every 400 ms).
+    std::map<std::string, std::string> m_pending;
 };
 
 } // namespace cutefish::shell

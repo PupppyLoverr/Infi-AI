@@ -217,6 +217,7 @@ void ControlCenter::openPanel(Panel panel, ShellWindow *bar, const base::Rect &a
         view->onWirelessDetail = [this] { showDetail(Panel::Network); };
         view->onBluetoothDetail = [this] { showDetail(Panel::Bluetooth); };
         view->onSoundDetail = [this] { showDetail(Panel::Volume); };
+        view->onAppearanceDetail = [this] { showAppearanceDetail(); };
         auto pager = std::make_unique<ControlCenterPager>(std::move(view));
         open.pager = pager.get();
         pager->onSizeChanged = [this] { resizeControlCenter(); };
@@ -358,6 +359,19 @@ void ControlCenter::showDetail(Panel panel)
         page = std::make_unique<VolumePanel>(*m_services);
     else
         page = std::make_unique<BluetoothPanel>(*m_services);
+    page->onCloseRequested = [this] { close(Panel::ControlCenter); };
+    page->setMaximumHeight(detailMaximumHeight());
+    StatusPanelView *shown = page.get();
+    open.pager->showDetail(std::move(page));
+    shown->opened();
+}
+
+void ControlCenter::showAppearanceDetail()
+{
+    Open &open = m_open[0];
+    if (!open.pager)
+        return;
+    auto page = std::make_unique<AppearancePanel>(*m_services);
     page->onCloseRequested = [this] { close(Panel::ControlCenter); };
     page->setMaximumHeight(detailMaximumHeight());
     StatusPanelView *shown = page.get();

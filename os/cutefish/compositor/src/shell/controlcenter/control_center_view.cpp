@@ -50,6 +50,12 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     m_darkMode->setArtwork("dark-mode");
     m_darkMode->setTitle(tr("Dark Mode"));
     m_darkMode->onClicked = [this] { m_services.setDarkMode(!ui::Theme::current().darkMode); };
+    // nexiloop: the Appearance detail (material, notch, agents).
+    m_darkMode->setHasDetail(true);
+    m_darkMode->onDetail = [this] {
+        if (onAppearanceDetail)
+            onAppearanceDetail();
+    };
 
     m_doNotDisturb = addChild<CardItem>();
     m_doNotDisturb->setArtwork("do-not-disturb");

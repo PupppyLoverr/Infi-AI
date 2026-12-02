@@ -48,6 +48,7 @@ public:
     std::function<void()> onWirelessDetail;
     std::function<void()> onBluetoothDetail;
     std::function<void()> onSoundDetail;
+    std::function<void()> onAppearanceDetail;
     std::function<void()> onHeightChanged;
 
 protected:

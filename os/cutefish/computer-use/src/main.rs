@@ -1044,7 +1044,11 @@ impl Server {
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-                self.call(name, &arguments).unwrap_or_else(failure)
+                if !look::agents_allowed() {
+                    failure("Agents are turned off: Control Center > Appearance > Agents > \"Agents can use this computer\".".to_string())
+                } else {
+                    self.call(name, &arguments).unwrap_or_else(failure)
+                }
             }
             _ => {
                 return Some(json!({

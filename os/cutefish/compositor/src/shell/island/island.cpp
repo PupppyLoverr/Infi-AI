@@ -1175,6 +1175,9 @@ void Island::setRecording(bool recording)
 
 void Island::setActivity(const Activity &activity)
 {
+    // nexiloop: Control Center > Appearance > Agents > "Show agent activity in the notch".
+    if (activity.id == "agent" && !nexiloop::Config::instance().flag("Agents/ShowActivity", true))
+        return;
     auto it = std::find_if(m_activities.begin(), m_activities.end(),
                            [&](const Activity &a) { return a.id == activity.id; });
     if (it != m_activities.end()) {

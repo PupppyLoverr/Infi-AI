@@ -213,6 +213,14 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("ControlCenter", "Tiles", list.replace(' ', "")));
             }
         }
+        "agents.conf" => {
+            // Control Center > Appearance > Agents.
+            for (key, ini) in [("computer_use", "ComputerUse"), ("show_activity", "ShowActivity")] {
+                if let Some(v) = on(key) {
+                    out.push(shell("Agents", ini, v.to_string()));
+                }
+            }
+        }
         "island.conf" => {
             for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
                 if let Some(v) = on(key) {
@@ -229,7 +237,7 @@ fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
 
-pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf", "compositor.json", "power.conf", "control-panel.conf"];
+pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf", "compositor.json", "power.conf", "control-panel.conf", "agents.conf"];
 
 /// compositor.json's scalar members as flat strings ("true"/"false", numbers, strings).
 fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
@@ -458,6 +466,9 @@ mod tests {
         assert!(a.contains(&shell("Appearance", "Material", "acrylic")));
         assert!(a.contains(&shell("Appearance", "GlassLevel", "0.50")));
         assert!(a.contains(&shell("Island", "NotchMaterial", "glass")));
+        let g = translate("agents.conf", &BTreeMap::from([("computer_use".to_string(), "off".to_string()), ("show_activity".to_string(), "on".to_string())]));
+        assert!(g.contains(&shell("Agents", "ComputerUse", "false")));
+        assert!(g.contains(&shell("Agents", "ShowActivity", "true")));
     }
 
     #[test]

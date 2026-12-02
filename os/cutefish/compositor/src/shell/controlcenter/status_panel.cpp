@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include "shell/controlcenter/status_panel.h"
+#include "shell/nexiloop/nexiloop_config.h"
+#include <fstream>
+#include <filesystem>
 
 #include <algorithm>
 #include <cmath>
@@ -1100,6 +1103,205 @@ void BatteryPanel::layoutBody(double top)
         const double height = row->heightForWidth(kWidth);
         row->setGeometry({kBackgroundMargin, y, kWidth - 2 * kBackgroundMargin, height});
         y += height + kListSpacing;
+    }
+}
+
+namespace {
+struct Choice {
+    const char *key;   // pending key
+    const char *value;
+    const char *label;
+    const char *glyph;
+};
+const Choice kMaterials[] = {{"material", "normal", trNoop("Normal"), "preferences-desktop-theme"},
+                             {"material", "acrylic", trNoop("Acrylic"), "preferences-desktop-theme"},
+                             {"material", "glass", trNoop("Liquid Glass"), "preferences-desktop-theme"}};
+const Choice kNotch[] = {{"notch_material", "black", trNoop("Black"), "video-display"},
+                         {"notch_material", "glass", trNoop("Glass"), "video-display"}};
+const Choice kAgents[] = {{"computer_use", "", trNoop("Agents can use this computer"), "system-run"},
+                          {"show_activity", "", trNoop("Show agent activity in the notch"), "dialog-information"}};
+
+std::string shellValue(const std::string &key, const std::string &fallback)
+{
+    return nexiloop::Config::instance().value(key, fallback);
+}
+} // namespace
+
+AppearancePanel::AppearancePanel(ControlCenterServices &services)
+    : StatusPanelView(tr("Appearance"), tr("Appearance Settings"), "appearance", services)
+{
+    const auto section = [this](const char *title, const Choice *choices, size_t count, bool toggles) {
+        Section s;
+        s.separator = m_sections.empty() ? nullptr : body()->addChild<Separator>();
+        s.heading = body()->addChild<ui::Label>(tr(title));
+        s.heading->setWeight(kDemiBold);
+        for (size_t i = 0; i < count; ++i) {
+            PanelRow *row = body()->addChild<PanelRow>();
+            row->setGlyph(choices[i].glyph);
+            row->setText(tr(choices[i].label));
+            const std::string key = choices[i].key, value = choices[i].value;
+            if (toggles)
+                row->onClicked = [this, key, row] { setAgentSwitch(key, !row->isActive()); };
+            else if (key == "material")
+                row->onClicked = [this, value] { setMaterial(value); };
+            else
+                row->onClicked = [this, value] { setNotchMaterial(value); };
+            s.rows.push_back(row);
+            m_rows.push_back(row);
+        }
+        m_sections.push_back(s);
+    };
+    section(trNoop("Material"), kMaterials, std::size(kMaterials), false);
+    section(trNoop("Notch"), kNotch, std::size(kNotch), false);
+    section(trNoop("Agents"), kAgents, std::size(kAgents), true);
+    refresh();
+}
+
+AppearancePanel::~AppearancePanel() = default;
+
+bool AppearancePanel::writeCupertino(const std::string &file, const std::string &key, const std::string &value)
+{
+    const char *config = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    const std::string dir = config && *config ? std::string(config) + "/cupertino"
+                                              : std::string(home ? home : "") + "/.config/cupertino";
+    std::error_code error;
+    std::filesystem::create_directories(dir, error);
+    const std::string path = dir + "/" + file;
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line))
+            lines.push_back(line);
+    }
+    bool found = false;
+    for (std::string &line : lines) {
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos || line.rfind('#', 0) == 0)
+            continue;
+        std::string name = line.substr(0, eq);
+        name.erase(name.find_last_not_of(" \t") + 1);
+        name.erase(0, name.find_first_not_of(" \t"));
+        if (name == key) {
+            line = key + " = " + value;
+            found = true;
+        }
+    }
+    if (!found)
+        lines.push_back(key + " = " + value);
+    const std::string temporary = path + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::trunc);
+        for (const std::string &line : lines)
+            out << line << "\n";
+        if (!out)
+            return false;
+    }
+    std::filesystem::rename(temporary, path, error);
+    return !error;
+}
+
+void AppearancePanel::setMaterial(const std::string &material)
+{
+    if (writeCupertino("appearance.conf", "material", material))
+        m_pending["material"] = material;
+    refresh();
+}
+
+void AppearancePanel::setNotchMaterial(const std::string &material)
+{
+    if (writeCupertino("appearance.conf", "notch_material", material))
+        m_pending["notch_material"] = material;
+    refresh();
+}
+
+void AppearancePanel::setAgentSwitch(const std::string &key, bool on)
+{
+    if (writeCupertino("agents.conf", key, on ? "on" : "off"))
+        m_pending[key] = on ? "true" : "false";
+    refresh();
+}
+
+void AppearancePanel::retranslate()
+{
+    setTitles(tr("Appearance"), tr("Appearance Settings"));
+    const char *titles[] = {trNoop("Material"), trNoop("Notch"), trNoop("Agents")};
+    for (size_t i = 0; i < m_sections.size(); ++i)
+        m_sections[i].heading->setText(tr(titles[i]));
+    refresh();
+}
+
+void AppearancePanel::refresh()
+{
+    const auto current = [this](const std::string &pendingKey, const std::string &shellKey,
+                                const std::string &fallback) {
+        const std::string applied = shellValue(shellKey, fallback);
+        auto it = m_pending.find(pendingKey);
+        if (it == m_pending.end())
+            return applied;
+        if (it->second == applied) {
+            m_pending.erase(it);
+            return applied;
+        }
+        return it->second;
+    };
+    const std::string material = current("material", "Appearance/Material", "glass");
+    const std::string notch = current("notch_material", "Island/NotchMaterial", "black");
+    const bool computerUse = current("computer_use", "Agents/ComputerUse", "true") == "true";
+    const bool activity = current("show_activity", "Agents/ShowActivity", "true") == "true";
+    for (size_t i = 0; i < std::size(kMaterials); ++i)
+        m_sections[0].rows[i]->setActive(material == kMaterials[i].value);
+    for (size_t i = 0; i < std::size(kNotch); ++i)
+        m_sections[1].rows[i]->setActive(notch == kNotch[i].value);
+    const bool agents[] = {computerUse, activity};
+    for (size_t i = 0; i < std::size(kAgents); ++i) {
+        m_sections[2].rows[i]->setActive(agents[i]);
+        m_sections[2].rows[i]->setTrailingText(agents[i] ? tr("On") : tr("Off"));
+    }
+    setTitleDetail(material == "glass" ? tr("Liquid Glass") : material == "acrylic" ? tr("Acrylic") : tr("Normal"));
+    contentChanged();
+}
+
+double AppearancePanel::bodyInkInset() const
+{
+    return kBadgeInset;
+}
+
+double AppearancePanel::bodyHeight() const
+{
+    const double margin = std::max(0.0, kSeparatorSpacing - kSectionSpacing);
+    double height = 0;
+    for (const Section &s : m_sections) {
+        if (s.separator)
+            height += kSectionSpacing + margin + 1 + margin;
+        height += (s.separator ? kSectionSpacing : 0) + s.heading->sizeHint().height + kSectionSpacing;
+        for (size_t i = 0; i < s.rows.size(); ++i)
+            height += s.rows[i]->heightForWidth(kWidth) + (i + 1 < s.rows.size() ? kListSpacing : 0);
+    }
+    return height;
+}
+
+void AppearancePanel::layoutBody(double top)
+{
+    const double x = kHorizontalPadding;
+    const double width = kWidth - 2 * kHorizontalPadding;
+    const double margin = std::max(0.0, kSeparatorSpacing - kSectionSpacing);
+    double y = top;
+    for (Section &s : m_sections) {
+        if (s.separator) {
+            const double line = snapToDevice(y + kSectionSpacing + margin, windowScale(this));
+            s.separator->setGeometry({x, line, width, 1});
+            y = line + 1 + margin + kSectionSpacing;
+        }
+        s.heading->setColor(panel::secondaryTextColor());
+        s.heading->setGeometry({x, y, width, s.heading->sizeHint().height});
+        y += s.heading->sizeHint().height + kSectionSpacing;
+        for (size_t i = 0; i < s.rows.size(); ++i) {
+            const double height = s.rows[i]->heightForWidth(kWidth);
+            s.rows[i]->setGeometry({kBackgroundMargin, y, kWidth - 2 * kBackgroundMargin, height});
+            y += height + (i + 1 < s.rows.size() ? kListSpacing : 0);
+        }
     }
 }
 

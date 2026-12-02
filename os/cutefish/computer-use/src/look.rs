@@ -82,6 +82,12 @@ fn nexiloop_shell_conf() -> PathBuf {
     home().join(".config/nexiloop/shell.conf")
 }
 
+/// nexiloop: Control Center > Appearance > Agents > "Agents can use this computer"
+/// (shell.conf [Agents] ComputerUse, written by nexiloop-settingsd). On unless turned off.
+pub fn agents_allowed() -> bool {
+    ini_get(&nexiloop_shell_conf(), "Agents", "ComputerUse").map_or(true, |v| v.trim() != "false")
+}
+
 fn undo_file() -> PathBuf {
     home().join(".local/state/nexiloop/look-undo.json")
 }
