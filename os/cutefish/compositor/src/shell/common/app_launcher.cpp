@@ -27,6 +27,17 @@ std::string ApplicationLauncher::newToken() const
     return m_createToken ? m_createToken() : std::string();
 }
 
+bool ApplicationLauncher::runtimeMissed(const base::dbus::Reply &reply)
+{
+    // No runtime on the bus, or one that cannot start this: start it here. A
+    // timeout is not one of them, as the runtime may be busy starting it.
+    if (!reply.isError())
+        return reply.value<uint32_t>().value_or(0) == 0;
+    const std::string &name = reply.error().name;
+    return name != "org.freedesktop.DBus.Error.NoReply" && name != "org.freedesktop.DBus.Error.Timeout"
+           && name != "org.freedesktop.DBus.Error.TimedOut";
+}
+
 static bool startHere(const std::vector<std::string> &command, const std::string &workingDirectory,
                       const std::string &token)
 {
@@ -53,7 +64,7 @@ void ApplicationLauncher::launch(const base::DesktopEntry &entry, const std::vec
         return m_runtime.callAsync(
                 "launchApplication",
                 [this, command, workingDirectory, id, done, finished](const base::dbus::Reply &reply) {
-                    if (reply.value<uint32_t>().value_or(0) != 0) {
+                    if (!runtimeMissed(reply)) {
                         if (done)
                             done(true);
                     } else {
@@ -84,8 +95,7 @@ void ApplicationLauncher::launchCommand(const std::vector<std::string> &command,
         return m_runtime.callAsync(
                 "launchCommand",
                 [this, command, workingDirectory, done, finished](const base::dbus::Reply &reply) {
-                    const bool started = reply.value<uint32_t>().value_or(0) != 0
-                                         || startHere(command, workingDirectory, newToken());
+                    const bool started = !runtimeMissed(reply) || startHere(command, workingDirectory, newToken());
                     if (done)
                         done(started);
                     finished();

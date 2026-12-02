@@ -45,6 +45,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default();
         session::attach(&id, &cwd);
     }
+    // nexiloop: one window owns the saved layout and its sessions; a second app
+    // started while it runs (Ctrl+Alt+T again, or a launcher that started it
+    // twice) gets state of its own, so neither restores the other's panes as
+    // its own nor ends the other's shells on a fresh start.
+    session::claim_instance();
     session::ensure_daemon();
     zgx_desktop::resolve_terminal_processes(session::resolve);
     // The interface: compiled in (`terminal-bundle`, as it ships), unless

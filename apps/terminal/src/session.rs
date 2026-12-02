@@ -64,6 +64,47 @@ pub fn dir() -> PathBuf {
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
     home.join(".local/share/nexiloop-terminal")
 }
+/// Holds the state directory for this app: an exclusive lock on its
+/// `instance.lock`, kept for the life of the process. When another running
+/// app holds it, this one moves to a directory of its own under
+/// `$XDG_RUNTIME_DIR` (`ZGX_TERMINAL_DIR`, which its panes' `--attach`
+/// children and its session server inherit). Two apps on one directory both
+/// call their first pane `p1` on one session server, and a fresh start ends
+/// every session it did not restore: each would end the other's shell, and
+/// both windows close before they show (what the first launches after boot
+/// did, when the launcher started the app twice).
+pub fn claim_instance() {
+    let base = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map_or_else(std::env::temp_dir, PathBuf::from);
+    if let Some(own) = claim_in(&dir(), &base, std::process::id()) {
+        // SAFETY: called from `main` before any thread is started.
+        unsafe { std::env::set_var("ZGX_TERMINAL_DIR", &own) };
+    }
+}
+
+/// `None` when this process now holds `state`'s lock (for good), else the
+/// directory of its own under `runtime` it is to use instead.
+fn claim_in(state: &std::path::Path, runtime: &std::path::Path, pid: u32) -> Option<PathBuf> {
+    use std::os::unix::io::AsRawFd;
+    let _ = std::fs::create_dir_all(state);
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(state.join("instance.lock"))
+        .ok()?;
+    // SAFETY: flock on a descriptor this function owns.
+    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+        // Released when the process ends, never before.
+        std::mem::forget(file);
+        return None;
+    }
+    let own = runtime.join(format!("nexiloop-terminal-{pid}"));
+    let _ = std::fs::create_dir_all(&own);
+    Some(own)
+}
+
 fn socket_path() -> PathBuf {
     dir().join("sessions.sock")
 }
@@ -317,6 +358,23 @@ fn session_in(args: &[String]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_second_instance_gets_state_of_its_own() {
+        let root = std::env::temp_dir().join(format!("nxterm-claim-{}", std::process::id()));
+        let state = root.join("state");
+        let runtime = root.join("run");
+        std::fs::create_dir_all(&runtime).unwrap();
+        // The first takes the shared directory and keeps it.
+        assert_eq!(super::claim_in(&state, &runtime, 1), None);
+        // Another, while it runs, is sent elsewhere (flock is per open file,
+        // so this holds within one process as across two).
+        let own = super::claim_in(&state, &runtime, 2).expect("moved");
+        assert_eq!(own, runtime.join("nexiloop-terminal-2"));
+        assert!(own.is_dir());
+        assert_ne!(own, state);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     use super::{Live, Recorder, SCROLLBACK, session_in};
     #[test]
     fn a_panic_in_the_screen_model_starts_it_over_and_keeps_the_session() {

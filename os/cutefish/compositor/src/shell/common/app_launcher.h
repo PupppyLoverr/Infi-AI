@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_COMMON_APP_LAUNCHER_H_
 #define CUTEFISH_SHELL_COMMON_APP_LAUNCHER_H_
 
+#include <chrono>
 #include <functional>
 #include <string>
 #include <vector>
@@ -35,6 +36,12 @@ public:
     void launchCommand(const std::vector<std::string> &command, const std::string &workingDirectory,
                        const std::string &appId, Done done = {});
     void quitApplication(const std::string &appId);
+    // How long the runtime may take to answer a start (5 s); for tests.
+    void setRuntimeTimeout(std::chrono::milliseconds timeout) { m_runtime.setTimeout(timeout); }
+    // A runtime that is there but answers too late started the application all
+    // the same, or soon will: such a start is not made again (nexiloop: the first
+    // Terminal after boot was started twice, and the two closed each other).
+    static bool runtimeMissed(const base::dbus::Reply &reply);
     // For a bundle while nothing runs bundles: the file manager offers to
     // install what does.
     static void openInFileManager(const std::string &path);

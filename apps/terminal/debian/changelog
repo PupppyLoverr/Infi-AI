@@ -1,3 +1,10 @@
+nexiloop-terminal (1.0~20261203) trixie; urgency=medium
+
+  * A second instance gets state of its own: concurrent launches no longer
+    end each other's shells (the first launches after boot closed unseen).
+
+ -- nexiloop <build@nexiloop.local>  Thu, 03 Dec 2026 06:40:00 +1100
+
 nexiloop-terminal (1.0~20261202) trixie; urgency=medium
 
   * nexiloopOS build.
