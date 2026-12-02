@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mac App Installer
+Comment=Installs the application in a disk image or package into Applications
+Exec=/usr/bin/nexiloop-macapps install %f
+TryExec=/usr/bin/nexiloop-macapps
+Icon=system-software-install
+MimeType=application/x-apple-diskimage;application/x-xar;application/vnd.apple.installer+xml;
+NoDisplay=true

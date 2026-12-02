@@ -1,0 +1,30 @@
+Source: nexiloop-tools
+Section: misc
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libdbus-1-dev, gcc-mingw-w64-x86-64
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-macapps
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, 7zip | p7zip-full, cpio, libnotify-bin
+Recommends: cutefish-reef
+Suggests: darling
+Description: nexiloop Mac layer: install and run .dmg/.app/.pkg
+ Opens a disk image or installer package read-only, copies the application
+ into ~/Applications where Launchpad and the Dock list it with its own icon,
+ and runs bundles on Reef (Cutefish's Mac compatibility layer) or Darling.
+ Every app ends in one of three outcomes: it runs, an official Linux build
+ is offered from the catalogue, or it is installed with a clear reason.
+
+Package: nexiloop-winapps
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, wine, wine64 | wine64-tools, icoutils, libnotify-bin
+Recommends: winetricks, dxvk, vkd3d-compiler
+Suggests: steam-installer, umu-launcher
+Description: nexiloop Windows layer: one sandboxed Wine prefix per app
+ Installs .exe and .msi programs each into its own Wine prefix without the
+ home folder mapped, applies per-app recipes (runtimes, DXVK, VKD3D-Proton,
+ Proton through umu-run), extracts the program icon with icoutils and adds a
+ Launchpad entry. Every program ends in one of three outcomes.

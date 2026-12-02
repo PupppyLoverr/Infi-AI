@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows App Installer
+Comment=Installs and runs Windows programs, each in its own sandbox
+Exec=/usr/bin/nexiloop-winapps run %f
+TryExec=/usr/bin/nexiloop-winapps
+Icon=wine
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/vnd.microsoft.portable-executable;
+NoDisplay=true

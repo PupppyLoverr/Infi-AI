@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mac App Runner
+Comment=Runs Mac applications on nexiloop (Reef or Darling)
+Exec=/usr/bin/nexiloop-macapps run %f
+TryExec=/usr/bin/nexiloop-macapps
+Icon=nexiloop-macapps
+MimeType=application/x-apple-app;
+NoDisplay=true

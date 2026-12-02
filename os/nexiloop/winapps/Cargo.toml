@@ -1,0 +1,11 @@
+[package]
+name = "nexiloop-winapps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "nexiloop Windows layer: one Wine prefix per app, recipes, icons via icoutils, DXVK/VKD3D-Proton, umu/Proton"
+
+[dependencies]
+nexiloop-compat-core = { path = "../compat-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

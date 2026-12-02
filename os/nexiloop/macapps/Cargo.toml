@@ -1,0 +1,12 @@
+[package]
+name = "nexiloop-macapps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "nexiloop Mac layer: installs .dmg/.app/.pkg into ~/Applications and runs bundles on Reef or Darling"
+
+[dependencies]
+nexiloop-compat-core = { path = "../compat-core" }
+plist = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

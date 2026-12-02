@@ -1,0 +1,21 @@
+[
+  {"key": "org.videolan.vlc", "name": "VLC", "linux": "apt:vlc", "status": "issues"},
+  {"key": "org.mozilla.firefox", "name": "Firefox", "linux": "apt:firefox-esr"},
+  {"key": "com.google.Chrome", "name": "Google Chrome", "linux": "url:https://www.google.com/chrome/"},
+  {"key": "com.microsoft.VSCode", "name": "Visual Studio Code", "linux": "url:https://code.visualstudio.com/download"},
+  {"key": "com.spotify.client", "name": "Spotify", "linux": "url:https://www.spotify.com/download/linux/"},
+  {"key": "org.blenderfoundation.blender", "name": "Blender", "linux": "apt:blender"},
+  {"key": "org.gimp.gimp-2.10", "name": "GIMP", "linux": "apt:gimp"},
+  {"key": "org.inkscape.Inkscape", "name": "Inkscape", "linux": "apt:inkscape"},
+  {"key": "org.libreoffice.script", "name": "LibreOffice", "linux": "apt:libreoffice"},
+  {"key": "com.hnc.Discord", "name": "Discord", "linux": "url:https://discord.com/download"},
+  {"key": "com.tinyspeck.slackmacgap", "name": "Slack", "linux": "url:https://slack.com/downloads/linux"},
+  {"key": "us.zoom.xos", "name": "Zoom", "linux": "url:https://zoom.us/download?os=linux"},
+  {"key": "org.audacityteam.audacity", "name": "Audacity", "linux": "apt:audacity"},
+  {"key": "org.keepassxc.keepassxc", "name": "KeePassXC", "linux": "apt:keepassxc"},
+  {"key": "com.obsproject.obs-studio", "name": "OBS Studio", "linux": "apt:obs-studio"},
+  {"key": "com.apple.dt.Xcode", "name": "Xcode", "status": "broken", "notes": "needs Apple's own compilers and simulators"},
+  {"key": "com.apple.FinalCut", "name": "Final Cut Pro", "status": "broken", "notes": "needs Apple's ProApps frameworks"},
+  {"key": "com.ridiculousfish.HexFiend", "name": "Hex Fiend", "status": "runs"},
+  {"key": "com.coteditor.CotEditor", "name": "CotEditor", "status": "issues"}
+]

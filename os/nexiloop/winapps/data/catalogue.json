@@ -1,0 +1,17 @@
+[
+  {"key": "putty", "name": "PuTTY", "linux": "apt:putty", "status": "runs"},
+  {"key": "notepad", "name": "Notepad++", "status": "runs"},
+  {"key": "7-zip", "name": "7-Zip", "linux": "apt:7zip", "status": "runs"},
+  {"key": "vlc", "name": "VLC", "linux": "apt:vlc"},
+  {"key": "firefox", "name": "Firefox", "linux": "apt:firefox-esr"},
+  {"key": "chromesetup", "name": "Google Chrome", "linux": "url:https://www.google.com/chrome/"},
+  {"key": "vscodeusersetup", "name": "Visual Studio Code", "linux": "url:https://code.visualstudio.com/download"},
+  {"key": "steamsetup", "name": "Steam", "linux": "apt:steam-installer"},
+  {"key": "discordsetup", "name": "Discord", "linux": "url:https://discord.com/download"},
+  {"key": "gimp", "name": "GIMP", "linux": "apt:gimp"},
+  {"key": "blender", "name": "Blender", "linux": "apt:blender"},
+  {"key": "audacity", "name": "Audacity", "linux": "apt:audacity"},
+  {"key": "winrar", "name": "WinRAR", "status": "runs"},
+  {"key": "d3d11-cube", "name": "D3D11 Cube (nexiloop DirectX sample)", "status": "runs"},
+  {"key": "easyanticheat", "name": "Easy Anti-Cheat", "status": "broken", "notes": "kernel anti-cheat is not supported"}
+]

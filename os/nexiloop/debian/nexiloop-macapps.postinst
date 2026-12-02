@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+# Reef ships its own bundle handler; ours runs Reef (or Darling) and adds the three outcomes, so Reef's entry
+# is diverted out of the way and Cutefish's registry picks ours.
+if [ "$1" = configure ]; then
+    dpkg-divert --package nexiloop-macapps --add --rename \
+        --divert /usr/share/nexiloop/macapps/cutefish-reef.desktop.diverted /usr/share/applications/cutefish-reef.desktop
+fi
+#DEBHELPER#
