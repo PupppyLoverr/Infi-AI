@@ -23,6 +23,17 @@ install -Dm755 "$SCENES/nexiloop-scene" "$root/usr/bin/nexiloop-scene"
 AD="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/agent-desktop"
 install -Dm755 "$AD/nexiloop-agent-desktop" "$root/usr/bin/nexiloop-agent-desktop"
 install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/applications/nexiloop-agent-desktop.desktop"
+# Its agent input: a Weston module (needs libweston-14-dev to build).
+mkdir -p "$root/usr/lib/nexiloop/agent-desktop"
+gcc -O2 -Wall -shared -fPIC -o "$root/usr/lib/nexiloop/agent-desktop/agent-input.so" "$AD/agent-input.c" \
+  $(pkg-config --cflags libweston-14 wayland-server) -lweston-14 -lwayland-server
+strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/agent-input.so"
+# A private copy of our toolkit library (os/cutefish/toolkit built in $TOOLKIT_BUILD), which also
+# runs where the compositor has no fractional scaling, as in Weston. Only Agent Desktop apps load
+# it; the system's library is untouched.
+TOOLKIT_BUILD="${TOOLKIT_BUILD:-/workspace/infi-ai-build/toolkit}"
+install -Dm644 "$TOOLKIT_BUILD/src/libcutefish-toolkit.so.1.0" "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
+strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor

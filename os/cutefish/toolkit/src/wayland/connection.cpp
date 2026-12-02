@@ -799,10 +799,15 @@ bool Connection::initialize()
     wl_display_roundtrip(m_display);
     wl_display_roundtrip(m_display);
 
-    if (!m_compositor || !m_wmBase || !m_viewporter || !m_fractionalScaleManager) {
-        fprintf(stderr, "cutefish-toolkit: the compositor lacks a required global\n");
+    if (!m_compositor || !m_wmBase || !m_viewporter) {
+        fprintf(stderr, "cutefish-toolkit: the compositor lacks a required global (%s)\n",
+                !m_compositor ? "wl_compositor" : !m_wmBase ? "xdg_wm_base" : "wp_viewporter");
         return false;
     }
+    // nexiloop: a compositor without fractional scaling (Weston, which the Agent
+    // Desktop nests) still runs the apps, at scale 1.
+    if (!m_fractionalScaleManager)
+        fprintf(stderr, "cutefish-toolkit: no wp_fractional_scale_manager_v1; windows draw at scale 1\n");
     if (m_seat && m_dataDeviceManager)
         m_dataDevice = std::make_unique<DataDevice>(*this, m_loop, m_dataDeviceManager, m_seat);
     if (m_seat && m_primarySelectionManager) {

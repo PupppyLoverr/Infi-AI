@@ -330,10 +330,12 @@ void ShellSurface::createSurface()
     wl_surface_add_listener(m_surface, &ShellSurfaceListeners::surface, this);
 
     m_viewport = wp_viewporter_get_viewport(m_connection.viewporter(), m_surface);
-    m_fractionalScale = wp_fractional_scale_manager_v1_get_fractional_scale(
-        m_connection.fractionalScaleManager(), m_surface);
-    wp_fractional_scale_v1_add_listener(m_fractionalScale, &ShellSurfaceListeners::fractionalScale,
-                                        this);
+    if (m_connection.fractionalScaleManager()) {
+        m_fractionalScale = wp_fractional_scale_manager_v1_get_fractional_scale(
+            m_connection.fractionalScaleManager(), m_surface);
+        wp_fractional_scale_v1_add_listener(m_fractionalScale, &ShellSurfaceListeners::fractionalScale,
+                                            this);
+    }
 }
 
 void ShellSurface::createXdgSurface()
@@ -365,7 +367,8 @@ ShellSurface::~ShellSurface()
         cutefish_status_item_v1_destroy(m_statusItem);
     if (m_xdgSurface)
         xdg_surface_destroy(m_xdgSurface);
-    wp_fractional_scale_v1_destroy(m_fractionalScale);
+    if (m_fractionalScale)
+        wp_fractional_scale_v1_destroy(m_fractionalScale);
     wp_viewport_destroy(m_viewport);
     wl_surface_destroy(m_surface);
     m_connection.flush();
