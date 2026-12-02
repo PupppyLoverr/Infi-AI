@@ -28,6 +28,7 @@ lb config \
   --binary-image iso-hybrid \
   --archive-areas "main contrib non-free-firmware" \
   --apt-recommends false \
+  --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
   --chroot-squashfs-compression-type zstd \
   --debootstrap-options "--include=ca-certificates" \
   --iso-application "nexiloopOS" --iso-volume "nexiloopOS" --iso-publisher "nexiloopOS" \
