@@ -234,6 +234,9 @@ DockWindow::DockWindow(Shell *shell, std::unique_ptr<Dock> dock)
     m_tooltip = std::make_unique<DockTooltip>(this, shell);
     m_trash = m_panel->addChild<DockIcon>(this, DockIcon::Kind::Trash);
     m_trash->setToolTip(tr("Trash"));
+    m_downloads = m_panel->addChild<DockIcon>(this, DockIcon::Kind::Stack);
+    m_downloads->setToolTip(tr("Downloads"));
+    m_downloads->setVisible(false);
 
     m_tooltipHide.setSingleShot(true);
     m_tooltipHide.setInterval(std::chrono::milliseconds(150));
@@ -342,6 +345,13 @@ DockWindow::DockWindow(Shell *shell, std::unique_ptr<Dock> dock)
         resumeMagnification(false);
     }));
     m_subscriptions.push_back(m_dock->trash().emptyChanged.connect([this] { rebuild(); }));
+    // The stack comes and goes with the folder, which resizes the Dock.
+    m_subscriptions.push_back(m_dock->downloads().changed.connect([this] {
+        const bool shown = m_downloads->isVisible();
+        rebuild();
+        if (shown != showsDownloads())
+            resize(true);
+    }));
     m_subscriptions.push_back(ui::Application::instance()->languageChanged.connect([this] { retranslate(); }));
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { resize(false); }));
     m_subscriptions.push_back(m_shell->windowManager()->exclusiveZonesChanged.connect([this] {
@@ -549,6 +559,8 @@ std::vector<DockIcon *> DockWindow::icons() const
     std::sort(minimized.begin(), minimized.end());
     for (const auto &[position, icon] : minimized)
         result.push_back(icon);
+    if (showsDownloads())
+        result.push_back(m_downloads);
     result.push_back(m_trash);
     return result;
 }
@@ -668,6 +680,12 @@ void DockWindow::prepareMagnification()
     for (const auto &[id, icon] : m_minimizedIcons)
         icon->prepareMagnifiedSize(size);
     m_trash->prepareMagnifiedSize(size);
+    m_downloads->prepareMagnifiedSize(size);
+}
+
+bool DockWindow::showsDownloads() const
+{
+    return m_dock->downloads().isAvailable();
 }
 
 void DockWindow::updateGlass()
@@ -736,6 +754,7 @@ void DockWindow::retranslate()
         m_menu->close();
     hideTooltip();
     m_trash->setToolTip(tr("Trash"));
+    m_downloads->setToolTip(tr("Downloads"));
     m_dock->applications().retranslate();
 }
 

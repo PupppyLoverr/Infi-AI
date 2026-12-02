@@ -13,6 +13,7 @@
 #include "base/strings.h"
 #include "base/url.h"
 #include "compositor/menu_model.h"
+#include "shell/common/app_launcher.h"
 #include "input/drag.h"
 #include "input/seat.h"
 #include "shell/common/file_thread.h"
@@ -117,7 +118,45 @@ void DockWindow::iconClicked(DockIcon *icon, int button)
             TrashMonitor::openTrash(m_shell->bus());
         }
         break;
+    case DockIcon::Kind::Stack:
+        if (button == int(ui::MouseButton::Left))
+            showDownloadsMenu(icon, false);
+        break;
     }
+}
+
+// nexiloop: the stack opens as a list of the newest downloads, newest first;
+// its context menu adds the folder's own entries.
+void DockWindow::showDownloadsMenu(DockIcon *icon, bool withFolderItems)
+{
+    DownloadsStack &stack = m_dock->downloads();
+    stack.refresh();
+    auto menu = std::make_unique<ui::Menu>();
+    const std::string folder = stack.folder();
+    const auto openPath = [this](const std::string &path) {
+        callLaunchpad(m_shell->bus(), "hide");
+        ApplicationLauncher::startDetached("gio", {"open", path});
+    };
+    for (const DownloadsStack::Item &item : stack.items()) {
+        const size_t index = menu->addItem(item.name, [openPath, path = item.path] { openPath(path); });
+        menu->setItemIcon(index, DownloadsStack::iconFor({item}));
+        menu->setItemMaximumWidth(index, 320);
+    }
+    if (stack.items().empty()) {
+        const size_t none = menu->addItem(tr("No downloads"), [] {});
+        menu->setItemEnabled(none, false);
+    }
+    menu->addSeparator();
+    menu->addItem(tr("Open in Files"), [this, folder] {
+        callLaunchpad(m_shell->bus(), "hide");
+        ApplicationLauncher::startDetached("cutefish-filemanager", {folder});
+    });
+    if (withFolderItems)
+        menu->addItem(tr("Show Newest in Files"), [this, folder, newest = stack.items().empty() ? std::string() : stack.items().front().path] {
+            callLaunchpad(m_shell->bus(), "hide");
+            ApplicationLauncher::startDetached("cutefish-filemanager", {newest.empty() ? folder : newest});
+        });
+    popupMenu(icon, std::move(menu));
 }
 
 void DockWindow::iconMenuRequested(DockIcon *icon)
@@ -178,6 +217,9 @@ void DockWindow::iconMenuRequested(DockIcon *icon)
         menu->setItemVisible(empty, !m_dock->trash().isEmpty());
         break;
     }
+    case DockIcon::Kind::Stack:
+        showDownloadsMenu(icon, true);
+        return;
     }
     popupMenu(icon, std::move(menu));
 }
@@ -304,7 +346,7 @@ void DockWindow::popupMenu(DockIcon *icon, std::unique_ptr<ui::Menu> menu)
 
 void DockWindow::iconDragRequested(DockIcon *icon)
 {
-    if (m_drag || icon->kind() == DockIcon::Kind::Trash)
+    if (m_drag || icon->kind() == DockIcon::Kind::Trash || icon->kind() == DockIcon::Kind::Stack)
         return;
     hideTooltip();
     icon->releasePress();
@@ -672,6 +714,8 @@ void DockWindow::setDropHovered(DockIcon *icon)
     case DockIcon::Kind::Minimized:
         if (m_drop.window && m_drag && m_drag->window != icon->windowId())
             m_reorderTimer.start();
+        break;
+    case DockIcon::Kind::Stack:
         break;
     }
 }

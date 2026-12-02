@@ -72,6 +72,9 @@ public:
     DockIcon *applicationIcon(const std::string &id) const;
     DockIcon *minimizedIcon(uint64_t window) const;
     DockIcon *trashIcon() const { return m_trash; }
+    // nexiloop: the Downloads stack, shown while the folder is there.
+    DockIcon *downloadsIcon() const { return m_downloads; }
+    bool showsDownloads() const;
     // In dock coordinates.
     base::Rect minimizeTarget(uint64_t window) const
     {
@@ -215,6 +218,10 @@ private:
     std::map<uint64_t, MinimizedWindows::Entry> m_minimizedStates;
     std::set<DockIcon *> m_leavingIcons;
     DockIcon *m_trash = nullptr;
+    DockIcon *m_downloads = nullptr;
+    // The slots after the minimized windows: the Downloads stack and the Trash.
+    int fixedEndSlots() const { return showsDownloads() ? 2 : 1; }
+    void showDownloadsMenu(DockIcon *icon, bool withFolderItems);
     DockMetrics m_metrics;
     DrawnDockMetrics m_fromMetrics;
     DrawnDockMetrics m_drawn;

@@ -31,6 +31,8 @@ public:
         Application,
         Minimized,
         Trash,
+        // nexiloop: the Downloads stack, beside the Trash.
+        Stack,
     };
 
     DockIcon(DockWindow *dock, Kind kind);

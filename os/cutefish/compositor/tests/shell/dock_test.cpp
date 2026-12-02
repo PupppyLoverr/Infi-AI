@@ -14,6 +14,8 @@
 #include "shell/common/file_thread.h"
 #include "shell/common/task_manager.h"
 #include "shell/dock/dock.h"
+#include "shell/dock/downloads_stack.h"
+#include "process_test_util.h"
 #include "shell_test_util.h"
 #include "temporary_directory.h"
 
@@ -521,4 +523,43 @@ TEST_F(DockTest, WatchesOnlyVolumesThatCanHoldATrash)
     EXPECT_FALSE(state.entries.contains(runtime));
     EXPECT_TRUE(state.entries.contains(stick));
     EXPECT_TRUE(state.entries.contains(data));
+}
+
+// nexiloop: what the Downloads stack lists, and where its folder is.
+TEST(DownloadsStackTest, ListsTheNewestFinishedDownloadsFirst)
+{
+    namespace fs = std::filesystem;
+    test::TemporaryDirectory directory;
+    const std::string folder = directory.filePath("dl");
+    fs::create_directories(folder + "/Album");
+    for (const char *name : {"a.pdf", "b.zip", ".hidden", "c.crdownload", "d.tmp"})
+        ASSERT_TRUE(directory.write(std::string("dl/") + name, "x"));
+    const auto now = fs::file_time_type::clock::now();
+    fs::last_write_time(folder + "/a.pdf", now - std::chrono::minutes(30));
+    fs::last_write_time(folder + "/b.zip", now - std::chrono::minutes(10));
+    fs::last_write_time(folder + "/Album", now - std::chrono::minutes(20));
+    const auto items = shell::DownloadsStack::scan(folder);
+    ASSERT_EQ(3u, items.size());
+    EXPECT_EQ("b.zip", items[0].name);
+    EXPECT_EQ("Album", items[1].name);
+    EXPECT_TRUE(items[1].isDir);
+    EXPECT_EQ("a.pdf", items[2].name);
+    EXPECT_EQ("package-x-generic", shell::DownloadsStack::iconFor(items));
+    EXPECT_EQ(1u, shell::DownloadsStack::scan(folder, 1).size());
+    EXPECT_EQ("folder-download", shell::DownloadsStack::iconFor({}));
+    EXPECT_TRUE(shell::DownloadsStack::scan(folder + "/missing").empty());
+}
+
+TEST(DownloadsStackTest, FollowsTheXdgDownloadDirectory)
+{
+    test::TemporaryDirectory directory;
+    test::ScopedEnvironmentVariable home("HOME", directory.path());
+    test::ScopedEnvironmentVariable config("XDG_CONFIG_HOME", directory.filePath("config"));
+    EXPECT_EQ(directory.path() + "/Downloads", shell::DownloadsStack::defaultFolder());
+    std::filesystem::create_directories(directory.filePath("config"));
+    ASSERT_TRUE(directory.write("config/user-dirs.dirs", "XDG_DOWNLOAD_DIR=\"$HOME/Téléchargements\"\n"));
+    EXPECT_EQ(directory.path() + "/Téléchargements", shell::DownloadsStack::defaultFolder());
+    // "$HOME/" means none of its own: the usual folder.
+    ASSERT_TRUE(directory.write("config/user-dirs.dirs", "XDG_DOWNLOAD_DIR=\"$HOME/\"\n"));
+    EXPECT_EQ(directory.path() + "/Downloads", shell::DownloadsStack::defaultFolder());
 }

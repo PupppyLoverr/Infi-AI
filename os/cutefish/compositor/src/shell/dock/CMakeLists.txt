@@ -5,6 +5,8 @@ add_library(cutefish-shell-dock STATIC
     dock_model.h
     dock_settings.cpp
     dock_settings.h
+    downloads_stack.cpp
+    downloads_stack.h
     minimized_windows.cpp
     minimized_windows.h
     trash_monitor.cpp

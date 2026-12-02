@@ -15,13 +15,14 @@ namespace dbus = base::dbus;
 static const base::LogCategory cfDock("cutefish.shell.dock");
 
 Dock::Dock(dbus::Connection *bus, TaskManager &tasks, ApplicationLauncher &launcher, std::string settingsPath,
-           std::unique_ptr<TrashMonitor> trash)
+           std::unique_ptr<TrashMonitor> trash, std::unique_ptr<DownloadsStack> downloads)
     : m_bus(bus)
     , m_settings(settingsPath)
     , m_running(bus, tasks)
     , m_applications(tasks, launcher, settingsPath, &m_running)
     , m_minimizedWindows(tasks.taskWindows(), m_applications, m_settings)
     , m_trash(trash ? std::move(trash) : std::make_unique<TrashMonitor>())
+    , m_downloads(downloads ? std::move(downloads) : std::make_unique<DownloadsStack>())
 {
 }
 

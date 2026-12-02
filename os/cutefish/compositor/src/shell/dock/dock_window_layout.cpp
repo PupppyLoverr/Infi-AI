@@ -105,6 +105,8 @@ void DockWindow::rebuild()
     m_minimized->setKeys(windowKeys);
 
     m_trash->setIcon(m_dock->trash().isEmpty() ? "user-trash-empty" : "user-trash-full");
+    m_downloads->setIcon(m_dock->downloads().iconName());
+    m_downloads->setVisible(showsDownloads());
     prepareMagnification();
     layoutItems();
 }
@@ -115,7 +117,7 @@ void DockWindow::updateMetrics(bool animate)
     const DockModel &applications = m_dock->applications();
     const Shell::Output *output = m_shell->output({});
     const bool bottom = settings.direction() == DockSettings::Bottom;
-    const int itemCount = applications.count() + (m_drop.gap ? 1 : 0) + 1 + m_dock->minimizedWindows().count();
+    const int itemCount = applications.count() + (m_drop.gap ? 1 : 0) + fixedEndSlots() + m_dock->minimizedWindows().count();
     const int bound = output ? (bottom ? output->bounds.width() : m_shell->workArea(*output).height()) : 0;
     const int separatorCount = applications.count() > applications.pinnedCount() ? 2 : 1;
     const auto fits = [&](const DockMetrics &metrics) {
@@ -182,10 +184,12 @@ void DockWindow::updateLayoutStart()
             return target;
         return m_fromEnds + (target - m_fromEnds) * m_applications->resizeProgress();
     }();
+    // nexiloop: the Downloads stack takes a slot before the Trash.
+    const double stack = (fixedEndSlots() - 1) * double(m_metrics.pitch());
     m_minimizedStart = m_applications->length() + m_applications->trailingExtent();
-    m_length = m_minimizedStart + m_minimized->length() + ends;
+    m_length = m_minimizedStart + m_minimized->length() + stack + ends;
     const double resting = m_applications->targetLength() + m_applications->targetTrailingExtent()
-            + m_minimized->targetLength() + m_metrics.iconSize + 2 * m_metrics.lengthPadding;
+            + m_minimized->targetLength() + stack + m_metrics.iconSize + 2 * m_metrics.lengthPadding;
     const auto restingStart = [this](double length) {
         return std::floor((m_surfaceLength - length) / 2);
     };
@@ -408,10 +412,14 @@ void DockWindow::layoutItems()
         it = m_minimizedIcons.erase(it);
     }
 
-    placeIcon(m_trash,
-              along(minimizedStart + m_minimized->length(), settledMinimizedStart + m_minimized->targetLength())
-                      + itemGrowth,
-              1, 1);
+    double endSlot = minimizedStart + m_minimized->length();
+    double settledEndSlot = settledMinimizedStart + m_minimized->targetLength();
+    if (showsDownloads()) {
+        placeIcon(m_downloads, along(endSlot, settledEndSlot) + itemGrowth, 1, 1);
+        endSlot += m_metrics.pitch();
+        settledEndSlot += m_metrics.pitch();
+    }
+    placeIcon(m_trash, along(endSlot, settledEndSlot) + itemGrowth, 1, 1);
 
     const double lineLength = std::round(drawnThickness * 48 / 86);
     const double lineAcross = std::round((drawnThickness - lineLength) / 2);

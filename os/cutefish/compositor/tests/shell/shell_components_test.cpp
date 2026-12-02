@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <chrono>
+#include <filesystem>
 #include <cmath>
 
 #include <linux/input-event-codes.h>
@@ -236,7 +237,9 @@ protected:
                                                   directory.filePath("shell.conf"),
                                                   std::make_unique<shell::TrashMonitor>(
                                                           directory.filePath("mountinfo"),
-                                                          directory.filePath("Trash")));
+                                                          directory.filePath("Trash")),
+                                                  std::make_unique<shell::DownloadsStack>(
+                                                          directory.filePath("Downloads")));
         shell::Dock *backend = dock.get();
         auto *view = shell->addComponent(std::make_unique<shell::DockWindow>(shell.get(), std::move(dock)));
         EXPECT_TRUE(test::runUntil([backend] {
@@ -408,7 +411,7 @@ TEST_F(ShellComponentsTest, TheDockSitsAlongTheBottomOnItsGlassAndReservesItsStr
 
     const compositor::Surface *surface = dock->window()->surface();
     EXPECT_EQ(panel, surface->backgroundBlurRect());
-    EXPECT_EQ(28, surface->backgroundBlurRadius());
+    EXPECT_EQ(40, surface->backgroundBlurRadius());  // nexiloop: the rounder capsule (b1f53f35)
     const render::GlassParams glass = surface->glass();
     EXPECT_TRUE(glass.enabled);
     EXPECT_FLOAT_EQ(1.0f, glass.blurSigma);
@@ -501,7 +504,7 @@ TEST_F(ShellComponentsTest, TheDockedStyleSitsFlushOnEachEdgeWithInnerCornersOnl
     dock->dock().settings().setDirection(shell::DockSettings::Bottom);
     dock->dock().settings().setStyle(shell::DockSettings::Floating);
     EXPECT_EQ(5, dock->edgeGap());
-    EXPECT_EQ(28, surface->backgroundBlurRadius());
+    EXPECT_EQ(40, surface->backgroundBlurRadius());  // nexiloop: the rounder capsule (b1f53f35)
     EXPECT_EQ(dock->panelRect(), surface->backgroundBlurRect());
     EXPECT_EQ(base::Rect(0, kMenuBar, 1440, 960 - kMenuBar - 92), manager.workAreaFor(nullptr));
 
@@ -1374,6 +1377,64 @@ TEST_F(ShellComponentsTest, TheLastPinTakenOffTheDockOpensItsSlotAgainWhereItWas
     EXPECT_TRUE(drag->targetAcceptsDrop());
     release(41);
     EXPECT_EQ(dockIds(dock), (std::vector<std::string>{shell::DockModel::kLaunchpadId, "files", "terminal"}));
+}
+
+// nexiloop: the Downloads stack takes one more slot, between the minimized
+// windows and the Trash, shows the newest download's kind, and leaves with
+// its folder, giving its slot back.
+TEST_F(ShellComponentsTest, TheDownloadsStackStandsBeforeTheTrashAndGoesWithItsFolder)
+{
+    namespace fs = std::filesystem;
+    const std::string downloads = directory.filePath("Downloads");
+    fs::create_directories(downloads);
+    ASSERT_TRUE(directory.write("Downloads/notes.txt", "x"));
+    ASSERT_TRUE(directory.write("Downloads/photo.png", "x"));
+    ASSERT_TRUE(directory.write("Downloads/big.iso.part", "x"));
+    const auto now = fs::file_time_type::clock::now();
+    fs::last_write_time(downloads + "/notes.txt", now - std::chrono::hours(2));
+    fs::last_write_time(downloads + "/photo.png", now - std::chrono::hours(1));
+    fs::last_write_time(downloads + "/big.iso.part", now);
+
+    auto *dock = openDock("[Dock]\nPinned=files, terminal\n");
+    shell::DockIcon *stack = dock->downloadsIcon();
+    shell::DockIcon *trash = dock->trashIcon();
+    ASSERT_NE(nullptr, stack);
+    EXPECT_TRUE(stack->isVisible());
+    EXPECT_EQ(shell::DockIcon::Kind::Stack, stack->kind());
+    // The newest finished download: the .part being written does not count.
+    EXPECT_EQ("image-x-generic", stack->iconName());
+    ASSERT_EQ(2u, dock->dock().downloads().items().size());
+    EXPECT_EQ("photo.png", dock->dock().downloads().items()[0].name);
+
+    // Launchpad, two pins, the divider, then the stack and the trash a pitch
+    // apart, and the two end paddings.
+    const int base = 3 * 70 + 24 + 54 + 2 * 16;
+    EXPECT_EQ(base + 70, dock->panelRect().width());
+    EXPECT_EQ(70, int(std::lround(trash->geometry().x - stack->geometry().x)));
+    EXPECT_DOUBLE_EQ(stack->geometry().y, trash->geometry().y);
+    const auto icons = dock->icons();
+    ASSERT_GE(icons.size(), 2u);
+    EXPECT_EQ(stack, icons[icons.size() - 2]);
+    EXPECT_EQ(trash, icons.back());
+
+    // The folder goes: so does the stack, and the Dock is as long as before.
+    fs::remove_all(downloads);
+    dock->dock().downloads().refresh();
+    ASSERT_TRUE(test::runUntil([&] {
+        frame();
+        return !stack->isVisible() && dock->panelRect().width() == base;
+    }));
+    EXPECT_EQ(trash, dock->icons().back());
+    EXPECT_NE(stack, dock->icons()[dock->icons().size() - 2]);
+
+    // It comes back with the folder, as an empty stack.
+    fs::create_directories(downloads);
+    dock->dock().downloads().refresh();
+    ASSERT_TRUE(test::runUntil([&] {
+        frame();
+        return stack->isVisible() && dock->panelRect().width() == base + 70;
+    }));
+    EXPECT_EQ("folder-download", stack->iconName());
 }
 
 TEST_F(ShellComponentsTest, EscapeLeavesThePinsAsTheyWere)
