@@ -19,6 +19,7 @@
 #include "cutefish/files/volume_manager.h"
 
 #include <algorithm>
+#include <tuple>
 #include <set>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -117,6 +118,26 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     } else {
         m_items = standard;
     }
+    // nexiloop: the Mac and Windows app folders (nexiloop-macapps installs into ~/Applications,
+    // nexiloop-winapps keeps its shared folder in ~/Windows Apps), shown whenever they exist.
+    const std::vector<std::tuple<std::string, std::string, std::string>> appFolders = {
+        {homePath() + "/Applications", trNoop("Mac Apps"), "folder"},
+        {homePath() + "/Windows Apps", trNoop("Windows Apps"), "folder"},
+    };
+    for (const auto& [path, name, icon] : appFolders) {
+        if (!isDirectory(path))
+            continue;
+        const std::string url = base::url::fromLocalFile(path);
+        auto listed = std::find_if(m_items.begin(), m_items.end(), [&url](const Place& place) { return place.url == url; });
+        if (listed == m_items.end()) {
+            Place place;
+            place.url = url;
+            m_items.push_back(place);
+            listed = std::prev(m_items.end());
+        }
+        listed->name = tr(name.c_str());
+        listed->iconName = icon;
+    }
     for (Place& place : m_items)
         place.category = kFavorites;
 
@@ -182,6 +203,14 @@ void PlacesModel::retranslate()
             continue;
         if (place.url == "trash:///") {
             place.name = tr("Trash");
+            continue;
+        }
+        if (place.path() == homePath() + "/Applications") {
+            place.name = tr("Mac Apps");
+            continue;
+        }
+        if (place.path() == homePath() + "/Windows Apps") {
+            place.name = tr("Windows Apps");
             continue;
         }
         const std::string standard = standardFolderName(place.path());
