@@ -8,6 +8,7 @@ mod apps;
 mod desktop;
 mod image;
 mod keys;
+mod look;
 mod protocol;
 mod session;
 mod shortcuts;
@@ -42,6 +43,8 @@ const LAUNCH_POLL: Duration = Duration::from_millis(250);
 const MAX_HOLD_SECONDS: f64 = 10.0;
 const MAX_DELAY_SECONDS: f64 = 30.0;
 const READ_ONLY_TOOLS: &[&str] = &[
+    "look_schema",
+    "look_get",
     "screenshot",
     "zoom",
     "cursor_position",
@@ -282,6 +285,41 @@ fn tools() -> Value {
                 "properties": { "name": { "type": "string", "description": "Its name or id, as list_applications gives them." } },
                 "required": ["name"]
             }
+        },
+        {
+            "name": "look_schema",
+            "description": "nexiloop: lists the look keys an agent may read and set (dark mode, accent, wallpaper, material, glass level, Dock, lock layout), the named skins, the shell elements that can be hidden and the critical ones that never can.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "look_get",
+            "description": "nexiloop: the current value of look keys; all of them without keys.",
+            "inputSchema": { "type": "object", "properties": { "keys": { "type": "array", "items": { "type": "string" } } } }
+        },
+        {
+            "name": "look_set",
+            "description": "nexiloop: sets look keys as one change, through the same services Settings uses. undo takes it back.",
+            "inputSchema": { "type": "object", "properties": { "values": { "type": "object", "description": "Key to value, as look_schema gives them." } }, "required": ["values"] }
+        },
+        {
+            "name": "apply_skin",
+            "description": "nexiloop: applies a named skin (Forest, Ocean, Sunset, Graphite) as one undoable change.",
+            "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
+        },
+        {
+            "name": "set_element_visible",
+            "description": "nexiloop: hides or shows a shell element. The user approves on the Dynamic Island first; critical elements (menu bar, lock screen, approvals, island, Control Center, power menu, notifications) are refused.",
+            "inputSchema": { "type": "object", "properties": { "element": { "type": "string" }, "visible": { "type": "boolean" } }, "required": ["element", "visible"] }
+        },
+        {
+            "name": "undo",
+            "description": "nexiloop: undoes the last look_set or apply_skin.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "ask_user",
+            "description": "nexiloop: asks the user a yes/no question on the Dynamic Island and waits up to two minutes for the answer.",
+            "inputSchema": { "type": "object", "properties": { "question": { "type": "string" }, "detail": { "type": "string" } }, "required": ["question"] }
         },
         {
             "name": "open",
@@ -562,6 +600,13 @@ impl Server {
             if Instant::now() >= deadline {
                 return Ok("No new window has shown yet; take a screenshot.".into());
             }
+        }
+    }
+
+    fn agent_name(&self) -> String {
+        match &self.desktop {
+            Ok(desktop) if !desktop.agent_name.is_empty() => desktop.agent_name.clone(),
+            _ => "Agent".into(),
         }
     }
 
@@ -927,6 +972,42 @@ impl Server {
                 session::open(&target)?;
                 let window = self.new_window(&before)?;
                 Ok(text(format!("Opened {target}. {window}")))
+            }
+            "look_schema" => Ok(text(serde_json::to_string_pretty(&look::schema()).unwrap_or_default())),
+            "look_get" => {
+                let keys: Vec<String> = match arguments.get("keys").and_then(Value::as_array) {
+                    Some(keys) => keys.iter().filter_map(|k| k.as_str().map(String::from)).collect(),
+                    None => look::schema()["keys"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default(),
+                };
+                let mut out = serde_json::Map::new();
+                for key in keys {
+                    out.insert(key.clone(), look::get(&key)?);
+                }
+                Ok(text(Value::Object(out).to_string()))
+            }
+            "look_set" => {
+                let values = arguments.get("values").and_then(Value::as_object).ok_or("\"values\" must be an object of key to value.")?;
+                Ok(text(look::set_many("look_set", values)?))
+            }
+            "apply_skin" => {
+                let name = string(arguments, "name")?;
+                let skin = look::skins().into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).ok_or(format!("No skin \"{name}\"; look_schema lists them."))?;
+                Ok(text(look::set_many(&format!("skin {}", skin.0), skin.1.as_object().unwrap())?))
+            }
+            "set_element_visible" => {
+                let element = string(arguments, "element")?;
+                let visible = arguments.get("visible").and_then(Value::as_bool).ok_or("\"visible\" is true or false.")?;
+                Ok(text(look::set_element(&self.agent_name(), element, visible)?))
+            }
+            "undo" => Ok(text(look::undo()?)),
+            "ask_user" => {
+                let question = string(arguments, "question")?;
+                let detail = arguments.get("detail").and_then(Value::as_str).unwrap_or("");
+                Ok(text(match look::ask_island(&self.agent_name(), question, detail, Duration::from_secs(120))? {
+                    Some(true) => "The user answered yes.",
+                    Some(false) => "The user answered no.",
+                    None => "The user did not answer.",
+                }))
             }
             "actions" => self.actions(arguments),
             _ => Err(format!("Unknown tool \"{name}\".")),
