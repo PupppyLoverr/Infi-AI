@@ -13,6 +13,7 @@ find_package(CutefishToolkit REQUIRED)
 add_subdirectory(common)
 add_subdirectory(daemon)
 add_subdirectory(src)
+add_subdirectory(setup)
 
 install(FILES data/logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-installer)
 

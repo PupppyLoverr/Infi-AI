@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Setup Assistant
+Exec=nexiloop-setup-assistant --autostart
+Icon=nexiloop
+NoDisplay=true
+X-Cutefish-Autostart-Phase=Applications

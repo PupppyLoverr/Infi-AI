@@ -1,0 +1,37 @@
+#!/bin/bash
+# nexiloop Setup Assistant helper. As root (pkexec): --timezone ZONE, --install IDS (system apps from
+# each vendor's official source). As the user: --user-install IDS (terminal agents).
+# Every step is logged; a failed download is reported, never fatal to the others.
+set -u
+log() { echo "[$(date '+%F %T')] $*"; }
+fetch() { curl -fsSL --retry 2 "$@"; }
+install_system() {
+  case "$1" in
+    cursor)    tmp=$(mktemp --suffix=.deb); fetch -o "$tmp" "https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest" && apt-get install -y "$tmp"; rm -f "$tmp" ;;
+    vscode)    fetch https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft.gpg &&
+               echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/code stable main" > /etc/apt/sources.list.d/vscode.list &&
+               apt-get update && apt-get install -y code ;;
+    zed)       sudo -u "${PKEXEC_UID:+$(id -nu "$PKEXEC_UID")}" sh -c 'curl -fsSL https://zed.dev/install.sh | sh' ;;
+    jetbrains) tmp=$(mktemp -d); fetch -o "$tmp/tb.tar.gz" "https://data.services.jetbrains.com/products/download?platform=linux&code=TBA" &&
+               mkdir -p /opt/jetbrains-toolbox && tar -xzf "$tmp/tb.tar.gz" -C /opt/jetbrains-toolbox --strip-components=1; rm -rf "$tmp" ;;
+    firefox)   apt-get install -y firefox-esr ;;
+    *)         log "unknown system app: $1"; return 1 ;;
+  esac
+}
+install_user() {
+  case "$1" in
+    claude)       fetch https://claude.ai/install.sh | bash ;;
+    codex)        npm install -g --prefix "$HOME/.local" @openai/codex ;;
+    gemini)       npm install -g --prefix "$HOME/.local" @google/gemini-cli ;;
+    cursor-agent) fetch https://cursor.com/install | bash ;;
+    *)            log "unknown agent: $1"; return 1 ;;
+  esac
+}
+while (($#)); do
+  case "$1" in
+    --timezone) log "time zone $2"; timedatectl set-timezone "$2" || log "time zone failed"; shift 2 ;;
+    --install) IFS=, read -ra ids <<< "$2"; for id in "${ids[@]}"; do log "install $id"; install_system "$id" && log "installed $id" || log "FAILED $id"; done; shift 2 ;;
+    --user-install) IFS=, read -ra ids <<< "$2"; for id in "${ids[@]}"; do log "install $id"; install_user "$id" && log "installed $id" || log "FAILED $id"; done; shift 2 ;;
+    *) log "unknown option $1"; shift ;;
+  esac
+done
