@@ -73,4 +73,5 @@ private:
     uint16_t m_buttons = 0;
 public:
     std::string lastTitle, lastUrl;  // what the tab bar and history last saw
+    bool opened = false;              // an address was put to it (it is not a blank new tab)
 };

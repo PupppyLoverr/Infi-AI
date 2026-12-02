@@ -22,6 +22,7 @@
 #include "base/event_loop.h"
 #include "base/process.h"
 #include "history.h"
+#include "single_instance.h"
 #include "ui/application.h"
 #include "ui/event.h"
 #include "ui/header_button.h"
@@ -275,8 +276,29 @@ public:
     void open(const std::string& url)
     {
         row->field->setText(url);
+        current()->opened = true;
         current()->load(url);
         current()->setFocus();
+    }
+
+    // Another `nexiloop-ask` handed its links over: each opens in a new tab, or in the
+    // current tab while that is still empty.
+    void takeHandoff(const ask::Handoff& handoff)
+    {
+        bool first = true;
+        for (const std::string& url : handoff.addresses) {
+            if (!(first && !current()->opened && current()->lastUrl.empty()))
+                addTab();
+            first = false;
+            open(url);
+        }
+        if (handoff.addresses.empty() && handoff.newWindowOnly) {
+            addTab();
+            row->field->setText({});
+            row->field->setFocus();
+        }
+        if (!handoff.question.empty())
+            pendingQuestion = handoff.question;
     }
 
     void addTab()
@@ -479,16 +501,32 @@ int main(int argc, char** argv)
     chooseRenderer();
     std::vector<std::string> start;
     std::string question;
+    bool newInstance = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--ask" && i + 1 < argc)
             question = argv[++i];
         else if (arg == "--help") {
             std::printf("usage: nexiloop-ask [--ask QUESTION] [ADDRESS-OR-SEARCH...]\n"
-                        "  --ask QUESTION  ask the agent about the first page once it has loaded\n");
+                        "  --ask QUESTION  ask the agent about the first page once it has loaded\n"
+                        "  --new-instance  open a window of its own instead of a tab in the running Ask\n");
             return 0;
-        } else
+        } else if (arg == "--new-instance")
+            newInstance = true;
+        else
             start.push_back(arg);
+    }
+    // One Ask per session: a link opened elsewhere goes to the running Ask as a new tab.
+    if (!newInstance && !getenv("ASK_NEW_INSTANCE")) {
+        ask::Handoff handoff;
+        if (const char* token = getenv("XDG_ACTIVATION_TOKEN"))
+            handoff.token = token;
+        for (const std::string& s : start)
+            handoff.addresses.push_back(ask::urlForInput(s, ask::configuredSearch()));
+        handoff.question = question;
+        handoff.newWindowOnly = start.empty();
+        if (ask::sendToRunning(handoff))
+            return 0;
     }
     ui::Application app(argc, argv);
     app.setApplicationId("nexiloop-ask");
@@ -521,5 +559,23 @@ int main(int argc, char** argv)
         else if (std::string(panel) == "agent")
             view->togglePanel(SidePanel::Mode::Agent);
     }
-    return app.run();
+    int handoffFd = -1;
+    if (!newInstance && !getenv("ASK_NEW_INSTANCE"))
+        handoffFd = ask::listenForHandoffs();
+    if (handoffFd >= 0) {
+        base::EventLoop::current()->watch(handoffFd, EPOLLIN, [&window, view, handoffFd](uint32_t) {
+            ask::Handoff handoff;
+            while (ask::acceptHandoff(handoffFd, &handoff)) {
+                view->takeHandoff(handoff);
+                window.activate(handoff.token);
+                handoff = {};
+            }
+        });
+    }
+    const int status = app.run();
+    if (handoffFd >= 0) {
+        ::close(handoffFd);
+        ::unlink(ask::socketPath().c_str());
+    }
+    return status;
 }
