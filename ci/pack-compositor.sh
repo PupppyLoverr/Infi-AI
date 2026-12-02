@@ -13,6 +13,12 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)/os/cutefish/compositor/data/shell"
 for f in controlcenter/light/stage-manager.svg controlcenter/dark/stage-manager.svg; do
   install -Dm644 "$SRC/$f" "$root/usr/share/cutefish-compositor/shell/$f"
 done
+# Decoration scenes and the command that picks one.
+SCENES="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/scenes"
+for d in "$SCENES"/*/; do
+  n=$(basename "$d"); for f in "$d"*; do install -Dm644 "$f" "$root/usr/share/nexiloop/scenes/$n/$(basename "$f")"; done
+done
+install -Dm755 "$SCENES/nexiloop-scene" "$root/usr/bin/nexiloop-scene"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor

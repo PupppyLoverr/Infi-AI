@@ -1,0 +1,13 @@
+{
+  "name": "Autumn",
+  "fps": 20,
+  "tint": "#7A3B12",
+  "tintOpacity": 0.12,
+  "layers": [
+    { "svg": "hills.svg", "anchor": "bottom", "width": 2400, "height": 300, "opacity": 0.95 },
+    { "svg": "maple.svg", "anchor": "bottom-left", "x": 60, "y": -120, "width": 330, "height": 360, "sway": 1.2 }
+  ],
+  "particles": [
+    { "kind": "leaves", "count": 45, "svg": "leaf.svg", "colors": ["#E2532D", "#F29E38", "#C7372F", "#E8C547"], "minSize": 7, "maxSize": 14, "wind": 35, "speed": 0.8 }
+  ]
+}

@@ -57,7 +57,33 @@ const KEYS: &[Key] = &[
     Key { name: "dock.position", description: "Where the Dock sits", schema: || enumeration(DOCK_POSITIONS) },
     Key { name: "dock.style", description: "Floating capsule or docked bar", schema: || enumeration(DOCK_STYLES) },
     Key { name: "lock.layout", description: "Lock screen layout", schema: || enumeration(LOCK_LAYOUTS) },
+    Key {
+        name: "appearance.scene",
+        description: "Decoration scene on the desktop (a scene folder name: winter, autumn, night, ocean, or your own in ~/.local/share/nexiloop/scenes; \"none\" for none). Scenes are declarative JSON + SVG + particles.",
+        schema: || json!({ "type": "string" }),
+    },
 ];
+
+/// Folders a scene may come from, the user's first.
+fn scene_roots() -> Vec<PathBuf> {
+    let data = std::env::var("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".local/share"));
+    vec![data.join("nexiloop/scenes"), PathBuf::from("/usr/share/nexiloop/scenes")]
+}
+
+/// A scene name the compositor will accept: a plain folder name with a scene.json, or none.
+pub fn check_scene(name: &str) -> Result<(), String> {
+    if name.is_empty() || name == "none" {
+        return Ok(());
+    }
+    if name.contains('/') || name.starts_with('.') {
+        return Err(format!("\"{name}\" is not a scene name"));
+    }
+    if scene_roots().iter().any(|root| root.join(name).join("scene.json").is_file()) {
+        Ok(())
+    } else {
+        Err(format!("No scene called \"{name}\""))
+    }
+}
 
 /// Named looks, each a set of keys applied (and undone) together.
 pub fn skins() -> Vec<(&'static str, Value)> {
@@ -204,6 +230,7 @@ pub fn get(key: &str) -> Result<Value, String> {
             .and_then(|i| DOCK_STYLES.get(i).map(|s| json!(s)))
             .unwrap_or(json!("floating")),
         "lock.layout" => json!(ini_get(&c, "Lock", "Layout").unwrap_or_else(|| "classic".into())),
+        "appearance.scene" => json!(ini_get(&n, "Appearance", "Scene").filter(|v| !v.is_empty()).unwrap_or_else(|| "none".into())),
         _ => return Err(format!("Unknown key \"{key}\"; look_schema lists them.")),
     })
 }
@@ -252,6 +279,11 @@ pub fn set_raw(key: &str, value: &Value) -> Result<(), String> {
             ini_set(&c, "Dock", "Style", &i.to_string())?;
         }
         "lock.layout" => ini_set(&c, "Lock", "Layout", want_str(value, LOCK_LAYOUTS, key)?)?,
+        "appearance.scene" => {
+            let s = want_str(value, &[], key)?;
+            check_scene(s)?;
+            ini_set(&n, "Appearance", "Scene", if s == "none" { "" } else { s })?;
+        }
         _ => return Err(format!("Unknown key \"{key}\"; look_schema lists them.")),
     }
     Ok(())
@@ -413,6 +445,16 @@ mod tests {
         assert!(s["keys"]["appearance.accent"]["enum"].as_array().unwrap().len() == ACCENTS.len());
         assert_eq!(s["skins"].as_array().unwrap().len(), 4);
         assert!(s["critical"].as_array().unwrap().iter().any(|c| c == "lock-screen"));
+    }
+
+    #[test]
+    fn scene_names_stay_plain() {
+        assert!(check_scene("none").is_ok());
+        assert!(check_scene("").is_ok());
+        assert!(check_scene("../etc").is_err());
+        assert!(check_scene("/usr/share/nexiloop/scenes/winter").is_err());
+        assert!(check_scene(".hidden").is_err());
+        assert!(check_scene("no-such-scene-anywhere").is_err());
     }
 
     #[test]

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 260" preserveAspectRatio="none">
+  <path d="M0 260 V170 H90 V120 H150 V170 H210 V90 H280 V60 H300 V90 H340 V170 H420 V140 H520 V170 H600 V100 H660 V40 H680 V100 H720 V170 H820 V130 H900 V170 H980 V80 H1060 V170 H1140 V150 H1240 V110 H1300 V170 H1380 V60 H1400 V30 H1420 V60 H1460 V170 H1560 V140 H1640 V100 H1720 V170 H1800 V120 H1880 V170 H1960 V90 H2040 V170 H2120 V140 H2220 V110 H2300 V170 H2400 V260 Z" fill="#070A1C"/>
+  <g fill="#FFD66B" opacity="0.85">
+    <rect x="225" y="110" width="8" height="10"/><rect x="250" y="130" width="8" height="10"/><rect x="310" y="120" width="8" height="10"/>
+    <rect x="615" y="120" width="8" height="10"/><rect x="640" y="150" width="8" height="10"/><rect x="995" y="100" width="8" height="10"/>
+    <rect x="1030" y="130" width="8" height="10"/><rect x="1395" y="90" width="8" height="10"/><rect x="1430" y="120" width="8" height="10"/>
+    <rect x="1975" y="110" width="8" height="10"/><rect x="2010" y="140" width="8" height="10"/><rect x="1655" y="120" width="8" height="10"/>
+  </g>
+</svg>

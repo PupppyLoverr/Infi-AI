@@ -1,0 +1,14 @@
+{
+  "name": "Starry Night",
+  "fps": 15,
+  "tint": "#0B1030",
+  "tintOpacity": 0.42,
+  "layers": [
+    { "svg": "moon.svg", "anchor": "top-right", "x": -380, "y": 120, "width": 150, "height": 150 },
+    { "svg": "skyline.svg", "anchor": "bottom", "width": 2400, "height": 260, "opacity": 0.96 }
+  ],
+  "particles": [
+    { "kind": "sparkles", "count": 110, "colors": ["#FFFFFF", "#FFF4C2", "#CFE0FF"], "minSize": 2, "maxSize": 6 },
+    { "kind": "sparkles", "count": 12, "svg": "star.svg", "colors": ["#FFFFFF"], "minSize": 6, "maxSize": 10, "speed": 0.5 }
+  ]
+}

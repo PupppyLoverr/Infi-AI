@@ -23,6 +23,7 @@
 #include "accelerators/menu_shortcut.h"
 #include "auth/auth_view.h"
 #include "shell/desktopwidgets/desktop_widgets.h"
+#include "shell/scenes/scenes.h"
 #include "shell/stagemanager/stage_manager.h"
 #include "shell/snaplayouts/snap_layouts_popover.h"
 #include "auth/login_sessions.h"
@@ -872,6 +873,8 @@ void CompositorShell::initShell()
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
     // nexiloop: Snap Layouts under the green button.
     m_shell->addComponent(std::make_unique<shell::SnapLayoutsPopover>(m_shell.get()));
+    // nexiloop: the decoration scene (Appearance/Scene), under the desktop widgets.
+    m_shell->addComponent(std::make_unique<shell::Scenes>(m_shell.get()));
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
     if (shell::nexiloop::Config::instance().flag("Appearance/DesktopWidgets", true))
         m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));

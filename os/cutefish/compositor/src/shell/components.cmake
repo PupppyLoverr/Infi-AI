@@ -196,6 +196,10 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/snaplayouts/snap_layouts_popover.cpp
     src/shell/desktopwidgets/desktop_widgets.cpp
     src/shell/desktopwidgets/desktop_widgets.h
+    src/shell/scenes/scene_spec.cpp
+    src/shell/scenes/scene_spec.h
+    src/shell/scenes/scenes.cpp
+    src/shell/scenes/scenes.h
     src/shell/stagemanager/stage_manager.cpp
     src/shell/stagemanager/stage_manager.h
     src/shell/snaplayouts/snap_layouts_popover.h

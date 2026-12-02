@@ -1,0 +1,12 @@
+{
+  "name": "Ocean",
+  "fps": 20,
+  "tint": "#0A4D68",
+  "tintOpacity": 0.2,
+  "layers": [
+    { "svg": "waves.svg", "anchor": "bottom", "width": 2400, "height": 240, "opacity": 0.9, "sway": 0.6 }
+  ],
+  "particles": [
+    { "kind": "bubbles", "count": 60, "colors": ["#BDEBFF", "#FFFFFF"], "minSize": 6, "maxSize": 22, "wind": 4, "speed": 0.9 }
+  ]
+}

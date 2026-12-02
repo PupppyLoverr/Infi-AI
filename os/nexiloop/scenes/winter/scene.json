@@ -1,0 +1,16 @@
+{
+  "name": "Winter",
+  "fps": 20,
+  "tint": "#1C3557",
+  "tintOpacity": 0.18,
+  "layers": [
+    { "svg": "mountains.svg", "anchor": "bottom", "width": 2400, "height": 420, "opacity": 0.92 },
+    { "svg": "tree.svg", "anchor": "bottom-left", "x": 120, "y": -150, "width": 150, "height": 210, "sway": 1.5 },
+    { "svg": "tree.svg", "anchor": "bottom-left", "x": 250, "y": -150, "width": 110, "height": 155, "sway": 2 },
+    { "svg": "snowman.svg", "anchor": "bottom-right", "x": -260, "y": -150, "width": 130, "height": 170 }
+  ],
+  "particles": [
+    { "kind": "snow", "count": 140, "colors": ["#FFFFFF", "#E6F0FF"], "minSize": 2, "maxSize": 6, "wind": 18 },
+    { "kind": "snow", "count": 25, "svg": "flake.svg", "colors": ["#FFFFFF"], "minSize": 6, "maxSize": 11, "wind": 25, "speed": 0.8 }
+  ]
+}

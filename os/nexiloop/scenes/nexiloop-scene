@@ -1,0 +1,48 @@
+#!/bin/sh
+# nexiloop-scene: show a decoration scene on the desktop.
+#   nexiloop-scene list | NAME | none | current
+# Scenes are folders with scene.json (+ SVG files) in ~/.local/share/nexiloop/scenes or
+# /usr/share/nexiloop/scenes. The compositor draws them; this only sets Appearance/Scene.
+set -eu
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/shell.conf"
+user="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/scenes"
+case "${1:-}" in
+  ""|-h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  list)
+    for d in "$user"/*/ /usr/share/nexiloop/scenes/*/; do
+      [ -f "$d/scene.json" ] || continue
+      n=$(basename "$d"); t=$(sed -n 's/.*"name"[^"]*"\([^"]*\)".*/\1/p' "$d/scene.json" | head -1)
+      printf '%-10s %s\n' "$n" "$t"
+    done | sort -u; exit 0 ;;
+  current) sed -n '/^\[Appearance\]/,/^\[/s/^Scene *= *//p' "$conf" 2>/dev/null | head -1; exit 0 ;;
+esac
+name=$1
+case "$name" in */*|..) echo "nexiloop-scene: a scene name, not a path" >&2; exit 2 ;; esac
+if [ "$name" != none ] && [ ! -f "$user/$name/scene.json" ] && [ ! -f "/usr/share/nexiloop/scenes/$name/scene.json" ]; then
+  echo "nexiloop-scene: no scene called $name (see: nexiloop-scene list)" >&2; exit 1
+fi
+[ "$name" = none ] && name=""
+mkdir -p "$(dirname "$conf")"; touch "$conf"
+python3 - "$conf" "$name" <<'PY'
+import sys
+path, name = sys.argv[1], sys.argv[2]
+lines = open(path).read().splitlines()
+out, section, done = [], None, False
+for line in lines:
+    s = line.strip()
+    if s.startswith('[') and s.endswith(']'):
+        if section == 'Appearance' and not done:
+            out.append('Scene=' + name); done = True
+        section = s[1:-1]
+    elif section == 'Appearance' and s.split('=')[0].strip() == 'Scene':
+        if not done:
+            out.append('Scene=' + name); done = True
+        continue
+    out.append(line)
+if not done:
+    if section != 'Appearance':
+        out += ['', '[Appearance]']
+    out.append('Scene=' + name)
+open(path, 'w').write('\n'.join(out) + '\n')
+PY
+echo "scene: ${name:-none}"
