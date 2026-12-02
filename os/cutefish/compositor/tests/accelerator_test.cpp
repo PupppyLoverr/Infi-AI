@@ -1882,3 +1882,18 @@ TEST_F(AcceleratorTest, MediaKeysDispatchAndCanBeReassignedWithoutRepeating)
     EXPECT_EQ(AcceleratorAction::MediaPlayPause, *reloaded.findAcceleratorAction(custom));
     EXPECT_FALSE(reloaded.findAcceleratorAction(original));
 }
+
+// nexiloop: Spotlight ("Search or Ask") is on Super+Space by default and on Command+Space in the
+// Command convention.
+TEST(AcceleratorConfiguration, NexiloopSpotlightOnSuperSpace)
+{
+    input_test::TemporaryDirectory directory;
+    AcceleratorConfiguration configuration(directory.filePath("compositor.conf"));
+    configuration.initialize();
+    const Accelerator superSpace(XKB_KEY_space, MetaDown);
+    ASSERT_TRUE(configuration.findAcceleratorAction(superSpace));
+    EXPECT_EQ(AcceleratorAction::ToggleSpotlight, *configuration.findAcceleratorAction(superSpace));
+    configuration.setConvention(input::ShortcutConvention::Command);
+    ASSERT_TRUE(configuration.findAcceleratorAction(superSpace));
+    EXPECT_EQ(AcceleratorAction::ToggleSpotlight, *configuration.findAcceleratorAction(superSpace));
+}

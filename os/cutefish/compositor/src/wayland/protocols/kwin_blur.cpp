@@ -18,6 +18,7 @@ namespace {
 // A region larger than any surface: "the whole surface" when the client sets no region. The
 // scene clips the blur rectangle to the surface.
 constexpr int kWhole = 1 << 15;
+constexpr int kCornerRadius = 12;
 
 struct Blur {
     wl_resource *surface = nullptr;
@@ -39,9 +40,11 @@ void apply(wl_resource *surfaceResource, std::optional<base::Rect> rect)
     if (!surface)
         return;
     const base::Rect r = rect ? *rect : base::Rect(0, 0, kWhole, kWhole);
-    surface->setBackgroundBlur(clientRect(r.x(), r.y(), r.width(), r.height()), 0);
+    // KWin's blur is a frosted backdrop, not a lens: Cutefish's plain background blur, with the
+    // window's corner radius so the frost follows the rounded frame.
+    surface->setBackgroundBlur(clientRect(r.x(), r.y(), r.width(), r.height()), kCornerRadius);
     render::GlassParams glass = surface->pendingGlass();
-    glass.enabled = true;
+    glass.enabled = false;
     surface->setGlass(glass);
 }
 
