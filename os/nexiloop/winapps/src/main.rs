@@ -85,6 +85,38 @@ fn wine() -> Option<PathBuf> {
     core::which("wine").or_else(|| core::which("wine64")).or_else(|| core::which("/usr/lib/wine/wine64"))
 }
 
+/// nexiloopOS ships without Wine (about 700 MB installed): the first Windows app fetches it.
+/// `NEXILOOP_WINE_ON_DEMAND=0` turns that off.
+fn wine_on_demand() -> bool {
+    std::env::var("NEXILOOP_WINE_ON_DEMAND").map(|v| v != "0").unwrap_or(true)
+        && core::which("pkexec").is_some()
+        && core::which("apt-get").is_some()
+}
+
+/// Wine, installed through pkexec + apt-get on first use when it is missing.
+fn ensure_wine() -> Result<PathBuf, String> {
+    if let Some(w) = wine() {
+        return Ok(w);
+    }
+    if !wine_on_demand() {
+        return Err("Wine is not installed".into());
+    }
+    if core::which("notify-send").is_some() {
+        let _ = Command::new("notify-send")
+            .args(["-a", "Windows Apps", "Getting Wine", "The first Windows app needs Wine (about 700 MB). You will be asked for your password."])
+            .status();
+    }
+    let status = Command::new("pkexec")
+        .args(["apt-get", "install", "-y", "--no-install-recommends", "wine", "wine64", "winetricks"])
+        .env("DEBIAN_FRONTEND", "noninteractive")
+        .status()
+        .map_err(|e| format!("could not start pkexec: {e}"))?;
+    if !status.success() {
+        return Err(format!("installing Wine failed ({status})"));
+    }
+    wine().ok_or_else(|| "Wine is still not installed".into())
+}
+
 fn wine_env(c: &mut Command, id: &str, recipe: &Recipe) {
     c.env("WINEPREFIX", prefix(id)).env("WINEDEBUG", "-all").env("WINEARCH", "win64");
     let mut overrides = recipe.dll_overrides.clone();
@@ -111,7 +143,7 @@ fn wine_command(id: &str, recipe: &Recipe) -> Result<Command, String> {
             return Ok(c);
         }
     }
-    let w = wine().ok_or("Wine is not installed")?;
+    let w = ensure_wine()?;
     let mut c = Command::new(w);
     wine_env(&mut c, id, recipe);
     Ok(c)
@@ -121,6 +153,7 @@ fn wine_command(id: &str, recipe: &Recipe) -> Result<Command, String> {
 fn make_prefix(id: &str, recipe: &Recipe) -> Result<(), String> {
     let p = prefix(id);
     if !p.join("system.reg").exists() {
+        ensure_wine()?;
         fs::create_dir_all(&p).map_err(|e| e.to_string())?;
         let mut c = Command::new(core::which("wineboot").map(|_| "wineboot".into()).unwrap_or_else(|| wine().unwrap_or_default().display().to_string()));
         if c.get_program() != "wineboot" {
@@ -250,7 +283,7 @@ fn assess(info: Option<&pe::PeInfo>, product: &str) -> Outcome {
     let reason = match info {
         None => Some("it is not a Windows program".to_string()),
         Some(i) if i.machine == "arm64" || i.machine == "arm" => Some(format!("it is built only for Windows on {}", i.machine)),
-        Some(_) if wine().is_none() => Some("Wine is not installed".to_string()),
+        Some(_) if wine().is_none() && !wine_on_demand() => Some("Wine is not installed".to_string()),
         Some(_) => row.filter(|r| r.status.as_deref() == Some("broken")).map(|r| format!("known not to work under Wine yet{}", r.notes.as_ref().map(|n| format!(": {n}")).unwrap_or_default())),
     };
     match (reason, linux) {

@@ -20,9 +20,9 @@ Description: nexiloop Mac layer: install and run .dmg/.app/.pkg
 
 Package: nexiloop-winapps
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, wine, wine64 | wine64-tools, icoutils, libnotify-bin
-Recommends: winetricks, dxvk, vkd3d-compiler
-Suggests: steam-installer, umu-launcher
+Depends: ${shlibs:Depends}, ${misc:Depends}, icoutils, libnotify-bin, pkexec
+Recommends: dxvk, vkd3d-compiler
+Suggests: wine, wine64 | wine64-tools, winetricks, steam-installer, umu-launcher
 Description: nexiloop Windows layer: one sandboxed Wine prefix per app
  Installs .exe and .msi programs each into its own Wine prefix without the
  home folder mapped, applies per-app recipes (runtimes, DXVK, VKD3D-Proton,

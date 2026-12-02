@@ -1,15 +1,13 @@
 # nexiloopOS layer
 nexiloop-branding
 nexiloop-compositor
+nexiloop-filemanager
 nexiloop-settingsd
 cupertino-settings
 nexiloop-terminal
 nexiloop-macapps
 nexiloop-winapps
 cutefish-reef
-wine
-wine64
-winetricks
 icoutils
 7zip
 cpio
@@ -17,3 +15,4 @@ libnotify-bin
 plymouth
 plymouth-themes
 nexiloop-setup-assistant
+nexiloop-ask

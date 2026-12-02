@@ -21,12 +21,18 @@ cp config/archives/cutefish.list config/archives/cutefish.list.chroot 2>/dev/nul
 mkdir -p config/packages.chroot
 cp "$DEBS"/*.deb config/packages.chroot/
 cp "$HERE"/package-lists/*.list.chroot config/package-lists/
+# Size: Wine (about 740 MB installed) is fetched by nexiloop-winapps on first use, and the
+# firmware-linux-nonfree metapackage is replaced by the desktop firmware it pulls, without the
+# server-only SmartNIC/switch blobs (firmware-netronome 144 MB, firmware-marvell-prestera 60 MB);
+# --firmware-chroot false stops live-build adding every non-free-firmware package back.
+sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/' config/package-lists/firmware.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 lb config \
   --mode debian --distribution trixie --architecture "$ARCH" \
   --binary-image iso-hybrid \
   --archive-areas "main contrib non-free-firmware" \
+  --firmware-chroot false \
   --apt-recommends false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
   --chroot-squashfs-compression-type zstd \

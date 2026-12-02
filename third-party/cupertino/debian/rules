@@ -10,6 +10,8 @@ override_dh_auto_build:
 override_dh_auto_test:
 override_dh_auto_install:
 	install -Dm755 $(CARGO_TARGET_DIR)/release/cupertino-settings debian/cupertino-settings/usr/bin/cupertino-settings
+	# nexiloop: the line tables are 134 MB of the 166 MB binary; symbols stay for backtraces.
+	strip --strip-debug debian/cupertino-settings/usr/bin/cupertino-settings
 	mkdir -p debian/cupertino-settings/usr/share/cupertino
 	cp -r data/theme debian/cupertino-settings/usr/share/cupertino/theme
 	cp -r data/assets/cupertino debian/cupertino-settings/usr/share/cupertino/assets
