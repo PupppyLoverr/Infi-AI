@@ -22,6 +22,7 @@
 #include "accelerators/hot_corner_settings.h"
 #include "accelerators/menu_shortcut.h"
 #include "auth/auth_view.h"
+#include "shell/snaplayouts/snap_layouts_popover.h"
 #include "auth/login_sessions.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_output.h"
@@ -867,6 +868,8 @@ void CompositorShell::initShell()
     };
     islandSources.run = runCommand;
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
+    // nexiloop: Snap Layouts under the green button.
+    m_shell->addComponent(std::make_unique<shell::SnapLayoutsPopover>(m_shell.get()));
     island->setRecording(screenshot->isRecording());
     m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
             [island, screenshot] { island->setRecording(screenshot->isRecording()); }));

@@ -21,6 +21,10 @@ namespace cutefish::wm {
 class Window;
 }
 
+namespace cutefish::base {
+class Timer;
+}
+
 namespace cutefish::decoration {
 
 class DecorationNode;
@@ -104,6 +108,8 @@ private:
 
     std::vector<CaptionButton> m_buttons;
     int m_hoveredButton = -1;
+    // nexiloop: resting on the green button opens Snap Layouts.
+    std::unique_ptr<base::Timer> m_snapLayoutsTimer;
     bool m_controlsHovered = false;
     int m_pressedButton = -1;
     // Empty while the pointer holds it.

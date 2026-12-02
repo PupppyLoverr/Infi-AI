@@ -476,6 +476,7 @@ add_library(cutefish-wm STATIC
     src/wm/window_positioner.cpp
     src/wm/window_positioner.h
     src/wm/window_snap.cpp
+    src/wm/snap_layouts.cpp
     src/wm/window_snap.h
     src/wm/resize_handles.cpp
     src/wm/resize_handles.h

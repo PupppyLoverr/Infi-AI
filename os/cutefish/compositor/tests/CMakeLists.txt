@@ -117,6 +117,7 @@ cutefish_add_test(foreign_toplevel_list_test cutefish-wayland-private-shell cute
 cutefish_add_test(private_shell_protocol_test cutefish-wayland-private-shell
     cutefish-wayland-shell cutefish-wayland-input PkgConfig::WaylandClient)
 cutefish_add_test(work_area_test cutefish-wm)
+cutefish_add_test(snap_layouts_test cutefish-wm)
 cutefish_add_test(dock_layout_test cutefish-wm)
 cutefish_add_test(session_lock_test cutefish-session cutefish-wm cutefish-scene cutefish-decoration)
 cutefish_add_test(accelerator_test cutefish-accelerators cutefish-session cutefish-wm

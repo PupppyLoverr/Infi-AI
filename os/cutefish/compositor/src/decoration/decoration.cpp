@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "base/timer.h"
 #include "compositor/compositor.h"
+#include "core/main_loop.h"
 #include "core/logging.h"
 #include "decoration/decoration_node.h"
 #include "decoration/decoration_theme.h"
@@ -253,6 +255,26 @@ bool Decoration::setHoveredButton(int index)
     m_hoveredButton = index;
     if (m_hoveredButton >= 0)
         m_buttons[m_hoveredButton].setHovered(true);
+    if (m_hoveredButton >= 0 && m_buttons[m_hoveredButton].type() == CaptionButtonType::Maximize && m_window) {
+        if (!m_snapLayoutsTimer) {
+            m_snapLayoutsTimer = std::make_unique<base::Timer>(core::mainLoop());
+            m_snapLayoutsTimer->setSingleShot(true);
+            m_snapLayoutsTimer->setInterval(std::chrono::milliseconds(450));
+            m_snapLayoutsTimer->onTimeout = [this] {
+                if (!m_window || m_hoveredButton < 0 || m_pressedButton >= 0 ||
+                    m_buttons[m_hoveredButton].type() != CaptionButtonType::Maximize)
+                    return;
+                const base::Point origin = m_window->bounds().topLeft() + m_window->presentedBounds().topLeft();
+                const base::Rect button = m_buttons[m_hoveredButton].geometry();
+                if (wm::WindowManager *manager = m_window->manager())
+                    manager->promptSnapLayouts(m_window, base::Rect(button.x() + origin.x(), button.y() + origin.y(),
+                                                                    button.width(), button.height()));
+            };
+        }
+        m_snapLayoutsTimer->start();
+    } else if (m_snapLayoutsTimer) {
+        m_snapLayoutsTimer->stop();
+    }
     scheduleRepaint();
     return true;
 }

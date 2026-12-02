@@ -215,6 +215,17 @@ public:
 
     bool promptNotResponding(Window *window);
 
+    // nexiloop: Snap Layouts. `anchor` is the green button in output coordinates.
+    void setSnapLayoutsPrompt(std::function<void(Window *, const base::Rect &anchor)> prompt)
+    {
+        m_snapLayoutsPrompt = std::move(prompt);
+    }
+    void promptSnapLayouts(Window *window, const base::Rect &anchor)
+    {
+        if (m_snapLayoutsPrompt && hasWindow(window))
+            m_snapLayoutsPrompt(window, anchor);
+    }
+
     // Identifiers are never reused.
     Window *windowById(uint64_t id) const;
 
@@ -436,6 +447,7 @@ private:
     std::function<std::string(const Window *)> m_applicationResolver;
     std::function<void(int64_t pid)> m_forceQuitProcess;
     std::function<bool(Window *)> m_notRespondingPrompt;
+    std::function<void(Window *, const base::Rect &)> m_snapLayoutsPrompt;
     std::chrono::milliseconds m_quitGracePeriod {3000};
     base::WeakPtrFactory<WindowManager> m_weakFactory {this};
 };
