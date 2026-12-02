@@ -177,7 +177,7 @@ impl State {
                 |state, items| state.live.login_items = items,
             );
         }
-        if to == PaneId::DesktopDock {
+        if matches!(to, PaneId::DesktopDock | PaneId::DefaultApps) {
             self.desk.off(
                 FILES_DEADLINE,
                 crate::system::browsers,

@@ -177,7 +177,16 @@ fn installed_desktop(id: &str) -> bool {
 }
 
 pub fn default_apps_sections(live: &Live) -> Vec<Section> {
-    let mut out: Vec<Section> = crate::pane_extras::browser_section(live).into_iter().collect();
+    let mut out: Vec<Section> = crate::pane_extras::browser_section(live)
+        .into_iter()
+        .collect();
+    if out.is_empty() {
+        out.push(section(
+            "Default Browser",
+            vec![text_row("Default web browser", "No browser installed", "mimeapps.list")],
+            None,
+        ));
+    }
     let choices: Vec<String> = TERMINALS
         .iter()
         .map(|(id, name)| {
