@@ -40,6 +40,9 @@ struct Options
     std::string picture;
     // A PartitionPlan's toMap(), empty to erase the disk.
     cutefish::base::dbus::VariantMap partitioning;
+    // When set, the install is a fast image copy onto `disk` (a file or a
+    // block device) instead of unsquashfs. The image already contains users.
+    std::string imageFile;
 };
 
 cutefish::base::dbus::VariantMap toMap(const Options& options);

@@ -1,0 +1,23 @@
+Window.SetBackgroundTopColor(0.04, 0.05, 0.08);
+Window.SetBackgroundBottomColor(0.10, 0.08, 0.12);
+
+mark = Image.Text("nL", 0.96, 0.96, 0.98, 1, "Inter");
+mark_sprite = Sprite(mark);
+mark_sprite.SetX(Window.GetWidth() / 2 - mark.GetWidth() / 2);
+mark_sprite.SetY(Window.GetHeight() / 2 - mark.GetHeight() / 2);
+mark_sprite.SetZ(100);
+
+# Greeting 0, the one shown once setup has finished.
+line = Image.Text("Welcome", 0.90, 0.90, 0.94, 1, "Inter");
+line_sprite = Sprite(line);
+line_sprite.SetX(Window.GetWidth() / 2 - line.GetWidth() / 2);
+line_sprite.SetY(Window.GetHeight() / 2 + mark.GetHeight() / 2 + 18);
+line_sprite.SetZ(90);
+
+fun refresh () {
+  mark_sprite.SetX(Window.GetWidth() / 2 - mark.GetWidth() / 2);
+  mark_sprite.SetY(Window.GetHeight() / 2 - mark.GetHeight() / 2);
+  line_sprite.SetX(Window.GetWidth() / 2 - line.GetWidth() / 2);
+  line_sprite.SetY(Window.GetHeight() / 2 + mark.GetHeight() / 2 + 18);
+}
+Plymouth.SetRefreshFunction(refresh);

@@ -97,7 +97,7 @@ void AppMenusModel::buildUserMenu()
     menu.addItem(tr("Settings"), [shell] { shell->openSettings(); });
     menu.addSeparator();
     PowerActions *power = m_power;
-    menu.addItem(tr("Suspend"), [power] {
+    menu.addItem(tr("Sleep"), [power] {
         if (power)
             power->suspend();
     });
@@ -105,12 +105,12 @@ void AppMenusModel::buildUserMenu()
         if (power)
             power->request(PowerActions::Reboot);
     });
-    menu.addItem(tr("Shutdown"), [power] {
+    menu.addItem(tr("Shut down"), [power] {
         if (power)
             power->request(PowerActions::Shutdown);
     });
     menu.addSeparator();
-    menu.addItem(tr("Lock screen"), [power] {
+    menu.addItem(tr("Lock"), [power] {
         if (power)
             power->lockScreen();
     });
@@ -228,7 +228,7 @@ void AppMenusModel::scheduleRows()
 void AppMenusModel::updateRows()
 {
     std::vector<Row> rows;
-    rows.push_back({Kind::User, {}, -1});
+    rows.push_back({Kind::User, "nL", -1});
     const std::string &title = m_applicationMenu->title();
     if (!title.empty()) {
         rows.push_back({Kind::Application, title, -1});

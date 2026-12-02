@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 
 #include "base/dbus.h"
 #include "base/settings.h"
@@ -88,9 +89,26 @@ private:
         if (accent >= 0 && accent < int(std::size(kAccents)))
             theme.highlight = kAccents[accent];
         theme.iconTheme = m_iconTheme;
-        theme.fontFamily = m_fontFamily;
         theme.fontPointSize = m_fontPointSize > 0 ? m_fontPointSize : 9;
         theme.continuousCorners = ui::Theme::current().continuousCorners;
+        const base::Settings appearance(m_settingsPath);
+        const std::string material = appearance.stringValue("Appearance/Material", "glass");
+        if (material == "normal")
+            theme.material = ui::Material::Normal;
+        else if (material == "acrylic")
+            theme.material = ui::Material::Acrylic;
+        else
+            theme.material = ui::Material::Glass;
+        theme.rimWidth = appearance.doubleValue("Appearance/Rim", 1.4);
+        theme.vibrancy = appearance.doubleValue("Appearance/Vibrancy", 0.5);
+        theme.coloredWindowControls = appearance.boolValue("Appearance/ColoredWindowControls", true);
+        if (m_fontFamily.empty()) {
+            if (std::filesystem::exists("/usr/share/fonts/truetype/inter")
+                || std::filesystem::exists("/usr/share/fonts/opentype/inter"))
+                theme.fontFamily = "Inter";
+        } else {
+            theme.fontFamily = m_fontFamily;
+        }
         ui::Theme::setCurrent(theme);
     }
 

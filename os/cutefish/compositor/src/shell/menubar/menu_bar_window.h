@@ -38,7 +38,7 @@ class Wallpaper;
 class MenuBarWindow : public Component, public BarContext
 {
 public:
-    static constexpr int kHeight = 32;
+    static constexpr int kHeight = 30;
 
     MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar);
     ~MenuBarWindow() override;

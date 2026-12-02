@@ -188,3 +188,20 @@ target_link_libraries(cutefish-shell-menubar-view PUBLIC cutefish-shell cutefish
     cutefish-shell-menubar cutefish-shell-wallpaper Cutefish::AudioClient)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-menubar-view)
 include(src/shell/menubar/app_menus.cmake)
+
+add_library(cutefish-shell-nexiloop STATIC
+    src/shell/nexiloop/island.cpp
+    src/shell/nexiloop/island.h
+    src/shell/nexiloop/snap_layouts.cpp
+    src/shell/nexiloop/snap_layouts.h
+    src/shell/nexiloop/spotlight.cpp
+    src/shell/nexiloop/spotlight.h
+    src/shell/nexiloop/stage_strip.cpp
+    src/shell/nexiloop/stage_strip.h
+    src/shell/nexiloop/tour.cpp
+    src/shell/nexiloop/tour.h
+    src/shell/nexiloop/greetings.h
+)
+target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-clipboard
+    cutefish-decoration)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-nexiloop)

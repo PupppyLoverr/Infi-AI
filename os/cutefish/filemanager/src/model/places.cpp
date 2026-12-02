@@ -19,6 +19,7 @@
 #include "cutefish/files/volume_manager.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <set>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -33,6 +34,7 @@ using cutefish::i18n::tr;
 using cutefish::i18n::trNoop;
 
 static constexpr const char* kFavorites = trNoop("Favorites");
+static constexpr const char* kTags = trNoop("Tags");
 static constexpr const char* kLocations = trNoop("Locations");
 static constexpr const char* kInternalDrives = trNoop("Internal Drives");
 static constexpr const char* kNetwork = trNoop("Network");
@@ -119,6 +121,36 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     }
     for (Place& place : m_items)
         place.category = kFavorites;
+
+    const std::string home = homePath();
+    if (!home.empty()) {
+        const std::string mac = home + "/Applications (Mac)";
+        const std::string win = home + "/Applications (Windows)";
+        const std::string tags = home + "/.local/share/nexiloop/tags";
+        std::error_code error;
+        std::filesystem::create_directories(mac, error);
+        std::filesystem::create_directories(win, error);
+        std::filesystem::create_directories(tags, error);
+        const auto addFolder = [this](const std::string& path, const char* name, const char* category) {
+            if (!isDirectory(path))
+                return;
+            Place place;
+            place.name = name;
+            place.url = base::url::fromLocalFile(path);
+            place.iconName = "folder";
+            place.category = category;
+            m_items.push_back(std::move(place));
+        };
+        addFolder(mac, "Mac Apps", kFavorites);
+        addFolder(win, "Windows Apps", kFavorites);
+        if (isDirectory(tags)) {
+            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(tags, error)) {
+                if (error || !entry.is_directory())
+                    continue;
+                addFolder(entry.path().string(), entry.path().filename().string().c_str(), kTags);
+            }
+        }
+    }
 
     if (volumes) {
         m_volumes = volumeBus ? std::make_unique<files::VolumeManager>(volumeBus)

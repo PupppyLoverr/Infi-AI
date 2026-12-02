@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <unistd.h>
 
 #include "base/settings.h"
 #include "base/strings.h"
@@ -25,7 +26,15 @@
 
 namespace cutefish::shell {
 
-static const char kDefaultWallpaper[] = "/usr/share/backgrounds/cutefishos/default.jpg";
+static const char kNexiloopWallpaper[] = "/usr/share/backgrounds/nexiloop/sea-sunset.png";
+static const char kCutefishWallpaper[] = "/usr/share/backgrounds/cutefishos/default.jpg";
+
+static const char *defaultWallpaper()
+{
+    if (access(kNexiloopWallpaper, R_OK) == 0)
+        return kNexiloopWallpaper;
+    return kCutefishWallpaper;
+}
 static const char kDefaultBackgroundColor[] = "#2B8ADA";
 static constexpr render::Color kBlack {0, 0, 0, 1};
 static constexpr size_t kMaxSamples = 8;
@@ -181,7 +190,7 @@ void Wallpaper::readServicesSettings()
                 const base::Settings settings(path);
                 Background background;
                 background.type = int(settings.intValue("Appearance/BackgroundType", 0));
-                background.path = localFile(settings.stringValue("Appearance/Wallpaper", kDefaultWallpaper));
+                background.path = localFile(settings.stringValue("Appearance/Wallpaper", defaultWallpaper()));
                 background.color =
                         parseColor(settings.stringValue("Appearance/BackgroundColor", kDefaultBackgroundColor))
                                 .value_or(ui::Color {0, 0, 0, 255});

@@ -34,6 +34,8 @@ dbus::VariantMap toMap(const Options& options)
         map["picture"] = dbus::Variant(options.picture);
     if (!options.partitioning.empty())
         map["partitioning"] = dbus::Variant(options.partitioning);
+    if (!options.imageFile.empty())
+        map["imageFile"] = dbus::Variant(options.imageFile);
     return map;
 }
 
@@ -73,6 +75,12 @@ std::optional<Options> optionsFromMap(const dbus::VariantMap& map)
         if (!partitioning)
             return std::nullopt;
         options.partitioning = *partitioning;
+    }
+    if (const auto found = map.find("imageFile"); found != map.end()) {
+        const std::optional<std::string> imageFile = found->second.get<std::string>();
+        if (!imageFile)
+            return std::nullopt;
+        options.imageFile = *imageFile;
     }
     return options;
 }

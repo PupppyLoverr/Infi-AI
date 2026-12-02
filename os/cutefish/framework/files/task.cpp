@@ -6,6 +6,10 @@
 #include <algorithm>
 #include <cerrno>
 #include <linux/magic.h>
+// linux/magic.h on older headers has no bcachefs superblock id.
+#ifndef BCACHEFS_SUPER_MAGIC
+#define BCACHEFS_SUPER_MAGIC 0xca451a4e
+#endif
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/vfs.h>

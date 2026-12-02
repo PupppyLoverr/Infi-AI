@@ -17,6 +17,7 @@
 
 namespace cutefish::ui {
 class Animation;
+class Button;
 class ColumnLayout;
 class Window;
 } // namespace cutefish::ui
@@ -54,6 +55,9 @@ public:
     // Seconds since the epoch.
     void setClockForTesting(std::time_t now);
 
+    enum class LockLayout { Classic, Depth, Lyrics, PlayingNext, Editorial, Glance };
+    LockLayout lockLayout() const { return m_layout; }
+
 protected:
     void layout() override;
     void childrenLaidOut() override;
@@ -76,6 +80,10 @@ private:
     bool m_blocked = false;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
+    RaisedLabel *m_greeting = nullptr;
+    RaisedLabel *m_extra = nullptr;
+    ui::Button *m_layoutButton = nullptr;
+    LockLayout m_layout = LockLayout::Classic;
     ui::ColumnLayout *m_pod = nullptr;
     UserView *m_user = nullptr;
     UserNameField *m_userName = nullptr;

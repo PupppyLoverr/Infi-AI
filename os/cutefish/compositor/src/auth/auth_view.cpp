@@ -15,9 +15,17 @@
 #include "auth/auth_controller.h"
 #include "base/i18n.h"
 #include "base/locale.h"
+#include "base/paths.h"
+#include "base/settings.h"
+#include "core/preferences.h"
+#include "shell/nexiloop/greetings.h"
+
+#include <fstream>
+#include <sstream>
 #include "cutefish/accounts/account_picture.h"
 #include "ui/animation.h"
 #include "ui/application.h"
+#include "ui/button.h"
 #include "ui/image_view.h"
 #include "ui/label.h"
 #include "ui/painter.h"
@@ -38,6 +46,19 @@ using ui::rounding::centeredStart;
 constexpr ui::Color kWhite {255, 255, 255, 255};
 constexpr ui::Color kBlack {0, 0, 0, 255};
 constexpr double kTimeLetterSpacing = 3.5;
+
+std::string homePlaying()
+{
+    const std::string home = base::paths::home();
+    if (home.empty())
+        return {};
+    std::ifstream in(home + "/.local/share/nexiloop/now-playing.txt");
+    if (!in)
+        return {};
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
 
 ui::Color white(double alpha)
 {
@@ -1307,6 +1328,54 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
+    m_greeting = addChild<RaisedLabel>(22, 600, kWhite, kBlack.withAlpha(0.35));
+    m_greeting->setName("greeting");
+    m_extra = addChild<RaisedLabel>(16, 450, kWhite, kBlack.withAlpha(0.28));
+    m_extra->setName("lock-extra");
+    m_layoutButton = addChild<ui::Button>("Layout");
+    m_layoutButton->onClicked = [this] {
+        switch (m_layout) {
+        case LockLayout::Classic: m_layout = LockLayout::Depth; break;
+        case LockLayout::Depth: m_layout = LockLayout::Lyrics; break;
+        case LockLayout::Lyrics: m_layout = LockLayout::PlayingNext; break;
+        case LockLayout::PlayingNext: m_layout = LockLayout::Editorial; break;
+        case LockLayout::Editorial: m_layout = LockLayout::Glance; break;
+        case LockLayout::Glance: m_layout = LockLayout::Classic; break;
+        }
+        const char *name = "classic";
+        switch (m_layout) {
+        case LockLayout::Classic: name = "classic"; break;
+        case LockLayout::Depth: name = "depth"; break;
+        case LockLayout::Lyrics: name = "lyrics"; break;
+        case LockLayout::PlayingNext: name = "playing"; break;
+        case LockLayout::Editorial: name = "editorial"; break;
+        case LockLayout::Glance: name = "glance"; break;
+        }
+        {
+            base::Settings settings(preferencesFile("services"));
+            settings.setValue("LockScreen/Layout", name);
+        }
+        const char *label = "Layout";
+        switch (m_layout) {
+        case LockLayout::Classic: label = "Classic"; break;
+        case LockLayout::Depth: label = "Depth"; break;
+        case LockLayout::Lyrics: label = "Lyrics"; break;
+        case LockLayout::PlayingNext: label = "Playing Next"; break;
+        case LockLayout::Editorial: label = "Editorial"; break;
+        case LockLayout::Glance: label = "Glance"; break;
+        }
+        m_layoutButton->setText(label);
+        requestLayout();
+    };
+    {
+        const base::Settings settings(preferencesFile("services"));
+        const std::string saved = settings.stringValue("LockScreen/Layout", "classic");
+        if (saved == "depth") m_layout = LockLayout::Depth;
+        else if (saved == "lyrics") m_layout = LockLayout::Lyrics;
+        else if (saved == "playing") m_layout = LockLayout::PlayingNext;
+        else if (saved == "editorial") m_layout = LockLayout::Editorial;
+        else if (saved == "glance") m_layout = LockLayout::Glance;
+    }
 
     m_pod = addChild<ui::ColumnLayout>();
     m_pod->setSpacing(18);
@@ -1584,6 +1653,17 @@ void AuthScreen::tick()
     m_date->setText(locale.toString(
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d"));
     m_time->setText(locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm"));
+    if (m_greeting)
+        m_greeting->setText(shell::nexiloop::greetingAt(seconds, shell::nexiloop::setupFinished()));
+    if (m_extra) {
+        const std::string playing = homePlaying();
+        if (m_layout == LockLayout::Lyrics)
+            m_extra->setText(playing.empty() ? "Nothing playing" : playing);
+        else if (m_layout == LockLayout::PlayingNext)
+            m_extra->setText(playing.empty() ? "Up next\n—\n—" : playing);
+        else
+            m_extra->setText({});
+    }
     requestLayout();
     // Just past the next minute, so the time never trails the real one.
     if (m_blocked)
@@ -1609,13 +1689,58 @@ void AuthScreen::layout()
     const double height = geometry().height;
     const ui::SizeF date = m_date->sizeHint();
     const ui::SizeF time = m_time->sizeHint();
+    const ui::SizeF greet = m_greeting ? m_greeting->sizeHint() : ui::SizeF {};
+    const ui::SizeF extra = m_extra ? m_extra->sizeHint() : ui::SizeF {};
     // Label::setLetterSpacing adds trailing space after the last glyph; exclude it when centring.
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
     const double column = std::max(date.width, timeWidth);
     const double left = centeredStart(width, column);
-    m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
-    m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
-                         time.height});
+    double dateY = 56;
+    double timeY = 56 + date.height - 4;
+    bool showDate = true;
+    bool showExtra = m_layout == LockLayout::Lyrics || m_layout == LockLayout::PlayingNext;
+    switch (m_layout) {
+    case LockLayout::Depth:
+        showDate = false;
+        timeY = height * 0.42;
+        break;
+    case LockLayout::Editorial:
+        dateY = height * 0.28;
+        timeY = dateY + date.height;
+        break;
+    case LockLayout::Glance:
+        dateY = 36;
+        timeY = 36 + date.height;
+        break;
+    case LockLayout::Lyrics:
+    case LockLayout::PlayingNext:
+        timeY = height * 0.34;
+        dateY = timeY - date.height;
+        break;
+    case LockLayout::Classic:
+        break;
+    }
+    m_date->setVisible(showDate);
+    m_date->setGeometry({(m_layout == LockLayout::Editorial || m_layout == LockLayout::Glance)
+                                 ? 48
+                                 : left + centeredStart(column, date.width),
+                         dateY, date.width, date.height});
+    const double timeX = (m_layout == LockLayout::Editorial || m_layout == LockLayout::Glance)
+            ? 48
+            : left + centeredStart(column, timeWidth);
+    m_time->setGeometry({timeX, timeY, time.width, time.height});
+    if (m_greeting) {
+        const double greetX = m_layout == LockLayout::Glance ? width - greet.width - 48
+                                                             : centeredStart(width, greet.width);
+        m_greeting->setGeometry({greetX, height - 28 - greet.height, greet.width, greet.height});
+    }
+    if (m_extra) {
+        m_extra->setVisible(showExtra);
+        m_extra->setGeometry({centeredStart(width, std::min(extra.width, width - 80)), timeY + time.height + 12,
+                              std::min(extra.width, width - 80), extra.height});
+    }
+    if (m_layoutButton)
+        m_layoutButton->setGeometry({24, height - 56, 140, 32});
 
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);

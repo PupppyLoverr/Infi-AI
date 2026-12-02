@@ -11,6 +11,7 @@
 
 #include <jxl/decode.h>
 #include <jxl/resizable_parallel_runner.h>
+#include <jxl/version.h>
 #include <libheif/heif.h>
 #include <tiffio.h>
 #include <webp/decode.h>
@@ -386,12 +387,21 @@ static Source decodeJxl(const std::string& data)
             srgb.rendering_intent = JXL_RENDERING_INTENT_PERCEPTUAL;
             JxlDecoderSetPreferredColorProfile(decoder.get(), &srgb);
             size_t iccSize = 0;
+#if JPEGXL_NUMERIC_VERSION < JPEGXL_COMPUTE_NUMERIC_VERSION(0, 9, 0)
+            if (JxlDecoderGetICCProfileSize(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA, &iccSize)
+                == JXL_DEC_SUCCESS) {
+                std::vector<uint8_t> icc(iccSize);
+                if (JxlDecoderGetColorAsICCProfile(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA, icc.data(),
+                                                   icc.size())
+                    == JXL_DEC_SUCCESS)
+#else
             if (JxlDecoderGetICCProfileSize(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA, &iccSize)
                 == JXL_DEC_SUCCESS) {
                 std::vector<uint8_t> icc(iccSize);
                 if (JxlDecoderGetColorAsICCProfile(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA, icc.data(),
                                                    icc.size())
                     == JXL_DEC_SUCCESS)
+#endif
                     profile = SourceProfile::fromIcc(icc.data(), icc.size());
             }
         } else if (status == JXL_DEC_NEED_IMAGE_OUT_BUFFER) {

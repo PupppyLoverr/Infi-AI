@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "settingsd",
+    "wl-glass",
+    "settings-ui",
+    "macapps",
+    "winapps",
+    "setup-helper",
+]
+
+[workspace.package]
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false

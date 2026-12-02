@@ -6,6 +6,7 @@
 
 mod apps;
 mod desktop;
+mod nexiloop;
 mod image;
 mod keys;
 mod protocol;
@@ -293,6 +294,9 @@ fn tools() -> Value {
             }
         }
     ]);
+    if let Some(list) = tools.as_array_mut() {
+        list.extend(nexiloop::Nexiloop::schemas());
+    }
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
         "name": "actions",
@@ -538,6 +542,7 @@ fn untypable(typed: bool) -> String {
 
 struct Server {
     desktop: Result<Desktop, String>,
+    nexiloop: nexiloop::Nexiloop,
 }
 
 impl Server {
@@ -639,6 +644,9 @@ impl Server {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
+        if let Some(result) = self.nexiloop.call(name, arguments) {
+            return result;
+        }
         match name {
             "screenshot" => {
                 let delay = match arguments.get("delay") {
@@ -989,7 +997,7 @@ fn main() {
     if let Err(error) = &desktop {
         eprintln!("cutefish-computer-use: {error}");
     }
-    let mut server = Server { desktop };
+    let mut server = Server { desktop, nexiloop: nexiloop::Nexiloop::default() };
 
     let stdin = io::stdin();
     let mut stdout = io::stdout();
@@ -1041,7 +1049,7 @@ mod tests {
 
     #[test]
     fn actions_check_every_tool_first_and_stop_at_a_failure() {
-        let mut server = Server { desktop: Err("No desktop.".into()) };
+        let mut server = Server { desktop: Err("No desktop.".into()), nexiloop: nexiloop::Nexiloop::default() };
         let run = |server: &mut Server, steps: Value| server.call("actions", &json!({ "steps": steps }));
         assert!(run(&mut server, json!([])).is_err());
         assert!(run(&mut server, json!([{ "tool": "actions" }])).is_err());

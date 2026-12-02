@@ -9,6 +9,7 @@
 
 #include <jxl/decode.h>
 #include <jxl/resizable_parallel_runner.h>
+#include <jxl/version.h>
 
 static void* openLibrary(const char* name)
 {
@@ -114,6 +115,22 @@ JxlDecoderStatus JxlDecoderSetPreferredColorProfile(JxlDecoder* dec, const JxlCo
     return real ? real(dec, color_encoding) : JXL_DEC_ERROR;
 }
 
+// libjxl 0.8 and earlier keep a deprecated pixel-format argument. 0.9 dropped it.
+#if JPEGXL_NUMERIC_VERSION < JPEGXL_COMPUTE_NUMERIC_VERSION(0, 9, 0)
+JxlDecoderStatus JxlDecoderGetICCProfileSize(const JxlDecoder* dec, const JxlPixelFormat* format,
+                                            JxlColorProfileTarget target, size_t* size)
+{
+    JXL_FUNCTION(decoderLibrary, JxlDecoderGetICCProfileSize);
+    return real ? real(dec, format, target, size) : JXL_DEC_ERROR;
+}
+
+JxlDecoderStatus JxlDecoderGetColorAsICCProfile(const JxlDecoder* dec, const JxlPixelFormat* format,
+                                                JxlColorProfileTarget target, uint8_t* icc_profile, size_t size)
+{
+    JXL_FUNCTION(decoderLibrary, JxlDecoderGetColorAsICCProfile);
+    return real ? real(dec, format, target, icc_profile, size) : JXL_DEC_ERROR;
+}
+#else
 JxlDecoderStatus JxlDecoderGetICCProfileSize(const JxlDecoder* dec, JxlColorProfileTarget target, size_t* size)
 {
     JXL_FUNCTION(decoderLibrary, JxlDecoderGetICCProfileSize);
@@ -126,6 +143,7 @@ JxlDecoderStatus JxlDecoderGetColorAsICCProfile(const JxlDecoder* dec, JxlColorP
     JXL_FUNCTION(decoderLibrary, JxlDecoderGetColorAsICCProfile);
     return real ? real(dec, target, icc_profile, size) : JXL_DEC_ERROR;
 }
+#endif
 
 void* JxlResizableParallelRunnerCreate(const JxlMemoryManager* memory_manager)
 {

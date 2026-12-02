@@ -6,6 +6,10 @@
 #include <GLES3/gl3.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <vector>
 #include <wayland-egl.h>
 
 #include <cutefish-main-menu-v1-client-protocol.h>
@@ -392,8 +396,11 @@ bool WaylandWindow::present(SizeF size, double scale, bool opaque, const PaintFu
     m_bufferWidth = width;
     m_bufferHeight = height;
 
-    if (m_eglSurface == EGL_NO_SURFACE || !gpu.makeCurrent(m_eglSurface))
+    if (m_eglSurface == EGL_NO_SURFACE || !gpu.makeCurrent(m_eglSurface)) {
+        if (std::getenv("NEXILOOP_FRAME_DUMP"))
+            std::fprintf(stderr, "nexiloop-dump: no EGL surface\n");
         return false;
+    }
 
     if (!m_surface) {
         GrGLFramebufferInfo framebuffer;
@@ -461,6 +468,27 @@ bool WaylandWindow::present(SizeF size, double scale, bool opaque, const PaintFu
     }
     gpu.skiaContext()->flushAndSubmit(m_surface.get());
     noteFrameDrawn(m_window, width, height, drawsOffscreen);
+    // A real frame of this window, read back from the surface the app just drew.
+    if (const char *dumpPath = std::getenv("NEXILOOP_FRAME_DUMP"); dumpPath && *dumpPath && m_surface) {
+        static bool dumped = false;
+        if (!dumped) {
+            const SkImageInfo info = SkImageInfo::Make(width, height, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType);
+            std::vector<uint8_t> pixels(size_t(width) * size_t(height) * 4);
+            if (m_surface->readPixels(info, pixels.data(), size_t(width) * 4, 0, 0)) {
+                std::ofstream out(dumpPath, std::ios::binary);
+                out << "P6\n" << width << ' ' << height << "\n255\n";
+                for (int i = 0; i < width * height; ++i) {
+                    out.put(char(pixels[size_t(i) * 4]));
+                    out.put(char(pixels[size_t(i) * 4 + 1]));
+                    out.put(char(pixels[size_t(i) * 4 + 2]));
+                }
+                dumped = true;
+                std::fprintf(stderr, "nexiloop-dump: wrote %s %dx%d\n", dumpPath, width, height);
+            } else {
+                std::fprintf(stderr, "nexiloop-dump: readPixels failed\n");
+            }
+        }
+    }
 
     // Subsurface positions, and the buffers of their new sizes, land with
     // this commit.

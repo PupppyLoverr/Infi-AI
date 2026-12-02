@@ -412,8 +412,8 @@ double DockWindow::cornerRadius() const
     const DockSettings &settings = m_dock->settings();
     const bool bottom = settings.direction() == DockSettings::Bottom;
     const double thickness = bottom ? m_restPanelRect.height() : m_restPanelRect.width();
-    const double baseRadius = settings.style() == DockSettings::Docked ? 20.0 : 28.0;
-    return (thickness > 0 ? thickness : m_metrics.thickness()) * baseRadius / 86.0;
+    // A rounder capsule: about 0.46 of the dock's thickness.
+    return (thickness > 0 ? thickness : m_metrics.thickness()) * 0.46;
 }
 
 base::Rect DockWindow::windowRect(int thickness) const
@@ -506,7 +506,7 @@ render::GlassParams DockWindow::glass() const
         glass.displacement = 0;
         glass.chroma = 0;
         glass.saturation = 1;
-        glass.rim = glassFixed(1.0);
+        glass.rim = glassFixed(ui::Theme::current().rimWidth);
         glass.tintRed = component(background.r / 255.0 / shade);
         glass.tintGreen = component(background.g / 255.0 / shade);
         glass.tintBlue = component(background.b / 255.0 / shade);
@@ -523,7 +523,7 @@ render::GlassParams DockWindow::glass() const
     glass.displacement = glassFixed(blend(36.0, 36.0, 0.0));
     glass.chroma = 0;
     glass.saturation = glassFixed(blend(1.4, 1.3, 1.0));
-    glass.rim = glassFixed(1.0);
+    glass.rim = glassFixed(ui::Theme::current().rimWidth);
     const double alpha = dark ? blend(0.12, 0.29, 0.50) : blend(0.16, 0.25, 0.53);
     const double value = (dark ? blend(0.046, 0.110, 0.190) : blend(0.060, 0.150, 0.530)) / alpha;
     glass.tintRed = glass.tintGreen = glass.tintBlue = component(value);

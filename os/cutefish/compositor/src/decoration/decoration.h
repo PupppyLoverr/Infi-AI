@@ -77,6 +77,11 @@ public:
         scheduleRepaint();
     }
 
+    // Hovering the green button. The shell shows snap layouts; a null
+    // handler leaves the button as a plain maximize control.
+    using SnapHoverHandler = void (*)(wm::Window *window, bool hovering);
+    static void setSnapHoverHandler(SnapHoverHandler handler);
+
 private:
     // Frame coordinates: the outer window bounds with their origin at (0, 0).
     base::Point toFrame(const base::PointF& location) const;

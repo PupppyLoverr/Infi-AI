@@ -244,6 +244,15 @@ FrameArea Decoration::areaAt(const base::PointF &at) const
     return FrameArea::None;
 }
 
+namespace {
+Decoration::SnapHoverHandler g_snapHover = nullptr;
+}
+
+void Decoration::setSnapHoverHandler(SnapHoverHandler handler)
+{
+    g_snapHover = handler;
+}
+
 bool Decoration::setHoveredButton(int index)
 {
     if (index == m_hoveredButton)
@@ -254,6 +263,11 @@ bool Decoration::setHoveredButton(int index)
     if (m_hoveredButton >= 0)
         m_buttons[m_hoveredButton].setHovered(true);
     scheduleRepaint();
+    if (g_snapHover && m_window) {
+        const bool maximize = m_hoveredButton >= 0
+                && m_buttons[size_t(m_hoveredButton)].type() == CaptionButtonType::Maximize;
+        g_snapHover(m_window, maximize);
+    }
     return true;
 }
 

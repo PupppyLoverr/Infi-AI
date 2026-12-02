@@ -11,6 +11,14 @@
 
 namespace cutefish::ui {
 
+// Liquid Glass materials. Glass is the shell default; Normal is a flat tint
+// and Acrylic sits between them.
+enum class Material {
+    Normal,
+    Acrylic,
+    Glass,
+};
+
 // The desktop's colours and metrics. Lengths are logical pixels; font sizes are
 // kept in points, as the appearance settings store them.
 struct Theme
@@ -44,7 +52,12 @@ struct Theme
     // The compositor's window corners on large panels.
     bool continuousCorners = true;
     // The title bar controls as red, yellow and green dots instead of plates.
-    bool coloredWindowControls = false;
+    bool coloredWindowControls = true;
+    Material material = Material::Glass;
+    // Bright rim, in logical pixels.
+    double rimWidth = 1.4;
+    // 0 leaves the backdrop, 1 is fully vivid. The audited glass target is 0.5.
+    double vibrancy = 0.5;
 
     // Points to logical pixels at the 96 dpi logical resolution.
     double fontSize() const { return fontPointSize * 4 / 3; }

@@ -3,6 +3,7 @@
 
 #include "installjob.h"
 
+#include "common/fastcopy.h"
 #include "disks.h"
 #include "layout.h"
 #include "plan.h"
@@ -108,6 +109,17 @@ std::string InstallJob::run()
 bool InstallJob::install()
 {
     progress(installer::kStagePrepare, 0);
+    if (!m_options.imageFile.empty()) {
+        progress(installer::kStageCopy, 0);
+        const std::string error = installer::copyImageFile(m_options.imageFile, m_options.disk,
+                                                            [this](double fraction) {
+                                                                progress(installer::kStageCopy, fraction);
+                                                            });
+        if (!error.empty())
+            return fail(error);
+        progress(installer::kStageFinish, 1);
+        return true;
+    }
     if (!fs::exists(m_paths.squashfs))
         return fail("The live system image " + m_paths.squashfs + " is missing.");
     if (!releaseDisk() || !partition())

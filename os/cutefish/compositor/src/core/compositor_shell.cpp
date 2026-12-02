@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <utility>
 
@@ -42,6 +43,11 @@
 #include "core/process_environment.h"
 #include "decoration/overview_window_frame.h"
 #include "decoration/window_visual_style.h"
+#include "shell/nexiloop/island.h"
+#include "shell/nexiloop/snap_layouts.h"
+#include "shell/nexiloop/spotlight.h"
+#include "shell/nexiloop/stage_strip.h"
+#include "shell/nexiloop/tour.h"
 #include "display/callback_native_display_delegate.h"
 #include "display/display_configuration_controller.h"
 #include "display/display_preferences.h"
@@ -773,6 +779,21 @@ void CompositorShell::initShell()
     bar->setIndicators(controlCenter);
     m_shellSubscriptions.push_back(controlCenter->vpnFailed.connect(
             [bar](const std::string &name, const std::string &message) { bar->vpnNotifier().vpnFailed(name, message); }));
+    auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), &clipboard->history()));
+    auto *stage = m_shell->addComponent(std::make_unique<shell::StageStrip>(m_shell.get()));
+    auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), &clipboard->history()));
+    auto *snap = m_shell->addComponent(std::make_unique<shell::SnapLayouts>(m_shell.get()));
+    if (std::getenv("NEXILOOP_TOUR")) {
+        shell::Tour::Targets targets;
+        targets.island = island;
+        targets.spotlight = spotlight;
+        targets.stage = stage;
+        targets.snap = snap;
+        targets.launchpad = launchpadService;
+        targets.controlCenter = controlCenter;
+        targets.menuBar = bar;
+        m_shell->addComponent(std::make_unique<shell::Tour>(m_shell.get(), targets));
+    }
     if (shell::DeviceUsage *usage = bar->deviceUsage()) {
         controlCenter->setDeviceUsersSource([usage] {
             std::vector<shell::DeviceUser> users;
