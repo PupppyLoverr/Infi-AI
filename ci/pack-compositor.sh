@@ -19,6 +19,10 @@ for d in "$SCENES"/*/; do
   n=$(basename "$d"); for f in "$d"*; do install -Dm644 "$f" "$root/usr/share/nexiloop/scenes/$n/$(basename "$f")"; done
 done
 install -Dm755 "$SCENES/nexiloop-scene" "$root/usr/bin/nexiloop-scene"
+# The isolated Agent Desktop (a nested Weston in a window, apps sandboxed with bubblewrap).
+AD="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/agent-desktop"
+install -Dm755 "$AD/nexiloop-agent-desktop" "$root/usr/bin/nexiloop-agent-desktop"
+install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/applications/nexiloop-agent-desktop.desktop"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor
@@ -26,6 +30,7 @@ Version: $VER
 Architecture: amd64
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-compositor, $(cd "$BUILD" && dpkg-shlibdeps -O -e cutefish-compositor 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
+Recommends: weston, bubblewrap
 Section: x11
 Priority: optional
 Description: nexiloop fork of cutefish-compositor (Dynamic Island, Spotlight, Liquid Glass)

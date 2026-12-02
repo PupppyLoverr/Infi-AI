@@ -1,0 +1,83 @@
+#!/bin/sh
+# nexiloop-agent-desktop: the isolated Agent Desktop, a second desktop in a window where an agent
+# works without touching yours. It is a nested Wayland compositor (Weston's Wayland backend) with
+# its own display socket, its own D-Bus session and its own home folder:
+#   ~/.local/share/nexiloop/agent-desktop/home
+#
+#   nexiloop-agent-desktop start           open the Agent Desktop window
+#   nexiloop-agent-desktop run CMD [ARG..]  run a program inside it (starts it first if needed)
+#   nexiloop-agent-desktop shot FILE.png    save a picture of it
+#   nexiloop-agent-desktop status | stop
+set -eu
+SOCKET=nexiloop-agent-0
+STATE="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/agent-desktop"
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+AHOME="$STATE/home"
+mkdir -p "$AHOME" "$STATE"
+
+running() { [ -S "$RUN/$SOCKET" ] && [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null; }
+
+agent_env() {
+  # Only what a desktop app needs; nothing of the user's session leaks in.
+  set -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$AHOME" USER="${USER:-agent}" LANG="${LANG:-C.UTF-8}" \
+    XDG_RUNTIME_DIR="$RUN" WAYLAND_DISPLAY="$SOCKET" XDG_SESSION_TYPE=wayland \
+    XDG_CONFIG_HOME="$AHOME/.config" XDG_DATA_HOME="$AHOME/.local/share" XDG_CACHE_HOME="$AHOME/.cache" \
+    DBUS_SESSION_BUS_ADDRESS="$(cat "$STATE/bus" 2>/dev/null)" NEXILOOP_AGENT_DESKTOP=1 "$@"
+  cd "$AHOME"
+  if command -v bwrap >/dev/null && [ "${AGENT_DESKTOP_SANDBOX:-1}" = 1 ]; then
+    # The user's home and runtime folder are replaced by empty ones; only the agent's home and
+    # the Agent Desktop's own display socket are put back. So the apps can neither read your
+    # files nor reach your desktop's display or session bus.
+    exec bwrap --dev-bind / / --tmpfs "$HOME" --bind "$AHOME" "$AHOME" \
+      --tmpfs "$RUN" --bind "$RUN/$SOCKET" "$RUN/$SOCKET" --chdir "$AHOME" --die-with-parent -- "$@"
+  fi
+  exec "$@"
+}
+
+start() {
+  running && return 0
+  command -v weston >/dev/null || { echo "nexiloop-agent-desktop: needs weston (sudo apt install weston)" >&2; exit 1; }
+  rm -f "$RUN/$SOCKET" "$RUN/$SOCKET.lock"
+  cat > "$STATE/weston.ini" <<INI
+[core]
+idle-time=0
+require-input=false
+[shell]
+background-color=0xff1b2a3a
+panel-position=top
+panel-color=0xcc101820
+clock-format=minutes
+locking=false
+animation=none
+startup-animation=none
+[launcher]
+icon=/usr/share/weston/icon_terminal.png
+path=/usr/bin/weston-terminal
+INI
+  # Its own D-Bus session; the address is kept so `run` puts programs on it.
+  dbus-daemon --session --fork --print-address=3 --print-pid=4 3>"$STATE/bus" 4>"$STATE/bus.pid"
+  bus=$(cat "$STATE/bus")
+  ( exec env DBUS_SESSION_BUS_ADDRESS="$bus" HOME="$AHOME" weston --backend=wayland --renderer=pixman \
+      --socket="$SOCKET" --width="${AGENT_DESKTOP_WIDTH:-1280}" --height="${AGENT_DESKTOP_HEIGHT:-800}" \
+      --config="$STATE/weston.ini" --debug --log="$STATE/weston.log" ) &
+  echo $! > "$STATE/pid"
+  i=0; while [ ! -S "$RUN/$SOCKET" ] && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
+  running || { echo "nexiloop-agent-desktop: weston did not start (see $STATE/weston.log)" >&2; exit 1; }
+}
+
+case "${1:-start}" in
+  start) start; echo "Agent Desktop: WAYLAND_DISPLAY=$SOCKET home=$AHOME" ;;
+  run) shift; [ $# -gt 0 ] || { echo "usage: nexiloop-agent-desktop run CMD [ARG...]" >&2; exit 2; }
+       start; ( agent_env "$@" ) >>"$STATE/apps.log" 2>&1 & echo "started in Agent Desktop: $*" ;;
+  shot) [ $# -ge 2 ] || { echo "usage: nexiloop-agent-desktop shot FILE.png" >&2; exit 2; }
+       running || { echo "Agent Desktop is not running" >&2; exit 1; }
+       d=$(mktemp -d); ( cd "$d" && AGENT_DESKTOP_SANDBOX=0 agent_env sh -c "cd '$d' && weston-screenshooter" >/dev/null 2>&1 ) || true
+       f=$(ls "$d"/*.png 2>/dev/null | head -1); [ -n "$f" ] || { rm -rf "$d"; echo "no picture" >&2; exit 1; }
+       mv "$f" "$2"; rm -rf "$d"; echo "$2" ;;
+  status) if running; then echo "running pid $(cat "$STATE/pid") socket $SOCKET home $AHOME"; else echo stopped; fi ;;
+  stop) [ -f "$STATE/pid" ] && kill "$(cat "$STATE/pid")" 2>/dev/null || true
+        [ -f "$STATE/bus.pid" ] && kill "$(cat "$STATE/bus.pid")" 2>/dev/null || true
+        rm -f "$STATE/pid" "$STATE/bus.pid"; echo stopped ;;
+  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: nexiloop-agent-desktop start|run CMD|shot FILE|status|stop" >&2; exit 2 ;;
+esac

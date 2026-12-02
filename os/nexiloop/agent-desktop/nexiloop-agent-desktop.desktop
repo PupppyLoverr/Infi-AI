@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Agent Desktop
+Comment=An isolated desktop in a window where agents work without touching yours
+Exec=nexiloop-agent-desktop start
+Icon=preferences-desktop-display
+Categories=System;Utility;

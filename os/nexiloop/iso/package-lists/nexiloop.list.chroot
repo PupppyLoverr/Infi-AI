@@ -16,3 +16,5 @@ plymouth
 plymouth-themes
 nexiloop-setup-assistant
 nexiloop-ask
+weston
+bubblewrap
