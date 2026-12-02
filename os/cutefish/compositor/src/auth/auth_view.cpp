@@ -1333,6 +1333,30 @@ std::string nexiloopLockLayout()
         return "classic";
     return layout;
 }
+// nexiloop: the greetings of /usr/share/nexiloop/greetings.json ("text" values, UTF-8), in order.
+std::vector<std::string> nexiloopGreetings()
+{
+    std::vector<std::string> out;
+    FILE *f = fopen("/usr/share/nexiloop/greetings.json", "r");
+    if (!f)
+        return out;
+    std::string text;
+    char buffer[4096];
+    size_t n;
+    while ((n = fread(buffer, 1, sizeof buffer, f)) > 0)
+        text.append(buffer, n);
+    fclose(f);
+    size_t at = 0;
+    while ((at = text.find("\"text\"", at)) != std::string::npos) {
+        const size_t open = text.find('"', text.find(':', at) + 1);
+        const size_t close = open == std::string::npos ? open : text.find('"', open + 1);
+        if (close == std::string::npos)
+            break;
+        out.push_back(text.substr(open + 1, close - open - 1));
+        at = close + 1;
+    }
+    return out;
+}
 } // namespace
 
 AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
@@ -1342,6 +1366,20 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     setName("auth-screen");
     m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));
     m_date->setName("date");
+    if (controller->mode() == AuthController::Login) {
+        m_greetings = nexiloopGreetings();
+        if (!m_greetings.empty()) {
+            m_greeting = addChild<RaisedLabel>(34, 500, kWhite, kBlack.withAlpha(0.3));
+            m_greeting->setName("greeting");
+            // Greeting 0 is shown last and stays: start at 1 when there are more.
+            m_greetingStep = m_greetings.size() > 1 ? 1 : 0;
+            m_greeting->setText(m_greetings[m_greetingStep]);
+            m_greetingTimer.setSingleShot(true);
+            m_greetingTimer.onTimeout = [this] { nextGreeting(); };
+            if (m_greetings.size() > 1)
+                m_greetingTimer.start(std::chrono::milliseconds(1200));
+        }
+    }
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
@@ -1697,6 +1735,17 @@ void AuthScreen::placeClock()
 
 }
 
+void AuthScreen::nextGreeting()
+{
+    if (!m_greeting || m_greetings.empty())
+        return;
+    m_greetingStep = m_greetingStep + 1 >= m_greetings.size() ? 0 : m_greetingStep + 1;
+    m_greeting->setText(m_greetings[m_greetingStep]);
+    if (m_greetingStep != 0)
+        m_greetingTimer.start(std::chrono::milliseconds(1200));
+    requestLayout();
+}
+
 void AuthScreen::layout()
 {
     placeClock();
@@ -1706,6 +1755,11 @@ void AuthScreen::layout()
     m_unlock->setAvailableWidth(width - 48);
     const double podHeight = m_pod->verticalExtent(podWidth).preferred;
     m_pod->setGeometry({centeredStart(width, podWidth), height - 64 - podHeight, podWidth, podHeight});
+    if (m_greeting) {
+        const ui::SizeF greeting = m_greeting->sizeHint();
+        m_greeting->setGeometry({centeredStart(width, greeting.width), height - 64 - podHeight - greeting.height - 36,
+                                 greeting.width, greeting.height});
+    }
 
     const ui::SizeF grid = m_picker->sizeFor(width - 48);
     const double gridTop = std::min(height - 64 - podHeight - UserTile::kHalo, height - 64 - grid.height);

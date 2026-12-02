@@ -77,6 +77,12 @@ private:
     std::optional<std::time_t> m_fixedClock;
     bool m_blocked = false;
     std::string m_layout = "classic";
+    // nexiloop: the login screen's greeting, rotating through the 19 and resting on greeting 0.
+    RaisedLabel *m_greeting = nullptr;
+    std::vector<std::string> m_greetings;
+    size_t m_greetingStep = 0;
+    base::Timer m_greetingTimer;
+    void nextGreeting();
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;
