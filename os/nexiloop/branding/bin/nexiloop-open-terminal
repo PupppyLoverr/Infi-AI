@@ -14,7 +14,11 @@ find_entry() {
 }
 entry=$(find_entry "$id") || entry=$(find_entry nexiloop-terminal.desktop) || entry=$(find_entry cutefish-terminal.desktop) || {
   echo "nexiloop-open-terminal: no terminal installed" >&2; exit 1; }
-cmd=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Exec=//p}' "$entry" | head -n1 | sed 's/ *%[fFuUdDnNickvm]//g')
+cmd=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Exec=//p}' "$entry" | head -n1 | sed 's/ *%[fFuUdDnNickvm]//g; s/%%/%/g')
 [ -n "$cmd" ] || { echo "nexiloop-open-terminal: $entry has no Exec" >&2; exit 1; }
-# shellcheck disable=SC2086
-exec $cmd "$@"
+# Exec keeps the desktop entry's shell-style quoting: run it through eval, with the extra
+# arguments quoted.
+for a in "$@"; do
+  cmd="$cmd '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"
+done
+eval "exec $cmd"
