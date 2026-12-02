@@ -37,6 +37,8 @@ pub enum More {
     MouseKeysDelay,
     /// A kind of result of the launcher: 0 applications, 1 folders, 2 files, 3 calculator, 4 actions, 5 top hit.
     SearchKind(usize),
+    /// Default Apps: the terminal pop-up (index into `compat::TERMINALS`).
+    DefaultTerminal,
     /// A folder the file search leaves out, by index.
     Exclude(usize),
     /// The button that adds a folder to those the file search leaves out.
@@ -952,6 +954,10 @@ pub fn change(more: More, value: Value, settings: &mut Settings, live: &Live) ->
                 store(File::Keyboard)
             }
             None => Vec::new(),
+        },
+        More::DefaultTerminal => match crate::compat::set_default_terminal(index) {
+            Ok(()) => Vec::new(),
+            Err(reason) => vec![Effect::Refuse(reason.into())],
         },
         More::SearchKind(i) => {
             let l = &mut settings.launcher;

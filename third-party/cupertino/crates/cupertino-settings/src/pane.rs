@@ -33,6 +33,9 @@ pub enum PaneId {
     Keyboard,
     Mouse,
     Trackpad,
+    MacApps,
+    WindowsApps,
+    DefaultApps,
 }
 
 /// The fill of a row's icon enclosure: a system colour of the design tokens (names).
@@ -92,7 +95,7 @@ const fn pane(
 }
 
 /// Every pane of the minimum set.
-pub const PANES: [Pane; 24] = [
+pub const PANES: [Pane; 27] = [
     pane(
         PaneId::Account,
         "Account",
@@ -448,6 +451,33 @@ pub const PANES: [Pane; 24] = [
         &["Tracking", "Scrolling"],
         &["speed", "tracking speed", "natural scrolling", "touchpad"],
     ),
+    pane(
+        PaneId::MacApps,
+        "Mac Apps",
+        "symbol.computer.fill",
+        Enclosure::Gray,
+        Tier::File,
+        &["Compatibility Layer", "Installed Mac Apps"],
+        &["mac", "dmg", "app bundle", "reef", "darling", "compatibility"],
+    ),
+    pane(
+        PaneId::WindowsApps,
+        "Windows Apps",
+        "symbol.desktop.fill",
+        Enclosure::Blue,
+        Tier::File,
+        &["Compatibility Layer", "Installed Windows Apps"],
+        &["windows", "exe", "msi", "wine", "proton", "dxvk", "compatibility"],
+    ),
+    pane(
+        PaneId::DefaultApps,
+        "Default Apps",
+        "symbol.applications.fill",
+        Enclosure::Gray,
+        Tier::File,
+        &["Default Browser", "Terminal", "Documents"],
+        &["default", "browser", "terminal", "open with", "handler"],
+    ),
 ];
 
 impl PaneId {
@@ -495,6 +525,9 @@ impl PaneId {
             PaneId::Keyboard => "keyboard",
             PaneId::Mouse => "mouse",
             PaneId::Trackpad => "trackpad",
+            PaneId::MacApps => "mac-apps",
+            PaneId::WindowsApps => "windows-apps",
+            PaneId::DefaultApps => "default-apps",
         }
     }
 

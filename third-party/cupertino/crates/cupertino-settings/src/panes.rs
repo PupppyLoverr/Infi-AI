@@ -1038,6 +1038,9 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
     match pane {
         PaneId::Appearance => crate::pane_extras::appearance_sections(settings, session.dark),
         PaneId::Account => crate::pane_extras::account_sections(live),
+        PaneId::MacApps => crate::compat::mac_sections(),
+        PaneId::WindowsApps => crate::compat::windows_sections(),
+        PaneId::DefaultApps => crate::compat::default_apps_sections(live),
         PaneId::General => crate::pane_extras::general_sections(live),
         PaneId::DesktopDock => {
             let dock = Backend::Key;

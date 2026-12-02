@@ -562,6 +562,7 @@ dependencies = [
  "cupertino-menu-model",
  "cupertino-radios",
  "libc",
+ "serde_json",
  "zbus",
  "zeroize",
 ]

@@ -2,5 +2,6 @@
 //! test's name starts with its file's.
 
 mod chooser;
+mod compat;
 mod services;
 mod turns;
