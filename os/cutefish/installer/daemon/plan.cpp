@@ -240,6 +240,32 @@ std::string quietGrubLinuxWrapper()
            "sed 's/^quiet_boot=\"0\"$/quiet_boot=\"1\"/' /etc/grub.d/10_linux.dpkg-divert | /bin/sh\n";
 }
 
+std::vector<std::vector<std::string>> imageCopyCommands(const std::string& image, const std::string& device,
+                                                        const std::string& fsType)
+{
+    if (fsType != "ext4")
+        return {};
+    const auto quoted = [](const std::string& text) {
+        std::string out = "'";
+        for (const char c : text)
+            out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+        return out + "'";
+    };
+    return {
+        {"bash", "-c", "set -o pipefail; zstd -dc -T0 " + quoted(image) + " | dd of=" + quoted(device)
+                + " bs=16M conv=sparse,fsync iflag=fullblock status=none"},
+        {"e2fsck", "-fy", device},
+        {"resize2fs", device},
+        {"tune2fs", "-U", "random", "-L", "Cutefish", device},
+    };
+}
+
+std::string fastImagePath(const std::string& squashfs)
+{
+    const size_t slash = squashfs.rfind('/');
+    return (slash == std::string::npos ? std::string() : squashfs.substr(0, slash + 1)) + "rootfs.img.zst";
+}
+
 std::optional<double> unsquashfsProgress(std::string_view line)
 {
     const std::optional<int> percent = strings::toNumber<int>(strings::trimmed(line));

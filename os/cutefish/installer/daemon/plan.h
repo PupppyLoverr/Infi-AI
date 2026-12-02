@@ -35,6 +35,16 @@ std::vector<size_t> mountOrder(const std::vector<std::string>& mountPoints);
 
 std::string hosts(const std::string& hostName);
 
+// nexiloop fast mode: the commands that put a block image of the root file
+// system (ext4, zstd-compressed, `rootfs.img.zst` beside the squashfs) on
+// `device`, grow it to the partition and give it its own UUID and label.
+// Empty when `fsType` is not ext4 (the image is ext4, so others unsquash).
+std::vector<std::vector<std::string>> imageCopyCommands(const std::string& image, const std::string& device,
+                                                        const std::string& fsType);
+
+// The image beside `squashfs` that fast mode copies.
+std::string fastImagePath(const std::string& squashfs);
+
 // The groups of `wanted` that the group file lists, in order.
 std::vector<std::string> existingGroups(std::string_view groupFile, const std::vector<std::string>& wanted);
 

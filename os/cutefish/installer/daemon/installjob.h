@@ -92,6 +92,8 @@ private:
     bool m_uefi = false;
     // The EFI system partition was formatted, so nothing else boots from it.
     bool m_freshEsp = false;
+    // nexiloop fast mode: the root partition was written from the block image.
+    bool m_imageCopied = false;
     std::vector<Target> m_targets;
     std::vector<std::string> m_mounts;
     std::string m_error;

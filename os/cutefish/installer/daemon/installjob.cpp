@@ -118,8 +118,14 @@ bool InstallJob::install()
         if (const std::optional<double> fraction = plan::unsquashfsProgress(line))
             progress(installer::kStageCopy, kPrepared + (kCopied - kPrepared) * *fraction);
     };
-    if (!exec({"unsquashfs", "-f", "-percentage", "-d", m_paths.target, m_paths.squashfs}, {}, copied))
+    const auto started = std::chrono::steady_clock::now();
+    if (!m_imageCopied
+        && !exec({"unsquashfs", "-f", "-percentage", "-d", m_paths.target, m_paths.squashfs}, {}, copied))
         return false;
+    if (!m_imageCopied)
+        log("Copy (unsquashfs) took "
+            + std::to_string(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count())
+            + " s\n");
 
     progress(installer::kStageConfigure, kCopied);
     if (!mountChrootFileSystems() || !configure() || !createUser() || !removeLivePackages())
@@ -228,6 +234,30 @@ bool InstallJob::partition()
             return fail("The partition " + target.device + " did not appear.");
         if (!target.format)
             continue;
+        if (target.mountPoint == "/") {
+            const std::string image = plan::fastImagePath(m_paths.squashfs);
+            const auto commands = plan::imageCopyCommands(image, target.device, target.fsType);
+            if (fs::exists(image) && !commands.empty()) {
+                const auto started = std::chrono::steady_clock::now();
+                progress(installer::kStageCopy, kPrepared);
+                bool copied = true;
+                for (const std::vector<std::string>& command : commands) {
+                    // e2fsck exits 1 when it fixed something: the copy's fresh journal.
+                    if (!exec(command) && command.front() != "e2fsck") {
+                        copied = false;
+                        break;
+                    }
+                }
+                const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+                log("Fast mode: image copy " + std::string(copied ? "done" : "failed") + " in "
+                    + std::to_string(seconds) + " s\n");
+                if (copied) {
+                    m_imageCopied = true;
+                    continue;
+                }
+                log("Fast mode failed; formatting and unsquashing instead.\n");
+            }
+        }
         const std::string label = target.mountPoint == "/" ? "Cutefish" : target.mountPoint == "/boot/efi" ? "EFI" : "";
         std::vector<std::string> command = mkfsCommand(target.fsType, label);
         command.push_back(target.device);

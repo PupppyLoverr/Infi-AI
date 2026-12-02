@@ -107,6 +107,19 @@ TEST(Plan, unsquashfsProgress)
     EXPECT_FALSE(plan::unsquashfsProgress("140"));
 }
 
+TEST(Plan, fastModeImageCopy)
+{
+    EXPECT_EQ(plan::fastImagePath("/run/live/medium/live/filesystem.squashfs"),
+              "/run/live/medium/live/rootfs.img.zst");
+    EXPECT_TRUE(plan::imageCopyCommands("/x/rootfs.img.zst", "/dev/vda2", "btrfs").empty());
+    const auto commands = plan::imageCopyCommands("/x/it's.img.zst", "/dev/vda2", "ext4");
+    ASSERT_EQ(commands.size(), 4u);
+    EXPECT_EQ(commands[0][2], "set -o pipefail; zstd -dc -T0 '/x/it'\\''s.img.zst' | dd of='/dev/vda2' bs=16M "
+                              "conv=sparse,fsync iflag=fullblock status=none");
+    EXPECT_EQ(commands[2], (std::vector<std::string> {"resize2fs", "/dev/vda2"}));
+    EXPECT_EQ(commands[3], (std::vector<std::string> {"tune2fs", "-U", "random", "-L", "Cutefish", "/dev/vda2"}));
+}
+
 TEST(Plan, codename)
 {
     EXPECT_EQ(plan::codename("PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nVERSION_CODENAME=trixie\n"), "trixie");
