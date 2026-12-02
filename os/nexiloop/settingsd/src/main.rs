@@ -169,6 +169,50 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(dnd) });
             }
         }
+        "compositor.json" => {
+            if let Some(d) = get("material_density").and_then(|v| v.parse::<f64>().ok()) {
+                let level = d.clamp(0.0, 1.0);
+                out.push(shell("Appearance", "GlassLevel", format!("{level:.2}")));
+                out.push(dock("setGlassTint", Arg::D(level)));
+            }
+            if let Some(v) = on("edge_tiling") {
+                out.push(shell("WM", "DragToSnap", v.to_string()));
+            }
+            if let Some(v) = on("tile_margins") {
+                out.push(shell("WM", "TileMargins", v.to_string()));
+            }
+            if let Some(size) = get("cursor_size").and_then(|v| v.parse::<f64>().ok()) {
+                out.push(appearance("setCursorSize", Arg::I(size.round().clamp(16.0, 96.0) as i32)));
+            }
+            if let Some(path) = get("wallpaper").filter(|p| p.starts_with('/')) {
+                out.push(appearance("setWallpaper", Arg::S(path.to_string())));
+            }
+            if let Some(v) = get("hot_corner_size").and_then(|v| v.parse::<f64>().ok()) {
+                out.push(shell("WM", "HotCornerSize", format!("{v}")));
+            }
+            if let Some(v) = on("menu_bar_auto_hide") {
+                out.push(shell("MenuBar", "AutoHide", v.to_string()));
+            }
+        }
+        "power.conf" => {
+            let p = |m: &'static str, a: Arg| Action::Call { dest: SERVICES, path: "/org/cutefish/Services/Power", iface: "org.cutefish.Services.Power", method: m, arg: a };
+            // Cupertino stores minutes ("never" = 0); Cutefish seconds with -1 = never.
+            let secs = |v: &str| -> Option<i32> { if v == "never" || v == "0" { Some(-1) } else { v.parse::<i32>().ok().map(|m| m * 60) } };
+            if let Some(s) = get("display_sleep_ac").and_then(secs) {
+                out.push(p("setACScreenOff", Arg::I(s)));
+            }
+            if let Some(s) = get("display_sleep_battery").and_then(secs) {
+                out.push(p("setBatteryScreenOff", Arg::I(s)));
+            }
+            if let Some(v) = get("system_sleep_ac") {
+                out.push(p("setACPreventSleep", Arg::B(v == "never" || v == "0")));
+            }
+        }
+        "control-panel.conf" => {
+            if let Some(list) = get("controls") {
+                out.push(shell("ControlCenter", "Tiles", list.replace(' ', "")));
+            }
+        }
         "island.conf" => {
             for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
                 if let Some(v) = on(key) {
@@ -185,7 +229,25 @@ fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
 
-pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf"];
+pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf", "compositor.json", "power.conf", "control-panel.conf"];
+
+/// compositor.json's scalar members as flat strings ("true"/"false", numbers, strings).
+fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Ok(text) = std::fs::read_to_string(path) else { return out };
+    if let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(&text) {
+        for (k, v) in map {
+            let s = match v {
+                serde_json::Value::Bool(b) => b.to_string(),
+                serde_json::Value::Number(n) => n.to_string(),
+                serde_json::Value::String(s) => s,
+                _ => continue,
+            };
+            out.insert(k, s);
+        }
+    }
+    out
+}
 
 fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     match action {
@@ -204,7 +266,7 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
 }
 
 fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, BTreeMap<String, String>>) {
-    let values = conf::read_flat(&cupertino(name));
+    let values = if name.ends_with(".json") { read_json_flat(&cupertino(name)) } else { conf::read_flat(&cupertino(name)) };
     let previous = last.get(name).cloned().unwrap_or_default();
     // Only what changed since the last read, so a Cutefish-side change is not overwritten by stale values.
     let changed: BTreeMap<String, String> = values.iter().filter(|(k, v)| previous.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -403,6 +465,21 @@ mod tests {
         let a = translate("accessibility.conf", &map(&[("reduce_transparency", "on")]));
         assert!(a.contains(&appearance("setReduceTransparency", Arg::B(true))));
         assert!(a.contains(&shell("Appearance", "Material", "normal")));
+    }
+
+    #[test]
+    fn compositor_json_drives_glass_snap_and_wallpaper() {
+        let a = translate("compositor.json", &map(&[("material_density", "0.5"), ("edge_tiling", "true"), ("wallpaper", "/usr/share/backgrounds/cutefishos/nexiloop-sunset-street.jpg")]));
+        assert!(a.contains(&shell("Appearance", "GlassLevel", "0.50")));
+        assert!(a.contains(&shell("WM", "DragToSnap", "true")));
+        assert!(a.contains(&appearance("setWallpaper", Arg::S("/usr/share/backgrounds/cutefishos/nexiloop-sunset-street.jpg".into()))));
+    }
+
+    #[test]
+    fn power_minutes_become_cutefish_seconds() {
+        let a = translate("power.conf", &map(&[("display_sleep_ac", "10"), ("display_sleep_battery", "never")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setACScreenOff", arg: Arg::I(600), .. })));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setBatteryScreenOff", arg: Arg::I(-1), .. })));
     }
 
     #[test]

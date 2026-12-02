@@ -467,6 +467,7 @@ dependencies = [
 name = "nexiloop-settingsd"
 version = "1.0.0"
 dependencies = [
+ "serde_json",
  "zbus",
 ]
 

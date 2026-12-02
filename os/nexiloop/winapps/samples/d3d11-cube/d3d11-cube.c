@@ -12,10 +12,10 @@
 static const char *shader =
 "cbuffer C : register(b0) { float4x4 mvp; float4x4 model; float4 tint; };\n"
 "struct VI { float3 p : POSITION; float3 n : NORMAL; float3 c : COLOR; };\n"
-"struct VO { float4 p : SV_POSITION; float3 n : NORMAL; float3 c : COLOR; };\n"
+"struct VO { float4 p : SV_POSITION; float3 n : TEXCOORD0; float3 c : TEXCOORD1; };\n"
 "VO vs(VI i) { VO o; o.p = mul(mvp, float4(i.p, 1)); o.n = mul((float3x3)model, i.n); o.c = i.c; return o; }\n"
 "float4 ps(VO i) : SV_TARGET { float3 l = normalize(float3(0.4, 0.7, -0.6));\n"
-"  float d = 0.35 + 0.65 * saturate(dot(normalize(i.n), l)); return float4(i.c * d * tint.rgb, 1); }\n";
+"  float d = 0.35 + 0.65 * saturate(dot(normalize(i.n), l)); return float4(i.c * d, 1); }\n";
 
 typedef struct { float p[3], n[3], c[3]; } Vertex;
 typedef struct { float mvp[16], model[16], tint[4]; } Constants;
