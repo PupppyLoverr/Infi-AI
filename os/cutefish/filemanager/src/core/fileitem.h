@@ -34,6 +34,8 @@ struct FileItem
     // For an item at the top of a trash: where it was trashed from and when.
     std::string originalPath;
     int64_t deletionTime = 0;
+    // nexiloop: colour tags (user.xdg.tags), read with the snapshot.
+    std::vector<std::string> tags;
     // The collation key of the name the folder sorts it by (a standard
     // folder's shown name), made with the snapshot; empty until then.
     std::string sortKey;

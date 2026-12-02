@@ -4,10 +4,12 @@
 #include "views/foldermenu.h"
 #include "core/launcher.h"
 #include "model/foldermodel.h"
+#include "core/tags.h"
 
 #include "base/i18n.h"
 #include "ui/menu.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <vector>
@@ -162,6 +164,34 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
     separator(selection && (model.action("terminal").visible || model.action("wallpaper").visible));
     item("terminal", selection);
     item("wallpaper", selection);
+    // nexiloop: colour tags on the selected local files (user.xdg.tags).
+    if (selection) {
+        std::vector<std::string> paths;
+        for (int row : model.selectedRows()) {
+            if (const FileItemPtr file = model.item(row); file && file->isLocalFile() && !file->path.empty())
+                paths.push_back(file->path);
+        }
+        if (!paths.empty()) {
+            menu->addSeparator();
+            pendingSeparator = false;
+            ui::Menu* tagMenu = menu->addSubmenu(tr("Tags"));
+            FolderModel* target = &model;
+            for (const tags::TagColor& color : tags::colors()) {
+                const std::string tag = color.name;
+                const bool all = std::all_of(paths.begin(), paths.end(),
+                                             [&](const std::string& p) { return tags::has(tags::read(p), tag); });
+                const size_t index = tagMenu->addItem(tr(color.name), [target, paths, tag, all] {
+                    for (const std::string& p : paths) {
+                        if (tags::has(tags::read(p), tag) == all)
+                            tags::toggle(p, tag);
+                    }
+                    target->refresh();
+                });
+                tagMenu->setItemChecked(index, all);
+            }
+            rows = true;
+        }
+    }
     separator(model.action("properties").visible);
     item("properties", true);
     return menu;

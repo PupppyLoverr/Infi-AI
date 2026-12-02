@@ -13,7 +13,7 @@ bool FileItem::sameMetadata(const FileItem& other) const
     return url == other.url && text() == other.text() && sameStat(other) && isHidden == other.isHidden
             && isWritable == other.isWritable && mimeType == other.mimeType && iconName == other.iconName
             && targetUrl == other.targetUrl && typeDescription == other.typeDescription
-            && originalPath == other.originalPath && deletionTime == other.deletionTime;
+            && originalPath == other.originalPath && deletionTime == other.deletionTime && tags == other.tags;
 }
 
 std::string formatSize(uint64_t bytes)

@@ -5,6 +5,7 @@
 #include "dialogs/serverdialogs.h"
 #include "dialogs/unlockdialog.h"
 #include "model/places.h"
+#include "core/tags.h"
 #include "views/style.h"
 
 #include "base/event_loop.h"
@@ -198,6 +199,8 @@ protected:
             const ui::Color color = !active ? theme.disabledText : checked ? theme.highlight : theme.text;
             row.icon->setIconName(place.iconName);
             row.icon->setColor(color);
+            // nexiloop: a tag row shows its colour as a dot, painted below.
+            row.icon->setVisible(!tags::isTagUrl(place.url));
             const double iconX = snap(inset + kSmallSpacing);
             const double iconSize = snap(20);
             row.icon->setGeometry({iconX, y + snap((rowHeight - iconSize) / 2), iconSize, iconSize});
@@ -256,6 +259,17 @@ protected:
             painter.drawRoundedRect({inset, row.rect.y, row.rect.width - inset * 2, row.rect.height},
                                     {theme.mediumRadius, 0, ui::Corners::Circular}, fill, border,
                                     rejected ? style::kDanger : theme.highlight);
+        }
+
+        // nexiloop: the colour dot of each tag row, where the icon would be.
+        for (int i = 0; i < places.count() && size_t(i) < m_rows.size(); ++i) {
+            if (!tags::isTagUrl(places.at(i).url))
+                continue;
+            const tags::TagColor tag = tags::colorOf(tags::tagOfUrl(places.at(i).url));
+            const ui::RectF icon = m_rows[size_t(i)].icon->geometry();
+            const double d = 12;
+            painter.drawRoundedRect({icon.x + (icon.width - d) / 2, icon.y + (icon.height - d) / 2, d, d},
+                                    {d / 2, 0, ui::Corners::Circular}, ui::Color {tag.r, tag.g, tag.b, 255});
         }
 
         // Where a dragged folder would be pinned among the favourites.

@@ -125,6 +125,7 @@ private:
     bool m_wantsThumbnail = false;
     std::string m_path;
     int64_t m_modified = 0;
+    std::vector<std::string> m_tags;
     ui::SizeF m_thumbnailBox;
     ui::SizeF m_thumbnailRequest;
     ui::Bitmap m_image;

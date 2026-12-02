@@ -5,6 +5,7 @@
 #include "core/common.h"
 #include "core/mounts.h"
 #include "core/standardfolders.h"
+#include "core/tags.h"
 
 #include "base/collator.h"
 #include "base/i18n.h"
@@ -30,6 +31,12 @@ std::vector<Crumb> pathCrumbs(const std::string& url, std::string* resolved)
     std::vector<Crumb> crumbs;
     if (path.starts_with("trash:/")) {
         crumbs.push_back({path, path});
+        return crumbs;
+    }
+    // nexiloop: a colour tag's files show under "Tags › Red".
+    if (tags::isTagUrl(path)) {
+        crumbs.push_back({tr("Tags"), path});
+        crumbs.push_back({tr(tags::colorOf(tags::tagOfUrl(path)).name), path});
         return crumbs;
     }
 

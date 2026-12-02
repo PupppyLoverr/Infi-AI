@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "views/icongridview.h"
+#include "views/tagdots.h"
 #include "core/thumbnails.h"
 #include "model/foldermodel.h"
 #include "views/style.h"
@@ -211,6 +212,10 @@ void IconItem::bind(int index, int row)
         changed = true;
     }
 
+    if (item->tags != m_tags) {
+        m_tags = item->tags;
+        changed = true;
+    }
     m_emblem->setVisible(item->isLink);
     m_label->setOpacity(m_hidden ? 0.8 : 1.0);
     m_label->setVisible(labelShown);
@@ -324,6 +329,20 @@ void IconItem::paint(ui::Painter& painter)
             previous = rect;
         }
         painter.fillPath(path, theme.highlight);
+    }
+
+    // nexiloop: colour tags, left of the name's first line.
+    if (!m_tags.empty() && m_label->isVisible()) {
+        const ui::RectF box = m_label->geometry();
+        const auto line = m_label->lineGeometry(0);
+        const double lineWidth = line ? std::min(box.width, line->width) : box.width;
+        const double lineTop = line ? line->top : 0;
+        const double lineHeight = line ? line->height : box.height;
+        const double d = 9;
+        const double width = tagDotsWidth(m_tags.size(), d);
+        const double textLeft = m_labelLeading ? box.x : box.x + (box.width - lineWidth) / 2;
+        paintTagDots(painter, m_tags, textLeft - width - 4 - (m_selected ? m_selectionHPadding : 0),
+                     box.y + lineTop + lineHeight / 2, d, theme.background);
     }
 }
 

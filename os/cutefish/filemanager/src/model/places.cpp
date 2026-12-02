@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "model/places.h"
+#include "core/tags.h"
 #include "core/config.h"
 #include "core/mounts.h"
 #include "core/preferences.h"
@@ -37,6 +38,8 @@ static constexpr const char* kFavorites = trNoop("Favorites");
 static constexpr const char* kLocations = trNoop("Locations");
 static constexpr const char* kInternalDrives = trNoop("Internal Drives");
 static constexpr const char* kNetwork = trNoop("Network");
+// nexiloop: the colour tags, last.
+static constexpr const char* kTags = trNoop("Tags");
 
 static std::string settingsPath()
 {
@@ -189,6 +192,15 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         for (const files::Volume& volume : m_volumes->volumes())
             deviceAdded(volume.id);
     }
+    // nexiloop: a row per colour tag; it lists every file under Home carrying it.
+    if (volumes) {
+        for (const tags::TagColor& color : tags::colors()) {
+            Place place;
+            place.name = tr(color.name);
+            place.url = tags::urlOfTag(color.name);
+            insertLocation(std::move(place), kTags);
+        }
+    }
 }
 
 PlacesModel::~PlacesModel()
@@ -203,6 +215,10 @@ void PlacesModel::retranslate()
             continue;
         if (place.url == "trash:///") {
             place.name = tr("Trash");
+            continue;
+        }
+        if (tags::isTagUrl(place.url)) {
+            place.name = tr(tags::colorOf(tags::tagOfUrl(place.url)).name);
             continue;
         }
         if (place.path() == homePath() + "/Applications") {
@@ -275,6 +291,8 @@ void PlacesModel::syncMounts()
 // Sections need their rows together: Locations, then Internal Drives, then Network.
 static int sectionOrder(const std::string& category)
 {
+    if (category == kTags)
+        return 4;
     if (category == kNetwork)
         return 3;
     if (category == kInternalDrives)

@@ -3,6 +3,7 @@
 
 #include "views/colors.h"
 #include "views/listview.h"
+#include "views/tagdots.h"
 #include "core/preferences.h"
 #include "core/thumbnails.h"
 #include "model/foldermodel.h"
@@ -413,7 +414,8 @@ protected:
         m_emblem->setGeometry({icon.x + icon.width - 12 + 2, icon.y + icon.height - 12 + 2, 12, 12});
 
         const double nameX = icon.x + size + kSmallSpacing + 2;
-        const double nameRight = c.nameWidth() - c.cellPadding;
+        const size_t tagCount = m_item ? m_item->tags.size() : 0;
+        const double nameRight = c.nameWidth() - c.cellPadding - (tagCount ? tagDotsWidth(tagCount, 10) + 6 : 0);
         const ui::SizeF nameHint = m_name->sizeHint();
         m_name->setGeometry({nameX, centeredStart(height, nameHint.height), std::max(0.0, nameRight - nameX),
                              nameHint.height});
@@ -435,6 +437,18 @@ protected:
     }
 
     void paint(ui::Painter& painter) override
+    {
+        paintBackground(painter);
+        // nexiloop: colour tags after the name.
+        if (m_item && !m_item->tags.empty() && m_name->isVisible()) {
+            const ui::RectF name = m_name->geometry();
+            const double x = name.x + std::min(name.width, m_name->sizeHint().width) + 6;
+            const ui::Color ring = m_selected ? ui::Theme::current().highlight : ui::Theme::current().background;
+            paintTagDots(painter, m_item->tags, x, name.y + name.height / 2, 10, ring);
+        }
+    }
+
+    void paintBackground(ui::Painter& painter)
     {
         const ui::Theme& theme = ui::Theme::current();
         const ui::RectF rect = localRect();

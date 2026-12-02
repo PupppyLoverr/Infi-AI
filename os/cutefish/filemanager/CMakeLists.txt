@@ -117,6 +117,7 @@ add_library(fm-core STATIC
     src/core/standardfolders.cpp
     src/core/mounts.cpp
     src/core/permissions.cpp
+    src/core/tags.cpp
     src/core/thumbnails.cpp
     src/model/foldercontents.cpp
     src/model/foldermodel.cpp

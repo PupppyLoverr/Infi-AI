@@ -3,6 +3,9 @@
 
 #include "core/lister.h"
 #include "core/standardfolders.h"
+#include "core/tags.h"
+
+#include "base/event_loop.h"
 
 #include "base/application_bundle.h"
 #include "base/desktop_entry.h"
@@ -58,6 +61,8 @@ FileItem DirectoryLister::snapshot(const files::FileItem& item)
     result.isLink = item.isLink();
     result.isHidden = item.isHidden();
     result.isWritable = item.isWritable();
+    if (!result.path.empty())
+        result.tags = tags::read(result.path);
     return result;
 }
 
@@ -119,16 +124,55 @@ DirectoryLister::~DirectoryLister() = default;
 void DirectoryLister::openUrl(const std::string& url)
 {
     m_rootItem = {};
+    if (tags::isTagUrl(url)) {
+        m_lister.stop();
+        m_tag = tags::tagOfUrl(url);
+        m_tagUrl = url;
+        listTag();
+        return;
+    }
+    m_tag.clear();
+    m_tagUrl.clear();
+    m_tagItems.clear();
     m_lister.openUrl(files::Url(url));
+}
+
+// nexiloop: a tag's "folder" is every file under Home carrying it, found now.
+void DirectoryLister::listTag()
+{
+    std::weak_ptr<bool> alive = m_alive;
+    base::EventLoop::current()->post([this, alive] {
+        if (alive.expired() || m_tag.empty())
+            return;
+        started.emit();
+        const char* home = getenv("HOME");
+        files::FileItemList items;
+        for (const std::string& path : tags::find(home ? home : "/", m_tag)) {
+            files::FileItem item(files::Url::fromLocalFile(path));
+            item.prepareMetadata();
+            items.push_back(std::move(item));
+        }
+        m_tagItems = std::move(items);
+        directoryChanged.emit();
+        itemsChanged.emit();
+        completed.emit();
+    });
 }
 
 void DirectoryLister::search(const std::string& rootUrl, const std::string& text)
 {
+    m_tag.clear();
+    m_tagUrl.clear();
+    m_tagItems.clear();
     m_lister.search(files::Url(rootUrl), text);
 }
 
 void DirectoryLister::refresh()
 {
+    if (!m_tag.empty()) {
+        listTag();
+        return;
+    }
     m_lister.updateDirectory(m_lister.url());
 }
 

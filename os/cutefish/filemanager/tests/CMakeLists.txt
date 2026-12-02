@@ -48,3 +48,8 @@ target_link_libraries(fmbench PRIVATE fm-core)
 # The views' benchmark: scrolling and selecting in a headless window, timed.
 add_executable(viewbench viewbench.cpp)
 target_link_libraries(viewbench PRIVATE fm-ui)
+
+# nexiloop: colour tags
+add_executable(tags-tests tags_test.cpp)
+target_link_libraries(tags-tests PRIVATE fm-core GTest::gtest_main)
+gtest_discover_tests(tags-tests)
