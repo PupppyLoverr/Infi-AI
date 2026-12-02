@@ -27,6 +27,12 @@ public:
     std::string title() const;
     std::string url() const;
     double progress() const;
+    bool canGoBack() const;
+    bool canGoForward() const;
+    // The page's visible text (document.body.innerText), handed to `done` on the loop.
+    void pageText(std::function<void(std::string)> done);
+    // A tab in the background stops drawing.
+    void setShown(bool shown);
     uint64_t framesShown() const { return m_frames; }
 
     std::function<void()> onFrame;
@@ -65,4 +71,6 @@ private:
     cutefish::ui::Image m_image;
     uint64_t m_frames = 0;
     uint16_t m_buttons = 0;
+public:
+    std::string lastTitle, lastUrl;  // what the tab bar and history last saw
 };

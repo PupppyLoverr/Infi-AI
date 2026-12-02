@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <memory>
 
 #include "ui/event.h"
 #include "ui/painter.h"
@@ -64,12 +65,22 @@ constexpr uint32_t kXrgb8888 = 0x34325258;
 constexpr uint32_t kArgb8888 = 0x34325241;
 } // namespace
 
+// One web context for every tab: one network process, shared cookies and cache.
+static WKContextRef sharedContext()
+{
+    static WKContextRef context = [] {
+        WKContextConfigurationRef configuration = WKContextConfigurationCreate();
+        WKContextRef c = WKContextCreateWithConfiguration(configuration);
+        WKRelease(configuration);
+        return c;
+    }();
+    return context;
+}
+
 WebArea::WebArea()
 {
     setName("ask-web-area");
-    WKContextConfigurationRef configuration = WKContextConfigurationCreate();
-    m_context = WKContextCreateWithConfiguration(configuration);
-    WKRelease(configuration);
+    m_context = sharedContext();
     WKPageConfigurationRef page = WKPageConfigurationCreate();
     WKPageConfigurationSetContext(page, m_context);
     // Without a GPU (a VM's virtio-gpu, llvmpipe) GBM cannot allocate: draw with the CPU.
@@ -108,8 +119,6 @@ WebArea::~WebArea()
     }
     if (m_view)
         WKRelease(m_view);
-    if (m_context)
-        WKRelease(m_context);
 }
 
 void WebArea::bufferCreated(WKViewRef, const WKViewBuffer* b, const void* info)
@@ -211,6 +220,37 @@ void WebArea::back() { WKPageGoBack(WKViewGetPage(m_view)); }
 void WebArea::forward() { WKPageGoForward(WKViewGetPage(m_view)); }
 void WebArea::reload() { WKPageReload(WKViewGetPage(m_view)); }
 double WebArea::progress() const { return WKPageGetEstimatedProgress(WKViewGetPage(m_view)); }
+bool WebArea::canGoBack() const { return WKPageCanGoBack(WKViewGetPage(m_view)); }
+bool WebArea::canGoForward() const { return WKPageCanGoForward(WKViewGetPage(m_view)); }
+
+void WebArea::setShown(bool shown)
+{
+    WKViewSetVisible(m_view, shown);
+    WKViewSetActive(m_view, shown);
+}
+
+namespace {
+void scriptDone(WKTypeRef result, WKErrorRef, void* context)
+{
+    std::unique_ptr<std::function<void(std::string)>> done(static_cast<std::function<void(std::string)>*>(context));
+    std::string text;
+    if (result && WKGetTypeID(result) == WKStringGetTypeID()) {
+        WKStringRef s = static_cast<WKStringRef>(result);
+        text.assign(WKStringGetMaximumUTF8CStringSize(s), '\0');
+        const size_t n = WKStringGetUTF8CString(s, text.data(), text.size());
+        text.resize(n > 0 ? n - 1 : 0);
+    }
+    (*done)(text);
+}
+} // namespace
+
+void WebArea::pageText(std::function<void(std::string)> done)
+{
+    WKStringRef script = WKStringCreateWithUTF8CString("document.body ? document.body.innerText : ''");
+    WKPageEvaluateJavaScriptInMainFrame(WKViewGetPage(m_view), script, new std::function<void(std::string)>(std::move(done)),
+                                        scriptDone);
+    WKRelease(script);
+}
 
 std::string WebArea::title() const
 {
@@ -241,7 +281,10 @@ void WebArea::paint(ui::Painter& painter)
     painter.fillRect(r, ui::Color::rgb(0xFFFFFF));
     if (!m_image.isNull()) {
         const double scale = window() ? window()->scale() : 1.0;
+        painter.save();
+        painter.clip(r);  // a frame drawn for a wider area can still arrive after a resize
         painter.drawImage(m_image, {0, 0, m_image.width() / scale, m_image.height() / scale});
+        painter.restore();
     }
 }
 
