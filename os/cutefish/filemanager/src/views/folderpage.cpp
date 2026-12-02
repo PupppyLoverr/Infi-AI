@@ -7,6 +7,8 @@
 #include "core/preferences.h"
 #include "model/foldermodel.h"
 #include "views/galleryview.h"
+#include "views/columnsview.h"
+#include "core/standardfolders.h"
 #include "views/gridview.h"
 #include "views/listview.h"
 #include "views/pathbar.h"
@@ -69,8 +71,10 @@ FolderPage::FolderPage(FolderModelHost* host, const Start& start)
             m_pendingViewPosition = m_model->viewPosition();
             focusView();
         }
+        updateColumns();
         currentUrlChanged.emit();
     }));
+    m_subscriptions.push_back(model.showHiddenFilesChanged.connect([this] { updateColumns(); }));
     m_subscriptions.push_back(model.aboutToLeaveFolder.connect([this] {
         // Left again before the offset was reached: it still stands.
         if (m_view)
@@ -267,7 +271,7 @@ void FolderPage::createView()
     }
 
     FolderView* view;
-    if (m_viewMethod == Preferences::List)
+    if (m_viewMethod == Preferences::List || m_viewMethod == Preferences::Columns)
         view = addChild<FolderListView>(*m_model);
     else
         view = addChild<FolderGridView>(*m_model);
@@ -280,6 +284,12 @@ void FolderPage::createView()
         m_gallery->attach(nullptr);
         m_gallery->setVisible(false);
     }
+    if (m_columnsPreview)
+        m_columnsPreview->setVisible(m_viewMethod == Preferences::Columns);
+    if (m_viewMethod == Preferences::Columns && !m_columnsPreview) {
+        m_columnsPreview = addChild<GalleryPreview>(*m_model);
+        m_columnsPreview->setAutoSelect(false);
+    }
     if (auto* grid = dynamic_cast<FolderGridView*>(view))
         grid->setArrangement(m_arrangement);
     view->setBottomCornerRadius(ui::Theme::current().windowRadius);
@@ -287,6 +297,9 @@ void FolderPage::createView()
     m_preview->attach(m_model.get(), view);
     if (m_gallery && m_viewMethod == Preferences::Gallery)
         m_gallery->attach(view);
+    if (m_columnsPreview)
+        m_columnsPreview->attach(m_viewMethod == Preferences::Columns ? view : nullptr);
+    updateColumns();
     view->onContextMenu = [this](ui::PointF position) {
         if (onContextMenu)
             onContextMenu(position);
@@ -296,7 +309,7 @@ void FolderPage::createView()
     // Inside the view, so the list's column header stays above the blur.
     m_backdrop = view->addChild<ui::HeaderBackdrop>(view);
     m_backdrop->setBaseColor(ui::Theme::current().secondBackground);
-    m_backdrop->setSeparatorVisible(m_viewMethod != Preferences::List);
+    m_backdrop->setSeparatorVisible(m_viewMethod != Preferences::List && m_viewMethod != Preferences::Columns);
     if (!m_pathStrip) {
         m_pathStrip = addChild<SearchPathStrip>(this);
         m_subscriptions.push_back(m_model->selectionChanged.connect([this] { m_pathStrip->update(); }));
@@ -306,6 +319,37 @@ void FolderPage::createView()
     raiseChild(m_noResults);
     requestLayout();
     focusView();
+}
+
+void FolderPage::updateColumns()
+{
+    std::vector<std::string> chain;
+    if (m_viewMethod == Preferences::Columns)
+        chain = columns::ancestors(m_model->url(), homePath());
+    while (m_columns.size() > chain.size()) {
+        std::shared_ptr<View> old = takeChild(m_columns.back());
+        base::EventLoop::current()->post([old] {});
+        m_columns.pop_back();
+    }
+    while (m_columns.size() < chain.size()) {
+        AncestorColumn* column = addChild<AncestorColumn>();
+        column->onActivated = [this](const columns::Entry& entry) {
+            if (entry.isDir) {
+                openUrl(entry.path);
+            } else {
+                // A file in a folder on the path: its folder, with it selected.
+                openUrl(parentPath(entry.path));
+                m_model->selectUrlsWhenListed({entry.path});
+            }
+        };
+        m_columns.push_back(column);
+    }
+    const std::string current = cleanPath(m_model->url());
+    for (size_t i = 0; i < chain.size(); ++i) {
+        const std::string next = i + 1 < chain.size() ? chain[i + 1] : current;
+        m_columns[i]->setFolder(chain[i], fileName(next), m_model->showHiddenFiles());
+    }
+    requestLayout();
 }
 
 void FolderPage::setHeaderHeight(double height)
@@ -327,7 +371,39 @@ void FolderPage::layout()
         m_backdrop->setVisible(false);
         m_pathStrip->setVisible(false);
         m_view->setBottomInset(0);
+    } else if (m_view && m_viewMethod == Preferences::Columns) {
+        // Columns: the nearest folders on the path that fit, the folder, and the preview.
+        const bool preview = m_columnsPreview && rect.width >= columns::kMinCurrentWidth + columns::kPreviewWidth + 120;
+        const int fit = columns::fittingAncestors(rect.width, int(m_columns.size()), preview);
+        double x = 0;
+        const double top = m_headerHeight;
+        const double height = std::max(0.0, rect.height - top);
+        for (size_t i = 0; i < m_columns.size(); ++i) {
+            const bool shown = int(i) >= int(m_columns.size()) - fit;
+            m_columns[i]->setVisible(shown);
+            if (shown) {
+                m_columns[i]->setGeometry({x, top, columns::kColumnWidth, height});
+                x += columns::kColumnWidth;
+            }
+        }
+        m_visibleColumns = fit;
+        const double previewWidth = preview ? columns::kPreviewWidth : 0;
+        m_view->setGeometry({x, 0, std::max(0.0, rect.width - x - previewWidth), rect.height});
+        m_view->setTopInset(m_headerHeight + kSmallSpacing);
+        m_backdrop->setBaseColor(ui::Theme::current().secondBackground);
+        m_backdrop->setVisible(true);
+        m_backdrop->setGeometry({0, 0, m_view->localRect().width, m_view->headerHeight()});
+        if (m_columnsPreview) {
+            m_columnsPreview->setVisible(preview);
+            m_columnsPreview->setGeometry({rect.width - previewWidth, top, previewWidth, height});
+        }
+        m_pathStrip->setVisible(false);
+        m_view->setBottomInset(0);
     } else if (m_view) {
+        for (AncestorColumn* column : m_columns)
+            column->setVisible(false);
+        if (m_columnsPreview)
+            m_columnsPreview->setVisible(false);
         m_view->setGeometry(rect);
         if (m_viewMethod == Preferences::List)
             m_view->setTopInset(m_headerHeight + kSmallSpacing);

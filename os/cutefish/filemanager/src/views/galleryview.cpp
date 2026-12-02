@@ -55,7 +55,7 @@ void GalleryPreview::attach(FolderView* view)
     m_viewSubscriptions.clear();
     if (view) {
         m_viewSubscriptions.push_back(view->currentIndexChanged.connect([this] { refresh(); }));
-        if (view->currentIndex() < 0 && m_model.count() > 0)
+        if (m_autoSelect && view->currentIndex() < 0 && m_model.count() > 0)
             view->setCurrentIndex(0);
     }
     refresh();
@@ -65,7 +65,7 @@ void GalleryPreview::refresh()
 {
     const int row = m_view ? m_view->currentRow() : -1;
     const FileItemPtr item = row >= 0 && row < m_model.count() ? m_model.item(row) : nullptr;
-    if (!item && m_view && m_model.count() > 0 && row < 0) {
+    if (m_autoSelect && !item && m_view && m_model.count() > 0 && row < 0) {
         // The folder has loaded since the view was attached: the gallery always shows something.
         m_view->setCurrentIndex(0);
         if (m_model.count() > 0 && !m_model.isSelected(0))
@@ -77,7 +77,7 @@ void GalleryPreview::refresh()
         m_path.clear();
         m_image->setVisible(false);
         m_icon->setVisible(false);
-        m_name->setText(m_model.count() > 0 ? std::string() : std::string("No items"));
+        m_name->setText(m_model.count() > 0 ? std::string(m_autoSelect ? "" : "No selection") : std::string("No items"));
         m_info->setText({});
         requestLayout();
         return;

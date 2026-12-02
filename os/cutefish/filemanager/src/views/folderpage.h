@@ -93,6 +93,11 @@ private:
     FolderView* m_view = nullptr;
     class GalleryPreview* m_gallery = nullptr;  // nexiloop: gallery view
     static constexpr double kGalleryStrip = 150;
+    // nexiloop: the Columns view's columns for the folders on the path.
+    void updateColumns();
+    std::vector<class AncestorColumn*> m_columns;
+    class GalleryPreview* m_columnsPreview = nullptr;
+    int m_visibleColumns = 0;
     ui::HeaderBackdrop* m_backdrop = nullptr;
     ui::Label* m_noResults;
     class SearchPathStrip* m_pathStrip = nullptr;

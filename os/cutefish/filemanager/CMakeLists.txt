@@ -142,6 +142,7 @@ add_library(fm-ui STATIC
     src/views/gridview.cpp
     src/views/icongridview.cpp
     src/views/galleryview.cpp
+    src/views/columnsview.cpp
     src/views/listview.cpp
     src/views/pathbar.cpp
     src/views/previewclient.cpp

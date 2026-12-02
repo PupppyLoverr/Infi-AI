@@ -31,6 +31,8 @@ public:
     // The view whose current item is shown.
     void attach(FolderView* view);
     void refresh();
+    // The gallery always shows an item; the Columns view's preview only the selected one.
+    void setAutoSelect(bool on) { m_autoSelect = on; }
 
 protected:
     void layout() override;
@@ -49,6 +51,7 @@ private:
     int64_t m_modified = 0;
     bool m_isImage = false;
     bool m_hasPicture = false;
+    bool m_autoSelect = true;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::vector<base::Subscription> m_subscriptions;
     std::vector<base::Subscription> m_viewSubscriptions;

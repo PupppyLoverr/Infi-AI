@@ -1225,6 +1225,7 @@ void FolderWindow::buildMainMenu()
     ui::Menu* view = m_mainMenu->addSubmenu(tr("View"));
     const size_t icons = view->addItem(tr("as Icons"), [] { Preferences::instance().setViewMethod(Preferences::Grid); });
     const size_t list = view->addItem(tr("as List"), [] { Preferences::instance().setViewMethod(Preferences::List); });
+    const size_t columnsItem = view->addItem(tr("as Columns"), [] { Preferences::instance().setViewMethod(Preferences::Columns); });
     const size_t gallery = view->addItem(tr("as Gallery"), [] { Preferences::instance().setViewMethod(Preferences::Gallery); });
     view->addSeparator();
     ui::Menu* sort = view->addSubmenu(tr("Sort By"));
@@ -1233,11 +1234,12 @@ void FolderWindow::buildMainMenu()
     view->addSeparator();
     const size_t refresh = view->addItem(tr("Refresh"), onPage([](FolderPage& page) { page.model().refresh(); }));
     view->setItemKeyEquivalent(refresh, "F5", 0);
-    view->onAboutToShow = [prepare, view, icons, list, gallery, hidden] {
+    view->onAboutToShow = [prepare, view, icons, list, columnsItem, gallery, hidden] {
         prepare();
         const Preferences& preferences = Preferences::instance();
         view->setItemChecked(icons, preferences.viewMethod() == Preferences::Grid);
         view->setItemChecked(list, preferences.viewMethod() == Preferences::List);
+        view->setItemChecked(columnsItem, preferences.viewMethod() == Preferences::Columns);
         view->setItemChecked(gallery, preferences.viewMethod() == Preferences::Gallery);
         if (ui::commandKeys())
             view->setItemKeyEquivalent(hidden, ".", ui::ControlModifier | ui::ShiftModifier);

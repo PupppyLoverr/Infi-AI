@@ -53,3 +53,8 @@ target_link_libraries(viewbench PRIVATE fm-ui)
 add_executable(tags-tests tags_test.cpp)
 target_link_libraries(tags-tests PRIVATE fm-core GTest::gtest_main)
 gtest_discover_tests(tags-tests)
+
+# nexiloop: the Columns view's path and fitting
+add_executable(columns-tests columns_test.cpp)
+target_link_libraries(columns-tests PRIVATE fm-ui GTest::gtest_main)
+gtest_discover_tests(columns-tests)

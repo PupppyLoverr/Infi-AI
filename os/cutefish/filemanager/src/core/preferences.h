@@ -27,6 +27,8 @@ public:
         Grid = 1,
         // nexiloop: a large preview over a strip of the items.
         Gallery = 2,
+        // nexiloop: the folders on the path as columns, then the folder, then a preview.
+        Columns = 3,
     };
 
     // Sort columns, the directory model's.
