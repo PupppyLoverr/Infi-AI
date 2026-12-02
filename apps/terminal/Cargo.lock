@@ -1913,6 +1913,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexiloop-terminal"
+version = "0.3.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "vt100",
+ "zgx",
+ "zgx-desktop",
+ "zgx-run",
+ "zgx-script",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3206,19 +3219,6 @@ dependencies = [
  "web-sys",
  "windows-sys 0.61.2",
  "x11rb",
-]
-
-[[package]]
-name = "solyra-term"
-version = "0.3.0"
-dependencies = [
- "libc",
- "serde_json",
- "vt100",
- "zgx",
- "zgx-desktop",
- "zgx-run",
- "zgx-script",
 ]
 
 [[package]]

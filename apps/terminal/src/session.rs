@@ -59,10 +59,10 @@ pub fn dir() -> PathBuf {
     }
     // Linux: the XDG data directory (Solyra keeps the app's state there).
     if let Some(data) = std::env::var_os("XDG_DATA_HOME").filter(|d| !d.is_empty()) {
-        return PathBuf::from(data).join("solyra-term");
+        return PathBuf::from(data).join("nexiloop-terminal");
     }
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
-    home.join(".local/share/solyra-term")
+    home.join(".local/share/nexiloop-terminal")
 }
 fn socket_path() -> PathBuf {
     dir().join("sessions.sock")

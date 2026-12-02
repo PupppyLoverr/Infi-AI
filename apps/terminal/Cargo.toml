@@ -1,11 +1,11 @@
-# Solyra Terminal: zgx's terminal example (crates/zgx-desktop/examples/
+# nexiloop Terminal (formerly Solyra Terminal): zgx's terminal example (crates/zgx-desktop/examples/
 # terminal, MIT) adopted as Solyra's terminal. Its own workspace so it can
 # follow zgx's newest revision without moving the other apps.
 [workspace]
 resolver = "3"
 
 [package]
-name = "solyra-term"
+name = "nexiloop-terminal"
 version = "0.3.0"
 edition = "2024"
 license = "GPL-3.0-only AND MIT"
@@ -13,7 +13,7 @@ rust-version = "1.95"
 publish = false
 
 [[bin]]
-name = "solyra-term"
+name = "nexiloop-terminal"
 path = "src/main.rs"
 
 [dependencies]

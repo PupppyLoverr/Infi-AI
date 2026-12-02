@@ -128,6 +128,9 @@ fn make_prefix(id: &str, recipe: &Recipe) -> Result<(), String> {
         }
         c.arg("-i");
         wine_env(&mut c, id, recipe);
+        // No Wine Mono / Gecko download prompts: a recipe that needs .NET asks for it (dotnet48).
+        let base = c.get_envs().find(|(k, _)| *k == "WINEDLLOVERRIDES").and_then(|(_, v)| v).map(|v| v.to_string_lossy().to_string()).unwrap_or_default();
+        c.env("WINEDLLOVERRIDES", format!("{base};mscoree=;mshtml="));
         let status = c.stdout(Stdio::null()).stderr(Stdio::null()).status().map_err(|e| format!("wineboot: {e}"))?;
         if !status.success() {
             return Err(format!("wineboot failed ({status})"));

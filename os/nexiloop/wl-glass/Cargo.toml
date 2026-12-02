@@ -1,0 +1,22 @@
+[package]
+name = "nexiloop-wl-glass"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cutefish glass for Rust Wayland clients: cutefish_surface_blur_v1 + cutefish_window_hints_v1 with nexiloop's Liquid Glass tokens"
+
+[features]
+default = ["foreign"]
+# Attach glass to a surface owned by another library (zgx/winit, Cupertino) through its raw wl_display/wl_surface.
+foreign = ["wayland-backend/client_system"]
+
+[dependencies]
+wayland-client = "0.31"
+wayland-backend = "0.3"
+wayland-scanner = "0.31"
+
+[dev-dependencies]
+wayland-protocols = { version = "0.32", features = ["client"] }
+
+[[example]]
+name = "glass-demo"

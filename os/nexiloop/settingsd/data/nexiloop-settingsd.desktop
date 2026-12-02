@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=nexiloop settings bridge
+Exec=/usr/bin/nexiloop-settingsd
+NoDisplay=true
+X-Cutefish-Autostart-Phase=Services

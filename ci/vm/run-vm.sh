@@ -17,6 +17,7 @@ exec qemu-system-x86_64 "${CPU[@]}" -m 6144 \
   -device virtio-vga,xres=1920,yres=1080 -display none \
   -device virtio-keyboard-pci -device virtio-tablet-pci \
   -virtfs local,path="$SHARE",mount_tag=share,security_model=none,id=share \
+  -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 \
   -nic user,model=virtio-net-pci \
   -qmp unix:"$WORK/qmp.sock",server,nowait \
   -serial file:"$WORK/serial.log"

@@ -1,0 +1,413 @@
+//! nexiloop-settingsd (spec §2.2 X2, §6.12): Cupertino Settings on the Cutefish desktop.
+//!
+//! Cupertino Settings writes its panes' `.conf` files under `~/.config/cupertino/` and asks
+//! `org.cupertino.Session1` / `org.cupertino.NotificationCenter1` for the rest. This daemon serves those two
+//! names on the session bus and turns every change into Cutefish's own settings through Cutefish's own
+//! services (`org.cutefish.Services` Appearance/Brightness, `org.cutefish.Dock`, `org.cutefish.MenuBar`,
+//! `org.cutefish.Notification`), so Cutefish stays the source of truth and its config files are written by
+//! Cutefish. nexiloop's own keys (material, glass level, notch material, island, lock layout) go to
+//! `~/.config/nexiloop/shell.conf`, which the compositor fork reloads on change.
+//!
+//! `nexiloop-settingsd --once` applies the current files and exits (the bridge tests use it);
+//! `nexiloop-settingsd --map` prints the mapping table.
+
+mod conf;
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+use zbus::blocking::{connection, Connection};
+use zbus::interface;
+use zbus::zvariant::OwnedValue;
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+}
+fn config_home() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config"))
+}
+fn cupertino(name: &str) -> PathBuf {
+    config_home().join("cupertino").join(name)
+}
+fn shell_conf() -> PathBuf {
+    config_home().join("nexiloop/shell.conf")
+}
+
+/// One call into a Cutefish service.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    Call { dest: &'static str, path: &'static str, iface: &'static str, method: &'static str, arg: Arg },
+    Shell { section: &'static str, key: &'static str, value: String },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Arg {
+    B(bool),
+    I(i32),
+    D(f64),
+    S(String),
+}
+
+const SERVICES: &str = "org.cutefish.Services";
+const APPEARANCE_PATH: &str = "/org/cutefish/Services/Appearance";
+const APPEARANCE: &str = "org.cutefish.Services.Appearance";
+
+fn appearance(method: &'static str, arg: Arg) -> Action {
+    Action::Call { dest: SERVICES, path: APPEARANCE_PATH, iface: APPEARANCE, method, arg }
+}
+fn dock(method: &'static str, arg: Arg) -> Action {
+    Action::Call { dest: "org.cutefish.Dock", path: "/Dock", iface: "org.cutefish.Dock", method, arg }
+}
+fn shell(section: &'static str, key: &'static str, value: impl Into<String>) -> Action {
+    Action::Shell { section, key, value: value.into() }
+}
+
+/// Cupertino's accent names → Cutefish's accent index (toolkit `kAccents`: blue red green purple pink orange grey).
+fn accent_index(name: &str) -> Option<i32> {
+    Some(match name {
+        "blue" | "multicolor" => 0,
+        "red" => 1,
+        "green" => 2,
+        "purple" => 3,
+        "pink" => 4,
+        "orange" | "yellow" => 5,
+        "graphite" => 6,
+        _ => return None,
+    })
+}
+
+/// The translation table, one Cupertino file at a time. Pure: the tests run it without a bus.
+pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
+    let mut out = Vec::new();
+    let get = |k: &str| values.get(k).map(String::as_str);
+    let on = |k: &str| get(k).and_then(conf::switch);
+    match file {
+        "appearance.conf" => {
+            if let Some(i) = get("accent").and_then(accent_index) {
+                out.push(appearance("setAccentColor", Arg::I(i)));
+            }
+            if let Some(auto) = on("auto") {
+                // Cutefish: 0 = manual, 1 = sunset to sunrise
+                out.push(appearance("setDarkModeSchedule", Arg::I(if auto { 1 } else { 0 })));
+            }
+            if let Some(mode) = get("mode") {
+                out.push(appearance("setDarkMode", Arg::B(mode == "dark")));
+            }
+            // nexiloop's Appearance detail (Control Center / Settings): materials and the notch.
+            if let Some(m) = get("material").filter(|m| ["normal", "acrylic", "glass"].contains(m)) {
+                out.push(shell("Appearance", "Material", m));
+            }
+            if let Some(level) = get("glass_level").and_then(|v| v.parse::<f64>().ok()) {
+                out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
+                out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
+            }
+            if let Some(n) = get("notch_material").filter(|m| ["black", "glass"].contains(m)) {
+                out.push(shell("Island", "NotchMaterial", n));
+            }
+            if let Some(font) = get("font") {
+                out.push(shell("Appearance", "Font", font));
+                out.push(appearance("setSystemFont", Arg::S(font.to_string())));
+            }
+        }
+        "dock.conf" => {
+            if let Some(size) = get("tile_size").and_then(|v| v.parse::<f64>().ok()) {
+                out.push(dock("setIconSize", Arg::I(size.round().clamp(16.0, 128.0) as i32)));
+            }
+            match (on("magnification"), get("large_size").and_then(|v| v.parse::<f64>().ok())) {
+                (Some(false), _) => out.push(dock("setMagnifiedIconSize", Arg::I(0))),
+                (Some(true), size) => out.push(dock("setMagnifiedIconSize", Arg::I(size.unwrap_or(96.0).round().clamp(16.0, 128.0) as i32))),
+                _ => {}
+            }
+            if let Some(hide) = on("autohide") {
+                out.push(dock("setVisibility", Arg::I(if hide { 1 } else { 0 })));
+            }
+            if let Some(pos) = get("position") {
+                let d = match pos { "left" => Some(0), "bottom" => Some(1), "right" => Some(2), _ => None };
+                if let Some(d) = d {
+                    out.push(dock("setDirection", Arg::I(d)));
+                }
+            }
+            if let Some(min) = on("minimize_to_app") {
+                out.push(dock("setMinimizedArea", Arg::B(!min)));
+            }
+            if let Some(style) = get("style") {
+                out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
+            }
+        }
+        "menubar.conf" => {
+            if let Some(show) = on("show.battery_percentage").or(on("battery.percentage")) {
+                out.push(Action::Call { dest: "org.cutefish.MenuBar", path: "/MenuBar", iface: "org.cutefish.MenuBar", method: "setBatteryPercentage", arg: Arg::B(show) });
+            }
+            for (key, item) in [("show.wifi", "Wifi"), ("show.battery", "Battery"), ("show.focus", "Focus"), ("show.bluetooth", "Bluetooth"), ("show.clock", "Clock")] {
+                if let Some(v) = on(key) {
+                    out.push(shell("MenuBar", leak(format!("Show{item}")), v.to_string()));
+                }
+            }
+            if let Some(v) = on("clock.show_seconds") {
+                out.push(shell("MenuBar", "ClockSeconds", v.to_string()));
+            }
+            if let Some(v) = on("clock.show_date") {
+                out.push(shell("MenuBar", "ClockDate", v.to_string()));
+            }
+        }
+        "accessibility.conf" => {
+            if let Some(v) = on("reduce_transparency") {
+                out.push(appearance("setReduceTransparency", Arg::B(v)));
+                if v {
+                    out.push(shell("Appearance", "Material", "normal"));
+                }
+            }
+        }
+        "lock.conf" => {
+            if let Some(layout) = get("layout") {
+                out.push(shell("Lock", "Layout", layout));
+            }
+        }
+        "notifications.conf" => {
+            if let Some(dnd) = on("do_not_disturb") {
+                out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(dnd) });
+            }
+        }
+        "island.conf" => {
+            for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
+                if let Some(v) = on(key) {
+                    out.push(shell("Island", ini, v.to_string()));
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf"];
+
+fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
+    match action {
+        Action::Shell { section, key, value } => conf::ini_set(&shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string()),
+        Action::Call { dest, path, iface, method, arg } => {
+            let bus = bus.ok_or("no session bus")?;
+            let r = match arg {
+                Arg::B(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
+                Arg::I(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
+                Arg::D(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
+                Arg::S(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v.as_str(),)),
+            };
+            r.map(|_| ()).map_err(|e| format!("{dest} {method}: {e}"))
+        }
+    }
+}
+
+fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, BTreeMap<String, String>>) {
+    let values = conf::read_flat(&cupertino(name));
+    let previous = last.get(name).cloned().unwrap_or_default();
+    // Only what changed since the last read, so a Cutefish-side change is not overwritten by stale values.
+    let changed: BTreeMap<String, String> = values.iter().filter(|(k, v)| previous.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    if changed.is_empty() {
+        return;
+    }
+    // Magnification needs both of its keys.
+    let mut input = changed.clone();
+    for pair in [("magnification", "large_size"), ("large_size", "magnification")] {
+        if input.contains_key(pair.0) {
+            if let Some(v) = values.get(pair.1) {
+                input.entry(pair.1.to_string()).or_insert_with(|| v.clone());
+            }
+        }
+    }
+    for action in translate(name, &input) {
+        match run(bus, &action) {
+            Ok(()) => eprintln!("settingsd: {name}: {action:?}"),
+            Err(e) => eprintln!("settingsd: {name}: {e}"),
+        }
+    }
+    last.insert(name.to_string(), values);
+}
+
+// ---------------------------------------------------------------- org.cupertino.Session1
+
+struct Session {
+    bus: Arc<Mutex<Option<Connection>>>,
+}
+
+fn cutefish_dark(bus: &Connection) -> Option<bool> {
+    let reply = bus.call_method(Some(SERVICES), APPEARANCE_PATH, Some("org.freedesktop.DBus.Properties"), "Get", &(APPEARANCE, "isDarkMode")).ok()?;
+    let v: OwnedValue = reply.body().deserialize().ok()?;
+    bool::try_from(v).ok()
+}
+
+#[interface(name = "org.cupertino.Session1")]
+impl Session {
+    #[zbus(property)]
+    fn appearance(&self) -> String {
+        let dark = self.bus.lock().unwrap().as_ref().and_then(cutefish_dark).unwrap_or(false);
+        if dark { "dark".into() } else { "light".into() }
+    }
+
+    fn set_appearance(&self, name: &str) -> zbus::fdo::Result<()> {
+        let action = appearance("setDarkMode", Arg::B(name == "dark"));
+        run(self.bus.lock().unwrap().as_ref(), &action).map_err(zbus::fdo::Error::Failed)
+    }
+
+    #[zbus(property)]
+    fn accessibility(&self) -> HashMap<String, String> {
+        conf::read_flat(&cupertino("accessibility.conf")).into_iter().collect()
+    }
+
+    /// The server is the only writer of accessibility.conf; the change reaches Cutefish through the watcher.
+    fn set_accessibility(&self, key: &str, value: &str) -> zbus::fdo::Result<()> {
+        if key.is_empty() || key.contains(['\n', '=']) || value.contains('\n') {
+            return Err(zbus::fdo::Error::InvalidArgs("bad key or value".into()));
+        }
+        let path = cupertino("accessibility.conf");
+        let mut all = conf::read_flat(&path);
+        all.insert(key.to_string(), value.to_string());
+        conf::write_flat(&path, &all).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    #[zbus(property)]
+    fn mice(&self) -> Vec<(String, String, u32, bool)> {
+        mice()
+    }
+}
+
+/// Pointing devices from /proc/bus/input/devices (name, no stored resolution).
+fn mice() -> Vec<(String, String, u32, bool)> {
+    let text = std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
+    let mut out = Vec::new();
+    for block in text.split("\n\n") {
+        let name = block.lines().find_map(|l| l.strip_prefix("N: Name=")).map(|n| n.trim_matches('"').to_string());
+        let handlers = block.lines().find_map(|l| l.strip_prefix("H: Handlers=")).unwrap_or("");
+        if let Some(name) = name {
+            if handlers.split_whitespace().any(|h| h.starts_with("mouse")) {
+                out.push((crate::conf_key(&name), name, 0, false));
+            }
+        }
+    }
+    out
+}
+
+fn conf_key(name: &str) -> String {
+    name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect()
+}
+
+// ---------------------------------------------------------------- org.cupertino.NotificationCenter1
+
+struct Centre {
+    bus: Arc<Mutex<Option<Connection>>>,
+}
+
+#[interface(name = "org.cupertino.NotificationCenter1")]
+impl Centre {
+    fn set_do_not_disturb(&self, on: bool) -> zbus::fdo::Result<()> {
+        let action = Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(on) };
+        run(self.bus.lock().unwrap().as_ref(), &action).map_err(zbus::fdo::Error::Failed)
+    }
+
+    /// Cutefish has no timed Do Not Disturb; "1h" and friends turn it on (Focus in the island turns it off).
+    fn set_do_not_disturb_for(&self, id: &str) -> zbus::fdo::Result<()> {
+        self.set_do_not_disturb(!id.is_empty() && id != "off")
+    }
+
+    #[zbus(property)]
+    fn do_not_disturb(&self) -> bool {
+        let bus = self.bus.lock().unwrap();
+        bus.as_ref()
+            .and_then(|b| b.call_method(Some("org.cutefish.Notification"), "/Notification", Some("org.freedesktop.DBus.Properties"), "Get", &("org.cutefish.Notification", "doNotDisturb")).ok())
+            .and_then(|r| r.body().deserialize::<OwnedValue>().ok())
+            .and_then(|v| bool::try_from(v).ok())
+            .unwrap_or(false)
+    }
+}
+
+fn mtimes() -> Vec<Option<SystemTime>> {
+    WATCHED.iter().map(|n| std::fs::metadata(cupertino(n)).and_then(|m| m.modified()).ok()).collect()
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--map") {
+        for file in WATCHED {
+            println!("{file}");
+        }
+        return;
+    }
+    let once = args.iter().any(|a| a == "--once");
+    let calls = Connection::session().ok();
+    let shared = Arc::new(Mutex::new(Connection::session().ok()));
+    let mut last = HashMap::new();
+    for name in WATCHED {
+        apply_file(calls.as_ref(), name, &mut last);
+    }
+    if once {
+        return;
+    }
+    let _server = connection::Builder::session()
+        .and_then(|b| b.name("org.cupertino.Session1"))
+        .and_then(|b| b.serve_at("/org/cupertino/Session1", Session { bus: shared.clone() }))
+        .and_then(|b| b.name("org.cupertino.NotificationCenter1"))
+        .and_then(|b| b.serve_at("/org/cupertino/NotificationCenter1", Centre { bus: shared.clone() }))
+        .and_then(|b| b.build());
+    match &_server {
+        Ok(_) => eprintln!("settingsd: serving org.cupertino.Session1 and org.cupertino.NotificationCenter1"),
+        Err(e) => eprintln!("settingsd: could not own the Cupertino names: {e}"),
+    }
+    let mut seen = mtimes();
+    loop {
+        std::thread::sleep(Duration::from_millis(400));
+        let now = mtimes();
+        if now != seen {
+            for (i, name) in WATCHED.iter().enumerate() {
+                if now[i] != seen[i] {
+                    apply_file(calls.as_ref(), name, &mut last);
+                }
+            }
+            seen = now;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn dock_pane_drives_the_cutefish_dock() {
+        let a = translate("dock.conf", &map(&[("tile_size", "48"), ("autohide", "on"), ("position", "left"), ("magnification", "on"), ("large_size", "96")]));
+        assert!(a.contains(&dock("setIconSize", Arg::I(48))));
+        assert!(a.contains(&dock("setVisibility", Arg::I(1))));
+        assert!(a.contains(&dock("setDirection", Arg::I(0))));
+        assert!(a.contains(&dock("setMagnifiedIconSize", Arg::I(96))));
+    }
+
+    #[test]
+    fn appearance_pane_drives_cutefish_and_shell_conf() {
+        let a = translate("appearance.conf", &map(&[("accent", "purple"), ("material", "acrylic"), ("glass_level", "0.5"), ("notch_material", "glass")]));
+        assert!(a.contains(&appearance("setAccentColor", Arg::I(3))));
+        assert!(a.contains(&shell("Appearance", "Material", "acrylic")));
+        assert!(a.contains(&shell("Appearance", "GlassLevel", "0.50")));
+        assert!(a.contains(&shell("Island", "NotchMaterial", "glass")));
+    }
+
+    #[test]
+    fn reduce_transparency_makes_materials_normal() {
+        let a = translate("accessibility.conf", &map(&[("reduce_transparency", "on")]));
+        assert!(a.contains(&appearance("setReduceTransparency", Arg::B(true))));
+        assert!(a.contains(&shell("Appearance", "Material", "normal")));
+    }
+
+    #[test]
+    fn unknown_values_are_ignored() {
+        assert!(translate("dock.conf", &map(&[("position", "top")])).is_empty());
+        assert!(translate("appearance.conf", &map(&[("material", "chrome")])).is_empty());
+    }
+}

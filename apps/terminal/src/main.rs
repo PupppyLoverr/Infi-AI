@@ -26,7 +26,7 @@ use zgx_desktop::{Application, FontData, Glass, Titlebar, WindowOptions};
 use zgx_script::{Capability, ScriptHost, Value};
 
 const TITLE: &str = "Terminal";
-const APP_ID: &str = "solyra-term";
+const APP_ID: &str = "nexiloop-terminal";
 const WIDTH: f64 = 1180.;
 const HEIGHT: f64 = 760.;
 
@@ -87,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // What scripts save (`ui.persist`: a plugin's notes, an
             // editor's last file) beside the layout.
             let host = host.storage(session::dir().join("script-state"));
-            host.on_error(|message| eprintln!("solyra-term: {message}"));
+            host.on_error(|message| eprintln!("nexiloop-terminal: {message}"));
             // The script's view of the window: its corner radius (panes
             // stay concentric with it) and where the app was started.
             let radius = host.shared("window_radius", 10.);
