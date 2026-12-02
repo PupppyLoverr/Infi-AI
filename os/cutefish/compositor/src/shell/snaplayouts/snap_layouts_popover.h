@@ -61,6 +61,7 @@ private:
     base::Timer m_dismiss;
     base::Timer m_rest;
     uint64_t m_restWindow = 0;
+    base::Rect m_anchor;
 };
 
 } // namespace cutefish::shell

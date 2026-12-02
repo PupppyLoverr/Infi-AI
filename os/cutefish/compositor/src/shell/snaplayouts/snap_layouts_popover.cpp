@@ -82,7 +82,7 @@ protected:
     void paint(ui::Painter &p) override
     {
         const ui::RectF r = localRect();
-        p.fillRoundedRect(r, 14, ui::Color::rgb(0x1C1C1E).withAlpha(0.72));
+        p.fillRoundedRect(r, 14, ui::Color::rgb(0x1C1C1E).withAlpha(0.94));
         nexiloop::TextDrawer::draw(p, "Snap Layouts", {double(SnapLayoutsPopover::kPadding), 8, r.width - 24, 16}, 9,
                                    true, kWhite.withAlpha(0.6));
         const auto &layouts = wm::snapLayouts();
@@ -134,10 +134,7 @@ SnapLayoutsPopover::SnapLayoutsPopover(Shell *shell)
     m_view = view.get();
     m_window->setContentView(std::move(view));
     m_dismiss.setSingleShot(true);
-    m_dismiss.onTimeout = [this] {
-        if (!m_hovered)
-            hide();
-    };
+    m_dismiss.onTimeout = [this] { hide(); };
     shell->windowManager()->setSnapLayoutsPrompt(
             [this](wm::Window *window, const base::Rect &anchor) { show(window, anchor); });
     m_rest.setSingleShot(true);
@@ -177,12 +174,22 @@ bool SnapLayoutsPopover::drawsOwnTrafficLights(const wm::Window *window)
 
 void SnapLayoutsPopover::onCursorPositionChanged()
 {
-    if (isShown())
-        return;
     input::Seat *seat = m_shell->seat();
     if (!seat)
         return;
     const base::PointF at = seat->cursorPosition();
+    if (isShown()) {
+        // Stays while the pointer is on the button, on the popover or on its way between them.
+        const base::Rect popover = m_window->geometry();
+        const base::Rect bridge(std::min(m_anchor.x(), popover.x()), m_anchor.y(),
+                                std::max(m_anchor.width(), popover.width()), popover.y() - m_anchor.y() + 1);
+        const base::Point p = at.toPoint();
+        if (m_anchor.contains(p) || popover.contains(p) || bridge.contains(p))
+            m_dismiss.stop();
+        else if (!m_dismiss.isActive())
+            m_dismiss.start(std::chrono::milliseconds(400));
+        return;
+    }
     wm::Window *window = m_shell->windowManager()->windowAt(at);
     if (!drawsOwnTrafficLights(window) || !toolkitZoomZone(window->bounds()).contains(at.toPoint())) {
         m_rest.stop();
@@ -211,11 +218,8 @@ void SnapLayoutsPopover::show(wm::Window *window, const base::Rect &anchor)
     m_view->reset();
     m_hovered = false;
     m_window->setGeometry(base::Rect(x, y, size.width(), size.height()));
-    m_window->setBackgroundBlur(base::Rect(0, 0, size.width(), size.height()), 14,
-                                nexiloop::applyMaterial(popupGlass(0.1, 0.1, 0.12, 0.5), "Menus"));
+    m_anchor = anchor;
     m_window->show();
-    // Gone again unless the pointer moves in.
-    m_dismiss.start(std::chrono::milliseconds(2500));
 }
 
 void SnapLayoutsPopover::hide()
@@ -234,8 +238,8 @@ bool SnapLayoutsPopover::isShown() const
 void SnapLayoutsPopover::setHovered(bool hovered)
 {
     m_hovered = hovered;
-    if (!hovered)
-        m_dismiss.start(std::chrono::milliseconds(400));
+    if (hovered)
+        m_dismiss.stop();
 }
 
 bool SnapLayoutsPopover::apply(size_t layout, size_t zone)
