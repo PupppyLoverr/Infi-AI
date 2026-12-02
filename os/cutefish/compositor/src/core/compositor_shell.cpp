@@ -21,6 +21,7 @@
 #include "accelerators/hot_corner_controller.h"
 #include "accelerators/hot_corner_settings.h"
 #include "accelerators/menu_shortcut.h"
+#include "auth/auth_view.h"
 #include "auth/login_sessions.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_output.h"
@@ -822,6 +823,23 @@ void CompositorShell::initShell()
         }
         return track;
     };
+    // nexiloop: the lock's Lyrics and Playing Next layouts read the same player.
+    auth::setLockMediaSource([menuBarModel, asked = 0]() mutable {
+        auth::LockMedia media;
+        if (shell::MprisPlayer *player = menuBarModel->mpris().current()) {
+            if (++asked % 5 == 0)
+                player->refresh();
+            media.present = player->isReady();
+            media.playing = player->playbackStatus() == shell::MprisPlayer::PlaybackStatus::Playing;
+            media.title = player->title();
+            media.artist = player->artist();
+            media.player = player->identity();
+            media.url = player->url();
+            media.positionUs = player->positionUs();
+            media.lengthUs = player->lengthUs();
+        }
+        return media;
+    });
     islandSources.media = [menuBarModel](const std::string &command) {
         shell::MprisPlayer *player = menuBarModel->mpris().current();
         if (!player)

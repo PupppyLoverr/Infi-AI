@@ -1456,3 +1456,47 @@ TEST(AuthUiTest, LoginLanguageFollowsThePickedUser)
     EXPECT_EQ(std::string(std::getenv("LANGUAGE") ? std::getenv("LANGUAGE") : ""),
               saved.at("LANGUAGE"));
 }
+
+// nexiloop: the lock's Lyrics and Playing Next data.
+TEST(NexiloopLockMedia, ParsesTimedLyricsInOrder)
+{
+    const auto lines = cutefish::auth::parseLyrics("[ar:Someone]\n[00:12.50]second\n[00:01.00][00:30.00]first\nnot timed\n");
+    ASSERT_EQ(lines.size(), 3u);
+    EXPECT_EQ(lines[0].text, "first");
+    EXPECT_EQ(lines[0].atUs, 1000000);
+    EXPECT_EQ(lines[1].text, "second");
+    EXPECT_EQ(lines[1].atUs, 12500000);
+    EXPECT_EQ(lines[2].atUs, 30000000);
+    EXPECT_EQ(cutefish::auth::currentLyric(lines, 0), 0u);
+    EXPECT_EQ(cutefish::auth::currentLyric(lines, 13000000), 1u);
+    EXPECT_EQ(cutefish::auth::currentLyric(lines, 99000000), 2u);
+}
+
+TEST(NexiloopLockMedia, PlainLyricsAndUrls)
+{
+    const auto lines = cutefish::auth::parseLyrics("one\r\ntwo\n");
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines[1].text, "two");
+    EXPECT_EQ(cutefish::auth::localPathOfUrl("file:///home/a/My%20Song.mp3"), "/home/a/My Song.mp3");
+    EXPECT_EQ(cutefish::auth::localPathOfUrl("https://example.com/x.mp3"), "");
+}
+
+TEST(NexiloopLockMedia, LyricsBesideTrackAndPlayingNext)
+{
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "nexiloop-lock-media-test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    for (const char *name : {"01 a.mp3", "02 b.flac", "03 c.ogg", "cover.jpg", "04 d.opus"})
+        std::ofstream(dir / name) << "x";
+    std::ofstream(dir / "02 b.lrc") << "[00:00.00]hello\n[00:05.00]world\n";
+    const std::string url = "file://" + (dir / "02%20b.flac").string();
+    const auto lyrics = cutefish::auth::lyricsForTrack(url);
+    ASSERT_EQ(lyrics.size(), 2u);
+    EXPECT_EQ(lyrics[1].text, "world");
+    const auto next = cutefish::auth::playingNextInFolder(url, 5);
+    ASSERT_EQ(next.size(), 2u);
+    EXPECT_EQ(next[0], "03 c");
+    EXPECT_EQ(next[1], "04 d");
+    EXPECT_TRUE(cutefish::auth::playingNextInFolder("file://" + (dir / "04%20d.opus").string(), 5).empty());
+    std::filesystem::remove_all(dir);
+}

@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <cstdlib>
 #include "auth/auth_view.h"
 
@@ -1301,8 +1304,8 @@ private:
 
 namespace {
 // nexiloop: the lock layout chosen in Settings > Lock Screen, written by nexiloop-settingsd to
-// ~/.config/cutefish/shell.conf [Lock] Layout (classic, depth, editorial, glance; lyrics and
-// playing-next fall back to depth until the media rows land). Read each time the clock ticks, so a
+// ~/.config/cutefish/shell.conf [Lock] Layout (classic, depth, editorial, glance, lyrics,
+// playing-next). Read each time the clock ticks, so a
 // change applies on the next lock (the lockLayout IPC goes through this file).
 std::string nexiloopLockLayout()
 {
@@ -1328,7 +1331,7 @@ std::string nexiloopLockLayout()
     }
     fclose(f);
     if (layout == "lyrics" || layout == "playing-next")
-        return "depth";
+        return layout;
     if (layout != "depth" && layout != "editorial" && layout != "glance")
         return "classic";
     return layout;
@@ -1359,6 +1362,144 @@ std::vector<std::string> nexiloopGreetings()
 }
 } // namespace
 
+
+namespace {
+std::function<LockMedia()> &lockMediaSource()
+{
+    static std::function<LockMedia()> source;
+    return source;
+}
+
+// A hairline rule between Playing Next rows.
+class Hairline final : public ui::View
+{
+protected:
+    void paint(ui::Painter &painter) override { drawPanelRect(painter, localRect(), 0, kWhite.withAlpha(0.28)); }
+};
+
+bool isMediaFile(const std::filesystem::path &path)
+{
+    static const char *kinds[] = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav",
+                                  ".mp4", ".mkv", ".webm", ".mov", ".avi"};
+    std::string ext = path.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    for (const char *kind : kinds)
+        if (ext == kind)
+            return true;
+    return false;
+}
+} // namespace
+
+void setLockMediaSource(std::function<LockMedia()> source)
+{
+    lockMediaSource() = std::move(source);
+}
+
+std::vector<LyricLine> parseLyrics(const std::string &text)
+{
+    std::vector<LyricLine> timed, plain;
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        std::vector<int64_t> stamps;
+        size_t at = 0;
+        while (at < line.size() && line[at] == '[') {
+            const size_t close = line.find(']', at);
+            if (close == std::string::npos)
+                break;
+            const std::string tag = line.substr(at + 1, close - at - 1);
+            int minutes = 0;
+            double seconds = 0;
+            char colon = 0;
+            std::istringstream t(tag);
+            if (t >> minutes >> colon >> seconds && colon == ':' && minutes >= 0)
+                stamps.push_back(int64_t((minutes * 60 + seconds) * 1e6));
+            at = close + 1;
+        }
+        const std::string words = line.substr(at);
+        if (!stamps.empty()) {
+            for (int64_t stamp : stamps)
+                timed.push_back({stamp, words});
+        } else if (at == 0 && !words.empty()) {
+            plain.push_back({0, words});
+        }
+    }
+    if (timed.empty())
+        return plain;
+    std::stable_sort(timed.begin(), timed.end(),
+                     [](const LyricLine &a, const LyricLine &b) { return a.atUs < b.atUs; });
+    return timed;
+}
+
+size_t currentLyric(const std::vector<LyricLine> &lines, int64_t positionUs)
+{
+    size_t current = 0;
+    for (size_t i = 0; i < lines.size(); ++i)
+        if (lines[i].atUs <= positionUs)
+            current = i;
+    return current;
+}
+
+std::string localPathOfUrl(const std::string &url)
+{
+    if (url.rfind("file://", 0) != 0)
+        return url.empty() || url.front() != '/' ? std::string() : url;
+    std::string out;
+    for (size_t i = 7; i < url.size(); ++i) {
+        if (url[i] == '%' && i + 2 < url.size() && std::isxdigit((unsigned char)url[i + 1]) &&
+            std::isxdigit((unsigned char)url[i + 2])) {
+            out.push_back(char(std::stoi(url.substr(i + 1, 2), nullptr, 16)));
+            i += 2;
+        } else {
+            out.push_back(url[i]);
+        }
+    }
+    return out;
+}
+
+std::vector<LyricLine> lyricsForTrack(const std::string &url)
+{
+    const std::string path = localPathOfUrl(url);
+    if (path.empty())
+        return {};
+    for (const char *ext : {".lrc", ".txt"}) {
+        std::filesystem::path candidate(path);
+        candidate.replace_extension(ext);
+        std::ifstream file(candidate);
+        if (!file)
+            continue;
+        std::stringstream text;
+        text << file.rdbuf();
+        std::vector<LyricLine> lines = parseLyrics(text.str());
+        if (!lines.empty())
+            return lines;
+    }
+    return {};
+}
+
+std::vector<std::string> playingNextInFolder(const std::string &url, size_t count)
+{
+    const std::string path = localPathOfUrl(url);
+    std::vector<std::string> out;
+    if (path.empty())
+        return out;
+    std::error_code error;
+    const std::filesystem::path track(path);
+    std::vector<std::filesystem::path> files;
+    for (const auto &entry : std::filesystem::directory_iterator(track.parent_path(), error))
+        if (entry.is_regular_file(error) && isMediaFile(entry.path()))
+            files.push_back(entry.path());
+    std::sort(files.begin(), files.end());
+    auto it = std::find(files.begin(), files.end(), track);
+    if (it == files.end())
+        return out;
+    for (++it; it != files.end() && out.size() < count; ++it)
+        out.push_back(it->stem().string());
+    return out;
+}
+
 AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     : m_window(window)
     , m_controller(controller)
@@ -1383,6 +1524,17 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
+    m_mediaHeader = addChild<RaisedLabel>(13, 600, kWhite.withAlpha(0.7), kBlack.withAlpha(0.3));
+    m_mediaHeader->setName("media-header");
+    m_mediaTitle = addChild<RaisedLabel>(17, 600, kWhite, kBlack.withAlpha(0.3));
+    m_mediaTitle->setName("media-title");
+    for (int i = 0; i < 6; ++i) {
+        m_mediaLines.push_back(addChild<RaisedLabel>(22, 500, kWhite, kBlack.withAlpha(0.3)));
+        m_mediaLines.back()->setName("media-line-" + std::to_string(i));
+        m_hairlines.push_back(addChild<Hairline>());
+    }
+    m_mediaTimer.setSingleShot(false);
+    m_mediaTimer.onTimeout = [this] { updateMedia(); };
 
     m_pod = addChild<ui::ColumnLayout>();
     m_pod->setSpacing(18);
@@ -1567,6 +1719,7 @@ void AuthScreen::setBlocked(bool blocked)
     if (blocked == m_blocked)
         return;
     m_blocked = blocked;
+    m_mediaUrl.clear();
     tick();
 }
 
@@ -1661,7 +1814,7 @@ void AuthScreen::tick()
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
     const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
     m_layout = nexiloopLockLayout();
-    if (m_layout == "depth") {
+    if (m_layout == "depth" || mediaLayout()) {
         // One line over the full art.
         m_date->setVisible(false);
         m_time->setFontSize(44);
@@ -1685,6 +1838,13 @@ void AuthScreen::tick()
         m_date->setText(date);
         m_time->setText(time);
     }
+    if (mediaLayout() && m_blocked) {
+        if (!m_mediaTimer.isActive())
+            m_mediaTimer.start(std::chrono::milliseconds(1000));
+    } else {
+        m_mediaTimer.stop();
+    }
+    updateMedia();
     requestLayout();
     // Just past the next minute, so the time never trails the real one.
     if (m_blocked)
@@ -1717,7 +1877,7 @@ void AuthScreen::placeClock()
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
     const double column = std::max(date.width, timeWidth);
     const double left = centeredStart(width, column);
-    if (m_layout == "depth") {
+    if (m_layout == "depth" || mediaLayout()) {
         m_time->setGeometry({centeredStart(width, timeWidth), 72, time.width, time.height});
     } else if (m_layout == "editorial") {
         // Left-aligned, magazine style: date over a very large time.
@@ -1735,6 +1895,94 @@ void AuthScreen::placeClock()
 
 }
 
+void AuthScreen::updateMedia()
+{
+    const bool shown = mediaLayout();
+    m_mediaHeader->setVisible(shown);
+    m_mediaTitle->setVisible(shown);
+    for (size_t i = 0; i < m_mediaLines.size(); ++i) {
+        m_mediaLines[i]->setVisible(false);
+        m_hairlines[i]->setVisible(false);
+    }
+    if (!shown)
+        return;
+    const LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
+    const bool lyrics = m_layout == "lyrics";
+    m_mediaHeader->setText(lyrics ? "LYRICS" : "PLAYING NEXT");
+    m_mediaTitle->setText(media.present ? (media.title.empty() ? std::string("Unknown title") : media.title) +
+                                                  (media.artist.empty() ? "" : "  —  " + media.artist)
+                                        : std::string("Nothing playing"));
+    std::vector<std::pair<std::string, double>> rows; // text, opacity
+    if (lyrics) {
+        if (media.url != m_mediaUrl) {
+            m_mediaUrl = media.url;
+            m_lyrics = lyricsForTrack(media.url);
+        }
+        if (!media.present) {
+            rows.push_back({"Play something with lyrics beside it (.lrc)", 0.55});
+        } else if (m_lyrics.empty()) {
+            rows.push_back({"No lyrics for this track", 0.55});
+        } else {
+            const bool timed = m_lyrics.size() > 1 && m_lyrics.back().atUs > 0;
+            const size_t current = timed ? currentLyric(m_lyrics, media.positionUs) : 0;
+            // The line being sung, then the following ones fading out.
+            static const double fade[] = {1.0, 0.5, 0.34, 0.22, 0.14, 0.08};
+            for (size_t i = 0; i < m_mediaLines.size() && current + i < m_lyrics.size(); ++i)
+                rows.push_back({m_lyrics[current + i].text.empty() ? "♪" : m_lyrics[current + i].text, fade[i]});
+        }
+    } else {
+        if (!media.present) {
+            rows.push_back({"Nothing queued", 0.55});
+        } else {
+            const std::vector<std::string> next = playingNextInFolder(media.url, m_mediaLines.size());
+            if (next.empty())
+                rows.push_back({"Nothing after this track", 0.55});
+            for (const std::string &name : next)
+                rows.push_back({name, 0.9});
+        }
+    }
+    for (size_t i = 0; i < rows.size() && i < m_mediaLines.size(); ++i) {
+        RaisedLabel *label = m_mediaLines[i];
+        label->setVisible(true);
+        label->setText(rows[i].first);
+        label->setOpacity(rows[i].second);
+        label->setFontSize(lyrics ? (i == 0 ? 30 : 24) : 17);
+        label->setWeight(lyrics ? (i == 0 ? 700 : 600) : 500);
+        m_hairlines[i]->setVisible(!lyrics);
+    }
+    placeMedia();
+}
+
+void AuthScreen::placeMedia()
+{
+    if (!mediaLayout())
+        return;
+    const double width = geometry().width;
+    const double height = geometry().height;
+    const bool lyrics = m_layout == "lyrics";
+    const double column = std::min(width - 96, 620.0);
+    const double left = centeredStart(width, column);
+    double y = std::max(150.0, height * 0.24);
+    const ui::SizeF header = m_mediaHeader->sizeHint();
+    m_mediaHeader->setGeometry({left, y, std::min(column, header.width), header.height});
+    y += header.height + 4;
+    const ui::SizeF title = m_mediaTitle->sizeHint();
+    m_mediaTitle->setGeometry({left, y, std::min(column, title.width), title.height});
+    y += title.height + (lyrics ? 18 : 12);
+    for (size_t i = 0; i < m_mediaLines.size(); ++i) {
+        RaisedLabel *label = m_mediaLines[i];
+        if (!label->isVisible())
+            continue;
+        if (!lyrics) {
+            m_hairlines[i]->setGeometry({left, y, column, 1});
+            y += 9;
+        }
+        const ui::SizeF size = label->sizeHint();
+        label->setGeometry({left, y, std::min(column, size.width), size.height});
+        y += size.height + (lyrics ? 10 : 8);
+    }
+}
+
 void AuthScreen::nextGreeting()
 {
     if (!m_greeting || m_greetings.empty())
@@ -1749,6 +1997,7 @@ void AuthScreen::nextGreeting()
 void AuthScreen::layout()
 {
     placeClock();
+    placeMedia();
     const double width = geometry().width;
     const double height = geometry().height;
     const double podWidth = std::min(width - 48, 240.0);

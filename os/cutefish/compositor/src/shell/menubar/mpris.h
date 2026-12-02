@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_MENUBAR_MPRIS_H_
 #define CUTEFISH_SHELL_MENUBAR_MPRIS_H_
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -46,6 +47,13 @@ public:
     std::string title() const;
     std::string artist() const;
     std::string artUrl() const;
+    // nexiloop: xesam:url, mpris:length and the playback position in microseconds; the position
+    // advances with the clock while playing, from the last Position the player reported.
+    std::string url() const;
+    int64_t lengthUs() const;
+    int64_t positionUs() const;
+    // Asks the player again for its properties (Position is not signalled by MPRIS).
+    void refresh();
 
     void play();
     void pause();
@@ -75,6 +83,8 @@ private:
     base::dbus::VariantMap m_metadata;
     bool m_rootReady = false;
     bool m_playerReady = false;
+    int64_t m_positionUs = 0;
+    std::chrono::steady_clock::time_point m_positionAt = std::chrono::steady_clock::now();
 };
 
 class MprisManager

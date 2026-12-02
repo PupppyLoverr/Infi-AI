@@ -6,7 +6,9 @@
 #define CUTEFISH_AUTH_AUTH_VIEW_H
 
 #include <string>
+#include <cstdint>
 #include <ctime>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -34,6 +36,36 @@ class UserGrid;
 class UnlockPrompt;
 class UserNameField;
 class UserView;
+
+// nexiloop: what the lock's Lyrics and Playing Next layouts show, from the shell's MPRIS player.
+struct LockMedia
+{
+    bool present = false;
+    bool playing = false;
+    std::string title, artist, player, url;
+    int64_t positionUs = 0;
+    int64_t lengthUs = 0;
+};
+// Set by the shell; the lock asks it about once a second while one of the media layouts shows
+// (the source re-reads the player now and then, as MPRIS does not signal Position).
+void setLockMediaSource(std::function<LockMedia()> source);
+
+struct LyricLine
+{
+    int64_t atUs = 0;
+    std::string text;
+};
+// [mm:ss.xx] lines of an LRC file, sorted by time; lines with several stamps repeat; plain
+// lines (no stamp) are kept in order with no time when there are no stamps at all.
+std::vector<LyricLine> parseLyrics(const std::string &text);
+// The line being sung at the position: the last one that started; 0 before the first.
+size_t currentLyric(const std::vector<LyricLine> &lines, int64_t positionUs);
+// The local path of a file:// URL, percent-decoded; empty for other schemes.
+std::string localPathOfUrl(const std::string &url);
+// The lyrics beside a local track: <name>.lrc, then <name>.txt.
+std::vector<LyricLine> lyricsForTrack(const std::string &url);
+// The media files after the track in its folder, by name, at most count of them.
+std::vector<std::string> playingNextInFolder(const std::string &url, size_t count);
 
 class AuthScreen final : public ui::View
 {
@@ -83,6 +115,17 @@ private:
     size_t m_greetingStep = 0;
     base::Timer m_greetingTimer;
     void nextGreeting();
+    // nexiloop: Lyrics and Playing Next.
+    bool mediaLayout() const { return m_layout == "lyrics" || m_layout == "playing-next"; }
+    void updateMedia();
+    void placeMedia();
+    base::Timer m_mediaTimer;
+    std::string m_mediaUrl;
+    std::vector<LyricLine> m_lyrics;
+    RaisedLabel *m_mediaHeader = nullptr;
+    RaisedLabel *m_mediaTitle = nullptr;
+    std::vector<RaisedLabel *> m_mediaLines;
+    std::vector<ui::View *> m_hairlines;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;

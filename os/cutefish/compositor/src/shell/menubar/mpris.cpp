@@ -17,6 +17,8 @@ static constexpr const char *kPath = "/org/mpris/MediaPlayer2";
 static constexpr const char *kRootInterface = "org.mpris.MediaPlayer2";
 static constexpr const char *kPlayerInterface = "org.mpris.MediaPlayer2.Player";
 
+static std::string stringOf(const dbus::VariantMap &properties, const char *name);
+
 MprisPlayer::MprisPlayer(dbus::Connection *bus, std::string service)
     : m_bus(bus)
     , m_service(std::move(service))
@@ -69,10 +71,28 @@ void MprisPlayer::apply(const std::string &interface, const dbus::VariantMap &pr
     const bool root = interface == kRootInterface;
     dbus::VariantMap &stored = root ? m_rootProperties : m_playerProperties;
     const PlaybackStatus status = playbackStatus();
+    const int64_t position = positionUs();
+    bool positioned = false, newTrack = false;
     for (const auto &[name, value] : properties) {
         stored[name] = value;
-        if (!root && name == "Metadata")
+        if (!root && name == "Metadata") {
+            newTrack = stringOf(value.value<dbus::VariantMap>(), "xesam:url") != url() ||
+                       m_metadata.empty();
             m_metadata = value.value<dbus::VariantMap>();
+        }
+        if (!root && name == "Position") {
+            if (auto v = value.get<int64_t>())
+                m_positionUs = *v;
+            else if (auto u = value.get<uint64_t>())
+                m_positionUs = int64_t(*u);
+            m_positionAt = std::chrono::steady_clock::now();
+            positioned = true;
+        }
+    }
+    if (!root && !positioned) {
+        // Re-base so a pause stops the clock and a new track starts at zero.
+        m_positionUs = newTrack ? 0 : position;
+        m_positionAt = std::chrono::steady_clock::now();
     }
     changed();
     if (playbackStatus() != status)
@@ -155,6 +175,39 @@ std::string MprisPlayer::artist() const
 std::string MprisPlayer::artUrl() const
 {
     return stringOf(m_metadata, "mpris:artUrl");
+}
+
+std::string MprisPlayer::url() const
+{
+    return stringOf(m_metadata, "xesam:url");
+}
+
+int64_t MprisPlayer::lengthUs() const
+{
+    const auto it = m_metadata.find("mpris:length");
+    if (it == m_metadata.end())
+        return 0;
+    if (auto v = it->second.get<int64_t>())
+        return *v;
+    if (auto u = it->second.get<uint64_t>())
+        return int64_t(*u);
+    return 0;
+}
+
+int64_t MprisPlayer::positionUs() const
+{
+    if (playbackStatus() != PlaybackStatus::Playing)
+        return m_positionUs;
+    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - m_positionAt);
+    const int64_t now = m_positionUs + elapsed.count();
+    const int64_t length = lengthUs();
+    return length > 0 ? std::min(now, length) : now;
+}
+
+void MprisPlayer::refresh()
+{
+    load(kPlayerInterface);
 }
 
 void MprisPlayer::callPlayer(const char *method)
