@@ -23,6 +23,10 @@ override_dh_auto_install:
 	install -m644 winapps/data/recipes/*.json debian/nexiloop-winapps/usr/share/nexiloop/winapps/recipes/
 	install -Dm644 winapps/data/nexiloop-winapps.desktop debian/nexiloop-winapps/usr/share/applications/nexiloop-winapps.desktop
 	install -Dm644 target/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
+	install -Dm755 target/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
+	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
 
 override_dh_dwz:
+
+
 override_dh_strip:

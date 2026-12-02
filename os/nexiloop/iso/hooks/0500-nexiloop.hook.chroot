@@ -1,0 +1,7 @@
+#!/bin/sh
+# nexiloop: Plymouth theme, os-release, trimmed docs/locales (§9 levers)
+set -e
+plymouth-set-default-theme nexiloop || true
+find /usr/share/doc -type f ! -name copyright -delete || true
+rm -rf /usr/share/man/* /usr/share/info/* || true
+find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.alias' -exec rm -rf {} + || true

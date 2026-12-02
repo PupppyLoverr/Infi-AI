@@ -1,0 +1,16 @@
+Source: cupertino-settings
+Section: x11
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libxkbcommon-dev, libwayland-dev, libdbus-1-dev, libudev-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: cupertino-settings
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: nexiloop-settingsd
+Description: Cupertino Settings (vendored at aae05f61) for nexiloopOS
+ The Rust Settings app from orafaelfragoso/cupertino; on nexiloopOS its panes
+ drive Cutefish through nexiloop-settingsd. Theme and asset pack installed
+ under /usr/share/cupertino.

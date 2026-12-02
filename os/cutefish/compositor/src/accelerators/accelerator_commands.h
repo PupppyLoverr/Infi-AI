@@ -74,6 +74,7 @@ void takePartialScreenshot(const CommandContext &context, bool toClipboard);
 void startCaptureMode(const CommandContext &context);
 void stopScreenRecording(const CommandContext &context);
 void toggleClipboardHistory(const CommandContext &context);
+void toggleSpotlight(const CommandContext &context);
 void mediaPlayPause(const CommandContext &context);
 void mediaPause(const CommandContext &context);
 void mediaPrevious(const CommandContext &context);

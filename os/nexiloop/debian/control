@@ -28,3 +28,11 @@ Description: nexiloop Windows layer: one sandboxed Wine prefix per app
  home folder mapped, applies per-app recipes (runtimes, DXVK, VKD3D-Proton,
  Proton through umu-run), extracts the program icon with icoutils and adds a
  Launchpad entry. Every program ends in one of three outcomes.
+
+Package: nexiloop-settingsd
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, cutefish-services, cutefish-compositor
+Description: nexiloop settings bridge: Cupertino Settings on Cutefish
+ Serves org.cupertino.Session1 and org.cupertino.NotificationCenter1 on the
+ session bus and watches ~/.config/cupertino, translating every pane's
+ settings into Cutefish's D-Bus services and ~/.config/cutefish files.

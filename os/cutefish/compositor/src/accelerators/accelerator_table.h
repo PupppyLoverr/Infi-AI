@@ -76,6 +76,8 @@ inline constexpr auto kAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_Escape, ControlDown | MetaDown, AcceleratorAction::StopScreenRecording},
 
         {true, XKB_KEY_v, MetaDown, AcceleratorAction::ToggleClipboardHistory},
+        // nexiloop: Spotlight ("Search or Ask") on Super+Space.
+        {true, XKB_KEY_space, MetaDown, AcceleratorAction::ToggleSpotlight},
 
         {true, XKB_KEY_XF86AudioPlay, NoModifier, AcceleratorAction::MediaPlayPause},
         {true, XKB_KEY_XF86AudioPause, NoModifier, AcceleratorAction::MediaPause},

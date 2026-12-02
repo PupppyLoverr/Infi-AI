@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Comment=nexiloopOS settings
+Exec=cupertino-settings
+Icon=preferences-system
+Categories=Settings;
+StartupWMClass=cupertino-settings

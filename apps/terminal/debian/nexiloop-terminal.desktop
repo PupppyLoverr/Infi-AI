@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=nexiloop Terminal
+Comment=Terminal with agents, tabs and split panes
+Exec=nexiloop-terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+StartupWMClass=nexiloop-terminal

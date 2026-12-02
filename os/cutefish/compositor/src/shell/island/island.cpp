@@ -696,7 +696,11 @@ public:
         const bool glass = nexiloop::material("Notch") == nexiloop::Material::Glass &&
                            nexiloop::Config::instance().value("Appearance/NotchMaterial", "black") == "glass";
         const ui::Color body = glass ? kBlack.withAlpha(0.35) : kBlack;
-        const double radius = m_island->state() == Island::State::Expanded ? 30 : r.height / 2;
+        // Pills are capsules; the drawer and the approval card are rounded rectangles (radius 30 / 28).
+        const Island::State st = m_island->state();
+        const double radius = st == Island::State::Expanded  ? 30
+                              : st == Island::State::Approval ? std::min(28.0, r.height / 2)
+                                                              : r.height / 2;
         p.fillRoundedRect(r, radius, body);
         switch (m_island->state()) {
         case Island::State::Idle:

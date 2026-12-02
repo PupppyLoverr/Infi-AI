@@ -1,0 +1,14 @@
+Source: nexiloop-terminal
+Section: x11
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libwebkit2gtk-4.1-dev, libgtk-3-dev, libxkbcommon-dev, libwayland-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-terminal
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: nexiloop Terminal (Rust + zgx + Luau)
+ Tabs, split panes, command panel, Agent mode and the agents sidebar, built
+ on zgx 3218e80e with its Luau UI.

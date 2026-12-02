@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# nexiloopOS live ISO: Cutefish's live-build profile (os/cutefish/packaging/iso) kept whole, with the
+# nexiloop layer on top: our .debs as local packages, the Reef APT suite, the nexiloop package list,
+# the nexiloop Plymouth theme and live user "nexi".
+#   sudo os/nexiloop/iso/build.sh [WORKDIR] [DEBDIR]
+set -Eeuo pipefail
+[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
+HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
+WORK="${1:-/workspace/infi-ai-iso/work}"; DEBS="${2:-/workspace/infi-ai-debs}"
+ARCH=amd64
+mkdir -p "$WORK"; cd "$WORK"
+lb clean --purge >/dev/null 2>&1 || true
+rm -rf config auto
+cp -a "$REPO/os/cutefish/packaging/iso/config" config
+# Reef (Cutefish's Mac compatibility layer) suite
+cp "$REPO/ci/apt/cutefish-reef.asc" config/archives/reef.key.chroot
+echo "deb https://download.cutefish.org/reef trixie-nightly main" > config/archives/reef.list.chroot
+cp config/archives/cutefish.key config/archives/cutefish.key.chroot 2>/dev/null || true
+cp config/archives/cutefish.list config/archives/cutefish.list.chroot 2>/dev/null || true
+# our packages
+mkdir -p config/packages.chroot
+cp "$DEBS"/*.deb config/packages.chroot/
+cp "$HERE"/package-lists/*.list.chroot config/package-lists/
+cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
+cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
+lb config \
+  --mode debian --distribution trixie --architecture "$ARCH" \
+  --binary-image iso-hybrid \
+  --archive-areas "main contrib non-free-firmware" \
+  --apt-recommends false \
+  --chroot-squashfs-compression-type zstd \
+  --debootstrap-options "--include=ca-certificates" \
+  --iso-application "nexiloopOS" --iso-volume "nexiloopOS" --iso-publisher "nexiloopOS" \
+  --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1"
+start=$(date +%s)
+lb build
+ISO="live-image-$ARCH.hybrid.iso"
+[[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
+NAME="nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)"
+mv "$ISO" "$NAME.iso"; [[ -f "live-image-$ARCH.packages" ]] && mv "live-image-$ARCH.packages" "$NAME.packages"
+echo "built $NAME.iso $(du -h "$NAME.iso" | cut -f1) in $(( $(date +%s) - start )) s"
