@@ -26,3 +26,8 @@ Thumbs.db
 shell/out/
 apps/target-term/
 apps/terminal/target/
+third-party/cupertino/debian/.debhelper/
+third-party/cupertino/debian/cupertino-settings/
+third-party/cupertino/debian/*.substvars
+third-party/cupertino/debian/files
+third-party/cupertino/debian/debhelper-build-stamp
