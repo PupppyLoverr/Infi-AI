@@ -885,6 +885,7 @@ add_library(cutefish-auth STATIC
     src/auth/auth_status.cpp src/auth/auth_status.h
     src/auth/auth_ui.cpp src/auth/auth_ui.h
     src/auth/auth_view.cpp src/auth/auth_view.h
+    src/auth/lock_media_scene.cpp src/auth/lock_media_scene.h
     src/auth/auth_controller.cpp src/auth/auth_controller.h src/auth/auth_backend.h
     src/auth/pam_backend.cpp src/auth/pam_backend.h
     src/auth/greetd_backend.cpp src/auth/greetd_backend.h
@@ -894,7 +895,7 @@ target_include_directories(cutefish-auth PUBLIC src)
 # defined further down.
 find_package(CutefishClients REQUIRED COMPONENTS accounts)
 target_link_libraries(cutefish-auth PUBLIC cutefish-session cutefish-toolkit-host
-    cutefish-shell-bar-items cutefish-shell-wallpaper PRIVATE PkgConfig::TitleText Cutefish::AccountsClient)
+    cutefish-shell-bar-items cutefish-shell-wallpaper cutefish-shell-nexiloop PRIVATE PkgConfig::TitleText Cutefish::AccountsClient)
 target_compile_definitions(cutefish-auth PRIVATE
     CUTEFISH_AUTH_HELPER="${CMAKE_INSTALL_FULL_LIBEXECDIR}/cutefish-auth-helper")
 

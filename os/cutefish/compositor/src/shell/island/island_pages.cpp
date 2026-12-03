@@ -159,33 +159,6 @@ void capsule(ui::Painter &p, const RectF &r, Color bg)
     p.fillRoundedRect(r, r.height / 2, bg);
 }
 
-std::vector<std::string> wrap(const std::string &textIn, double width, double size, int weight, size_t maxLines)
-{
-    std::vector<std::string> out;
-    std::istringstream paragraphs(textIn);
-    std::string para;
-    while (std::getline(paragraphs, para) && out.size() < maxLines) {
-        std::istringstream words(para);
-        std::string word, line;
-        bool any = false;
-        while (words >> word) {
-            any = true;
-            const std::string next = line.empty() ? word : line + " " + word;
-            if (!line.empty() && textWidth(next, size, weight) > width) {
-                out.push_back(line);
-                if (out.size() >= maxLines)
-                    return out;
-                line = word;
-            } else {
-                line = next;
-            }
-        }
-        if (!line.empty() || !any)
-            out.push_back(line);
-    }
-    return out;
-}
-
 // Pages paint translated to the body; hits are recorded while painting.
 class Base : public Page
 {
@@ -425,45 +398,9 @@ protected:
     void drawQueue(ui::Painter &p, const RectF &r, Island &island)
     {
         MprisPlayer *pl = playerOf(island);
-        struct Row {
-            std::string title, artist, art, id;
-            bool current = false;
-        };
-        std::vector<Row> rows;
-        std::string heading = "Up Next";
-        if (pl && pl->hasTrackList()) {
-            pl->loadQueue();
-            for (const auto &q : pl->queue())
-                rows.push_back({q.title, q.artist, base::url::toLocalFile(q.artUrl).value_or(""), q.id, q.id == pl->trackId()});
-        } else if (pl) {
-            const std::string file = base::url::toLocalFile(pl->url()).value_or("");
-            if (!file.empty()) {
-                std::error_code ec;
-                const fs::path dir = fs::path(file).parent_path();
-                std::vector<fs::path> tracks;
-                for (const auto &e : fs::directory_iterator(dir, ec)) {
-                    const std::string ext = e.path().extension().string();
-                    if (ext == ".mp3" || ext == ".flac" || ext == ".ogg" || ext == ".m4a" || ext == ".opus" ||
-                        ext == ".wav")
-                        tracks.push_back(e.path());
-                }
-                std::sort(tracks.begin(), tracks.end());
-                heading = "From " + dir.filename().string();
-                for (const auto &t : tracks) {
-                    fs::path art = t;
-                    art.replace_extension(".jpg");
-                    std::string name = t.stem().string();
-                    // "01 Harbour Lights" -> "Harbour Lights"
-                    size_t k = 0;
-                    while (k < name.size() && (isdigit(static_cast<unsigned char>(name[k])) || name[k] == ' ' ||
-                                               name[k] == '-' || name[k] == '.'))
-                        ++k;
-                    if (k < name.size())
-                        name = name.substr(k);
-                    rows.push_back({name, "", fs::exists(art, ec) ? art.string() : "", t.string(), t == fs::path(file)});
-                }
-            }
-        }
+        const QueueList list = island.services().queue();
+        const std::vector<QueueRow> &rows = list.rows;
+        const std::string &heading = list.heading;
         text(p, heading, {r.x + 4, r.y, r.width, 18}, 12, 700, sec(0.55));
         if (rows.empty()) {
             text(p, "This player doesn't share its queue", {r.x, r.y + 60, r.width, 18}, 12.5, 500, sec(0.55),

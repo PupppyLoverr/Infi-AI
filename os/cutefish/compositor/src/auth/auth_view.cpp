@@ -18,6 +18,7 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #include "auth/auth_controller.h"
+#include "auth/lock_media_scene.h"
 #include "base/i18n.h"
 #include "base/locale.h"
 #include "cutefish/accounts/account_picture.h"
@@ -1307,17 +1308,18 @@ namespace {
 // ~/.config/cutefish/shell.conf [Lock] Layout (classic, depth, editorial, glance, lyrics,
 // playing-next). Read each time the clock ticks, so a
 // change applies on the next lock (the lockLayout IPC goes through this file).
-std::string nexiloopLockLayout()
+// A [Lock] key of ~/.config/cutefish/shell.conf (written by Settings), or the fallback.
+std::string nexiloopLockOption(const std::string &key, const std::string &fallback)
 {
     const char *home = getenv("HOME");
     if (!home)
-        return "classic";
+        return fallback;
     FILE *f = fopen((std::string(home) + "/.config/cutefish/shell.conf").c_str(), "r");
     if (!f)
-        return "classic";
+        return fallback;
     char line[512];
     bool inLock = false;
-    std::string layout = "classic";
+    std::string value = fallback;
     while (fgets(line, sizeof line, f)) {
         std::string l(line);
         while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
@@ -1326,16 +1328,41 @@ std::string nexiloopLockLayout()
             inLock = l == "[Lock]";
             continue;
         }
-        if (inLock && l.rfind("Layout=", 0) == 0)
-            layout = l.substr(7);
+        if (inLock && l.rfind(key + "=", 0) == 0)
+            value = l.substr(key.size() + 1);
     }
     fclose(f);
-    if (layout == "lyrics" || layout == "playing-next")
-        return layout;
-    if (layout != "depth" && layout != "editorial" && layout != "glance")
-        return "classic";
-    return layout;
+    return value;
 }
+
+// The layout with no music playing: classic, depth, editorial or glance.
+std::string nexiloopLockLayout()
+{
+    const std::string layout = nexiloopLockOption("Layout", "classic");
+    if (layout == "depth" || layout == "editorial" || layout == "glance")
+        return layout;
+    return "classic";
+}
+
+// The layout while music plays (L01, L06, L07): full-art, lyrics or playing-next; off keeps the
+// no-music layout. A Layout of lyrics or playing-next (the first music layouts) still picks them.
+std::string nexiloopLockMediaLayout()
+{
+    const std::string layout = nexiloopLockOption("Layout", "classic");
+    if (layout == "lyrics" || layout == "playing-next" || layout == "full-art")
+        return layout;
+    const std::string media = nexiloopLockOption("MediaLayout", "full-art");
+    if (media == "off" || media == "lyrics" || media == "playing-next")
+        return media;
+    return "full-art";
+}
+
+bool nexiloopLockFlag(const std::string &key, bool fallback)
+{
+    const std::string v = nexiloopLockOption(key, fallback ? "true" : "false");
+    return v == "true" || v == "1" || v == "yes" || v == "on";
+}
+
 // nexiloop: the greetings of /usr/share/nexiloop/greetings.json ("text" values, UTF-8), in order.
 std::vector<std::string> nexiloopGreetings()
 {
@@ -1370,13 +1397,6 @@ std::function<LockMedia()> &lockMediaSource()
     return source;
 }
 
-// A hairline rule between Playing Next rows.
-class Hairline final : public ui::View
-{
-protected:
-    void paint(ui::Painter &painter) override { drawPanelRect(painter, localRect(), 0, kWhite.withAlpha(0.28)); }
-};
-
 bool isMediaFile(const std::filesystem::path &path)
 {
     static const char *kinds[] = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav",
@@ -1393,6 +1413,17 @@ bool isMediaFile(const std::filesystem::path &path)
 void setLockMediaSource(std::function<LockMedia()> source)
 {
     lockMediaSource() = std::move(source);
+}
+
+std::function<void(const std::string &, double)> &lockMediaControl()
+{
+    static std::function<void(const std::string &, double)> control;
+    return control;
+}
+
+void setLockMediaControl(std::function<void(const std::string &command, double value)> control)
+{
+    lockMediaControl() = std::move(control);
 }
 
 std::vector<LyricLine> parseLyrics(const std::string &text)
@@ -1505,6 +1536,13 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     , m_controller(controller)
 {
     setName("auth-screen");
+    // nexiloop lock v2: the music scene paints under everything else.
+    m_scene = addChild<LockMediaScene>();
+    m_scene->onLayoutPicked = [this](const std::string &layout) {
+        m_mediaOverride = layout;
+        tick();
+    };
+    m_scene->onBackgroundPressed = [this] { focusPassword(); };
     m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));
     m_date->setName("date");
     if (controller->mode() == AuthController::Login) {
@@ -1524,15 +1562,8 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
-    m_mediaHeader = addChild<RaisedLabel>(13, 600, kWhite.withAlpha(0.7), kBlack.withAlpha(0.3));
-    m_mediaHeader->setName("media-header");
-    m_mediaTitle = addChild<RaisedLabel>(17, 600, kWhite, kBlack.withAlpha(0.3));
-    m_mediaTitle->setName("media-title");
-    for (int i = 0; i < 6; ++i) {
-        m_mediaLines.push_back(addChild<RaisedLabel>(22, 500, kWhite, kBlack.withAlpha(0.3)));
-        m_mediaLines.back()->setName("media-line-" + std::to_string(i));
-        m_hairlines.push_back(addChild<Hairline>());
-    }
+    // L03: the cover's subject over the clock.
+    m_depth = addChild<LockDepthLayer>(m_scene);
     m_mediaTimer.setSingleShot(false);
     m_mediaTimer.onTimeout = [this] { updateMedia(); };
 
@@ -1720,6 +1751,10 @@ void AuthScreen::setBlocked(bool blocked)
         return;
     m_blocked = blocked;
     m_mediaUrl.clear();
+    // A layout picked with the pill lasts until the next lock.
+    if (!blocked)
+        m_mediaOverride.clear();
+    m_scene->setActive(blocked);
     tick();
 }
 
@@ -1813,32 +1848,70 @@ void AuthScreen::tick()
     const std::string date = locale.toString(
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
     const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
-    m_layout = nexiloopLockLayout();
-    if (m_layout == "depth" || mediaLayout()) {
+    // With a track loaded the music layout shows (unless MediaLayout is off); otherwise the
+    // user's own layout over their wallpaper (L10).
+    const LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
+    const std::string mediaChoice = nexiloopLockMediaLayout();
+    m_layout = media.present && mediaChoice != "off" ? (m_mediaOverride.empty() ? mediaChoice : m_mediaOverride)
+                                                     : nexiloopLockLayout();
+    m_time->setOpacity(1);
+    m_date->setOpacity(1);
+    if (m_layout == "full-art") {
+        // One line under the notch: time 700, date 400 at 70%.
+        m_date->setVisible(true);
+        m_time->setFontSize(44);
+        m_time->setWeight(700);
+        m_date->setFontSize(44);
+        m_date->setWeight(400);
+        m_date->setOpacity(0.7);
+        m_time->setText(time);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "ddd, d MMM"));
+    } else if (m_layout == "lyrics" || m_layout == "playing-next") {
+        // Small, top right, beside the column.
+        m_date->setVisible(true);
+        m_time->setFontSize(22);
+        m_time->setWeight(700);
+        m_date->setFontSize(22);
+        m_date->setWeight(500);
+        m_date->setOpacity(0.7);
+        m_time->setText(time);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "ddd, d MMM"));
+    } else if (m_layout == "depth") {
         // One line over the full art.
         m_date->setVisible(false);
         m_time->setFontSize(44);
+        m_time->setWeight(600);
         m_time->setText(date + "  " + time);
     } else if (m_layout == "editorial") {
         m_date->setVisible(true);
         m_date->setFontSize(26);
+        m_date->setWeight(600);
         m_time->setFontSize(132);
+        m_time->setWeight(600);
         m_date->setText(date);
         m_time->setText(time);
     } else if (m_layout == "glance") {
         m_date->setVisible(true);
         m_date->setFontSize(15);
+        m_date->setWeight(600);
         m_time->setFontSize(40);
+        m_time->setWeight(600);
         m_date->setText(date);
         m_time->setText(time);
     } else {
         m_date->setVisible(true);
         m_date->setFontSize(20);
+        m_date->setWeight(600);
         m_time->setFontSize(84);
+        m_time->setWeight(600);
         m_date->setText(date);
         m_time->setText(time);
     }
-    if (mediaLayout() && m_blocked) {
+    // The media is read every second while locked: the scene follows the track, and the lock
+    // switches between the music and the no-music layout as playback starts and ends.
+    if (m_blocked) {
         if (!m_mediaTimer.isActive())
             m_mediaTimer.start(std::chrono::milliseconds(1000));
     } else {
@@ -1877,7 +1950,17 @@ void AuthScreen::placeClock()
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
     const double column = std::max(date.width, timeWidth);
     const double left = centeredStart(width, column);
-    if (m_layout == "depth" || mediaLayout()) {
+    if (m_layout == "full-art") {
+        const double gap = 16;
+        const double line = timeWidth + gap + date.width;
+        const double x = centeredStart(width, line);
+        m_time->setGeometry({x, 56, time.width, time.height});
+        m_date->setGeometry({x + timeWidth + gap, 56, date.width, date.height});
+    } else if (m_layout == "lyrics" || m_layout == "playing-next") {
+        const double right = width * 0.955;
+        m_date->setGeometry({right - date.width, 40, date.width, date.height});
+        m_time->setGeometry({right - date.width - 12 - timeWidth, 40, time.width, time.height});
+    } else if (m_layout == "depth") {
         m_time->setGeometry({centeredStart(width, timeWidth), 72, time.width, time.height});
     } else if (m_layout == "editorial") {
         // Left-aligned, magazine style: date over a very large time.
@@ -1897,90 +1980,48 @@ void AuthScreen::placeClock()
 
 void AuthScreen::updateMedia()
 {
-    const bool shown = mediaLayout();
-    m_mediaHeader->setVisible(shown);
-    m_mediaTitle->setVisible(shown);
-    for (size_t i = 0; i < m_mediaLines.size(); ++i) {
-        m_mediaLines[i]->setVisible(false);
-        m_hairlines[i]->setVisible(false);
-    }
-    if (!shown)
+    LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
+    // A track must be playing or paused with a title to take the lock over; a stopped player
+    // leaves the user's layout (L10).
+    const std::string mediaChoice = nexiloopLockMediaLayout();
+    const std::string wanted = media.present && mediaChoice != "off"
+            ? (m_mediaOverride.empty() ? mediaChoice : m_mediaOverride)
+            : nexiloopLockLayout();
+    if (wanted != m_layout) {
+        // tick() sets the clock for the new layout and calls back here.
+        tick();
         return;
-    const LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
-    const bool lyrics = m_layout == "lyrics";
-    m_mediaHeader->setText(lyrics ? "LYRICS" : "PLAYING NEXT");
-    m_mediaTitle->setText(media.present ? (media.title.empty() ? std::string("Unknown title") : media.title) +
-                                                  (media.artist.empty() ? "" : "  —  " + media.artist)
-                                        : std::string("Nothing playing"));
-    std::vector<std::pair<std::string, double>> rows; // text, opacity
-    if (lyrics) {
+    }
+    // Lyrics beside a local track when the shell has none (it is down or offline).
+    if (media.present && media.lyrics.empty() && !media.url.empty()) {
         if (media.url != m_mediaUrl) {
             m_mediaUrl = media.url;
-            m_lyrics = lyricsForTrack(media.url);
+            m_localLyrics.clear();
+            for (const LyricLine &line : lyricsForTrack(media.url))
+                m_localLyrics.push_back({line.atUs / 1000, line.text, {}});
         }
-        if (!media.present) {
-            rows.push_back({"Play something with lyrics beside it (.lrc)", 0.55});
-        } else if (m_lyrics.empty()) {
-            rows.push_back({"No lyrics for this track", 0.55});
-        } else {
-            const bool timed = m_lyrics.size() > 1 && m_lyrics.back().atUs > 0;
-            const size_t current = timed ? currentLyric(m_lyrics, media.positionUs) : 0;
-            // The line being sung, then the following ones fading out.
-            static const double fade[] = {1.0, 0.5, 0.34, 0.22, 0.14, 0.08};
-            for (size_t i = 0; i < m_mediaLines.size() && current + i < m_lyrics.size(); ++i)
-                rows.push_back({m_lyrics[current + i].text.empty() ? "♪" : m_lyrics[current + i].text, fade[i]});
-        }
-    } else {
-        if (!media.present) {
-            rows.push_back({"Nothing queued", 0.55});
-        } else {
-            const std::vector<std::string> next = playingNextInFolder(media.url, m_mediaLines.size());
-            if (next.empty())
-                rows.push_back({"Nothing after this track", 0.55});
-            for (const std::string &name : next)
-                rows.push_back({name, 0.9});
-        }
+        media.lyrics = m_localLyrics;
+        if (!media.lyrics.empty())
+            media.lyricsSource = "file";
     }
-    for (size_t i = 0; i < rows.size() && i < m_mediaLines.size(); ++i) {
-        RaisedLabel *label = m_mediaLines[i];
-        label->setVisible(true);
-        label->setText(rows[i].first);
-        label->setOpacity(rows[i].second);
-        label->setFontSize(lyrics ? (i == 0 ? 30 : 24) : 17);
-        label->setWeight(lyrics ? (i == 0 ? 700 : 600) : 500);
-        m_hairlines[i]->setVisible(!lyrics);
-    }
+    m_scene->setPrivacy(nexiloopLockFlag("ShowLyrics", true), nexiloopLockFlag("ShowQueue", true),
+                        nexiloopLockFlag("ShowControls", true));
+    m_scene->setMotion(nexiloopLockFlag("MotionArt", true));
+    m_scene->setLayout(mediaLayout() ? m_layout : "full-art");
+    if (!mediaLayout())
+        media.present = false; // only the Pomodoro shows over the user's layout
+    m_scene->setMedia(std::move(media));
+    m_scene->setActive(m_blocked);
     placeMedia();
 }
 
 void AuthScreen::placeMedia()
 {
-    if (!mediaLayout())
-        return;
-    const double width = geometry().width;
-    const double height = geometry().height;
-    const bool lyrics = m_layout == "lyrics";
-    const double column = std::min(width - 96, 620.0);
-    const double left = centeredStart(width, column);
-    double y = std::max(150.0, height * 0.24);
-    const ui::SizeF header = m_mediaHeader->sizeHint();
-    m_mediaHeader->setGeometry({left, y, std::min(column, header.width), header.height});
-    y += header.height + 4;
-    const ui::SizeF title = m_mediaTitle->sizeHint();
-    m_mediaTitle->setGeometry({left, y, std::min(column, title.width), title.height});
-    y += title.height + (lyrics ? 18 : 12);
-    for (size_t i = 0; i < m_mediaLines.size(); ++i) {
-        RaisedLabel *label = m_mediaLines[i];
-        if (!label->isVisible())
-            continue;
-        if (!lyrics) {
-            m_hairlines[i]->setGeometry({left, y, column, 1});
-            y += 9;
-        }
-        const ui::SizeF size = label->sizeHint();
-        label->setGeometry({left, y, std::min(column, size.width), size.height});
-        y += size.height + (lyrics ? 10 : 8);
-    }
+    m_scene->setGeometry(localRect());
+    m_depth->setGeometry(localRect());
+    m_depth->requestPaint();
+    // The Pomodoro capsule sits under a centred clock.
+    m_scene->setPomodoroY(m_time->geometry().y + m_time->geometry().height + 20);
 }
 
 void AuthScreen::nextGreeting()
@@ -2003,7 +2044,15 @@ void AuthScreen::layout()
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);
     const double podHeight = m_pod->verticalExtent(podWidth).preferred;
-    m_pod->setGeometry({centeredStart(width, podWidth), height - 64 - podHeight, podWidth, podHeight});
+    // With the music scene the pod sits under the controls cluster, in its column.
+    double podLeft = centeredStart(width, podWidth);
+    if (m_scene->showsArt() && mediaLayout()) {
+        const ui::RectF column = m_scene->clusterColumn();
+        podLeft = column.x + centeredStart(column.width, podWidth);
+    }
+    m_pod->setGeometry({podLeft, height - 64 - podHeight, podWidth, podHeight});
+    m_scene->setPodTop(height - 64 - podHeight);
+    m_scene->setPodRevealed(true);
     if (m_greeting) {
         const ui::SizeF greeting = m_greeting->sizeHint();
         m_greeting->setGeometry({centeredStart(width, greeting.width), height - 64 - podHeight - greeting.height - 36,

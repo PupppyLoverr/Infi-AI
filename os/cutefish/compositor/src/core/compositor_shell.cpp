@@ -76,6 +76,7 @@
 #include "shell/menubar/app_menus_view.h"
 #include "shell/osd/osd.h"
 #include "shell/island/island.h"
+#include "shell/island/island_pages.h"
 #include "shell/common/app_launcher.h"
 #include "shell/spotlight/spotlight.h"
 #include "shell/nexiloop/nexiloop_config.h"
@@ -827,13 +828,18 @@ void CompositorShell::initShell()
         }
         return track;
     };
-    // nexiloop: the lock's Lyrics and Playing Next layouts read the same player.
-    auth::setLockMediaSource([menuBarModel, asked = 0]() mutable {
+    // nexiloop lock v2 (L13): the lock shows what the notch knows (art, lyrics, queue, Pomodoro);
+    // with the notch off it falls back to the player alone.
+    auto lockIsland = std::make_shared<shell::Island *>(nullptr);
+    auth::setLockMediaSource([menuBarModel, lockIsland, osd, asked = 0]() mutable {
         auth::LockMedia media;
-        if (shell::MprisPlayer *player = menuBarModel->mpris().current()) {
+        shell::Island *island = *lockIsland;
+        shell::MprisPlayer *player = island ? island->player() : menuBarModel->mpris().current();
+        if (player) {
             if (++asked % 5 == 0)
                 player->refresh();
-            media.present = player->isReady();
+            media.present = player->isReady() && !player->title().empty() &&
+                    player->playbackStatus() != shell::MprisPlayer::PlaybackStatus::Stopped;
             media.playing = player->playbackStatus() == shell::MprisPlayer::PlaybackStatus::Playing;
             media.title = player->title();
             media.artist = player->artist();
@@ -841,8 +847,83 @@ void CompositorShell::initShell()
             media.url = player->url();
             media.positionUs = player->positionUs();
             media.lengthUs = player->lengthUs();
+            media.shuffle = player->shuffle();
+            media.loop = player->loopStatus();
+            media.canSeek = player->lengthUs() > 0;
+            media.volume = player->volume();
         }
+        if (media.volume < 0) {
+            shell::OsdLevels *levels = osd->levels();
+            if (levels && levels->hasSink())
+                media.volume = levels->muted() ? 0.0 : std::min(1.0, levels->volume());
+        }
+        if (island) {
+            shell::island::Services &sv = island->services();
+            if (player) {
+                media.art = sv.artPath();
+                media.lyrics = sv.lyrics();
+                media.lyricsSource = sv.lyricsSource;
+                const shell::island::QueueList queue = sv.queue();
+                media.queueHeading = queue.heading;
+                for (const auto &row : queue.rows)
+                    media.queue.push_back({row.title, row.artist, row.art, row.current});
+            }
+            if (sv.audio.empty() && !sv.audioLoading && asked % 10 == 1)
+                sv.refreshAudio();
+            for (const auto &node : sv.audio)
+                if (node.media == "Audio/Sink" && node.isDefault)
+                    media.output = node.name;
+            media.pomodoroRunning = sv.pomodoro.running;
+            media.pomodoroBreak = sv.pomodoro.breakMode;
+            media.pomodoroRemaining = sv.pomodoro.running ? sv.pomodoro.remaining() : 0;
+            media.pomodoroLength = sv.pomodoro.length();
+        }
+        media.at = std::chrono::steady_clock::now();
         return media;
+    });
+    auth::setLockMediaControl([menuBarModel, lockIsland, osd](const std::string &command, double value) {
+        shell::Island *island = *lockIsland;
+        shell::MprisPlayer *player = island ? island->player() : menuBarModel->mpris().current();
+        if (command == "output") {
+            // The next audio output, in the order PipeWire lists them.
+            if (!island)
+                return;
+            shell::island::Services &sv = island->services();
+            std::vector<const shell::island::AudioNode *> sinks;
+            for (const auto &node : sv.audio)
+                if (node.media == "Audio/Sink")
+                    sinks.push_back(&node);
+            if (sinks.size() < 2)
+                return;
+            size_t current = 0;
+            for (size_t i = 0; i < sinks.size(); ++i)
+                if (sinks[i]->isDefault)
+                    current = i;
+            sv.setDefault(sinks[(current + 1) % sinks.size()]->id);
+            sv.refreshAudio();
+            return;
+        }
+        if (!player)
+            return;
+        if (command == "play")
+            player->playPause();
+        else if (command == "prev")
+            player->previous();
+        else if (command == "next")
+            player->next();
+        else if (command == "shuffle")
+            player->setShuffle(!player->shuffle());
+        else if (command == "loop") {
+            const std::string loop = player->loopStatus();
+            player->setLoopStatus(loop == "None" ? "Playlist" : loop == "Playlist" ? "Track" : "None");
+        } else if (command == "seek")
+            player->setPosition(int64_t(value));
+        else if (command == "volume") {
+            if (player->volume() >= 0)
+                player->setVolume(value);
+            else if (shell::OsdLevels *levels = osd->levels())
+                levels->setVolume(value);
+        }
     });
     islandSources.media = [menuBarModel](const std::string &command) {
         shell::MprisPlayer *player = menuBarModel->mpris().current();
@@ -875,6 +956,7 @@ void CompositorShell::initShell()
         notifications->notifications().server().reply(id, text);
     };
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
+    *lockIsland = island;
     // nexiloop: a notification that takes an inline reply offers it in the notch.
     m_shellSubscriptions.push_back(notifications->notifications().server().notificationAdded.connect(
             [island](const shell::Notification &n) {

@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <list>
 #include <map>
+#include <sstream>
 #include <unordered_map>
 #include <array>
 #include <functional>
@@ -436,6 +437,35 @@ double spring(double t, double response, double damping)
 bool reduceMotion()
 {
     return nexiloop::Config::instance().flag("Accessibility/ReduceMotion", false);
+}
+
+// ---- Text layout -----------------------------------------------------------
+
+std::vector<std::string> wrap(const std::string &textIn, double width, double size, int weight, size_t maxLines)
+{
+    std::vector<std::string> out;
+    std::istringstream paragraphs(textIn);
+    std::string para;
+    while (std::getline(paragraphs, para) && out.size() < maxLines) {
+        std::istringstream words(para);
+        std::string word, line;
+        bool any = false;
+        while (words >> word) {
+            any = true;
+            const std::string next = line.empty() ? word : line + " " + word;
+            if (!line.empty() && textWidth(next, size, weight) > width) {
+                out.push_back(line);
+                if (out.size() >= maxLines)
+                    return out;
+                line = word;
+            } else {
+                line = next;
+            }
+        }
+        if (!line.empty() || !any)
+            out.push_back(line);
+    }
+    return out;
 }
 
 } // namespace cutefish::shell::island

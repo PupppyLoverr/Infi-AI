@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "ui/geometry.h"
 #include "ui/painter.h"
@@ -58,6 +59,8 @@ enum class Align { Left, Center, Right };
 double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, int weight, ui::Color color,
             Align align = Align::Left, bool tabular = false);
 double textWidth(const std::string &s, double size, int weight, bool tabular = false);
+// The text broken into lines at most width wide (at word breaks), at most maxLines of them.
+std::vector<std::string> wrap(const std::string &text, double width, double size, int weight, size_t maxLines);
 
 // A Solar icon (assets/icons/solar/<name>.svg) tinted into the rect.
 void icon(ui::Painter &p, const std::string &name, const ui::RectF &rect, ui::Color color);

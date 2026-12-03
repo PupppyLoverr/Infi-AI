@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Cuts the subject out of a photo with U2-Net-p (on this computer) and writes a PNG with alpha.
 
-nexiloop-segment --input photo.jpg --output cutout.png
+nexiloop-segment --input photo.jpg --output cutout.png [--full] [--stats]
+
+--full keeps the photo's size (no crop to the subject), for a depth layer drawn over the clock.
+--stats prints "subject=<0..1 of the frame> peak=<0..1>": a cover with no clear subject (a plain
+gradient) has a low peak, and the lock then draws the clock with no depth.
 """
 import argparse
 import sys
@@ -13,6 +17,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--output", required=True)
+    ap.add_argument("--full", action="store_true")
+    ap.add_argument("--stats", action="store_true")
     a = ap.parse_args()
     import numpy as np
     import onnxruntime as ort
@@ -26,12 +32,14 @@ def main():
     sess = ort.InferenceSession(MODEL, providers=["CPUExecutionProvider"])
     out = sess.run(None, {sess.get_inputs()[0].name: x})[0][0, 0]
     lo, hi = float(out.min()), float(out.max())
+    if a.stats:
+        print("subject=%.4f peak=%.4f" % (float((out > 0.5).mean()), hi))
     mask = (out - lo) / (hi - lo + 1e-8)
     alpha = Image.fromarray((mask * 255).astype("uint8")).resize(img.size, Image.LANCZOS)
     rgba = img.copy()
     rgba.putalpha(alpha)
     bbox = alpha.point(lambda v: 255 if v > 16 else 0).getbbox()
-    if bbox:
+    if bbox and not a.full:
         rgba = rgba.crop(bbox)
     rgba.save(a.output)
     return 0

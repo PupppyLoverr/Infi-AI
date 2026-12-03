@@ -47,6 +47,15 @@ struct ShelfItem {
     std::string dims; // "2560x1440" for pictures
 };
 
+struct QueueRow {
+    std::string title, artist, art, id;
+    bool current = false;
+};
+struct QueueList {
+    std::string heading = "Up Next";
+    std::vector<QueueRow> rows;
+};
+
 // Everything the pages share, refreshed lazily.
 struct Services {
     explicit Services(Island *island);
@@ -56,6 +65,9 @@ struct Services {
     // Media.
     std::string artPath();               // local file for the current track's art (or "" for none)
     std::vector<LyricLine> &lyrics();    // for the current track; fetched once
+    // The player's queue when it shares one (MPRIS TrackList), otherwise the folder the track
+    // plays from, in the order a folder playlist runs; empty with nothing playing.
+    QueueList queue();
     std::string lyricsTrack;             // the key the lyrics are for
     bool lyricsFetching = false;
     std::vector<LyricLine> lyricLines;

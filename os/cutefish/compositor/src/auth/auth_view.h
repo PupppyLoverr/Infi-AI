@@ -5,6 +5,9 @@
 #ifndef CUTEFISH_AUTH_AUTH_VIEW_H
 #define CUTEFISH_AUTH_AUTH_VIEW_H
 
+#include "shell/island/island_data.h"
+
+#include <chrono>
 #include <string>
 #include <cstdint>
 #include <ctime>
@@ -45,10 +48,35 @@ struct LockMedia
     std::string title, artist, player, url;
     int64_t positionUs = 0;
     int64_t lengthUs = 0;
+    // nexiloop lock v2 (L01-L14): what the notch knows about the track, so the lock shows the same.
+    std::string art;               // a local picture; empty for none
+    bool shuffle = false;
+    std::string loop;              // None, Track, Playlist; empty when the player has none
+    double volume = -1;            // 0..1; -1 when there is no volume to show
+    bool canSeek = false;
+    std::vector<shell::island::LyricLine> lyrics;
+    std::string lyricsSource;      // file, cache, lrclib, none
+    std::string queueHeading;
+    struct Row
+    {
+        std::string title, artist, art;
+        bool current = false;
+    };
+    std::vector<Row> queue;
+    std::string output;            // the audio output's name, for the corner button
+    // The notch's Pomodoro (L14), shown on the lock while it runs.
+    bool pomodoroRunning = false;
+    bool pomodoroBreak = false;
+    int pomodoroRemaining = 0;     // seconds
+    int pomodoroLength = 0;
+    // When the source was read; the lock moves the position on from it while playing.
+    std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
 };
 // Set by the shell; the lock asks it about once a second while one of the media layouts shows
 // (the source re-reads the player now and then, as MPRIS does not signal Position).
 void setLockMediaSource(std::function<LockMedia()> source);
+// The lock's media controls: play, prev, next, shuffle, loop, volume <0..1>, seek <us>, output.
+void setLockMediaControl(std::function<void(const std::string &command, double value)> control);
 
 struct LyricLine
 {
@@ -66,6 +94,9 @@ std::string localPathOfUrl(const std::string &url);
 std::vector<LyricLine> lyricsForTrack(const std::string &url);
 // The media files after the track in its folder, by name, at most count of them.
 std::vector<std::string> playingNextInFolder(const std::string &url, size_t count);
+
+class LockMediaScene;
+class LockDepthLayer;
 
 class AuthScreen final : public ui::View
 {
@@ -115,17 +146,16 @@ private:
     size_t m_greetingStep = 0;
     base::Timer m_greetingTimer;
     void nextGreeting();
-    // nexiloop: Lyrics and Playing Next.
-    bool mediaLayout() const { return m_layout == "lyrics" || m_layout == "playing-next"; }
+    // nexiloop lock v2: the music scene (L01-L14) while a track is loaded.
+    bool mediaLayout() const { return m_layout == "full-art" || m_layout == "lyrics" || m_layout == "playing-next"; }
     void updateMedia();
     void placeMedia();
     base::Timer m_mediaTimer;
     std::string m_mediaUrl;
-    std::vector<LyricLine> m_lyrics;
-    RaisedLabel *m_mediaHeader = nullptr;
-    RaisedLabel *m_mediaTitle = nullptr;
-    std::vector<RaisedLabel *> m_mediaLines;
-    std::vector<ui::View *> m_hairlines;
+    std::vector<shell::island::LyricLine> m_localLyrics; // .lrc beside the track, when the shell has none
+    std::string m_mediaOverride;                         // picked with the layout pill, until unlocked
+    LockMediaScene *m_scene = nullptr;
+    LockDepthLayer *m_depth = nullptr;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;

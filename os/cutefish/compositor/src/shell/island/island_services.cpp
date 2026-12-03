@@ -204,6 +204,47 @@ std::string Services::artPath()
     return {};
 }
 
+QueueList Services::queue()
+{
+    QueueList list;
+    MprisPlayer *pl = island->player();
+    if (pl && pl->hasTrackList()) {
+        pl->loadQueue();
+        for (const auto &q : pl->queue())
+            list.rows.push_back({q.title, q.artist, base::url::toLocalFile(q.artUrl).value_or(""), q.id, q.id == pl->trackId()});
+        return list;
+    }
+    if (!pl)
+        return list;
+    const std::string file = base::url::toLocalFile(pl->url()).value_or("");
+    if (file.empty())
+        return list;
+    std::error_code ec;
+    const fs::path dir = fs::path(file).parent_path();
+    std::vector<fs::path> tracks;
+    for (const auto &e : fs::directory_iterator(dir, ec)) {
+        const std::string ext = e.path().extension().string();
+        if (ext == ".mp3" || ext == ".flac" || ext == ".ogg" || ext == ".m4a" || ext == ".opus" || ext == ".wav")
+            tracks.push_back(e.path());
+    }
+    std::sort(tracks.begin(), tracks.end());
+    list.heading = "From " + dir.filename().string();
+    for (const auto &t : tracks) {
+        fs::path art = t;
+        art.replace_extension(".jpg");
+        std::string name = t.stem().string();
+        // "01 Harbour Lights" -> "Harbour Lights"
+        size_t k = 0;
+        while (k < name.size() && (isdigit(static_cast<unsigned char>(name[k])) || name[k] == ' ' || name[k] == '-' ||
+                                   name[k] == '.'))
+            ++k;
+        if (k < name.size())
+            name = name.substr(k);
+        list.rows.push_back({name, "", fs::exists(art, ec) ? art.string() : "", t.string(), t == fs::path(file)});
+    }
+    return list;
+}
+
 std::vector<LyricLine> &Services::lyrics()
 {
     MprisPlayer *player = island->player();
