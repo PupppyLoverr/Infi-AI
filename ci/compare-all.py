@@ -24,8 +24,10 @@ LOCK = [("L01-lock-full-art", "ref-09"), ("L01-lock-full-art", "ref-01"), ("L06-
         ("L07-lock-playing-next", "ref-08"), ("L14-lock-pomodoro", "ref-24"), ("L03-depth-occlusion", "ref-15")]
 # (shot, ref[, shot crop]): the taskbar band is the bottom 76 px of a 1920x1080 shot.
 BAR = "0,1004,1920,76"
-DISTRO = [("W01-taskbar-dark", "ref-25", BAR), ("W02-taskbar-widgets", "ref-25", BAR),
-          ("W01-taskbar-light", "ref-26", BAR), ("W03-tray-clock", "ref-26", "1500,1004,420,76"),
+DISTRO = [("W02-taskbar-widgets", "ref-25", "0,1000,520,80", "50,130,860,130"),
+          ("W01-taskbar-dark", "ref-25", "740,1000,440,80", "1185,135,663,120"),
+          ("W01-taskbar-light", "ref-26", BAR, "0,925,1780,80"),
+          ("W03-tray-clock", "ref-26", "1676,1000,236,80", "1500,925,260,80"),
           ("W01-taskbar-dark", "ref-25"), ("W01-taskbar-light", "ref-26"),
           ("W09-desktop-clock-light", "ref-26"), ("W09-desktop-clock", "ref-26"),
           ("S03-lock-pane", "ref-16"), ("S01-notch-pane", "ref-16")]
@@ -77,7 +79,7 @@ def run_g6(shot, base, crop):
     print(out)
 
 
-def run(kind, shot, ref, crop=None, suffix=""):
+def run(kind, shot, ref, crop=None, suffix="", refcrop=None):
     s = f"{SHOTS}/{kind}/{shot}.png"
     r = f"{REFS}/{ref}.png"
     if not os.path.exists(s):
@@ -88,6 +90,8 @@ def run(kind, shot, ref, crop=None, suffix=""):
     cmd = [sys.executable, f"{HERE}/compare-ref.py", "--ref", r, "--shot", s, "--out", out, "--title", f"{shot} vs {ref}"]
     if crop:
         cmd += ["--shot-crop", crop]
+    if refcrop:
+        cmd += ["--ref-crop", refcrop]
     subprocess.run(cmd, check=True)
     print(out)
     return True
@@ -101,7 +105,7 @@ if __name__ == "__main__":
         for shot, ref, *rest in pairs:
             s = f"{SHOTS}/{kind}/{shot}.png"
             crop = rest[0] if rest else (island_crop(s) if kind == "notch" and os.path.exists(s) else None)
-            run(kind, shot, ref, crop, "-band" if rest and kind == "distro" else "")
+            run(kind, shot, ref, crop, "-band" if rest and kind == "distro" else "", rest[1] if len(rest) > 1 else None)
     if "g6" in which or not sys.argv[1:]:
         for shot, base, crop in G6:
             if os.path.exists(shot) and os.path.exists(base):
