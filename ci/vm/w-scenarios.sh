@@ -25,13 +25,13 @@ music_stop() { echo "systemctl --user stop notch-mpv 2>/dev/null; systemctl --us
 S01-notch-pane() { run "$(settings notch)"; shot S01-notch-pane; scroll 960 600 8; shot S01-notch-pane-widgets; scroll 960 600 14; shot S02-ai-providers; scroll 960 600 20; shot S05-ondemand; run "$(settings_close)"; }
 S03-lock-pane() { run "$(settings lock-screen)"; shot S03-lock-pane; scroll 960 600 10; shot S03-lock-pane-while-locked; run "$(settings_close)"; }
 S04-dock-layout-picker() { run "$(settings desktop-dock)"; shot S04-dock-layout-picker; run "$(settings_close)"; }
-S04-dock-layout-taskbar-options() { run "$(taskbar_on); $(settings desktop-dock)"; shot S04-dock-layout-taskbar-options; run "$(settings_close); $(taskbar_off)"; }
+S04-dock-layout-taskbar-options() { run "$(taskbar_on); $(settings desktop-dock); sleep 15"; shot S04-dock-layout-taskbar-options; run "$(settings_close); $(taskbar_off)"; }
 W01-taskbar-dark() { run "$(appearance dark); $(music); $(taskbar_on); sleep 6"; shot W01-taskbar-dark; }
 W01-taskbar-light() { run "$(appearance light); $(taskbar_on); sleep 12"; shot W01-taskbar-light; run "$(appearance dark)"; }
 W01-taskbar-left() { run "$(conf Dock TaskbarAlign left); $(taskbar_on)"; shot W01-taskbar-left; run "$(conf Dock TaskbarAlign center)"; }
 W02-taskbar-widgets() { run "$(music); $(taskbar_on); sleep 4"; shot W02-taskbar-widgets; }
 W03-tray-clock() { run "$(taskbar_on); notify-send 'Backup finished' 'All files are up to date' 2>/dev/null; sleep 6"; shot W03-tray-clock; }
-W01-start-launchpad() { run "$(taskbar_on); sleep 4"; click 752 1042; sleep 12; shot W01-start-opens-launchpad; sudo python3 "$HERE/qmp.py" $S keys esc >/dev/null 2>&1; sleep 4; }
+W01-start-launchpad() { run "$(taskbar_on); sleep 4"; click 776 1043; sleep 15; shot W01-start-opens-launchpad; sudo python3 "$HERE/qmp.py" $S keys esc >/dev/null 2>&1; sleep 4; }
 W01-back-to-macos() { run "$(music_stop); $(taskbar_off); sleep 4"; shot W01-back-to-macos-dock; }
 W09-desktop-clock() { run "$(conf Desktop BigClock true); sleep 8"; shot W09-desktop-clock; run "$(appearance light); sleep 4"; shot W09-desktop-clock-light; run "$(appearance dark); $(conf Desktop BigClock false)"; }
 
