@@ -951,6 +951,13 @@ bool Island::registerService()
         return v.serialize();
     });
     object->addMethod("state", [this] { return stateName(); });
+    object->addMethod("geometry", [this] {
+        char b[200];
+        snprintf(b, sizeof b, "body=%.0f,%.0f %.0fx%.0f to=%.0f,%.0f %.0fx%.0f anim=%.2f frames=%d window=%d,%d %dx%d", m_body.x,
+                 m_body.y, m_body.width, m_body.height, m_to.x, m_to.y, m_to.width, m_to.height, m_anim,
+                 int(m_frame.isActive()), m_windowRect.x(), m_windowRect.y(), m_windowRect.width(), m_windowRect.height());
+        return std::string(b);
+    });
     object->addMethod("createdViews", [this] {
         std::string names;
         for (const auto &[name, page] : m_pages)

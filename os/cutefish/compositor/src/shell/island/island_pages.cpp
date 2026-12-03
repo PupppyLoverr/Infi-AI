@@ -53,6 +53,12 @@ Color rgbOf(uint32_t c)
     return Color::rgb(c & 0xFFFFFF);
 }
 
+// The colour mixed towards white (text on a tinted card, ref-02).
+Color brighter(Color c, double t)
+{
+    return Color {uint8_t(c.r + (255 - c.r) * t), uint8_t(c.g + (255 - c.g) * t), uint8_t(c.b + (255 - c.b) * t), c.a};
+}
+
 std::string two(int v)
 {
     return (v < 10 ? "0" : "") + std::to_string(v);
@@ -607,9 +613,9 @@ void paintEventCards(ui::Painter &p, const RectF &r, Island &island, double card
         const RectF card {r.x, y, r.width, cardH};
         p.fillRoundedRect(card, 6, c.withAlpha(past ? 0.10 : 0.20));
         p.fillRoundedRect({card.x, card.y, 3, cardH}, 1.5, c.withAlpha(past ? 0.5 : 1));
-        text(p, e.title, {card.x + 9, card.y + 3, card.width - 14, 16}, 12, 700, c.lighter(1.25).withAlpha(past ? 0.6 : 1));
+        text(p, e.title, {card.x + 9, card.y + 3, card.width - 14, 16}, 12, 700, brighter(c, 0.35).withAlpha(past ? 0.6 : 1));
         text(p, e.allDay ? "All day" : hhmm(e.start) + "–" + hhmm(e.end), {card.x + 9, card.y + cardH / 2 + 1, card.width - 14, 14},
-             10.5, 600, c.lighter(1.25).withAlpha(past ? 0.45 : 0.85), Align::Left, true);
+             10.5, 600, brighter(c, 0.35).withAlpha(past ? 0.45 : 0.85), Align::Left, true);
         y += cardH + 5;
     }
     p.restore();
@@ -619,6 +625,7 @@ class CalendarPage : public Base
 {
 public:
     SizeF size(Island &) override { return {360, 200}; }
+    std::string widgetIcon() const override { return "calendar-linear"; }
     bool wantsKeyboard(Island &) override { return m_add.active; }
     bool key(uint32_t key, const std::string &t, Island &island) override
     {
