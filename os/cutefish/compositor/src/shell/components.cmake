@@ -212,6 +212,9 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/snaplayouts/snap_layouts_popover.h
     src/shell/spotlight/spotlight.cpp
     src/shell/spotlight/spotlight.h
+    src/shell/dock/taskbar/taskbar.cpp
+    src/shell/dock/taskbar/taskbar.h
 )
-target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common cutefish-shell-menubar z)
+target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common cutefish-shell-menubar
+    cutefish-shell-dock z)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-nexiloop)

@@ -79,6 +79,7 @@
 #include "shell/island/island_pages.h"
 #include "shell/common/app_launcher.h"
 #include "shell/spotlight/spotlight.h"
+#include "shell/dock/taskbar/taskbar.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/clipboard/clipboard_store.h"
 #include "shell/menubar/mpris.h"
@@ -993,6 +994,25 @@ void CompositorShell::initShell()
     spotlightSources.copyClipboard = [clipboard](int row) { clipboard->history().copy(row); };
     spotlightSources.run = runCommand;
     auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), spotlightSources));
+    // nexiloop (W01): the Taskbar Dock layout, shown instead of the macOS Dock when [Dock] Layout=taskbar.
+    shell::TaskbarSources taskbarSources;
+    taskbarSources.player = [island] { return island->player(); };
+    taskbarSources.weather = [island] { return island->services().weather(); };
+    taskbarSources.notifications = [notifications] { return notifications->notifications().history().count(); };
+    taskbarSources.volume = [osd] {
+        shell::OsdLevels *levels = osd->levels();
+        return levels && levels->hasSink() ? (levels->muted() ? 0.0 : std::min(1.0, levels->volume())) : -1.0;
+    };
+    taskbarSources.launchpad = [launchpadService] { launchpadService->toggle(); };
+    taskbarSources.overview = [this] {
+        if (wm::OverviewController *overview = m_windowManager.overview())
+            overview->toggle();
+    };
+    taskbarSources.spotlight = [spotlight] { spotlight->toggle(); };
+    auto *taskbar = m_shell->addComponent(
+            std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
+    taskbar->activeChanged = [dockWindow](bool active) { dockWindow->setSuppressed(active); };
+    taskbar->poll();
 
     if (!m_options.noDrm) {
         island->registerService();
