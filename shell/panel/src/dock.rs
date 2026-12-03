@@ -962,7 +962,9 @@ fn tooltip(
         return;
     }
     let tw = text_width(fonts.medium.as_ref(), label, 12.0).min(180);
-    let bw = tw + 22;
+    // The caret is inset 12 px from each end of the pill. A label whose
+    // measured width is under 2 px would make `bw` 22 and invert that range.
+    let bw = (tw + 22).max(24);
     let r = bh as f32 / 2.0;
     let bx = (cx - bw / 2).clamp(2, (w - bw - 2).max(2));
     let by = bottom - bh - caret_h;
@@ -970,7 +972,9 @@ fn tooltip(
     cv.round_rect_shadow(bx, by, bw, bh, r, 4.0, 12.0, 44);
     material::apple_glass(cv, bx, by, bw, bh, r, dark);
     // Crisp downward-pointing triangular caret seamlessly anchored to the pill bottom.
-    let tip_x = cx.clamp(bx + 12, bx + bw - 12);
+    let tip_lo = bx + 12;
+    let tip_hi = (bx + bw - 12).max(tip_lo);
+    let tip_x = cx.clamp(tip_lo, tip_hi);
     let caret_fill = if dark {
         Rgba::rgba(28, 30, 36, 215)
     } else {

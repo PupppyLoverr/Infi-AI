@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(nexiloop-setup-assistant LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(CutefishToolkit REQUIRED)
+add_executable(nexiloop-setup-assistant main.cpp)
+target_link_libraries(nexiloop-setup-assistant PRIVATE Cutefish::Toolkit)
+install(TARGETS nexiloop-setup-assistant RUNTIME DESTINATION bin)

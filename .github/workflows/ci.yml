@@ -50,6 +50,25 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo/shell/panel solyra-dev:ci \
             sh -ec 'cargo test --locked'
+      - name: Build the zgx apps the image copies in
+        run: |
+          mkdir -p apps/out
+          docker run --rm -v "$PWD:/repo" -w /repo/apps solyra-dev:ci sh -ec '
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            . "$HOME/.cargo/env"
+            rustc --version
+            export CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_PROFILE_DEV_DEBUG=0
+            cargo build --locked --release -j 2
+            for b in solyra-settings solyra-browse solyra-files solyra-setup; do
+              install -m 755 target/release/$b /repo/apps/out/$b
+            done
+            cd /repo/crates/solyra-setup-core
+            cargo build --locked --release
+            install -m 755 target/release/solyra-setup-apply /repo/apps/out/solyra-setup-apply
+            cd /repo/agent
+            cargo build --locked --release
+            install -m 755 target/release/solyra-agent /repo/apps/out/solyra-agent'
+          ls -l apps/out
       - name: Build the desktop image and validate its config
         run: |
           docker build -f base/Containerfile -t solyra-base:ci .

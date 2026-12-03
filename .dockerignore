@@ -20,6 +20,9 @@ assets/**
 !assets/wallpapers/forest-1920x1080.png
 !assets/wallpapers/sunset-1920x1080.png
 !assets/wallpapers/ocean-1920x1080.png
+!assets/wallpapers/silk-1920x1080.png
+!assets/wallpapers/silk-light-1920x1080.png
+!assets/wallpapers/beach-1920x1080.png
 !apps/
 apps/**
 !apps/out/
@@ -27,5 +30,6 @@ apps/**
 !apps/out/solyra-term
 !apps/out/solyra-agent
 !apps/out/solyra-browse
+!apps/out/solyra-files
 !apps/out/solyra-setup
 !apps/out/solyra-setup-apply

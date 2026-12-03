@@ -2,6 +2,12 @@
 target/
 **/target/
 
+# Cutefish local builds and fetched third-party trees
+os/cutefish/toolkit/build/
+os/cutefish/framework/build/
+os/cutefish/framework/third_party/
+os/nexiloop/setup-assistant/build/
+
 # CosmosOS image artifacts (see cosmosos/.gitignore for details)
 *.img
 *.qcow2
