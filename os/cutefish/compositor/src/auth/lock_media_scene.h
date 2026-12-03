@@ -61,6 +61,10 @@ public:
     void setPomodoroY(double y) { m_pomodoroY = y; }
     // The cutout of the subject for depth (L03), drawn over the clock by DepthLayer.
     const std::string &depthCutout() const { static const std::string none; return m_depthEnabled ? m_depthCutout : none; }
+    // With a depth cutout the controls, corners and menu are drawn by the depth layer above the
+    // cutout (the subject covers the clock, never the controls), not by this view.
+    bool depthActive() const { return showsArt() && m_layout == "full-art" && !depthCutout().empty(); }
+    void paintOverlay(ui::Painter &p);
 
     std::function<void(const std::string &layout)> onLayoutPicked;
     std::function<void()> onBackgroundPressed;
@@ -125,15 +129,11 @@ private:
 class LockDepthLayer final : public ui::View
 {
 public:
-    explicit LockDepthLayer(const LockMediaScene *scene);
+    explicit LockDepthLayer(LockMediaScene *scene);
     void paint(ui::Painter &p) override;
-    // The band the cutout may cover: the clock and date only, never the media controls
-    // or the password field (the cutout has the art's own pixels, so the band edge is invisible).
-    void setBand(ui::RectF band) { m_band = band; }
 
 private:
-    const LockMediaScene *m_scene;
-    ui::RectF m_band;
+    LockMediaScene *m_scene;
     base::Subscription m_picturesLoaded;
 };
 

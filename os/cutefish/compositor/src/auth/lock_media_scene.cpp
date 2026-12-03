@@ -356,18 +356,24 @@ void LockMediaScene::paint(ui::Painter &p)
     const RectF all {0, 0, geometry().width, geometry().height};
     if (showsArt()) {
         paintBackdrop(p, all);
-        const RectF column = clusterColumn();
         if (m_layout == "lyrics")
             paintLyrics(p, {all.width * 0.515, 0, all.width * 0.405, all.height});
         else if (m_layout == "playing-next")
             paintQueue(p, {all.width * 0.55, 0, all.width * 0.36, all.height});
-        if (m_showControls)
-            paintCluster(p, column);
-        paintCorners(p, all);
-        if (m_menuOpen)
-            paintMenu(p);
+        if (!depthActive())
+            paintOverlay(p);
     }
     paintPomodoro(p, all);
+}
+
+void LockMediaScene::paintOverlay(ui::Painter &p)
+{
+    const RectF all {0, 0, geometry().width, geometry().height};
+    if (m_showControls)
+        paintCluster(p, clusterColumn());
+    paintCorners(p, all);
+    if (m_menuOpen)
+        paintMenu(p);
 }
 
 void LockMediaScene::paintBackdrop(ui::Painter &p, const RectF &all)
@@ -792,7 +798,7 @@ bool LockMediaScene::scroll(const ui::ScrollEvent &event)
 
 // ---- Depth -------------------------------------------------------------------
 
-LockDepthLayer::LockDepthLayer(const LockMediaScene *scene)
+LockDepthLayer::LockDepthLayer(LockMediaScene *scene)
     : m_scene(scene)
 {
     m_picturesLoaded = isl::picturesLoaded().connect([this] { requestPaint(); });
@@ -800,16 +806,13 @@ LockDepthLayer::LockDepthLayer(const LockMediaScene *scene)
 
 void LockDepthLayer::paint(ui::Painter &p)
 {
-    if (!m_scene || !m_scene->showsArt() || m_scene->layout() != "full-art" || m_scene->depthCutout().empty())
+    if (!m_scene || !m_scene->depthActive())
         return;
-    const ui::RasterImage *cut = isl::picture(m_scene->depthCutout(), 1600, isl::PicturePool::Lock);
-    if (!cut || m_band.width <= 0 || m_band.height <= 0)
-        return;
-    p.save();
-    p.clip(m_band);
     // The cutout is the cover's size, so it lands on the subject when drawn as the cover is.
-    isl::drawCover(p, *cut, m_scene->artRect(), m_scene->artZoom(), m_scene->artPan());
-    p.restore();
+    if (const ui::RasterImage *cut = isl::picture(m_scene->depthCutout(), 1600, isl::PicturePool::Lock))
+        isl::drawCover(p, *cut, m_scene->artRect(), m_scene->artZoom(), m_scene->artPan());
+    // The controls stay above the subject.
+    m_scene->paintOverlay(p);
 }
 
 } // namespace cutefish::auth
