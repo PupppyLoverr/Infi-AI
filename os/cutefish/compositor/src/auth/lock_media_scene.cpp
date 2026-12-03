@@ -135,9 +135,19 @@ void LockMediaScene::setPrivacy(bool lyrics, bool queue, bool controls)
     requestPaint();
 }
 
+void LockMediaScene::releasePictures()
+{
+    m_picturesReleased = true;
+    const size_t bytes = isl::pictureBytes(isl::PicturePool::Lock);
+    isl::releasePictures(isl::PicturePool::Lock);
+    std::fprintf(stderr, "lock: pictures released after unlock (%zu bytes)\n", bytes);
+}
+
 void LockMediaScene::setActive(bool active)
 {
     m_active = active;
+    if (active)
+        m_picturesReleased = false;
     // The lock repaints once a second with each read of the player; faster frames only for the
     // word highlight in Live Lyrics (4 a second) and the Ken Burns drift when it is on (10 a
     // second), as a full-screen repaint is costly on software rendering.
@@ -383,6 +393,9 @@ void LockMediaScene::paintBackdrop(ui::Painter &p, const RectF &all)
     const double zoom = artZoom();
     const ui::PointF pan = artPan();
     p.fillRect(all, kBlack);
+    // Hidden after unlock with its pictures released: nothing is decoded again until the next lock.
+    if (m_picturesReleased)
+        return;
     const ui::RasterImage *blurred = m_media.art.empty() ? nullptr : isl::blurredPicture(m_media.art, 96, isl::PicturePool::Lock);
     const ui::RasterImage *art = m_media.art.empty() ? nullptr : isl::picture(m_media.art, 1600, isl::PicturePool::Lock);
     const isl::Palette pal = m_media.art.empty() ? isl::Palette {} : isl::palette(m_media.art);
@@ -629,7 +642,7 @@ void LockMediaScene::paintQueue(ui::Painter &p, const RectF &col)
     for (const LockMedia::Row *r : rows) {
         if (y + rowH >= list.y && y <= list.bottom()) {
             const RectF art {list.x, y + 6 * u, 40 * u, 40 * u};
-            const ui::RasterImage *img = r->art.empty() ? nullptr : isl::picture(r->art, 128, isl::PicturePool::Lock);
+            const ui::RasterImage *img = r->art.empty() || m_picturesReleased ? nullptr : isl::picture(r->art, 128, isl::PicturePool::Lock);
             if (img) {
                 p.save();
                 p.clip(art);

@@ -33,6 +33,9 @@ unlock() { for attempt in 1 2 3; do
   done; echo "unlock failed" >&2; }
 
 W08-light-lock() { run "gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.cupertino.Session1.SetAppearance light >/dev/null 2>&1; sleep 4; $(music_stop); $(conf Lock Layout classic); $(lock); sleep 4"; shot W08-light-lock; unlock; }
+# The lock's picture pool is released 8 s after unlock: the next island trim logs lock_pictures=0.
+lock-pool-release() { run "$(conf Lock MediaLayout full-art); $(track 1); sleep 3; $(lock); sleep 4"; shot lock-pool-while-locked; unlock;
+  run "sleep 15; busctl --user call org.nexiloop.Island /Island org.nexiloop.Island expand s home; sleep 5; busctl --user call org.nexiloop.Island /Island org.nexiloop.Island collapse; sleep 20; $(music_stop); journalctl --user --no-pager --since -3min | grep island-trim > /mnt/share/lock-pool-trim.txt"; }
 L10-lock-no-music() { run "$(music_stop); $(conf Lock Layout classic); $(conf Lock MediaLayout full-art); $(lock); sleep 4"; shot L10-lock-no-music-classic; unlock; }
 L01-lock-full-art() { run "$(conf Lock Layout classic); $(conf Lock MediaLayout full-art); $(track 1); sleep 3; $(lock); sleep 5"; shot L01-lock-full-art; unlock; }
 L01-lock-full-art-b() { run "$(conf Lock MediaLayout full-art); $(track 5); sleep 3; $(lock); sleep 5"; shot L01-lock-full-art-night-drive; unlock; }

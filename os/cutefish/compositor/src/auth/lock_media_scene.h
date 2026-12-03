@@ -46,6 +46,8 @@ public:
     void setDepthEnabled(bool on) { m_depthEnabled = on; }
     // Frames only run while the lock shows.
     void setActive(bool active);
+    /// G2: frees the lock's pictures while the lock is hidden; paints after this fetch none until the next lock.
+    void releasePictures();
     // Whether the art scene is drawn (media layout with a track), rather than only the Pomodoro.
     bool showsArt() const;
     // The column the cluster and the pod share: the whole width in Full Art, the left part otherwise.
@@ -63,7 +65,7 @@ public:
     const std::string &depthCutout() const { static const std::string none; return m_depthEnabled ? m_depthCutout : none; }
     // With a depth cutout the controls, corners and menu are drawn by the depth layer above the
     // cutout (the subject covers the clock, never the controls), not by this view.
-    bool depthActive() const { return showsArt() && m_layout == "full-art" && !depthCutout().empty(); }
+    bool depthActive() const { return !m_picturesReleased && showsArt() && m_layout == "full-art" && !depthCutout().empty(); }
     void paintOverlay(ui::Painter &p);
 
     std::function<void(const std::string &layout)> onLayoutPicked;
@@ -101,6 +103,8 @@ private:
     bool m_kenBurns = false;
     bool m_depthEnabled = true;
     bool m_active = false;
+    // Until the first lock: the scene made ahead of time while unlocked decodes no pictures.
+    bool m_picturesReleased = true;
     bool m_podRevealed = false;
     double m_podTop = 0;
     base::Timer m_frame;

@@ -1583,8 +1583,8 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_depth = addChild<LockDepthLayer>(m_scene);
     m_releaseTimer.setSingleShot(true);
     m_releaseTimer.onTimeout = [this] {
-        if (!m_blocked)
-            shell::island::releasePictures(shell::island::PicturePool::Lock);
+        if (!m_blocked && m_scene)
+            m_scene->releasePictures();
     };
     m_mediaTimer.setSingleShot(false);
     m_mediaTimer.onTimeout = [this] { updateMedia(); };
