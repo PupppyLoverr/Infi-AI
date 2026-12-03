@@ -311,6 +311,10 @@ public:
         }
     }
 
+    // Without this the toolkit never routes the pointer here: Start, Task View, Search, the apps
+    // and the media buttons would draw but not respond.
+    bool acceptsPointer() const override { return true; }
+
     void pointerMove(const ui::PointerEvent &e) override
     {
         int hover = -1;
