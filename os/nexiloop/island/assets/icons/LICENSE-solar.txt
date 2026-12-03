@@ -1,0 +1,4 @@
+Solar Icons by 480 Design, https://github.com/480-Design/Solar-Icon-Set
+Licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/. Adapted: taken from @iconify-json/solar 1.2.18 and
+written as single SVG files with currentColor; no other change.
