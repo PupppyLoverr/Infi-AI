@@ -1,0 +1,139 @@
+- 2026-12-02 21:14 AEDT plan: spec read (386 lines); cloned antigravity/macos27-droppy-liquid-glass @ 5d6a59b
+- 2026-12-02 21:19 AEDT base: cutefish trixie-nightly APT added; cutefish-desktop + apps + dev headers installed on Debian 13 build host; build deps + qemu installed
+- 2026-12-02 21:45 AEDT verify: all 22 os/cutefish subtrees tree-identical to upstream cutefishos commits (git fetch + tree hash compare)
+- 2026-12-02 21:50 AEDT step1: cutefish-compositor builds unmodified from os/cutefish/compositor on trixie (627/627 ninja targets)
+- 2026-12-02 21:58 AEDT vm: nested KVM unavailable on this box (kvm_spurious_fault); scenario VM runs under QEMU TCG (6 vCPU MTTCG); Cutefish session autologins and renders via llvmpipe on virtio-gpu in ~2.5 min; QMP screendump works
+- 2026-12-02 22:15 AEDT step4/5: compositor fork builds with island (11 lazy views, HUD, approvals, activities), Spotlight (6 filters), Liquid Glass materials; deployed to VM, island visible
+- 2026-12-02 22:35 AEDT step11: nexiloop-macapps + nexiloop-winapps build, 14 unit tests pass, debs built; cutefish-reef (BSD-3, published in Cutefish reef suite) installed in VM; Hex Fiend 2.18.1 .dmg installed to ~/Applications and RUNS on Reef (Darling not installed) — shot 6.17-mac-hexfiend-running-reef
+- 2026-12-02 23:05 AEDT step11: Windows layer verified in VM: d3d11-cube.exe (mingw-built D3D11 sample) installed into its own prefix and renders a lit spinning cube via Wine wined3d on llvmpipe; PuTTY 64-bit installed and runs; icons via icoutils in Dock/Launchpad; Launchpad shows Hex Fiend (Mac/Reef) + D3D11 Cube + PuTTY; wl-glass demo shows cutefish glass on a Rust client
+2026-12-02 23:25:48 AEDT step7/12 packaging: settingsd/terminal/cupertino-settings/compositor debs scripted; ISO overlay os/nexiloop/iso; nL menu, approval radius, Super+Space Spotlight committed (build pending)
+2026-12-02 23:39:21 AEDT compositor: lock layouts, Cmd/Super+Space Spotlight, kwin-blur shim built; nL menu verified in VM (6.2-menubar-nL-menu.png); dm login shot 6.1-dm-login.png
+2026-12-02 23:49:45 AEDT 6.14 terminal glass DONE via org_kde_kwin_blur shim (6.14-nexiloop-terminal-glass.png); 6.9 Mission Control shot
+2026-12-03 00:03:01 AEDT 6.8 lock layouts classic/depth/editorial/glance verified in VM (6.8-lock-layout-*.png); lyrics/playing-next fall back to depth (gap)
+2026-12-03 00:14:16 AEDT 6.15 agent MCP look tools built + 22 tests pass; 6.1 Setup Assistant 16 pages built (screenshots in progress)
+2026-12-03 00:16:12 AEDT REPORT.md draft started; removed scratch + unverified spotlight-accelerator shots
+2026-12-03 00:21:43 AEDT 6.12 Mac Apps/Windows Apps/Default Apps panes built + tests pass (VM shots next)
+2026-12-03 00:23:00 AEDT 6.12 Mac Apps pane verified in VM with real installed.json (Hex Fiend: Runs (reef); Reef Installed, Darling Not installed)
+2026-12-03 00:24:19 AEDT 6.1 installer fast mode implemented in installer service (image copy + timing log), plan tests pass (Installer.locales fails only because the box lacks /usr/share/i18n/SUPPORTED)
+2026-12-03 00:26:18 AEDT 6.12 Windows Apps pane verified in VM (Wine/winetricks Installed, umu Not installed; D3D11 Cube + PuTTY Runs (wine)); Default Apps pane shot (browser reading fixed after); 6.1 Setup Assistant all 16 pages shot; dm greetings rotation built
+2026-12-03 00:32:28 AEDT ISO built: 1,982,840,832 B (<=2 GB), 315 s warm; installed root 4.6 GB (over budget); REPORT.md generator in place
+2026-12-03 00:43:19 AEDT 6.15 agent look tools verified in VM over MCP stdio: schema/get, menubar refusal, Forest skin applied + undo, ask_user + hide-dock approvals on the island answered (evidence/agent-look-tools.txt, 6.15-agent-* shots); 6.4/6.7/6.11/6.13/6.14/6.16 stock app shots
+2026-12-03 00:45:25 AEDT 6.1 dm greetings deployed (nexiloop-compositor 202612030031): login screen rests on greeting 0 'hello' (6.1-dm-greeting-final-hello.png); rotation frames not caught (dm start under TCG > 21 s rotation)
+2026-12-03 00:49:26 AEDT push attempted once: failed (no GitHub credentials, rc 128); final.bundle + 45 patches produced (interim); REPORT.md generated (interim); idle budget measured (TCG/llvmpipe: core session PSS 394 MB, boot 25.3 s)
+2026-12-03 00:56:21 AEDT 6.6 Cmd+Space -> Spotlight VERIFIED in VM (baseline + after shots); Super+Space only in PC convention; 10-app budget measured (TCG/llvmpipe 1196 MB user PSS); ISO rebuilt with new debs (1,982,840,832 B)
+2026-12-03 00:59:09 AEDT installer copy bench (box, 8 vCPU, image file on virtio disk): unsquashfs 6.98 s, fast-mode zstd image copy + e2fsck/resize2fs/UUID 9.98 s; both <= 20 s; fast mode not faster here
+2026-12-03 00:59:35 AEDT FINAL: REPORT.md regenerated (96 shots), final.bundle + patches regenerated at HEAD 4e1d292d
+2026-12-03 01:08:01 AEDT (10) Default Apps terminal wired: nexiloop-open-terminal + OpenTerminal accelerator + Dock pin; accelerator_test 50/50, dock_test 14/14 (VM check pending)
+2026-12-03 01:51:18 AEDT 6.8 lock Lyrics + Playing Next layouts implemented (MPRIS-driven; lyrics from .lrc beside the track, queue from the track's folder); auth_ui_test 39/39; VM shot pending
+2026-12-03 02:04:32 AEDT 6.1 ISO booted in QEMU (live desktop), install-to-disk via stock cutefish-installer 411.6 s TCG, installed disk boots to login ~113 s; Plymouth greetings fixed and verified on installed disk (6 shots)
+2026-12-03 02:17:26 AEDT 6.8 lock Lyrics + Playing Next VERIFIED in VM with cutefish-video-player over MPRIS (6.8-lock-layout-lyrics.png, -lyrics-b.png, -playing-next.png); test tones + .lrc generated in samples/music
+2026-12-03 02:21:17 AEDT (10) Default Apps terminal VERIFIED in VM: terminal=proof-terminal.desktop, Control+Option+T (Command convention; physical Ctrl+Super+T) ran that entry (proof file) and opened Terminal (6.12-default-apps-terminal-ctrl-option-t.png); fixed Exec quoting
+2026-12-03 02:23:07 AEDT 6.9 split view VERIFIED tiled in VM (nxctl snap left/right; bounds 0,32,960x962 and 960,32,960x962): 6.9-split-view-tiled.png
+2026-12-03 02:41:29 AEDT 6.9 Snap Layouts popover implemented (decoration hover + toolkit traffic-light rest, 4 layouts); snap_layouts_test 3/3, decoration_test 65, wm_test 157, accelerator_test 50 pass; VM shot pending
+2026-12-03 02:54:30 AEDT 6.9 Snap Layouts popover VERIFIED in VM: opens resting on Text Editor's green button (6.9-snap-layouts-popover.png); clicking the middle-third zone set bounds 640,32 640x962 (6.9-snap-layouts-applied-middle-third.png)
+2026-12-03 03:00:26 AEDT 6.10 desktop widgets VERIFIED in VM: calendar + live Open-Meteo weather (Melbourne 16°, Cloudy, H28 L14) 6.10-desktop-widgets.png; dimmed with Calculator open 6.10-desktop-widgets-dimmed.png; desktop_widgets_test 2/2
+2026-12-03 03:08:25 AEDT 6.11 CC Appearance detail: Dark Mode card detail page with Material/Notch/Agents; writes cupertino appearance.conf/agents.conf, settingsd applies to shell.conf (verified acrylic + ShowActivity=false in VM); island + computer-use honour the agent switches (6.11-cc-appearance-* shots, evidence/cc-appearance.txt)
+2026-12-03 03:08:59 AEDT checkpoint: REPORT.md regenerated, final.bundle + patches refreshed
+2026-12-03 03:31:56 AEDT 6.9 Stage Manager: CC tile + settingsd persistence, off-stage apps hidden into a left strip grouped by app with titles, swap on click/Dock (VM verified, 6.9-stage-manager-strip*.png). GAP: thumbnails are placeholders because in-process capture fails in this VM (evidence/stage-manager.txt)
+2026-12-03 03:32:43 AEDT 6.9 Stage Manager swap-on-click verified; the output-crop thumbnail works (tilted Text Editor thumbnail in 6.9-stage-manager-swapped-terminal.png), per-window capture fails in the VM
+2026-12-03 03:39:05 AEDT 6.13 Files additions: Mac Apps / Windows Apps sidebar entries in the forked Files (nexiloop-filemanager deb diverts stock); Mac Apps opens ~/Applications with Hex Fiend.app (6.13-files-mac-windows-apps-sidebar.png, 6.13-files-mac-apps-folder.png). Tags not done
+2026-12-03 04:09 Ask browser: nexiloop-ask on cutefish-webkit (WPE), example.com and a Bing question rendered in the VM (6.16-*); DuckDuckGo default unreachable from this network, search engine configurable in ~/.config/nexiloop/ask.conf; agent side panel not done — f1871d92
+2026-12-03 04:17 Size reduction: ISO 1,982,840,832 -> 1,596,456,960 B, root 4659 -> 3417 MB (Wine on first use, desktop firmware only, stripped cupertino-settings); RAM core PSS 353 MB (was 394) — 0d3dee55
+2026-12-03 04:29 Minor fixes: Dock repeat-click launch guard (3 clicks → 1 Terminal, 6.3-dock-single-launch-terminal.png), Ask icon in the Dock (6.16-ask-dock-icon.png), Stage Manager debug print removed — c9acbeff
+2026-12-03 04:53 04:09 ISO booted live under TCG: Plymouth greeting now on the live boot, desktop ~182 s; Wine on first use verified on it (no Wine on the ISO → pkexec apt-get wine wine64 winetricks → PuTTY runs), evidence/iso0409-boot-wine-on-demand.txt, 6.1-iso0409-*, 6.17-iso0409-wine-on-demand-putty.png
+2026-12-03 05:02 Files tags: Tags submenu (6.13-files-tags-menu.png), Purple applied from the menu → xattr user.xdg.tags=Purple (6.13-files-tag-applied-purple.png), dots + Tags sidebar (6.13-files-tags-sidebar-dots.png), Red tag view (6.13-files-tag-red-view.png); tags-tests 3/3 — ec1b3885
+2026-12-03 05:21 Ask v2 committed 4aef2328: tabs, history panel, agent panel (VM demo uses a labelled test agent, not an LLM, since the VM has no LLM). Shots 6.16-ask-agent-panel, 6.16-ask-history-panel.
+2026-12-03 05:33 Decoration scenes committed 3e5094e4: compositor Scenes component + 4 built-in scenes + nexiloop-scene + appearance.scene look key. Shots 6.15-scene-winter/-night/-autumn.
+2026-12-03 05:37 Agent Desktop committed a48edfc3: nested Weston in a window + bubblewrap sandbox, verified in the VM (weston-terminal inside sees only the agent home and its own socket). Gap: Cutefish toolkit apps (Ask, Files) do not run inside (toolkit needs a global Weston lacks); agent input injection inside not wired. Shots 6.15-agent-desktop-nested, 6.15-agent-desktop-own-screenshot.
+2026-12-03 05:44 Files gallery committed f95b969d. Shots 6.13-files-gallery-first, 6.13-files-gallery-view. Columns view and the Dock Downloads stack still open.
+2026-12-03 06:09 ISO 05:48 verified (evidence/iso0548-boot.txt): 1,445,363,712 B, root 3045 MB, live RAM used 1173 MB of 3919 after login+Ask+Terminal; no chromium; gio default https = nexiloop-ask.desktop and gio open https://example.com opens Ask. Shots 6.1-iso0548-live-desktop-ask-in-dock, 6.16-iso0548-ask-from-dock, 6.16-iso0548-ask-default-browser-gio-open.
+2026-12-03 06:10 Wrap-up: REPORT.md regenerated (148 shots), sheets/delta-1.jpg + delta-2.jpg (52 shots since 01:00), final.bundle + patches regenerated. Not done: Files Columns view, Dock Downloads stack, toolkit apps / input injection in Agent Desktop.
+2026-12-03 06:33:27 AEDT item1 terminal first-launch ROOT CAUSE found + fixed (83f60f74): launcher double-start on AppRuntime timeout + two terminals ending each other's p1 session; evidence/terminal-firstlaunch-diag.txt, shot 6.20-terminal-firstlaunch-before-fix-no-window.png; ISO re-verify pending
+2026-12-03 06:37:40 AEDT item2 Ask single-instance + xdg-utils DONE (7f1734fc): 1 process, 4 tabs from 2nd launch/xdg-open/gio open; shot 6.16-ask-single-instance-tabs.png
+2026-12-03 06:43:43 AEDT item3 Files Columns view DONE (1b6378d3): ancestor columns + list + preview; columns-tests 4/4; shots 6.13-files-columns-view.png, 6.13-files-columns-navigate.png
+2026-12-03 06:56:13 AEDT item4 Dock Downloads stack DONE (c2415f71): layout slot before Trash, menu newest-first, opens via gio (preview opened jpg); tests dock 16/16 components 35/35; shots 6.4-dock-downloads-stack.png, 6.4-dock-downloads-stack-open.png
+2026-12-03 07:22:08 AEDT item5 Agent Desktop toolkit apps + agent input DONE (b06b83b9): missing global confirmed (wp_fractional_scale_manager_v1); toolkit degrades to scale 1, shipped privately; Calculator/Files/Ask run inside; Weston module agent-input.so + click/move/type/key/info (0600 socket, unreachable from sandbox); clicks+typing verified from installed deb (12+30=42); evidence/agent-desktop-toolkit-input.txt; shots 6.15-agent-desktop-toolkit-calculator.png, 6.15-agent-desktop-files-inside.png, 6.15-agent-desktop-ask-inside.png, 6.15-agent-input-calculator-clicked-typed.png, 6.15-agent-input-ask-ctrl-a-typed.png, 6.15-agent-input-cold-start-36.png, 6.15-agent-input-installed-deb.png, 6.15-agent-desktop-toolkit-in-host-window.png
+2026-12-03 07:36:20 AEDT item6 Size trimming DONE (41fc494e): APT lists off the image (--apt-indices false; on-demand installs run apt-get update first), mesa-vulkan-drivers moved to Wine's on-demand set; ISO 1,445,363,712 -> 1,367,670,784 B, squashfs 1,265,164,288 -> 1,187,463,168 B, contents 2601 MB; evidence/size-reduction.txt; RAM measured on the boot-verify below
+2026-12-03 08:01:54 AEDT iso0729 rebuild + boot-verify DONE (41fc494e): 1,367,670,784 B; Terminal first launch from Dock: window by 120 s, still open at 420 s, 1 scope, 1 window; Ask default (https+html), xdg-open/gio open/xdg-open -> 1 process, 3 tabs; RAM used 1857 MB of 3919 (Terminal+Ask+Files open; compositor PSS 274, Ask 147 + web processes 522); evidence/iso0729-boot.txt; shots 6.1-iso0729-live-desktop-downloads-stack.png, 6.14-iso0729-terminal-first-launch-dock-120s.png, 6.14-iso0729-terminal-first-launch-still-open-420s.png, 6.16-iso0729-ask-default-browser-xdg-open.png, 6.16-iso0729-ask-one-process-three-tabs.png, 6.15-iso0729-agent-desktop-starts.png
+2026-12-03 08:02:56 AEDT wrap-up DONE (41fc494e): REPORT.md regenerated (168 shots, 52 commits listed), final.bundle 33,571,345 B verified, 74 patches, handoff-bundle.tar.gz, split/ 2 parts (rejoin identical), sheets/delta-3.jpg (20 shots since 06:11)
+2026-12-03 12:34:33 AEDT gap3 Agent Desktop Unicode/clipboard/scroll DONE (9c157fa9): type 'héllo wörld — 日本語 ✓ €5' typed (CJK shows as boxes: no CJK font in this VM), copy then Ctrl+V pastes once, paste returns the app's selection 'Ask selection → agent' and multi-line text; wheel scrolls Files 20 items; Ask page scroll NOT verified (position fix in, still no scroll seen in the nested Ask); evidence/agent-input-unicode-clipboard-scroll.txt; shots 6.15-agent-input-unicode-typed.png, 6.15-agent-input-copy-then-ctrl-v.png, 6.15-agent-input-scroll-files-before.png, 6.15-agent-input-scroll-files-after.png
+2026-12-03 12:35:19 AEDT gap7 Old-vs-new comparison DONE (014b63bb): 26 side-by-side images from the old tree's demo/*.jpg (committed 2026-11-27, 5d6a59b3) and the new shots, /workspace/infi-ai-out/compare/compare-*.jpg (desktop, 14 island/HUD, spotlight, control-center, notification, snap-layouts, terminal, mission-control, files, dock-downloads-stack, 3 lock layouts); the old session itself was not booted (Arch/Hyprland cannot run in this Debian VM)
+2026-12-03 13:30:57 AEDT gap2 Stage Manager per-window thumbnails DONE (929c3bea): root cause = grabber wait (3/10 s) shorter than one llvmpipe composition + read-back under TCG (DIAG: rendered 09:12:40, timed out 09:12:41, read back fine 09:12:47); grabWindowWithin 30 s, window kept drawn until the picture is in, overtaken-frame captures collected; VM journal: filemanager/calculator/terminal pictures all ok; image_capture_test 31/31 (new overtaken test), capture_pixel 6/6, screenshot 19/19, stage_manager 4/4; evidence/stage-manager-per-window.txt; shots 6.9-stage-manager-per-window-thumbnails.png, 6.9-stage-manager-per-window-thumbnails-strip-zoom.png
+2026-12-03 13:50:50 AEDT gap6 Darling DONE (fde25552): upstream debs v0.1.20260608 (noble build) on Debian 13 + libc6-i386/xdg-user-dirs/libfuse2t64 from trixie; darling shell + sw_vers (macOS 11.7.4) work; a real x86_64 Mach-O Hello.app (clang + ld64.lld vs Darling libSystem) printed its hello and argument via nexiloop-macapps run with backend=darling, rc 0; evidence/darling.txt, darling-run1-unconfigured.txt, darling-run2.txt; shots 6.21-darling-hello-macho-in-terminal.png
+2026-12-03 14:02:17 AEDT gap1 Installed size DONE (c0264181): squashfs content 2601 -> 2011 MiB (2,108,290,938 B = 1.96 GiB; within 2 GiB, 5% over a decimal 2 GB), ISO 1,367,670,784 -> 1,017,118,720 B; optional components page (firmware-extra, cjk-fonts, mac-apps, dev-tools) + Reef on demand in macapps + icoutils with Wine; libllvm19 cannot be optional (mesa-libgallium/llvmpipe+radeonsi); initramfs zstd-19 tried, no gain, dropped; evidence/size-2gb.txt; shots 6.1-setup-09-optional-components.png, 6.1-setup-16-finish-summary-optional-components.png, 6.1-setup-17-done-after-optional-page.png
+2026-12-03 14:32:07 AEDT item4 Agent Desktop on ISO 13:55 + Ask wheel DONE (9cbe601a): calculator/unicode/paste/Files wheel pass on the live ISO; Ask wheel sign fixed (nexiloop-ask 1.0~202612031425) and verified on the live ISO; evidence/iso-agent-desktop-1355.txt; GRUB quiet-splash boot sat idle on a 3-dot screen (direct-kernel boot fine) - rechecked on final ISO; shots 6.15-iso1355-ad-*.png 6.15-iso1425-ad-*.png
+2026-12-03 14:55:07 AEDT item5 ISO 13:55 install to disk DONE (abb18a71): installer 447.9 s no errors; disk boots GRUB quiet splash -> Plymouth -> login -> desktop, no failed units, tz Melbourne; installed 2.49 GB used (2376 MiB du; 2131 MiB without apt indexes) = OVER 2 GB; bug: Setup Assistant purged with cutefish-installer -> dependency dropped; deb-src off; evidence/iso1355-installed-disk.txt; shots 6.1-iso1355-installed-{plymouth,login,desktop}.png
+2026-12-03 15:26:40 AEDT step1 Displays with two virtual heads DONE (e19dbaff): Displays1 bridge in settingsd; list/scale/refresh/position PASS via gdbus and from the pane (scale 1.25 click); bridge-test displays PASS; evidence/displays-two-heads.txt; shots 6.12-settings-06-displays-two-heads.png 6.12-settings-06-displays-scale-1.25-set-from-pane.png
+2026-12-03 15:42:39 AEDT step2 Bluetooth + Keyboard with virtual devices DONE (313b08e1): btvirt controllers; pane scans, pairs and bonds 'Virtual Speaker' PASS; keyboard.conf -> Keyboard1 -> wl_keyboard repeat_info 250/33Hz, 500/12Hz, off PASS; pane slider -> 30 Hz PASS; USB kbd enumerated only (QMP keys go to virtio kbd); held-key count not achieved (TCG + 5K head); layouts GAP; evidence/bluetooth-keyboard-virtual.txt; shots 6.12-settings-08-bluetooth-{virtual-controllers,pair-virtual-speaker,paired-virtual-speaker}.png 6.12-settings-15-keyboard-repeat-{bridged,fast-from-pane}.png 6.12-keyboard-repeat-*-FAILED-nothing-typed.png (failed attempt)
+2026-12-03 16:16:46 AEDT step3 Installed size slim DONE (35fba25c): final ISO 930,086,912 B; install 216.6 s no errors; installed df used 2,072,719,360 B (1.93 GiB, 3.6% over decimal 2.0 GB; was 2,493,300,736), files du 1,983,733,858 B (1975 MiB, under 2.0 GB); initrd 90.7->61.0 MB; Setup Assistant installed; evidence/isofinal-installed-size.txt, isofinal-install-to-disk.log; shots none
+2026-12-03 16:24:47 AEDT step4 GRUB quiet-splash recheck on final ISO DONE (08d227d9): live via GRUB: Plymouth ~11 s -> desktop ~142 s -> Setup Assistant ~174 s (no idle 3-dot screen); installed disk: Plymouth ~20 s -> login ~91 s -> first login opens the Setup Assistant; evidence/isofinal-grub-splash.txt; shots 6.1-isofinal-grub-quiet-splash-plymouth.png 6.1-isofinal-grub-live-desktop-142s.png 6.1-isofinal-live-setup-assistant.png 6.1-isofinal-installed-plymouth.png 6.1-isofinal-installed-login.png 6.1-isofinal-installed-first-login-setup-assistant.png
+2026-12-03 16:24:55 AEDT step5 Old Arch/Hyprland/Quickshell tree KEPT (no commit, nothing changed): gates not all passed - installed size 2,072,719,360 B df (2,108,514,304 after apt update) is under 2 GiB but over a decimal 2 GB; keyboard layouts GAP; hosted CI never ran
+2026-12-03 16:25:47 AEDT step6 Final DONE (HEAD 08d227d9, no new commit): ISO 15:57 930,086,912 B sha256 77437b55..0d6bfd; REPORT.md regenerated (210 shots, 63 commits); final.bundle 33M sha256 e5d522c5..050f94 + 85 patches; split/ 2 parts (reassembly verified identical); sheets/all-01..07.jpg (30 per sheet); screens-zips 26 zips, largest 22,947,642 B, none over 24 MB; handoff-bundle.tar.gz; push not retried (git push origin grok-master-rewrite)
+2026-12-03 17:49:37 AEDT NOTCH T00 baseline DONE (HEAD 08d227d9): /workspace/infi-ai-screens/baseline/dock-idle.png, dock-magnified-hover.png, dock-downloads-stack.png, 6.5-island-*.png (14), 6.8-lock-layout-*.png (8)
+2026-12-03 17:49:37 AEDT NOTCH T01 compare-ref DONE (7357057a): ci/compare-ref.py + ci/compare-ref-test.sh 2/2
+2026-12-03 17:50:56 AEDT NOTCH T02 Solar icons DONE (375de6d7): 127 icons, integrity sha512 verified, 119,953 B
+2026-12-03 17:54:09 AEDT NOTCH T03 fixtures DONE (da89fdb5): playerctl -l -> mpv (Harbour Lights / Studio One, 199 s); 4 .ics in calendars/personal; shelf files in ~/Desktop/ShelfDemo
+- 2026-12-03 18:31 AEDT NOTCH T04 committed (bb1c43cf)
+- 2026-12-03 18:31 AEDT NOTCH data-sources committed (bb1c43cf)
+- 2026-12-03 18:31 AEDT NOTCH N-core committed (bb1c43cf)
+- 2026-12-03 18:33 AEDT NOTCH tests island_data_test 11/11 pass (424c0753)
+- 2026-12-03 18:41 AEDT NOTCH VM shots round 1: 40 notch shots in screens/notch; HUD/peek/remover/approval content missing under investigation (375a81f9)
+- 2026-12-03 18:54 AEDT NOTCH morph/timer fix + scenario hardening (6ff052f7)
+- 2026-12-03 19:11 AEDT NOTCH L01/L04/L05/L06/L07/L08/L09/L10/L12/L13/L14 lock music scene built (b6d2f658); VM verification next
+- 2026-12-03 19:21 AEDT NOTCH lock config path fix + lock scenarios + scenario conf() fix (daed4724)
+- 2026-12-03 19:22 AEDT NOTCH W11 default wallpaper boats (2c8d8267); VM check pending
+- 2026-12-03 19:33 AEDT NOTCH re-shot N32 HUD, N07 peek, N41 approval (Deny by click -> answer 0, state idle), N08 recording, N33 headset, N06 tri, N26 compact, N05 (1823250d)
+- 2026-12-03 19:34 AEDT NOTCH L01 auth panel full-output (e80931d4); auth_ui_test 39/39
+- 2026-12-03 19:35 AEDT NOTCH compares: 15 notch side-by-sides in /workspace/infi-ai-screens/compare/notch (0e3ac3c3)
+- 2026-12-03 19:36 AEDT NOTCH L12 lock keys per §4.4 (590b5771)
+- 2026-12-03 19:39 AEDT NOTCH S-translation settingsd §4.4 keys, cargo test 15/15 (958b7d99)
+- 2026-12-03 19:41 AEDT NOTCH S01/S03 settings model island.conf + lock.conf (aeb09d69)
+- 2026-12-03 19:49 AEDT NOTCH S01 S02 S03 S04 S05 Settings panes in cupertino-settings (5f72f1dc), cargo tests pass; VM shots pending
+- 2026-12-03 19:49 AEDT NOTCH L* lock scenario waits/unlock retries (d80c0905)
+- 2026-12-03 20:03 AEDT NOTCH L* root cause of black lock shots: locked display-off after 30 s idle + TCG input lag; harness keeps pointer alive (d8e4612b)
+- 2026-12-03 20:08 AEDT NOTCH W01 W02 W03 taskbar layout builds (85412df0); VM shots pending
+- 2026-12-03 20:09 AEDT NOTCH W09 desktop big clock builds (d5404641)
+- 2026-12-03 20:12 AEDT NOTCH notices: Stooq, Tesseract, Ghostscript, ONNX Runtime (62bd160c)
+- 2026-12-03 20:13 AEDT NOTCH W01/G6 dock sources untouched; switch in compositor_shell (e7cd5ef0)
+- 2026-12-03 20:14 AEDT NOTCH S*/W* VM scenario script (aa949bad)
+- 2026-12-03 20:15 AEDT NOTCH L09 wash seams fixed (98fc9c79)
+- 2026-12-03 20:16 AEDT NOTCH G3 timing log (aedee395)
+- 2026-12-03 20:16 AEDT NOTCH L07 queue row polish (30cda48b)
+- 2026-12-03 20:16 AEDT NOTCH compares for W*/S*/G6 (1b65a37f)
+- 2026-12-03 20:22 AEDT NOTCH G7 notification capability test (2d410c95)
+- 2026-12-03 20:23 AEDT NOTCH G9 segment sandbox (abaf933d)
+- 2026-12-03 20:34 AEDT NOTCH G6 dock compare SSIM 0.999 (bedfa04e)
+- 2026-12-03 20:35 AEDT NOTCH gates VM script (ce1c12c7)
+- 2026-12-03 20:36 AEDT NOTCH S01 footer (32e38d0f)
+- 2026-12-03 20:47 AEDT NOTCH W01/W09 fixes from the VM shots (49a8ab5a)
+- 2026-12-03 20:57 AEDT NOTCH W01 start scenario (a219d08b)
+- 2026-12-03 21:02 AEDT NOTCH w-scenarios timing + .gitignore (fc453ba6)
+- 2026-12-03 21:07 AEDT NOTCH W01 taskbar pointer fix (a29beafa)
+- 2026-12-03 21:22 AEDT NOTCH L03 depth report parse + scenario wait (bf5ace92)
+- 2026-12-03 21:29 AEDT NOTCH compare index generator (eb5684b6)
+- 2026-12-03 21:30 AEDT NOTCH distro compares re-cropped (af41dc1f)
+- 2026-12-03 21:36 AEDT NOTCH L09 wash band seam fix (9b780f00)
+- 2026-12-03 21:47 AEDT NOTCH qmp reset op (0a8dee0c)
+- 2026-12-03 22:27 AEDT NOTCH L03 depth cache kept across unlock (ed7d7bf5)
+- 2026-12-03 22:36 AEDT NOTCH G4 idle repaint fix (86b9aec9)
+- 2026-12-03 22:37 AEDT NOTCH gates script fix (437f6e7a)
+- 2026-12-03 23:01 AEDT NOTCH P11: 46a56163 build.sh drops the snapshot squashfs copy; ISO sha256sum.txt fixed in place (931,004,416 B, sha256 aded6ad3…); live ISO shots I01 idle island, I02 hover peek (r2200)
+- 2026-12-03 23:17 AEDT NOTCH G2/G3 round 1: d61abea7 picture pools (notch 8 MB, lock 24 MB) + async decode, text LRU 256, trim on collapse, calendar parsed once per change (was every frame and every second)
+- 2026-12-03 23:28 AEDT NOTCH G2/G3 round 2: 7f44102b live-rect repaints, decode-time scaling, mmap threshold, gates per-scope breakdown
+- 2026-12-03 23:41 AEDT NOTCH G2 round 3: d15d4823 Skia purge on trim; gates attribute memory via WindowDebug1 MemoryStats
+- 2026-12-04 00:13 AEDT NOTCH G2 round 4: 95da76e8 heaptrack in the VM found 30 MB held from scaled decodes (Skia mipmap cache); pictures now decode at the codec's scale
+- 2026-12-04 00:44 AEDT NOTCH G2 r5 79c79dec: heaptrack ht3 shows decode fix worked; 15.6 MB retained = Skia GPU atlases under present(); collapse trim now frees them (freeGpuResources). Gates re-run pending.
+- 2026-12-04 01:03 AEDT NOTCH G2 r5b 03d25907: r5 deploy failed (undefined symbol, system toolkit deb lacks freeResources) -> compositor reverted to purgeUnlockedResources; toolkit API kept in source as follow-up.
+- 2026-12-04 01:18 AEDT NOTCH gates r5b (deb 202612040103): G2 idle 250,336 -> peak 268,047 kB (+17.7 MB, target <=20 pass), collapse 259,763 (-8.3 MB), notch pictures/pages 0 after trim; G3 home 38.7 / media 47.7 / shelf 17.4 ms under a slower TCG run (r4: 13.25/14.87/7.61; before 74.68/13.73/7.25). No further optimisation round.
+- 2026-12-04 01:27 AEDT NOTCH L03 e47309d2: depth cutout clipped to the clock band (r0500 shot showed it over the controls). L08/L12 re-shot OK in screens-send/r0500.
+- 2026-12-04 01:37 AEDT NOTCH L03 49e4d56b: band clip showed a stripe; controls/corners/menu now painted above the cutout instead.
+- 2026-12-04 01:40 AEDT NOTCH L03 verified: r0500/L03-depth-occlusion.png shows the cutout over the clock with controls above it, no stripe (49e4d56b).
+- 2026-12-04 01:52 AEDT NOTCH ISO 49e4d56b: nexiloopos-debian-13-amd64-20261204.iso 931,135,488 B sha256 a4392f10...4ac4 (one squashfs; compositor 202612040137); boots to live desktop, island idle + hover shots I03/I04. Reports/bundle refreshed.
+- 2026-12-04 02:03 AEDT NOTCH W04-W06 78284d22: Files tag chips, tag tab, Collect panel on shelf.json; VM shots r0530/W04-files-tag-chips, W05-files-tag-tab, W06-files-collect, W06-collect-in-island.
+- 2026-12-04 02:14 AEDT NOTCH 973b7cf3 0cd66ead 153d7ad4 : W07 snap assist + taskbar clock->Notification Centre; lock pool freed 8 s after unlock; freeResources via dlsym. cutefish-toolkit +nexiloop1 deb (8c0cd54 + freeResources) packed. VM verification next.
+- 02:23 AEDT NOTCH: settings weather location + big clock switch via settingsd (9dd27e31); debs cupertino-settings/nexiloop-settingsd 1.0~20261204.1
+- 02:36 AEDT NOTCH: W03 taskbar clock opens NC (fix: open inside press), snap assist 60 s grab wait (ef22a5bc); deb nexiloop-compositor 202612040238
+- 02:58 AEDT NOTCH: settings weather location + big clock shots (r0530/S06, S07); deb cupertino-settings 1.0~20261204.4 (c64bcab4)
+- 03:10 AEDT NOTCH: W08 light audit done (59bc2c1d); debs compositor 202612040305, filemanager 202612040302
+- 03:40 AEDT NOTCH: lock pool freed after unlock, VM-verified (bac836af); deb compositor 202612040330
+- 03:55 AEDT NOTCH: r0530 ISO built (squashfs check ok), G2 r0530b +17.1 MB / r0530c +10.9 MB; report updated
