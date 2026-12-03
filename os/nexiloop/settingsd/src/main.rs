@@ -78,6 +78,33 @@ fn accent_index(name: &str) -> Option<i32> {
     })
 }
 
+/// The no-music lock layouts (and the first music ones, still accepted as Layout).
+const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyrics", "playing-next", "full-art"];
+/// island.conf keys with a fixed set of values, kept under the same name.
+const ISLAND_CHOICES: &[(&str, &[&str])] = &[
+    ("IdleShape", &["auto", "squircle", "dot", "hardware"]),
+    ("Material", &["black", "glass", "acrylic"]),
+    ("GlassTone", &["auto", "light", "dark"]),
+    ("OpenOn", &["hover", "click"]),
+];
+/// island.conf switches and the shell.conf name each lands under.
+const ISLAND_SWITCHES: &[(&str, &str)] = &[
+    ("Enabled", "Enabled"), ("ExpandOnDrag", "ExpandOnDrag"), ("HideInFullscreen", "HideInFullscreen"),
+    ("Sounds", "Sounds"), ("Haptics", "Haptics"), ("HUD", "HUD"), ("LyricsOnline", "LyricsOnline"),
+    ("Pomodoro.AutoBreak", "Pomodoro.AutoBreak"), ("Pomodoro.Sound", "Pomodoro.Sound"),
+];
+/// island.conf numbers: key, shell.conf name, range.
+const ISLAND_NUMBERS: &[(&str, &str, f64, f64)] = &[
+    ("Pomodoro.Focus", "Pomodoro.Focus", 1.0, 180.0),
+    ("Pomodoro.Break", "Pomodoro.Break", 1.0, 60.0),
+    ("AI.Refresh", "AIRefreshMinutes", 1.0, 120.0),
+];
+/// island.conf comma lists.
+const ISLAND_LISTS: &[(&str, &str)] = &[
+    ("Dashboard", "Dashboard"), ("Catalog", "Catalog"), ("Shelf.Tracked", "ShelfTracked"),
+    ("Shelf.Pinned", "ShelfPinned"), ("AI.Providers", "AIProviders"),
+];
+
 /// The translation table, one Cupertino file at a time. Pure: the tests run it without a bus.
 pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
     let mut out = Vec::new();
@@ -135,6 +162,24 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(style) = get("style") {
                 out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
             }
+            // Desktop & Dock > Dock layout (W01): the macOS dock or the Windows 12 style taskbar.
+            if let Some(l) = get("Layout").filter(|l| ["macos", "taskbar"].contains(l)) {
+                out.push(shell("Dock", "Layout", l));
+            }
+            if let Some(a) = get("TaskbarAlign").filter(|a| ["center", "left"].contains(a)) {
+                out.push(shell("Dock", "TaskbarAlign", a));
+            }
+            for key in ["TaskbarWidgets", "TaskbarStocks"] {
+                if let Some(v) = get(key) {
+                    let items: Vec<&str> = v.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
+                    out.push(shell("Dock", key, items.join(",")));
+                }
+            }
+            for key in ["TaskbarTray", "TaskbarClock"] {
+                if let Some(v) = on(key) {
+                    out.push(shell("Dock", key, v.to_string()));
+                }
+            }
             // Desktop & Dock > Stage Manager (also the Control Center tile).
             if let Some(stage) = on("stage_manager") {
                 out.push(shell("WindowManager", "StageManager", stage.to_string()));
@@ -165,8 +210,50 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             }
         }
         "lock.conf" => {
-            if let Some(layout) = get("layout") {
+            // Lock Screen pane (master plan §4.4); "layout" is the older lower-case key.
+            if let Some(layout) = get("Layout").or(get("layout")).filter(|l| LOCK_LAYOUTS.contains(l)) {
                 out.push(shell("Lock", "Layout", layout));
+            }
+            if let Some(m) = get("MediaLayout").filter(|m| ["depth", "full-art", "lyrics", "playing-next", "off"].contains(m)) {
+                out.push(shell("Lock", "MediaLayout", m));
+            }
+            if let Some(c) = get("ClockStyle").filter(|c| ["line", "large"].contains(c)) {
+                out.push(shell("Lock", "ClockStyle", c));
+            }
+            if let Some(w) = get("Wallpaper").filter(|w| w.is_empty() || w.starts_with('/')) {
+                out.push(shell("Lock", "Wallpaper", w));
+            }
+            for key in ["Depth", "MotionArt", "ShowLyricsLocked", "ShowQueueLocked", "ShowControlsLocked"] {
+                if let Some(v) = on(key) {
+                    out.push(shell("Lock", key, v.to_string()));
+                }
+            }
+        }
+        "island.conf" => {
+            // Notch pane (§4.4): each key lands in shell.conf [Island] under the name the notch reads.
+            for (key, choices) in ISLAND_CHOICES {
+                if let Some(v) = get(key).filter(|v| choices.contains(v)) {
+                    out.push(shell("Island", key, v));
+                }
+            }
+            for (key, target) in ISLAND_SWITCHES {
+                if let Some(v) = on(key) {
+                    out.push(shell("Island", target, v.to_string()));
+                }
+            }
+            for (key, target, lo, hi) in ISLAND_NUMBERS {
+                if let Some(n) = get(key).and_then(|v| v.parse::<f64>().ok()).filter(|n| (*lo..=*hi).contains(n)) {
+                    out.push(shell("Island", target, format!("{n}")));
+                }
+            }
+            for (key, target) in ISLAND_LISTS {
+                if let Some(v) = get(key) {
+                    let items: Vec<&str> = v.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
+                    out.push(shell("Island", target, items.join(",")));
+                }
+            }
+            if let Some(r) = get("NotchRect").filter(|r| r.is_empty() || r.split(',').all(|n| n.trim().parse::<f64>().is_ok())) {
+                out.push(shell("Island", "NotchRect", r));
             }
         }
         "notifications.conf" => {
@@ -523,6 +610,53 @@ mod tests {
         assert_eq!(a, vec![k("setRepeatEnabled", Arg::B(true)), k("setRepeatDelay", Arg::I(250)), k("setRepeatInterval", Arg::I(30))]);
         let off = translate("keyboard.conf", &map(&[("repeat_delay", "0"), ("repeat_interval", "83")]));
         assert_eq!(off, vec![k("setRepeatEnabled", Arg::B(false)), k("setRepeatInterval", Arg::I(83))]);
+    }
+
+    #[test]
+    fn notch_pane_keys_land_in_island_section() {
+        let a = translate("island.conf", &map(&[("Enabled", "on"), ("IdleShape", "dot"), ("Material", "glass"), ("GlassTone", "light"),
+            ("OpenOn", "hover"), ("ExpandOnDrag", "off"), ("HideInFullscreen", "on"), ("Sounds", "off"), ("HUD", "on"),
+            ("Dashboard", "media, calendar ,weather"), ("Catalog", "media,calendar"), ("LyricsOnline", "off"),
+            ("Pomodoro.Focus", "30"), ("Pomodoro.Break", "10"), ("Pomodoro.AutoBreak", "off"), ("Pomodoro.Sound", "on"),
+            ("Shelf.Tracked", "~/Downloads"), ("Shelf.Pinned", ""), ("AI.Providers", "claude,grok"), ("AI.Refresh", "5"),
+            ("NotchRect", "860,0,200,32")]));
+        for (k, v) in [("Enabled", "true"), ("IdleShape", "dot"), ("Material", "glass"), ("GlassTone", "light"), ("OpenOn", "hover"),
+            ("ExpandOnDrag", "false"), ("HideInFullscreen", "true"), ("Sounds", "false"), ("HUD", "true"),
+            ("Dashboard", "media,calendar,weather"), ("Catalog", "media,calendar"), ("LyricsOnline", "false"),
+            ("Pomodoro.Focus", "30"), ("Pomodoro.Break", "10"), ("Pomodoro.AutoBreak", "false"), ("Pomodoro.Sound", "true"),
+            ("ShelfTracked", "~/Downloads"), ("ShelfPinned", ""), ("AIProviders", "claude,grok"), ("AIRefreshMinutes", "5"),
+            ("NotchRect", "860,0,200,32")] {
+            assert!(a.iter().any(|x| matches!(x, Action::Shell { section: "Island", key, value } if *key == k && value == v)), "{k}={v} in {a:?}");
+        }
+        assert!(translate("island.conf", &map(&[("IdleShape", "star"), ("Pomodoro.Focus", "999"), ("NotchRect", "a,b")])).is_empty());
+    }
+
+    #[test]
+    fn lock_pane_keys_land_in_lock_section() {
+        let a = translate("lock.conf", &map(&[("Layout", "glance"), ("MediaLayout", "lyrics"), ("Depth", "off"), ("MotionArt", "on"),
+            ("ClockStyle", "large"), ("Wallpaper", "/usr/share/backgrounds/x.jpg"), ("ShowLyricsLocked", "off"),
+            ("ShowQueueLocked", "on"), ("ShowControlsLocked", "on")]));
+        assert!(a.contains(&shell("Lock", "Layout", "glance")));
+        assert!(a.contains(&shell("Lock", "MediaLayout", "lyrics")));
+        assert!(a.contains(&shell("Lock", "Depth", "false")));
+        assert!(a.contains(&shell("Lock", "MotionArt", "true")));
+        assert!(a.contains(&shell("Lock", "ClockStyle", "large")));
+        assert!(a.contains(&shell("Lock", "Wallpaper", "/usr/share/backgrounds/x.jpg")));
+        assert!(a.contains(&shell("Lock", "ShowLyricsLocked", "false")));
+        assert!(translate("lock.conf", &map(&[("layout", "depth")])).contains(&shell("Lock", "Layout", "depth")));
+        assert!(translate("lock.conf", &map(&[("MediaLayout", "spin"), ("Wallpaper", "relative.jpg")])).is_empty());
+    }
+
+    #[test]
+    fn dock_layout_and_taskbar_keys() {
+        let a = translate("dock.conf", &map(&[("Layout", "taskbar"), ("TaskbarAlign", "left"), ("TaskbarWidgets", "weather, media"),
+            ("TaskbarStocks", "MSFT,AAPL"), ("TaskbarTray", "on"), ("TaskbarClock", "off")]));
+        assert!(a.contains(&shell("Dock", "Layout", "taskbar")));
+        assert!(a.contains(&shell("Dock", "TaskbarAlign", "left")));
+        assert!(a.contains(&shell("Dock", "TaskbarWidgets", "weather,media")));
+        assert!(a.contains(&shell("Dock", "TaskbarStocks", "MSFT,AAPL")));
+        assert!(a.contains(&shell("Dock", "TaskbarTray", "true")));
+        assert!(a.contains(&shell("Dock", "TaskbarClock", "false")));
     }
 
     #[test]
