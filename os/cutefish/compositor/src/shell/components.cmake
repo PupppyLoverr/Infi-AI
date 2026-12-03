@@ -203,6 +203,8 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/snaplayouts/snap_layouts_popover.cpp
     src/shell/desktopwidgets/desktop_widgets.cpp
     src/shell/desktopwidgets/desktop_widgets.h
+    src/shell/desktopwidgets/desktop_clock.cpp
+    src/shell/desktopwidgets/desktop_clock.h
     src/shell/scenes/scene_spec.cpp
     src/shell/scenes/scene_spec.h
     src/shell/scenes/scenes.cpp
