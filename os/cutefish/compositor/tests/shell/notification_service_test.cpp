@@ -120,7 +120,7 @@ TEST_F(NotificationServiceTest, AnswersTheSpecsQuestions)
     const dbus::Reply capabilities = client.call(kService, kPath, kService, "GetCapabilities");
     EXPECT_EQ(capabilities.value<std::vector<std::string>>(),
               (std::vector<std::string>{"body", "body-hyperlinks", "body-markup", "icon-static", "actions",
-                                        "persistence"}));
+                                        "persistence", "inline-reply"}));
 
     std::string name, vendor, version, spec;
     ASSERT_TRUE(client.call(kService, kPath, kService, "GetServerInformation").read(name, vendor, version, spec));
