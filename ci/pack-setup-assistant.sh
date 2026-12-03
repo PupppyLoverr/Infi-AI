@@ -14,12 +14,14 @@ install -Dm644 "$S/nexiloop-setup-assistant.desktop" "$root/etc/xdg/autostart/ne
 install -Dm644 "$S/org.nexiloop.setup-helper.policy" "$root/usr/share/polkit-1/actions/org.nexiloop.setup-helper.policy"
 mkdir -p "$root/DEBIAN"
 deps=$(cd "$BUILD" && mkdir -p debian && touch debian/control && dpkg-shlibdeps -O -e setup/nexiloop-setup-assistant 2>/dev/null | sed 's/^shlibs:Depends=//')
+# No cutefish-installer here: the installer purges itself from the target, and apt would take
+# the Setup Assistant with it (it then never ran on an installed disk).
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-setup-assistant
 Version: $VER
 Architecture: amd64
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Depends: cutefish-installer, nexiloop-branding, pkexec, curl, $deps
+Depends: nexiloop-branding, pkexec, curl, $deps
 Section: x11
 Priority: optional
 Description: nexiloopOS Setup Assistant (16 first-run pages)

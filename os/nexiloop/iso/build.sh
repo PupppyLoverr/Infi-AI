@@ -53,6 +53,7 @@ lb config \
   --firmware-chroot false \
   --apt-recommends false \
   --apt-indices false \
+  --apt-source-archives false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
   --chroot-squashfs-compression-type zstd \
   --debootstrap-options "--include=ca-certificates" \
