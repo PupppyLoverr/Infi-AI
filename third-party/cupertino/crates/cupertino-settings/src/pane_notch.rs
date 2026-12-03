@@ -197,7 +197,7 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     let s = &settings.island;
     let key = |k| Backend::Key(File::Island, k);
     let id = ControlId::Notch;
-    let footer = Some("The notch reads island.conf through nexiloop-settingsd as soon as it changes.".to_string());
+    let footer = Some("Changes apply to the notch right away.".to_string());
     let mut out = vec![
         Section {
             header: None,
