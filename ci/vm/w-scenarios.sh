@@ -35,6 +35,17 @@ W01-start-launchpad() { run "$(taskbar_on); sleep 4"; click 776 1043; sleep 15; 
 W01-back-to-macos() { run "$(music_stop); $(taskbar_off); sleep 4"; shot W01-back-to-macos-dock; }
 W09-desktop-clock() { run "$(conf Desktop BigClock true); sleep 8"; shot W09-desktop-clock; run "$(appearance light); sleep 4"; shot W09-desktop-clock-light; run "$(appearance dark); $(conf Desktop BigClock false)"; }
 
+# W08: the light-mode audit (each surface in light; contrast checked on the shots).
+isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $1 >/dev/null 2>&1"; }
+W08-light() {
+  run "$(appearance light); sleep 8"; shot W08-light-desktop-menubar-dock
+  run "$(isl expand); sleep 6"; shot W08-light-island; run "$(isl collapse); sleep 3"
+  run "$(taskbar_on); sleep 6"; shot W08-light-taskbar; run "$(taskbar_off)"
+  run "systemd-run --user --collect cutefish-filemanager \$HOME/Documents >/dev/null 2>&1; sleep 25"; shot W08-light-files
+  run "pkill -f 'cutefish-filemanager --daemon'; sleep 6; $(settings appearance)"; shot W08-light-settings; run "$(settings_close); sleep 3"
+  click 1755 15; sleep 10; shot W08-light-control-center; sudo python3 "$HERE/qmp.py" $S keys esc >/dev/null 2>&1; sleep 4
+}
+
 ALL="S01-notch-pane S03-lock-pane S04-dock-layout-picker S04-dock-layout-taskbar-options W01-taskbar-dark W02-taskbar-widgets W03-tray-clock W01-taskbar-light W01-taskbar-left W01-start-launchpad W01-back-to-macos W09-desktop-clock"
 [ $# -eq 0 ] && { echo "usage: $0 all|SHOT..." >&2; exit 2; }
 [ "$1" = all ] && set -- $ALL

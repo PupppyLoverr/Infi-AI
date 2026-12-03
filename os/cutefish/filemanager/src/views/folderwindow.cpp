@@ -446,9 +446,11 @@ protected:
         divider->setSidebarWidth(left);
         divider->setGeometry({left - ui::SidebarDivider::kWidth / 2, 0, ui::SidebarDivider::kWidth, height});
         const ui::RectF content {left, 0, std::max(0.0, width - left), height};
-        pages->setGeometry(content);
+        // The tag bar takes the bottom of the content: the folder view ends above it, so no row hides under it.
+        const double tagBarSpace = tagBar->isVisible() ? TagBar::kHeight + 4 : 0;
+        pages->setGeometry({content.x, content.y, content.width, std::max(0.0, content.height - tagBarSpace)});
         for (const auto& page : pages->children())
-            page->setGeometry({0, 0, content.width, content.height});
+            page->setGeometry({0, 0, content.width, std::max(0.0, content.height - tagBarSpace)});
 
         double y = FolderWindow::kHeaderInset;
         const double tabBarHeight = tabsShown ? FolderWindow::kTabBarHeight : 0;

@@ -173,12 +173,12 @@ protected:
                              report->updated > 0 ? std::string(stale ? "Out of date · " : "Updated ") +
                                                            two(u.tm_hour) + ":" + two(u.tm_min) + " · Open-Meteo"
                                                  : "Open-Meteo",
-                             {w.x + 18, w.y + 98, 264, 16}, 8, false, kWhite.withAlpha(0.6 * fade));
+                             {w.x + 18, w.y + 98, 264, 16}, 8, false, kWhite.withAlpha(0.88 * fade));
         } else {
             TextDrawer::draw(p, "Weather", {w.x + 18, w.y + 14, 200, 18}, 10.5, true, kWhite.withAlpha(fade));
             TextDrawer::draw(p, "No forecast yet", {w.x + 18, w.y + 44, 264, 22}, 13, true, kWhite.withAlpha(fade));
             TextDrawer::draw(p, "nexiloop-weather fetches it when online", {w.x + 18, w.y + 72, 264, 18}, 9, false,
-                             kWhite.withAlpha(0.65 * fade));
+                             kWhite.withAlpha(0.88 * fade));
         }
     }
 
