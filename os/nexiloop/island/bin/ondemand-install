@@ -1,0 +1,22 @@
+#!/bin/sh
+# Installs one of the notch's on-demand components (run through pkexec by the shell).
+#   ocr        Text Capture: tesseract with the English model
+#   pdfshrink  Shelf > Compress for PDFs: ghostscript
+#   segment    Remover: onnxruntime + the U2-Net-p model (rembg release, sha256-pinned)
+set -eu
+c="${1:-}"
+export DEBIAN_FRONTEND=noninteractive
+case "$c" in
+  ocr) apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng wl-clipboard ;;
+  pdfshrink) apt-get install -y --no-install-recommends ghostscript ;;
+  segment)
+    apt-get install -y --no-install-recommends python3-onnxruntime python3-numpy python3-pil curl
+    dir=/usr/share/nexiloop/models; mkdir -p "$dir"
+    url=https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+    sum=309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+    tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+    curl -fsSL --retry 2 -o "$tmp" "$url"
+    echo "$sum  $tmp" | sha256sum -c - >/dev/null
+    install -m644 "$tmp" "$dir/u2netp.onnx" ;;
+  *) echo "usage: ondemand-install ocr|pdfshrink|segment" >&2; exit 2 ;;
+esac

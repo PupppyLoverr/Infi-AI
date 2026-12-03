@@ -870,7 +870,18 @@ void CompositorShell::initShell()
         return levels && levels->hasMicrophone() ? std::min(1.0, levels->microphoneVolume()) : -1.0;
     };
     islandSources.run = runCommand;
+    islandSources.players = [menuBarModel]() -> shell::MprisManager * { return &menuBarModel->mpris(); };
+    islandSources.replyTo = [notifications](uint32_t id, const std::string &text) {
+        notifications->notifications().server().reply(id, text);
+    };
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
+    // nexiloop: a notification that takes an inline reply offers it in the notch.
+    m_shellSubscriptions.push_back(notifications->notifications().server().notificationAdded.connect(
+            [island](const shell::Notification &n) {
+                if (std::find(n.actions.begin(), n.actions.end(), "inline-reply") != n.actions.end() &&
+                    shell::nexiloop::Config::instance().flag("Island/InlineReply", true))
+                    island->startReply(n.appName, n.summary, n.id);
+            }));
     // nexiloop: Snap Layouts under the green button.
     m_shell->addComponent(std::make_unique<shell::SnapLayoutsPopover>(m_shell.get()));
     // nexiloop: the decoration scene (Appearance/Scene).

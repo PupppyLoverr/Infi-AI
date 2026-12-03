@@ -15,6 +15,7 @@
 #include "base/signal.h"
 #include "base/timer.h"
 #include "shell/shell.h"
+#include "ui/geometry.h"
 
 namespace cutefish::base::dbus {
 class Object;
@@ -24,7 +25,13 @@ namespace cutefish::shell {
 
 class ShellWindow;
 class IslandView;
-class IslandPage;
+class MprisManager;
+class MprisPlayer;
+
+namespace island {
+class Page;
+struct Services;
+} // namespace island
 
 // The data the island shows, each a callback so the island needs no module.
 struct IslandSources {
@@ -41,22 +48,28 @@ struct IslandSources {
     std::function<void(double)> setVolume;
     std::function<double()> microphone;
     std::function<void(const std::vector<std::string> &command)> run;
+    // nexiloop notch v2: the players (most recently playing first) for Now Playing.
+    std::function<MprisManager *()> players;
+    // Answers a notification inline (org.freedesktop.Notifications NotificationReplied).
+    std::function<void(uint32_t id, const std::string &text)> replyTo;
 };
 
-// nexiloop's notch / Dynamic Island: a pill at the top centre over the menu
-// bar. Idle pill; compact with up to three live activities; hover peek; the
-// expanded drawer with its views; HUDs; agent approvals at top priority.
-// Every drawer view is created on first show. Serves org.nexiloop.Island.
+// nexiloop's notch / Dynamic Island (master plan §5-§7): the idle squircle in
+// the menu bar (dot or hardware shape), compact and tri-island activities, the
+// hover peek, HUDs, the expanded pages under a tab pill, toasts, inline reply
+// and agent approvals at top priority. Draws on the shell's raster/GPU path in
+// the compositor (the plan's F1 host); serves org.nexiloop.Island.
 class Island : public Component
 {
 public:
-    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval };
+    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply };
 
     struct Activity {
-        std::string id;     // "music", "recording", "timer", "agent"
+        std::string id;     // "music", "recording", "timer", "agent", "event", "charging", "call"
         std::string label;
         std::string detail;
         uint32_t color = 0xFFFFFF;
+        double progress = -1; // 0..1 ring, -1 none
     };
 
     struct Approval {
@@ -67,6 +80,7 @@ public:
         int answer = -1; // -1 pending, 0 denied, 1 allowed
     };
 
+    // The pages expand() takes (the older names music/mixer still work).
     static const std::vector<std::string> &viewNames();
 
     Island(Shell *shell, IslandSources sources);
@@ -82,51 +96,114 @@ public:
     void hud(const std::string &kind, double level);
     uint32_t requestApproval(const std::string &agent, const std::string &action, const std::string &detail);
     int approvalAnswer(uint32_t id) const;
+    // Only from a click in the island (not on the bus).
     void answerApproval(bool allow);
     void setRecording(bool recording);
     void setActivity(const Activity &activity);
     void clearActivity(const std::string &id);
     void reply(const std::string &text);
+    void toast(const std::string &title, const std::string &detail, const std::string &icon = "check-circle-bold");
+    void setLocked(bool locked);
 
     State state() const { return m_state; }
     std::string stateName() const;
     const std::string &currentView() const { return m_view; }
     const std::vector<Activity> &activities() const { return m_activities; }
+    // The activities in priority order (§6.1).
+    std::vector<Activity> ranked() const;
     const Approval *pendingApproval() const;
     IslandSources &sources() { return m_sources; }
-    // Created on first use; null for an unknown name.
-    IslandPage *page(const std::string &name);
+    island::Services &services() { return *m_services; }
+    MprisPlayer *player() const;
+    island::Page *page(const std::string &name);
     int createdPages() const { return int(m_pages.size()); }
     double hudLevel() const { return m_hudLevel; }
     const std::string &hudKind() const { return m_hudKind; }
+    const std::string &hudDetail() const { return m_hudDetail; }
+    void setHudDetail(std::string detail) { m_hudDetail = std::move(detail); }
     std::chrono::steady_clock::time_point recordingSince() const { return m_recordingSince; }
     ShellWindow *window() const { return m_window.get(); }
+    bool editing() const { return m_editing; }
+    void setEditing(bool editing);
+    const std::string &replyApp() const { return m_replyApp; }
+    const std::string &replySummary() const { return m_replySummary; }
+    void startReply(const std::string &app, const std::string &summary, uint32_t notification);
     void refresh();
+
+    // Geometry of the body for the current state (logical px, window coordinates).
+    ui::RectF bodyRect() const { return m_body; }
+    // Where the island sits on its output and the window placement.
+    ui::SizeF targetSize() const;
+    bool flush() const;          // flush with the top edge, with ears
+    std::string idleShape() const;
+    std::string material() const;
+    bool lightTone() const;
+    double animationValue() const { return m_anim; }
+    std::string toastTitle, toastDetail, toastIcon;
+    std::chrono::steady_clock::time_point toastAt;
+    bool toastVisible() const;
+    bool hovering() const { return m_hovering; }
+    void hoverChanged(bool inside);
+    void grabKeyboard();
+    void releaseKeyboard();
+    // The tri-island: the activities past the first as circles beside the pill (ref-19).
+    struct CompactLayout {
+        std::vector<ui::RectF> circles;
+    };
+    CompactLayout compactLayout() const;
+    ui::RectF targetBody() const;
 
 private:
     void apply();
-    base::Rect geometry() const;
+    void layout();
     void applyGlass();
+    void startMorph();
+    void frame();
+    void tick();
+    void updateWindow();
+    bool needsFrames() const;
 
     Shell *m_shell;
     IslandSources m_sources;
+    std::unique_ptr<island::Services> m_services;
     std::unique_ptr<ShellWindow> m_window;
     IslandView *m_view_ = nullptr;
     State m_state = State::Idle;
     State m_before = State::Idle;
-    std::string m_view = "music";
-    std::map<std::string, std::unique_ptr<IslandPage>> m_pages;
+    std::string m_view = "home";
+    std::map<std::string, std::unique_ptr<island::Page>> m_pages;
     std::vector<Activity> m_activities;
     std::vector<Approval> m_approvals;
     uint32_t m_nextApproval = 1;
-    std::string m_hudKind;
+    std::string m_hudKind, m_hudDetail;
     double m_hudLevel = 0;
     bool m_recording = false;
+    bool m_locked = false;
+    bool m_hovering = false;
+    bool m_editing = false;
+    std::string m_replyApp, m_replySummary;
+    uint32_t m_replyNotification = 0;
     std::chrono::steady_clock::time_point m_recordingSince;
+    // Morph: from the previous body size to the target, spring-driven.
+    ui::RectF m_body, m_from, m_to;
+    std::chrono::steady_clock::time_point m_morphAt;
+    bool m_opening = true;
+    double m_anim = 1;
     base::Timer m_hudTimer;
     base::Timer m_tick;
+    base::Timer m_frame;
+    base::Timer m_hoverTimer;
+    bool m_hoverWanted = false;
+    bool m_keyboard = false;
+    bool m_shown = false;
+    int m_ticks = 0;
+    double m_windowHeight = 0;
+    std::vector<ui::RectF> m_glassRects;
+    base::Rect m_windowRect;
     std::unique_ptr<base::dbus::Object> m_service;
     std::vector<base::Subscription> m_subscriptions;
+
+    friend class IslandView;
 };
 
 } // namespace cutefish::shell

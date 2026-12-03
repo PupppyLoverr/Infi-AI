@@ -34,6 +34,14 @@ strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/agent-input.so"
 TOOLKIT_BUILD="${TOOLKIT_BUILD:-/workspace/infi-ai-build/toolkit}"
 install -Dm644 "$TOOLKIT_BUILD/src/libcutefish-toolkit.so.1.0" "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
 strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
+# The notch: Solar icons (CC BY 4.0), the on-demand installer and the Remover helper.
+ISL="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/island"
+mkdir -p "$root/usr/share/nexiloop/island/icons/solar"
+install -m644 "$ISL"/assets/icons/solar/*.svg "$root/usr/share/nexiloop/island/icons/solar/"
+install -Dm644 "$ISL/assets/icons/LICENSE-solar.txt" "$root/usr/share/doc/nexiloop-compositor/LICENSE-solar.txt"
+install -Dm644 "$ISL/THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/nexiloop-compositor/THIRD_PARTY_NOTICES.md"
+install -Dm755 "$ISL/bin/ondemand-install" "$root/usr/lib/nexiloop/ondemand-install"
+install -Dm755 "$ISL/bin/nexiloop-segment" "$root/usr/bin/nexiloop-segment"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor

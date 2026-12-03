@@ -193,6 +193,13 @@ include(src/shell/menubar/app_menus.cmake)
 add_library(cutefish-shell-nexiloop STATIC
     src/shell/island/island.cpp
     src/shell/island/island.h
+    src/shell/island/island_data.cpp
+    src/shell/island/island_data.h
+    src/shell/island/island_kit.cpp
+    src/shell/island/island_kit.h
+    src/shell/island/island_pages.cpp
+    src/shell/island/island_pages.h
+    src/shell/island/island_services.cpp
     src/shell/snaplayouts/snap_layouts_popover.cpp
     src/shell/desktopwidgets/desktop_widgets.cpp
     src/shell/desktopwidgets/desktop_widgets.h
@@ -206,5 +213,5 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/spotlight/spotlight.cpp
     src/shell/spotlight/spotlight.h
 )
-target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common)
+target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common z)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-nexiloop)

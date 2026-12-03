@@ -2,24 +2,34 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "shell/island/island.h"
+// The notch controller and its view (master plan §5-§7). One shell window
+// holds the body, the tab pill under it and the toast; the body morphs on a
+// spring between the shapes of §5.2 and the window's input region follows
+// what is drawn.
 
-#include <sys/statvfs.h>
+#include "shell/island/island.h"
 
 #include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 
 #include "base/dbus.h"
+#include "base/json.h"
 #include "base/logging.h"
+#include "compositor/surface.h"
 #include "core/main_loop.h"
+#include "base/url.h"
+#include "render/glass.h"
+#include "shell/island/island_kit.h"
+#include "shell/island/island_pages.h"
+#include "shell/menubar/mpris.h"
 #include "shell/nexiloop/liquid_glass.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/shell_data.h"
 #include "shell/shell_window.h"
+#include "ui/drag.h"
 #include "ui/event.h"
 #include "ui/painter.h"
 #include "ui/view.h"
@@ -29,616 +39,108 @@ namespace cutefish::shell {
 
 namespace dbus = base::dbus;
 namespace fs = std::filesystem;
-using nexiloop::Align;
-using nexiloop::TextDrawer;
+using namespace island;
+using ui::Color;
+using ui::PointF;
+using ui::RectF;
+using ui::SizeF;
 
 static const base::LogCategory cfIsland("nexiloop.shell.island");
 
-static constexpr ui::Color kWhite = ui::Color::rgb(0xFFFFFF);
-static constexpr ui::Color kBlack = ui::Color::rgb(0x000000);
-static constexpr ui::Color kAccent = ui::Color::rgb(0x3B82F6);
-static constexpr ui::Color kGreen = ui::Color::rgb(0x34C759);
-static constexpr ui::Color kRed = ui::Color::rgb(0xFF453A);
-static constexpr ui::Color kOrange = ui::Color::rgb(0xFF9F0A);
-static constexpr double kTabBar = 40;
+namespace {
 
-static std::string home()
+constexpr double kWindowWidth = 800;
+constexpr double kPillGap = 8, kPillHeight = 32, kTab = 34;
+constexpr uint32_t kReturn = 0xff0d, kKpEnter = 0xff8d, kBackSpace = 0xff08, kEscape = 0xff1b;
+
+double seconds(std::chrono::steady_clock::duration d)
 {
-    const char *h = getenv("HOME");
-    return h ? h : "/tmp";
+    return std::chrono::duration<double>(d).count();
 }
 
-static std::string two(int v)
+double nowSeconds()
+{
+    return seconds(std::chrono::steady_clock::now().time_since_epoch());
+}
+
+std::string two(int v)
 {
     return (v < 10 ? "0" : "") + std::to_string(v);
 }
 
-static std::string humanBytes(double bytes)
+Color sec(double a = 0.62)
 {
-    const char *units[] = {"B", "KB", "MB", "GB", "TB"};
-    int u = 0;
-    while (bytes >= 1000 && u < 4) {
-        bytes /= 1000;
-        ++u;
-    }
-    std::ostringstream out;
-    out.precision(bytes < 10 && u > 0 ? 2 : 3);
-    out << bytes << " " << units[u];
-    return out.str();
+    return tok::white.withAlpha(a);
 }
 
-static void pill(ui::Painter &p, ui::RectF r, ui::Color c)
+RectF lerp(const RectF &a, const RectF &b, double t)
 {
-    p.fillRoundedRect(r, r.height / 2, c);
+    return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.width + (b.width - a.width) * t,
+            a.height + (b.height - a.height) * t};
 }
 
-static void button(ui::Painter &p, ui::RectF r, const std::string &text, bool primary = false)
+RectF unite(const RectF &a, const RectF &b)
 {
-    p.fillRoundedRect(r, 10, primary ? kAccent : kWhite.withAlpha(0.12));
-    TextDrawer::draw(p, text, r, 9.5, primary, kWhite, Align::Center);
+    if (a.width <= 0 || a.height <= 0)
+        return b;
+    if (b.width <= 0 || b.height <= 0)
+        return a;
+    const double x = std::min(a.x, b.x), y = std::min(a.y, b.y);
+    return {x, y, std::max(a.right(), b.right()) - x, std::max(a.bottom(), b.bottom()) - y};
 }
 
-// ---------------------------------------------------------------------------
-// Drawer views. Each is made the first time it is shown.
-
-class IslandPage
+base::Rect snap(const RectF &r)
 {
-public:
-    virtual ~IslandPage() = default;
-    virtual void paint(ui::Painter &p, const ui::RectF &r, Island &island) = 0;
-    virtual void press(ui::PointF, const ui::RectF &, Island &) {}
-    virtual void tick(Island &) {}
-};
-
-namespace {
-
-class MusicPage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &island) override
-    {
-        const auto track = island.sources().track ? island.sources().track() : IslandSources::Track {};
-        const ui::RectF art {r.x + 20, r.y + 16, 120, 120};
-        ui::LinearGradient gradient;
-        p.fillRoundedRect(art, 18, ui::Color::rgb(0x1E3A8A));
-        p.fillRoundedRect({art.x + 8, art.y + 8, art.width - 16, art.height - 16}, 14, ui::Color::rgb(0x2563EB));
-        TextDrawer::draw(p, track.present && !track.title.empty() ? track.title.substr(0, 1) : "♪", art, 34, true,
-                         kWhite, Align::Center);
-        const double x = art.x + art.width + 20;
-        const double w = r.x + r.width - x - 20;
-        TextDrawer::draw(p, track.present ? (track.title.empty() ? "Unknown title" : track.title) : "Nothing playing",
-                         {x, r.y + 18, w, 24}, 13, true, kWhite);
-        TextDrawer::draw(p, track.present ? track.artist + (track.player.empty() ? "" : "  ·  " + track.player)
-                                          : "Play something in Video Player or any MPRIS app",
-                         {x, r.y + 44, w, 20}, 10, false, kWhite.withAlpha(0.65));
-        // Scrubber.
-        const ui::RectF bar {x, r.y + 78, w, 5};
-        pill(p, bar, kWhite.withAlpha(0.18));
-        pill(p, {bar.x, bar.y, bar.width * (track.playing ? 0.42 : 0.0), bar.height}, kWhite);
-        // Transport.
-        const double cy = r.y + 112;
-        const double cx = x + w / 2;
-        m_prev = {cx - 90, cy - 18, 44, 36};
-        m_play = {cx - 24, cy - 22, 48, 44};
-        m_next = {cx + 46, cy - 18, 44, 36};
-        TextDrawer::draw(p, "⏮", m_prev, 16, false, kWhite, Align::Center);
-        p.fillEllipse(m_play, kWhite.withAlpha(0.16));
-        TextDrawer::draw(p, track.playing ? "⏸" : "▶", m_play, 17, false, kWhite, Align::Center);
-        TextDrawer::draw(p, "⏭", m_next, 16, false, kWhite, Align::Center);
-        // Queue and lyrics.
-        const double qy = r.y + 152;
-        TextDrawer::draw(p, "UP NEXT", {r.x + 20, qy, 200, 16}, 8, true, kWhite.withAlpha(0.5));
-        TextDrawer::draw(p, track.present ? "The player shares no queue" : "Queue is empty",
-                         {r.x + 20, qy + 18, 300, 18}, 10, false, kWhite.withAlpha(0.8));
-        TextDrawer::draw(p, "LYRICS", {r.x + r.width / 2, qy, 200, 16}, 8, true, kWhite.withAlpha(0.5));
-        TextDrawer::draw(p, track.present ? "No synced lyrics for this track" : "—",
-                         {r.x + r.width / 2, qy + 18, r.width / 2 - 20, 18}, 10, false, kWhite.withAlpha(0.8));
-    }
-
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        if (!island.sources().media)
-            return;
-        if (m_prev.contains(pt))
-            island.sources().media("prev");
-        else if (m_play.contains(pt))
-            island.sources().media("playpause");
-        else if (m_next.contains(pt))
-            island.sources().media("next");
-    }
-
-private:
-    ui::RectF m_prev, m_play, m_next;
-};
-
-class ClipboardPage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &island) override
-    {
-        m_rows.clear();
-        const auto items = island.sources().clipboard ? island.sources().clipboard() : std::vector<std::string> {};
-        if (items.empty()) {
-            TextDrawer::draw(p, "Clipboard history is empty", r, 11, false, kWhite.withAlpha(0.6), Align::Center);
-            return;
-        }
-        double y = r.y + 12;
-        for (size_t i = 0; i < items.size() && i < 6; ++i) {
-            const ui::RectF row {r.x + 16, y, r.width - 32, 30};
-            p.fillRoundedRect(row, 9, kWhite.withAlpha(i == 0 ? 0.14 : 0.07));
-            std::string text = items[i];
-            std::replace(text.begin(), text.end(), '\n', ' ');
-            TextDrawer::draw(p, text, {row.x + 12, row.y, row.width - 90, row.height}, 10, false, kWhite);
-            TextDrawer::draw(p, i == 0 ? "Current" : "Copy", {row.x + row.width - 76, row.y, 64, row.height}, 9,
-                             false, kWhite.withAlpha(0.55), Align::Right);
-            m_rows.push_back(row);
-            y += 34;
-        }
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        for (size_t i = 0; i < m_rows.size(); ++i)
-            if (m_rows[i].contains(pt) && island.sources().copyClipboard)
-                island.sources().copyClipboard(int(i));
-    }
-
-private:
-    std::vector<ui::RectF> m_rows;
-};
-
-static std::string shelfDirectory()
-{
-    return home() + "/.local/share/nexiloop/shelf";
+    const int x = int(std::floor(r.x)), y = int(std::floor(r.y));
+    return base::Rect(x, y, int(std::ceil(r.right())) - x, int(std::ceil(r.bottom())) - y);
 }
 
-class ShelfPage : public IslandPage
+std::string activityIcon(const std::string &id)
 {
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        std::vector<fs::path> files;
-        std::error_code ec;
-        for (const auto &entry : fs::directory_iterator(shelfDirectory(), ec))
-            files.push_back(entry.path());
-        std::sort(files.begin(), files.end());
-        const ui::RectF drop {r.x + 16, r.y + 12, r.width - 32, r.height - 24};
-        p.strokeRoundedRect(drop, 16, kWhite.withAlpha(0.35), 1);
-        if (files.empty()) {
-            TextDrawer::draw(p, "Drop files here to keep them handy", drop, 12, true, kWhite.withAlpha(0.7),
-                             Align::Center);
-            TextDrawer::draw(p, "nxctl shelf-add <file>  ·  drag out to any app", {drop.x, drop.y + 40, drop.width, drop.height},
-                             9, false, kWhite.withAlpha(0.45), Align::Center);
-            return;
-        }
-        double x = drop.x + 16;
-        for (size_t i = 0; i < files.size() && i < 7; ++i) {
-            const ui::RectF tile {x, drop.y + 20, 76, 92};
-            p.fillRoundedRect({tile.x + 14, tile.y, 48, 58}, 8, kWhite.withAlpha(0.85));
-            std::string ext = files[i].extension().string();
-            if (!ext.empty())
-                ext = ext.substr(1);
-            std::transform(ext.begin(), ext.end(), ext.begin(), ::toupper);
-            TextDrawer::draw(p, ext.empty() ? "FILE" : ext.substr(0, 4), {tile.x + 14, tile.y + 30, 48, 20}, 8, true,
-                             ui::Color::rgb(0x1F2937), Align::Center);
-            TextDrawer::draw(p, files[i].filename().string(), {tile.x, tile.y + 64, tile.width, 18}, 8.5, false,
-                             kWhite, Align::Center);
-            x += 84;
-        }
-        TextDrawer::draw(p, std::to_string(files.size()) + " item" + (files.size() == 1 ? "" : "s") + " on the shelf",
-                         {drop.x + 16, drop.y + drop.height - 30, 300, 20}, 9, false, kWhite.withAlpha(0.55));
-    }
-};
-
-struct Tool {
-    const char *glyph;
-    const char *label;
-    std::vector<std::string> command;
-};
-
-class ToolsPage : public IslandPage
-{
-public:
-    ToolsPage()
-    {
-        m_tools = {
-                {"⌗", "Screenshot", {"busctl", "--user", "call", "org.cutefish.Screenshot", "/Screenshot",
-                                     "org.cutefish.Screenshot", "startCaptureMode"}},
-                {"●", "Record", {"busctl", "--user", "call", "org.cutefish.Screenshot", "/Screenshot",
-                                 "org.cutefish.Screenshot", "startCaptureMode"}},
-                {"⌕", "Spotlight", {"busctl", "--user", "call", "org.nexiloop.Spotlight", "/Spotlight",
-                                    "org.nexiloop.Spotlight", "show"}},
-                {"☾", "Focus", {"busctl", "--user", "call", "org.cutefish.Notification", "/Notification",
-                                "org.cutefish.Notification", "setDoNotDisturb", "b", "true"}},
-                {"⌘", "Terminal", {"nexiloop-terminal"}},
-                {"⚙", "Settings", {"cupertino-settings"}},
-                {"⏻", "Lock", {"loginctl", "lock-session"}},
-                {"▦", "Launchpad", {"busctl", "--user", "call", "org.cutefish.Launchpad", "/Launchpad",
-                                    "org.cutefish.Launchpad", "toggle"}},
-        };
-    }
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        m_rects.clear();
-        const int cols = 4;
-        const double w = (r.width - 32 - (cols - 1) * 10) / cols;
-        for (size_t i = 0; i < m_tools.size(); ++i) {
-            const ui::RectF cell {r.x + 16 + (i % cols) * (w + 10), r.y + 12 + (i / cols) * 92, w, 82};
-            p.fillRoundedRect(cell, 16, kWhite.withAlpha(0.09));
-            TextDrawer::draw(p, m_tools[i].glyph, {cell.x, cell.y + 10, cell.width, 36}, 18, false, kWhite,
-                             Align::Center);
-            TextDrawer::draw(p, m_tools[i].label, {cell.x, cell.y + 50, cell.width, 20}, 9.5, false,
-                             kWhite.withAlpha(0.8), Align::Center);
-            m_rects.push_back(cell);
-        }
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        for (size_t i = 0; i < m_rects.size(); ++i)
-            if (m_rects[i].contains(pt) && island.sources().run) {
-                island.sources().run(m_tools[i].command);
-                island.collapse();
-            }
-    }
-
-private:
-    std::vector<Tool> m_tools;
-    std::vector<ui::RectF> m_rects;
-};
-
-class CalendarPage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        const time_t now = time(nullptr);
-        tm t {};
-        localtime_r(&now, &t);
-        char title[64];
-        strftime(title, sizeof title, "%B %Y", &t);
-        TextDrawer::draw(p, title, {r.x + 20, r.y + 8, 300, 24}, 12, true, kWhite);
-        tm first = t;
-        first.tm_mday = 1;
-        mktime(&first);
-        const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-        int count = days[t.tm_mon];
-        const int year = t.tm_year + 1900;
-        if (t.tm_mon == 1 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0))
-            count = 29;
-        const char *names[] = {"S", "M", "T", "W", "T", "F", "S"};
-        const double cw = 34, ch = 24, x0 = r.x + 20, y0 = r.y + 36;
-        for (int d = 0; d < 7; ++d)
-            TextDrawer::draw(p, names[d], {x0 + d * cw, y0, cw, ch}, 8.5, true, kWhite.withAlpha(0.5), Align::Center);
-        for (int day = 1; day <= count; ++day) {
-            const int index = first.tm_wday + day - 1;
-            const ui::RectF cell {x0 + (index % 7) * cw, y0 + ch + (index / 7) * ch, cw, ch};
-            if (day == t.tm_mday)
-                p.fillEllipse({cell.x + (cw - 22) / 2, cell.y + 1, 22, 22}, kRed);
-            TextDrawer::draw(p, std::to_string(day), cell, 9.5, day == t.tm_mday, kWhite, Align::Center);
-        }
-        char today[64];
-        strftime(today, sizeof today, "%A %e %B", &t);
-        const double ex = x0 + 7 * cw + 30;
-        TextDrawer::draw(p, "TODAY", {ex, r.y + 12, 260, 16}, 8, true, kWhite.withAlpha(0.5));
-        TextDrawer::draw(p, today, {ex, r.y + 30, 260, 22}, 12, true, kWhite);
-        p.fillRoundedRect({ex, r.y + 64, 4, 36}, 2, kAccent);
-        TextDrawer::draw(p, "No events in Calendar today", {ex + 12, r.y + 64, 250, 18}, 10, false, kWhite);
-        TextDrawer::draw(p, "Cutefish Calendar keeps your events", {ex + 12, r.y + 82, 250, 18}, 9, false,
-                         kWhite.withAlpha(0.55));
-    }
-};
-
-class FacePage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        const time_t now = time(nullptr);
-        tm t {};
-        localtime_r(&now, &t);
-        TextDrawer::draw(p, two(t.tm_hour) + ":" + two(t.tm_min), {r.x, r.y + 10, r.width, 90}, 54, true, kWhite,
-                         Align::Center);
-        char date[64];
-        strftime(date, sizeof date, "%A, %e %B", &t);
-        TextDrawer::draw(p, date, {r.x, r.y + 104, r.width, 24}, 12, false, kWhite.withAlpha(0.7), Align::Center);
-        // Seconds as a row of 60 ticks.
-        const double w = r.width - 120, x0 = r.x + 60, y = r.y + 150;
-        for (int s = 0; s < 60; ++s)
-            p.fillRoundedRect({x0 + s * (w / 60), y, w / 60 - 2, 6}, 2,
-                              s <= t.tm_sec ? kWhite : kWhite.withAlpha(0.15));
-    }
-};
-
-static double readNumber(const std::string &path, double fallback = -1)
-{
-    std::ifstream in(path);
-    double v;
-    return in >> v ? v : fallback;
+    if (id == "music")
+        return "music-note-2-bold";
+    if (id == "recording")
+        return "videocamera-record-bold";
+    if (id == "timer")
+        return "stopwatch-bold";
+    if (id == "agent")
+        return "magic-stick-3-bold";
+    if (id == "event")
+        return "calendar-linear";
+    if (id == "charging")
+        return "battery-charge-linear";
+    if (id == "call")
+        return "smartphone-linear";
+    if (id == "reply")
+        return "chat-round-line-bold";
+    return "bell-linear";
 }
 
-class WidgetsPage : public IslandPage
+int activityRank(const std::string &id)
 {
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        const double w = (r.width - 32 - 20) / 3;
-        struct Widget {
-            std::string title, value, detail;
-            double level;
-            ui::Color color;
-        };
-        // Battery.
-        double battery = -1;
-        std::string status = "No battery (desktop or VM)";
-        std::error_code ec;
-        for (const auto &e : fs::directory_iterator("/sys/class/power_supply", ec)) {
-            const double c = readNumber(e.path().string() + "/capacity");
-            if (c >= 0) {
-                battery = c;
-                std::ifstream s(e.path().string() + "/status");
-                std::getline(s, status);
-            }
-        }
-        // Load.
-        double load1 = readNumber("/proc/loadavg", 0);
-        const long cpus = std::max(1L, sysconf(_SC_NPROCESSORS_ONLN));
-        // Memory.
-        double total = 0, available = 0;
-        {
-            std::ifstream mem("/proc/meminfo");
-            std::string key;
-            double value;
-            std::string unit;
-            while (mem >> key >> value >> unit) {
-                if (key == "MemTotal:")
-                    total = value * 1024;
-                else if (key == "MemAvailable:")
-                    available = value * 1024;
-            }
-        }
-        const Widget widgets[] = {
-                {"BATTERY", battery >= 0 ? std::to_string(int(battery)) + "%" : "AC", status,
-                 battery >= 0 ? battery / 100 : 1, kGreen},
-                {"CPU", std::to_string(int(std::min(100.0, load1 / cpus * 100))) + "%",
-                 std::to_string(cpus) + " cores · load " + std::to_string(load1).substr(0, 4),
-                 std::min(1.0, load1 / cpus), kOrange},
-                {"MEMORY", humanBytes(total - available), "of " + humanBytes(total) + " in use",
-                 total > 0 ? (total - available) / total : 0, kAccent},
-        };
-        for (int i = 0; i < 3; ++i) {
-            const ui::RectF card {r.x + 16 + i * (w + 10), r.y + 12, w, r.height - 52};
-            p.fillRoundedRect(card, 18, kWhite.withAlpha(0.09));
-            TextDrawer::draw(p, widgets[i].title, {card.x + 14, card.y + 10, card.width - 28, 16}, 8, true,
-                             kWhite.withAlpha(0.5));
-            TextDrawer::draw(p, widgets[i].value, {card.x + 14, card.y + 30, card.width - 28, 40}, 22, true, kWhite);
-            TextDrawer::draw(p, widgets[i].detail, {card.x + 14, card.y + 74, card.width - 28, 18}, 8.5, false,
-                             kWhite.withAlpha(0.6));
-            const ui::RectF bar {card.x + 14, card.y + card.height - 22, card.width - 28, 6};
-            pill(p, bar, kWhite.withAlpha(0.15));
-            pill(p, {bar.x, bar.y, std::max(6.0, bar.width * widgets[i].level), bar.height}, widgets[i].color);
-        }
-        m_customise = {r.x + r.width - 120, r.y + r.height - 34, 104, 26};
-        button(p, m_customise, "Customise…");
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        if (m_customise.contains(pt) && island.sources().run)
-            island.sources().run({"cupertino-settings", "--pane", "control-center"});
-    }
+    static const std::vector<std::string> order = {"call", "recording", "timer", "music", "agent", "event", "reply", "charging"};
+    const auto it = std::find(order.begin(), order.end(), id);
+    return it == order.end() ? int(order.size()) : int(it - order.begin());
+}
 
-private:
-    ui::RectF m_customise;
-};
-
-class PomodoroPage : public IslandPage
+// Battery of the machine: the first BAT* power supply.
+bool readBattery(int &percent, bool &charging)
 {
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &island) override
-    {
-        const int left = remaining();
-        TextDrawer::draw(p, m_break ? "BREAK" : "FOCUS", {r.x, r.y + 10, r.width, 18}, 9, true,
-                         m_break ? kGreen : kRed, Align::Center);
-        TextDrawer::draw(p, two(left / 60) + ":" + two(left % 60), {r.x, r.y + 30, r.width, 70}, 44, true, kWhite,
-                         Align::Center);
-        const double total = (m_break ? 5 : 25) * 60;
-        const ui::RectF bar {r.x + 120, r.y + 112, r.width - 240, 6};
-        pill(p, bar, kWhite.withAlpha(0.15));
-        pill(p, {bar.x, bar.y, std::max(6.0, bar.width * (1 - left / total)), bar.height}, m_break ? kGreen : kRed);
-        m_start = {r.x + r.width / 2 - 130, r.y + 140, 120, 34};
-        m_reset = {r.x + r.width / 2 + 10, r.y + 140, 120, 34};
-        button(p, m_start, m_running ? "Pause" : "Start", true);
-        button(p, m_reset, "Reset");
-        TextDrawer::draw(p, std::to_string(m_completed) + " sessions today", {r.x, r.y + 184, r.width, 18}, 9, false,
-                         kWhite.withAlpha(0.55), Align::Center);
-        (void)island;
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        if (m_start.contains(pt)) {
-            if (m_running) {
-                m_left = remaining();
-                m_running = false;
-                island.clearActivity("timer");
-            } else {
-                m_end = std::chrono::steady_clock::now() + std::chrono::seconds(m_left);
-                m_running = true;
-            }
-        } else if (m_reset.contains(pt)) {
-            m_running = false;
-            m_break = false;
-            m_left = 25 * 60;
-            island.clearActivity("timer");
-        }
-    }
-    void tick(Island &island) override
-    {
-        if (!m_running)
-            return;
-        const int left = remaining();
-        island.setActivity({"timer", two(left / 60) + ":" + two(left % 60), m_break ? "Break" : "Focus",
-                            m_break ? 0x34C759u : 0xFF453Au});
-        if (left <= 0) {
-            if (!m_break)
-                ++m_completed;
-            m_break = !m_break;
-            m_left = (m_break ? 5 : 25) * 60;
-            m_end = std::chrono::steady_clock::now() + std::chrono::seconds(m_left);
-        }
-    }
-
-private:
-    int remaining() const
-    {
-        if (!m_running)
-            return m_left;
-        return std::max(0, int(std::chrono::duration_cast<std::chrono::seconds>(m_end - std::chrono::steady_clock::now())
-                                       .count()));
-    }
-    bool m_running = false;
-    bool m_break = false;
-    int m_left = 25 * 60;
-    int m_completed = 0;
-    std::chrono::steady_clock::time_point m_end;
-    ui::RectF m_start, m_reset;
-};
-
-static uintmax_t directorySize(const std::string &path, int budget = 20000)
-{
-    uintmax_t size = 0;
     std::error_code ec;
-    for (auto it = fs::recursive_directory_iterator(path, fs::directory_options::skip_permission_denied, ec);
-         it != fs::recursive_directory_iterator() && budget-- > 0; it.increment(ec)) {
-        if (ec)
-            break;
-        if (it->is_regular_file(ec))
-            size += it->file_size(ec);
+    for (const auto &e : fs::directory_iterator("/sys/class/power_supply", ec)) {
+        const std::string name = e.path().filename().string();
+        if (name.rfind("BAT", 0) != 0)
+            continue;
+        std::ifstream cap(e.path() / "capacity"), st(e.path() / "status");
+        std::string status;
+        if (!(cap >> percent))
+            return false;
+        st >> status;
+        charging = status == "Charging" || status == "Full";
+        return true;
     }
-    return size;
+    return false;
 }
-
-class StoragePage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        if (m_scanned.time_since_epoch().count() == 0 ||
-            std::chrono::steady_clock::now() - m_scanned > std::chrono::seconds(30))
-            scan();
-        struct statvfs vfs {};
-        double total = 0, free = 0;
-        if (statvfs("/", &vfs) == 0) {
-            total = double(vfs.f_blocks) * vfs.f_frsize;
-            free = double(vfs.f_bavail) * vfs.f_frsize;
-        }
-        TextDrawer::draw(p, "Startup disk", {r.x + 20, r.y + 10, 300, 20}, 12, true, kWhite);
-        TextDrawer::draw(p, humanBytes(free) + " available of " + humanBytes(total), {r.x + 20, r.y + 32, 400, 18},
-                         9.5, false, kWhite.withAlpha(0.65));
-        const ui::RectF bar {r.x + 20, r.y + 58, r.width - 40, 12};
-        pill(p, bar, kWhite.withAlpha(0.15));
-        pill(p, {bar.x, bar.y, total > 0 ? bar.width * (1 - free / total) : 0, bar.height}, kAccent);
-        const char *labels[] = {"Cache", "Thumbnails", "Trash"};
-        const uintmax_t sizes[] = {m_cache, m_thumbnails, m_trash};
-        for (int i = 0; i < 3; ++i) {
-            const ui::RectF row {r.x + 20, r.y + 84 + i * 30, r.width - 40, 26};
-            TextDrawer::draw(p, labels[i], {row.x, row.y, 200, row.height}, 10, false, kWhite);
-            TextDrawer::draw(p, humanBytes(double(sizes[i])), {row.x + 200, row.y, 160, row.height}, 10, false,
-                             kWhite.withAlpha(0.7));
-        }
-        m_clean = {r.x + r.width - 200, r.y + r.height - 40, 180, 30};
-        button(p, m_clean, m_cleaned ? "Thumbnails cleaned" : "Clean thumbnails", !m_cleaned);
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &) override
-    {
-        if (!m_clean.contains(pt))
-            return;
-        std::error_code ec;
-        fs::remove_all(home() + "/.cache/thumbnails", ec);
-        m_cleaned = !ec;
-        scan();
-    }
-
-private:
-    void scan()
-    {
-        m_cache = directorySize(home() + "/.cache");
-        m_thumbnails = directorySize(home() + "/.cache/thumbnails");
-        m_trash = directorySize(home() + "/.local/share/Trash");
-        m_scanned = std::chrono::steady_clock::now();
-    }
-    uintmax_t m_cache = 0, m_thumbnails = 0, m_trash = 0;
-    bool m_cleaned = false;
-    std::chrono::steady_clock::time_point m_scanned;
-    ui::RectF m_clean;
-};
-
-class MixerPage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &island) override
-    {
-        const double volume = island.sources().volume ? island.sources().volume() : -1;
-        const double mic = island.sources().microphone ? island.sources().microphone() : -1;
-        m_output = {r.x + 150, r.y + 34, r.width - 190, 10};
-        TextDrawer::draw(p, "Output", {r.x + 20, r.y + 24, 120, 30}, 11, true, kWhite);
-        pill(p, m_output, kWhite.withAlpha(0.15));
-        if (volume >= 0)
-            pill(p, {m_output.x, m_output.y, std::max(10.0, m_output.width * std::min(1.0, volume)), m_output.height},
-                 kWhite);
-        TextDrawer::draw(p, volume >= 0 ? std::to_string(int(std::lround(volume * 100))) + "%" : "No output device",
-                         {r.x + 150, r.y + 50, 200, 18}, 9, false, kWhite.withAlpha(0.6));
-        TextDrawer::draw(p, "Microphone", {r.x + 20, r.y + 84, 120, 30}, 11, true, kWhite);
-        const ui::RectF micBar {r.x + 150, r.y + 94, r.width - 190, 10};
-        pill(p, micBar, kWhite.withAlpha(0.15));
-        if (mic >= 0)
-            pill(p, {micBar.x, micBar.y, std::max(10.0, micBar.width * std::min(1.0, mic)), micBar.height}, kOrange);
-        TextDrawer::draw(p, mic >= 0 ? std::to_string(int(std::lround(mic * 100))) + "%" : "No microphone",
-                         {r.x + 150, r.y + 110, 200, 18}, 9, false, kWhite.withAlpha(0.6));
-        TextDrawer::draw(p, "Per-app streams come from PipeWire through Control Center > Sound",
-                         {r.x + 20, r.y + 150, r.width - 40, 18}, 9, false, kWhite.withAlpha(0.45));
-    }
-    void press(ui::PointF pt, const ui::RectF &, Island &island) override
-    {
-        const ui::RectF hit = m_output.adjusted(0, -10, 0, 10);
-        if (hit.contains(pt) && island.sources().setVolume)
-            island.sources().setVolume(std::clamp((pt.x - m_output.x) / m_output.width, 0.0, 1.0));
-    }
-
-private:
-    ui::RectF m_output;
-};
-
-class AiUsagePage : public IslandPage
-{
-public:
-    void paint(ui::Painter &p, const ui::RectF &r, Island &) override
-    {
-        // Written by the agent tools (nexiloop-agent-tools): name<TAB>used<TAB>limit per line.
-        std::ifstream in(home() + "/.local/state/nexiloop/ai-usage.tsv");
-        std::string line;
-        double y = r.y + 14;
-        int rows = 0;
-        TextDrawer::draw(p, "AI usage this week", {r.x + 20, y - 4, 400, 22}, 12, true, kWhite);
-        y += 26;
-        while (std::getline(in, line) && rows < 5) {
-            std::istringstream fields(line);
-            std::string name;
-            double used = 0, limit = 0;
-            if (!std::getline(fields, name, '\t') || !(fields >> used >> limit))
-                continue;
-            TextDrawer::draw(p, name, {r.x + 20, y, 160, 22}, 10, false, kWhite);
-            const ui::RectF bar {r.x + 190, y + 8, r.width - 330, 7};
-            pill(p, bar, kWhite.withAlpha(0.15));
-            const double frac = limit > 0 ? std::min(1.0, used / limit) : 0;
-            pill(p, {bar.x, bar.y, std::max(7.0, bar.width * frac), bar.height}, frac > 0.85 ? kRed : kAccent);
-            TextDrawer::draw(p, std::to_string(int(frac * 100)) + "%", {r.x + r.width - 130, y, 110, 22}, 9.5, false,
-                             kWhite.withAlpha(0.7), Align::Right);
-            y += 30;
-            ++rows;
-        }
-        if (!rows)
-            TextDrawer::draw(p, "No agent activity recorded yet", {r.x, y, r.width, 40}, 10.5, false,
-                             kWhite.withAlpha(0.55), Align::Center);
-    }
-};
 
 } // namespace
 
@@ -653,193 +155,629 @@ public:
     }
 
     bool acceptsPointer() const override { return true; }
-    void pointerEnter() override { m_island->peek(true); }
-    void pointerLeave() override { m_island->peek(false); }
+    bool acceptsFocus() const override { return true; }
+
+    void pointerEnter() override { m_island->hoverChanged(true); }
+    void pointerLeave() override { m_island->hoverChanged(false); }
+
+    void hoverMove(const ui::PointerEvent &event) override
+    {
+        const bool inside = m_island->m_body.contains(event.position) || m_pill.contains(event.position) ||
+                            m_close.contains(event.position);
+        if (inside != m_island->m_hovering)
+            m_island->hoverChanged(inside);
+    }
 
     void pointerPress(const ui::PointerEvent &event) override
     {
-        const ui::PointF pt = event.position;
-        switch (m_island->state()) {
+        const PointF pt = event.position;
+        Island &is = *m_island;
+        m_pressPage = nullptr;
+        m_pressAt = pt;
+        m_dragOut = false;
+        if (event.button == ui::MouseButton::Right) {
+            if (is.m_state == Island::State::Expanded) {
+                if (Page *page = is.page(is.m_view); page && page->rightPress(local(pt), is))
+                    is.refresh();
+            } else {
+                is.expand("home");
+                is.setEditing(true);
+            }
+            return;
+        }
+        // The pill and the close circle.
+        if (is.m_state == Island::State::Expanded) {
+            for (const auto &[r, view] : m_tabs) {
+                if (r.contains(pt)) {
+                    is.setEditing(false);
+                    is.expand(view);
+                    return;
+                }
+            }
+            if (m_close.contains(pt)) {
+                is.collapse();
+                return;
+            }
+        }
+        if (!is.m_body.contains(pt))
+            return;
+        switch (is.m_state) {
         case Island::State::Idle:
-        case Island::State::Compact:
         case Island::State::Peek:
         case Island::State::Hud:
-            m_island->expand(m_island->currentView());
+            is.expand(is.m_view.empty() ? "home" : is.m_view);
             return;
+        case Island::State::Compact: {
+            const auto ranked = is.ranked();
+            if (!ranked.empty() && ranked.front().id == "music")
+                is.expand("media");
+            else if (!ranked.empty() && ranked.front().id == "timer")
+                is.expand("pomodoro");
+            else if (!ranked.empty() && ranked.front().id == "event")
+                is.expand("calendar");
+            else
+                is.expand(is.m_view.empty() ? "home" : is.m_view);
+            return;
+        }
         case Island::State::Approval:
             if (m_allow.contains(pt))
-                m_island->answerApproval(true);
+                is.answerApproval(true);
             else if (m_deny.contains(pt))
-                m_island->answerApproval(false);
+                is.answerApproval(false);
+            return;
+        case Island::State::Reply:
+            if (m_send.contains(pt))
+                sendReply();
+            else if (m_dismiss.contains(pt))
+                is.collapse();
             return;
         case Island::State::Expanded:
             break;
         }
-        for (size_t i = 0; i < m_tabs.size(); ++i) {
-            if (m_tabs[i].contains(pt)) {
-                m_island->expand(Island::viewNames()[i]);
-                return;
+        if (Page *page = is.page(is.m_view)) {
+            m_pressPage = page;
+            if (page->press(local(pt), is)) {
+                if (page->wantsKeyboard(is))
+                    is.grabKeyboard();
+                is.refresh();
+                is.layout();
             }
         }
-        if (m_close.contains(pt)) {
-            m_island->collapse();
+    }
+
+    void pointerMove(const ui::PointerEvent &event) override
+    {
+        Island &is = *m_island;
+        if (!m_pressPage)
             return;
+        m_pressPage->move(local(event.position), is);
+        const double dx = event.position.x - m_pressAt.x, dy = event.position.y - m_pressAt.y;
+        if (!m_dragOut && dx * dx + dy * dy > 64) {
+            ui::DragSource source;
+            if (m_pressPage->dragStart(local(m_pressAt), is, source)) {
+                m_dragOut = true;
+                m_pressPage->release(local(event.position), is);
+                m_pressPage = nullptr;
+                startDrag(std::move(source));
+            }
         }
-        if (IslandPage *page = m_island->page(m_island->currentView()))
-            page->press(pt, content(), *m_island);
-        requestPaint();
+    }
+
+    void pointerRelease(const ui::PointerEvent &event) override
+    {
+        if (m_pressPage)
+            m_pressPage->release(local(event.position), *m_island);
+        m_pressPage = nullptr;
+        m_island->layout();
+    }
+
+    bool scroll(const ui::ScrollEvent &event) override
+    {
+        Island &is = *m_island;
+        if (is.m_state != Island::State::Expanded)
+            return false;
+        if (Page *page = is.page(is.m_view); page && page->scroll(event.deltaY != 0 ? event.deltaY : event.deltaX, is)) {
+            is.refresh();
+            return true;
+        }
+        return false;
+    }
+
+    bool keyPress(const ui::KeyEvent &event) override
+    {
+        Island &is = *m_island;
+        if (is.m_state == Island::State::Reply) {
+            if (event.key == kEscape)
+                is.collapse();
+            else if (event.key == kReturn || event.key == kKpEnter)
+                sendReply();
+            else if (event.key == kBackSpace) {
+                while (!m_replyText.empty()) {
+                    const unsigned char c = m_replyText.back();
+                    m_replyText.pop_back();
+                    if ((c & 0xC0) != 0x80)
+                        break;
+                }
+            } else if (!event.text.empty() && static_cast<unsigned char>(event.text[0]) >= 0x20)
+                m_replyText += event.text;
+            is.refresh();
+            return true;
+        }
+        if (is.m_state == Island::State::Expanded) {
+            if (Page *page = is.page(is.m_view); page && page->key(event.key, event.text, is)) {
+                if (!page->wantsKeyboard(is))
+                    is.releaseKeyboard();
+                is.layout();
+                return true;
+            }
+            if (event.key == kEscape) {
+                if (is.m_editing)
+                    is.setEditing(false);
+                else
+                    is.collapse();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Files dropped on the notch go to the Shelf (or the open page that takes them).
+    bool canDrop(const ui::DropOffer &offer) const override
+    {
+        const auto &m = offer.mimeTypes();
+        return std::find(m.begin(), m.end(), "text/uri-list") != m.end();
+    }
+    void dragEnter(const ui::DragEvent &) override
+    {
+        Island &is = *m_island;
+        if (is.m_state != Island::State::Expanded) {
+            m_dropOpened = true;
+            is.expand("shelf");
+        }
+    }
+    uint32_t dragUpdate(const ui::DragEvent &) override { return ui::CopyAction; }
+    void dragLeave() override {}
+    uint32_t drop(const ui::DragEvent &event) override
+    {
+        Island *is = m_island;
+        std::string view = is->m_view;
+        Page *page = is->page(view);
+        const PointF at = local(event.position);
+        event.offer->read("text/uri-list", [is, view, at](std::string data) {
+            std::vector<std::string> paths;
+            size_t start = 0;
+            while (start < data.size()) {
+                size_t end = data.find('\n', start);
+                if (end == std::string::npos)
+                    end = data.size();
+                std::string line = data.substr(start, end - start);
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                if (!line.empty() && line[0] != '#')
+                    if (auto file = base::url::toLocalFile(line))
+                        paths.push_back(*file);
+                start = end + 1;
+            }
+            if (paths.empty())
+                return;
+            Page *target = is->page(view);
+            if (target && target->accepts({"text/uri-list"}))
+                target->dropped(paths, at, *is);
+            else if (Page *shelf = is->page("shelf"))
+                shelf->dropped(paths, at, *is);
+            is->refresh();
+        });
+        (void)page;
+        return ui::CopyAction;
     }
 
     void paint(ui::Painter &p) override
     {
-        const ui::RectF r = localRect();
-        const bool glass = nexiloop::material("Notch") == nexiloop::Material::Glass &&
-                           nexiloop::Config::instance().value("Appearance/NotchMaterial", "black") == "glass";
-        const ui::Color body = glass ? kBlack.withAlpha(0.35) : kBlack;
-        // Pills are capsules; the drawer and the approval card are rounded rectangles (radius 30 / 28).
-        const Island::State st = m_island->state();
-        const double radius = st == Island::State::Expanded  ? 30
-                              : st == Island::State::Approval ? std::min(28.0, r.height / 2)
-                                                              : r.height / 2;
-        p.fillRoundedRect(r, radius, body);
-        switch (m_island->state()) {
+        Island &is = *m_island;
+        m_tabs.clear();
+        m_pill = {};
+        m_close = {};
+        const RectF b = is.m_body;
+        if (b.width <= 0)
+            return;
+        paintBody(p, b);
+        const double progress = is.m_anim;
+        // Content fades in over the second half of the morph.
+        const double fade = std::clamp((progress - 0.45) / 0.55, 0.0, 1.0);
+        p.save();
+        p.multiplyOpacity(fade);
+        switch (is.m_state) {
         case Island::State::Idle:
-            paintIdle(p, r);
             break;
         case Island::State::Compact:
+            paintCompact(p, b);
+            break;
         case Island::State::Peek:
-            paintCompact(p, r);
+            paintPeek(p, b);
             break;
         case Island::State::Hud:
-            paintHud(p, r);
+            paintHud(p, b);
             break;
         case Island::State::Approval:
-            paintApproval(p, r);
+            paintApproval(p, b);
+            break;
+        case Island::State::Reply:
+            paintReply(p, b);
             break;
         case Island::State::Expanded:
-            paintExpanded(p, r);
+            if (Page *page = is.page(is.m_view)) {
+                p.save();
+                p.clipRoundedRect(b, cornerRadius());
+                page->paint(p, b, is);
+                p.restore();
+            }
             break;
         }
+        p.restore();
+        if (is.m_state == Island::State::Expanded && progress > 0.3)
+            paintPill(p, b, std::clamp((progress - 0.3) / 0.7, 0.0, 1.0));
+        if (is.toastVisible())
+            paintToast(p);
     }
 
-    ui::RectF content() const
+    double cornerRadius() const
     {
-        const ui::RectF r = localRect();
-        return {0, kTabBar, r.width, r.height - kTabBar};
+        const Island &is = *m_island;
+        const RectF b = is.m_body;
+        switch (is.m_state) {
+        case Island::State::Idle:
+            return is.idleShape() == "hardware" ? 10 : b.height / 2;
+        case Island::State::Compact:
+        case Island::State::Hud:
+            return b.height / 2;
+        case Island::State::Peek:
+            return 20;
+        default:
+            return std::min(b.height / 2, b.width > 500 ? 32.0 : 26.0);
+        }
     }
+
+    // The pill and toast rects as drawn, for the input region and glass.
+    RectF pillRect() const { return m_pill; }
+    RectF closeRect() const { return m_close; }
+    RectF toastRect() const { return m_toast; }
+
+    std::string m_replyText;
 
 private:
-    void paintIdle(ui::Painter &p, const ui::RectF &r)
-    {
-        // A camera dot keeps it reading as hardware.
-        p.fillEllipse({r.width - 26, r.height / 2 - 4, 8, 8}, ui::Color::rgb(0x0B1220));
-        p.fillEllipse({r.width - 24, r.height / 2 - 2, 4, 4}, ui::Color::rgb(0x1E3A8A));
-    }
+    PointF local(PointF pt) const { return {pt.x - m_island->m_body.x, pt.y - m_island->m_body.y}; }
 
-    void paintCompact(ui::Painter &p, const ui::RectF &r)
+    void sendReply()
     {
-        const auto &acts = m_island->activities();
-        if (acts.empty()) {
-            paintIdle(p, r);
+        Island &is = *m_island;
+        if (m_replyText.empty())
             return;
-        }
-        // Up to three: the first gets the left ear, the second the right,
-        // the third a dot beside it.
-        const auto &a = acts[0];
-        p.fillEllipse({14, r.height / 2 - 5, 10, 10}, ui::Color::rgb(a.color));
-        TextDrawer::draw(p, a.label, {32, 0, r.width / 2 - 40, r.height}, 9.5, true, kWhite);
-        if (acts.size() > 1) {
-            const auto &b = acts[1];
-            TextDrawer::draw(p, b.label, {r.width / 2, 0, r.width / 2 - 34, r.height}, 9.5, true,
-                             ui::Color::rgb(b.color), Align::Right);
-        }
-        if (acts.size() > 2)
-            p.fillEllipse({r.width - 24, r.height / 2 - 4, 8, 8}, ui::Color::rgb(acts[2].color));
-        if (m_island->state() == Island::State::Peek && !a.detail.empty())
-            TextDrawer::draw(p, a.detail, {32, r.height - 20, r.width - 64, 16}, 8, false, kWhite.withAlpha(0.6));
+        is.reply(m_replyText);
+        m_replyText.clear();
     }
 
-    void paintHud(ui::Painter &p, const ui::RectF &r)
+    Color bodyColor() const
     {
-        const std::string &kind = m_island->hudKind();
-        const char *glyph = kind == "brightness" ? "☀" : kind == "airpods" ? "◎" : "🔊";
-        TextDrawer::draw(p, glyph, {14, 0, 30, r.height}, 12, false, kWhite, Align::Center);
-        if (kind == "airpods") {
-            // The ring: battery around a circle drawn as 36 ticks.
-            const double cx = r.width - 30, cy = r.height / 2;
-            for (int i = 0; i < 36; ++i) {
-                const double a = (i / 36.0) * 2 * M_PI - M_PI / 2;
-                const bool on = i < int(m_island->hudLevel() * 36);
-                p.fillEllipse({cx + std::cos(a) * 11 - 1.5, cy + std::sin(a) * 11 - 1.5, 3, 3},
-                              on ? kGreen : kWhite.withAlpha(0.2));
+        const std::string mat = m_island->material();
+        if (mat == "glass")
+            return m_island->lightTone() ? tok::white.withAlpha(0.18) : tok::black.withAlpha(0.42);
+        if (mat == "acrylic")
+            return tok::black.withAlpha(0.72);
+        return tok::black;
+    }
+
+    void paintBody(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        const Color fill = bodyColor();
+        const double r = cornerRadius();
+        if (is.flush()) {
+            const double ears = std::min(10.0, b.height / 3);
+            p.fillPath(earedBody(b, r, ears), fill);
+        } else if (is.m_state == Island::State::Idle && is.idleShape() == "dot") {
+            p.fillEllipse(b, fill);
+        } else {
+            if (is.m_state != Island::State::Idle && is.material() == "black")
+                p.drawShadow(b, r, 14, tok::black.withAlpha(0.35), {0, 4});
+            p.fillPath(squircle(b, r), fill);
+        }
+        if (is.material() != "black")
+            p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), tok::rim, 1);
+    }
+
+    // ---- Compact and tri-island (ref-01, ref-19).
+    void paintActivityGlyph(ui::Painter &p, const Island::Activity &a, const RectF &r)
+    {
+        Island &is = *m_island;
+        if (a.id == "music") {
+            paintArt(p, r, r.width * 0.25, is);
+        } else if (a.id == "recording") {
+            const double pulse = 0.55 + 0.45 * std::abs(std::sin(nowSeconds() * 3));
+            const double s = r.width * 0.55;
+            p.fillEllipse({r.x + (r.width - s) / 2, r.y + (r.height - s) / 2, s, s}, tok::red.withAlpha(pulse));
+        } else if (a.progress >= 0) {
+            ringArc(p, {r.x + r.width / 2, r.y + r.height / 2}, r.width / 2 - 2, 2.5, a.progress, Color::rgb(a.color),
+                    Color::rgb(a.color).withAlpha(0.25));
+        } else {
+            icon(p, activityIcon(a.id), r, Color::rgb(a.color));
+        }
+    }
+
+    void paintCompact(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        const auto ranked = is.ranked();
+        if (ranked.empty())
+            return;
+        const auto layout = is.compactLayout();
+        // Satellite circles.
+        for (size_t i = 0; i < layout.circles.size(); ++i) {
+            const RectF c = layout.circles[i];
+            p.fillEllipse(c, bodyColor());
+            const auto &a = ranked[i + 1];
+            paintActivityGlyph(p, a, c.adjusted(6, 6, -6, -6));
+        }
+        const RectF pill = b;
+        const auto &a = ranked.front();
+        const RectF lead {pill.x + 5, pill.y + (pill.height - 20) / 2, 20, 20};
+        paintActivityGlyph(p, a, lead);
+        const RectF trail {pill.right() - 30, pill.y + 6, 24, pill.height - 12};
+        if (a.id == "music") {
+            paintEqualiser(p, {trail.x + 2, trail.y + 2, 20, trail.height - 4}, true, tok::coral);
+        } else if (a.id == "agent") {
+            spinner(p, {trail.x + 12, trail.y + trail.height / 2}, 6, std::fmod(nowSeconds(), 1.0), tok::coral);
+            text(p, a.label, {lead.right() + 8, pill.y, pill.width - 70, pill.height}, 12.5, 600, tok::text);
+        } else {
+            const Color c = Color::rgb(a.color);
+            text(p, a.label, {pill.x + 30, pill.y, pill.width - 40, pill.height}, 13, 700, c, Align::Right, true);
+            if (layout.circles.empty() && a.id != "recording" && a.id != "timer")
+                text(p, a.detail, {lead.right() + 8, pill.y, pill.width * 0.55, pill.height}, 12.5, 600, sec(0.75));
+        }
+    }
+
+    // ---- Peek (ref-18).
+    void paintPeek(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        const auto ranked = is.ranked();
+        if (ranked.empty()) {
+            time_t now = time(nullptr);
+            std::tm tm {};
+            localtime_r(&now, &tm);
+            char date[48];
+            strftime(date, sizeof date, "%a %e %b", &tm);
+            text(p, two(tm.tm_hour) + ":" + two(tm.tm_min), {b.x + 16, b.y + 10, 80, 22}, 18, 700, tok::text, Align::Left,
+                 true);
+            text(p, date, {b.x + 16, b.y + 32, 120, 16}, 12, 600, sec(0.6));
+            int pct = 0;
+            bool charging = false;
+            if (readBattery(pct, charging)) {
+                icon(p, charging ? "battery-charge-linear" : "battery-full-linear", {b.right() - 64, b.y + 20, 18, 18},
+                     charging ? tok::green : tok::text);
+                text(p, std::to_string(pct) + "%", {b.right() - 44, b.y + 20, 32, 18}, 12, 700, tok::text, Align::Right,
+                     true);
             }
-            TextDrawer::draw(p, "Headphones connected", {50, 0, r.width - 100, r.height}, 9.5, true, kWhite);
             return;
         }
-        const ui::RectF bar {52, r.height / 2 - 3, r.width - 110, 6};
-        pill(p, bar, kWhite.withAlpha(0.2));
-        pill(p, {bar.x, bar.y, std::max(6.0, bar.width * m_island->hudLevel()), bar.height}, kWhite);
-        TextDrawer::draw(p, std::to_string(int(std::lround(m_island->hudLevel() * 100))),
-                         {r.width - 52, 0, 38, r.height}, 9.5, true, kWhite, Align::Right);
+        const auto &a = ranked.front();
+        const Color c = Color::rgb(a.color);
+        if (a.id == "music") {
+            paintArt(p, {b.x + 10, b.y + 10, 38, 38}, 9, is);
+            text(p, a.label, {b.x + 58, b.y + 11, b.width - 100, 18}, 13.5, 700, tok::text);
+            text(p, a.detail, {b.x + 58, b.y + 29, b.width - 100, 16}, 12, 500, sec());
+            paintEqualiser(p, {b.right() - 34, b.y + 23, 20, 12}, true, tok::coral);
+            return;
+        }
+        icon(p, activityIcon(a.id), {b.x + 14, b.y + 10, 18, 18}, c);
+        text(p, a.id == "event" ? a.detail : a.label, {b.right() - 90, b.y + 10, 76, 18}, 13, 700, tok::coral,
+             Align::Right, true);
+        // The title scrolls when it is longer than the row (marquee).
+        const std::string title = a.id == "event" ? a.label : a.detail;
+        const RectF row {b.x + 14, b.y + 32, b.width - 28, 18};
+        const double w = textWidth(title, 13, 700);
+        p.save();
+        p.clip(row);
+        double offset = 0;
+        if (w > row.width && !reduceMotion())
+            offset = std::fmod(nowSeconds() * 30, w + 40);
+        text(p, title, {row.x - offset, row.y, w + 2, row.height}, 13, 700, tok::text);
+        if (offset > 0)
+            text(p, title, {row.x - offset + w + 40, row.y, w + 2, row.height}, 13, 700, tok::text);
+        p.restore();
     }
 
-    void paintApproval(ui::Painter &p, const ui::RectF &r)
+    // ---- HUDs (ref-04).
+    void paintHud(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        const std::string kind = is.m_hudKind;
+        if (kind == "airpods" || kind == "headset") {
+            const auto &h = is.services().headset;
+            icon(p, "headphones-round-sound-bold", {b.x + 18, b.y + 18, 28, 28}, tok::text);
+            text(p, h.name.empty() ? is.m_hudDetail : h.name, {b.x + 54, b.y + 14, 120, 18}, 13, 700, tok::text);
+            text(p, "Connected", {b.x + 54, b.y + 32, 120, 16}, 11.5, 500, sec(0.6));
+            struct R {
+                int v;
+                const char *l;
+            };
+            std::vector<R> rings;
+            if (h.pods.valid)
+                rings = {{h.pods.left, "L"}, {h.pods.right, "R"}, {h.pods.box, "C"}};
+            else if (h.single >= 0)
+                rings = {{h.single, ""}};
+            double x = b.right() - 18 - 34 * rings.size();
+            for (const auto &r : rings) {
+                const PointF c {x + 15, b.y + b.height / 2};
+                const Color col = r.v >= 0 && r.v <= 20 ? tok::red : tok::ring;
+                ringArc(p, c, 13, 3, r.v >= 0 ? r.v / 100.0 : 0, col, col.withAlpha(0.25));
+                text(p, r.l, {c.x - 8, c.y - 7, 16, 14}, 10, 800, tok::text, Align::Center);
+                x += 34;
+            }
+            return;
+        }
+        const std::string glyph = kind == "brightness" ? "sun-bold" : kind == "microphone" ? "microphone-2-bold"
+                                  : is.m_hudLevel <= 0                                       ? "volume-cross-linear"
+                                                                                             : "volume-loud-bold";
+        icon(p, glyph, {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
+        const RectF track {b.x + 38, b.y + b.height / 2 - 3, b.width - 92, 6};
+        p.fillRoundedRect(track, 3, tok::white.withAlpha(0.2));
+        p.fillRoundedRect({track.x, track.y, std::max(6.0, track.width * is.m_hudLevel), 6}, 3, tok::white);
+        char pct[8];
+        snprintf(pct, sizeof pct, "%d", int(std::lround(is.m_hudLevel * 100)));
+        text(p, pct, {b.right() - 46, b.y, 34, b.height}, 12, 700, tok::text, Align::Right, true);
+    }
+
+    // ---- Agent approval: Deny / Allow, answered by a click only.
+    void paintApproval(ui::Painter &p, const RectF &b)
     {
         const Island::Approval *a = m_island->pendingApproval();
         if (!a)
             return;
-        p.fillEllipse({20, 18, 30, 30}, kOrange);
-        TextDrawer::draw(p, "!", {20, 18, 30, 30}, 13, true, kBlack, Align::Center);
-        TextDrawer::draw(p, a->agent + " wants to " + a->action, {62, 14, r.width - 80, 22}, 11.5, true, kWhite);
-        TextDrawer::draw(p, a->detail, {62, 38, r.width - 80, 20}, 9.5, false, kWhite.withAlpha(0.7));
-        m_deny = {r.width - 260, r.height - 50, 116, 34};
-        m_allow = {r.width - 136, r.height - 50, 116, 34};
-        button(p, m_deny, "Deny");
-        button(p, m_allow, "Allow", true);
-        TextDrawer::draw(p, "Agent approvals always come first", {20, r.height - 50, 300, 34}, 8.5, false,
-                         kWhite.withAlpha(0.45));
+        p.fillEllipse({b.x + 18, b.y + 18, 32, 32}, tok::coral.withAlpha(0.2));
+        icon(p, "magic-stick-3-bold", {b.x + 25, b.y + 25, 18, 18}, tok::coral);
+        text(p, a->agent.empty() ? "An agent" : a->agent, {b.x + 60, b.y + 16, b.width - 80, 16}, 12, 700, tok::coral);
+        text(p, a->action, {b.x + 60, b.y + 33, b.width - 80, 20}, 15, 700, tok::text);
+        text(p, a->detail, {b.x + 60, b.y + 54, b.width - 80, 16}, 12, 500, sec(0.6), Align::Left, true);
+        const double w = (b.width - 48) / 2;
+        m_deny = {b.x + 18, b.bottom() - 50, w, 36};
+        m_allow = {m_deny.right() + 12, b.bottom() - 50, w, 36};
+        p.fillRoundedRect(m_deny, 18, tok::control);
+        text(p, "Deny", m_deny, 14, 700, tok::text, Align::Center);
+        p.fillRoundedRect(m_allow, 18, tok::selectBlue);
+        text(p, "Allow", m_allow, 14, 700, tok::white, Align::Center);
     }
 
-    void paintExpanded(ui::Painter &p, const ui::RectF &r)
+    // ---- Inline reply.
+    void paintReply(ui::Painter &p, const RectF &b)
     {
-        static const char *labels[] = {"Music", "Clipboard", "Shelf",   "Tools",   "Calendar", "Face",
-                                       "Widgets", "Pomodoro", "Storage", "Mixer", "AI"};
-        m_tabs.clear();
-        double x = 16;
-        const auto &names = Island::viewNames();
-        for (size_t i = 0; i < names.size(); ++i) {
-            const double w = TextDrawer::width(labels[i], 9, true, p.scale()) + 20;
-            const ui::RectF tab {x, 9, w, 24};
-            if (names[i] == m_island->currentView())
-                pill(p, tab, kWhite.withAlpha(0.18));
-            TextDrawer::draw(p, labels[i], tab, 9, true,
-                             names[i] == m_island->currentView() ? kWhite : kWhite.withAlpha(0.55), Align::Center);
-            m_tabs.push_back(tab);
-            x += w + 2;
+        Island &is = *m_island;
+        icon(p, "chat-round-line-bold", {b.x + 16, b.y + 14, 18, 18}, tok::green);
+        text(p, is.m_replyApp, {b.x + 42, b.y + 14, b.width - 90, 18}, 12, 700, sec(0.7));
+        text(p, is.m_replySummary, {b.x + 16, b.y + 34, b.width - 32, 18}, 13.5, 700, tok::text);
+        m_dismiss = {b.right() - 36, b.y + 12, 22, 22};
+        icon(p, "close-circle-linear", m_dismiss, sec(0.6));
+        const RectF field {b.x + 14, b.bottom() - 42, b.width - 64, 30};
+        p.fillRoundedRect(field, 15, tok::control);
+        const bool empty = m_replyText.empty();
+        const double tw = text(p, empty ? "Reply…" : m_replyText, field.adjusted(14, 0, -14, 0), 13, 500,
+                               empty ? sec(0.4) : tok::text);
+        if (std::fmod(nowSeconds(), 1.0) < 0.6)
+            p.fillRect({field.x + 14 + (empty ? 0 : tw) + 1, field.y + 7, 1.5, 16}, tok::selectBlue);
+        m_send = {field.right() + 8, field.y - 1, 32, 32};
+        p.fillEllipse(m_send, empty ? tok::control : tok::selectBlue);
+        icon(p, "plain-bold", m_send.adjusted(8, 8, -8, -8), tok::white);
+    }
+
+    // ---- The tab pill (ref-03): home, tray (+ count), widgets, then the open widget.
+    void paintPill(ui::Painter &p, const RectF &b, double alpha)
+    {
+        Island &is = *m_island;
+        struct Tab {
+            std::string view, glyph;
+            int badge = 0;
+        };
+        std::vector<Tab> tabs = {{"home", "home-2"}, {"shelf", "inbox-archive"}, {"widgets", "widget-4"}};
+        const int shelfCount = int(is.services().shelf().size());
+        tabs[1].badge = shelfCount;
+        Page *page = is.page(is.m_view);
+        const std::string widget = page ? page->widgetIcon() : std::string();
+        const bool widgetPage = is.m_view != "home" && is.m_view != "shelf" && is.m_view != "widgets";
+        if (widgetPage)
+            tabs.push_back({is.m_view, widget.empty() ? "music-note-2" : widget.substr(0, widget.rfind('-'))});
+        double width = 10 + kTab * tabs.size() + (shelfCount > 0 ? 16 : 0) + (widgetPage ? 9 : 0);
+        const double gapClose = widgetPage ? 8 + kPillHeight : 0;
+        const double x0 = b.x + b.width / 2 - (width + gapClose) / 2;
+        m_pill = {x0, b.bottom() + kPillGap, width, kPillHeight};
+        p.save();
+        p.multiplyOpacity(alpha);
+        p.fillRoundedRect(m_pill, kPillHeight / 2, bodyColor());
+        if (is.material() != "black")
+            p.strokeRoundedRect(m_pill, kPillHeight / 2, tok::rim);
+        double x = m_pill.x + 5;
+        for (size_t i = 0; i < tabs.size(); ++i) {
+            if (widgetPage && i == 3) {
+                p.fillRect({x + 4, m_pill.y + 9, 1, 14}, tok::white.withAlpha(0.2));
+                x += 9;
+            }
+            const auto &t = tabs[i];
+            const double w = kTab + (t.badge > 0 ? 16 : 0);
+            const RectF slot {x, m_pill.y + 2, w, kPillHeight - 4};
+            const bool active = is.m_view == t.view || (t.view == "home" && is.m_view == "media" && false);
+            if (active)
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::controlActive);
+            const std::string glyph = t.glyph + (active ? "-bold" : "-linear");
+            const std::string path = iconPath(glyph);
+            icon(p, fs::exists(path) ? glyph : t.glyph + "-linear", {slot.x + (kTab - 16) / 2, slot.y + 6, 16, 16},
+                 active ? tok::white : sec(0.75));
+            if (t.badge > 0) {
+                const RectF bd {slot.x + kTab - 6, slot.y + 7, 18, 14};
+                p.fillRoundedRect(bd, 7, tok::selectBlue);
+                text(p, std::to_string(std::min(t.badge, 99)), bd, 9.5, 800, tok::white, Align::Center, true);
+            }
+            m_tabs.emplace_back(slot, t.view);
+            x += w;
         }
-        m_close = {r.width - 40, 9, 24, 24};
-        p.fillEllipse(m_close, kWhite.withAlpha(0.12));
-        TextDrawer::draw(p, "×", m_close, 11, true, kWhite, Align::Center);
-        if (IslandPage *page = m_island->page(m_island->currentView())) {
-            p.save();
-            p.clip(content());
-            page->paint(p, content(), *m_island);
-            p.restore();
+        if (widgetPage) {
+            m_close = {m_pill.right() + 8, m_pill.y, kPillHeight, kPillHeight};
+            p.fillEllipse(m_close, bodyColor());
+            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), sec(0.8));
         }
+        p.restore();
+    }
+
+    // ---- Toast (ref-12): a capsule under the island.
+    void paintToast(ui::Painter &p)
+    {
+        Island &is = *m_island;
+        const double age = seconds(std::chrono::steady_clock::now() - is.toastAt);
+        const double alpha = std::clamp(std::min(age / 0.2, (3.2 - age) / 0.3), 0.0, 1.0);
+        const double tw = textWidth(is.toastTitle, 13, 700), dw = is.toastDetail.empty() ? 0 : textWidth(is.toastDetail, 13, 500) + 8;
+        const double w = std::min(kWindowWidth - 40, 48 + tw + dw + 18);
+        const double top = (m_pill.height > 0 ? m_pill.bottom() : is.m_body.bottom()) + 10;
+        m_toast = {kWindowWidth / 2 - w / 2, top, w, 40};
+        p.save();
+        p.multiplyOpacity(alpha);
+        p.drawShadow(m_toast, 20, 12, tok::black.withAlpha(0.3), {0, 3});
+        p.fillRoundedRect(m_toast, 20, tok::toastBg);
+        const bool bad = is.toastIcon == "danger-triangle-bold";
+        icon(p, is.toastIcon.empty() ? "check-circle-bold" : is.toastIcon, {m_toast.x + 14, m_toast.y + 10, 20, 20},
+             bad ? tok::amber : tok::green);
+        text(p, is.toastTitle, {m_toast.x + 42, m_toast.y, tw + 2, 40}, 13, 700, tok::white);
+        if (dw > 0)
+            text(p, is.toastDetail, {m_toast.x + 42 + tw + 8, m_toast.y, w - 60 - tw, 40}, 13, 500, sec(0.7));
+        p.restore();
     }
 
     Island *m_island;
-    std::vector<ui::RectF> m_tabs;
-    ui::RectF m_close, m_allow, m_deny;
+    std::vector<std::pair<RectF, std::string>> m_tabs;
+    RectF m_pill, m_close, m_toast, m_allow, m_deny, m_send, m_dismiss;
+    Page *m_pressPage = nullptr;
+    PointF m_pressAt;
+    bool m_dragOut = false;
+    bool m_dropOpened = false;
 };
 
 // ---------------------------------------------------------------------------
 
 const std::vector<std::string> &Island::viewNames()
 {
-    static const std::vector<std::string> names = {"music",  "clipboard", "shelf",   "tools", "calendar", "face",
-                                                   "widgets", "pomodoro", "storage", "mixer", "ai"};
+    static const std::vector<std::string> names = {"home",    "media",   "calendar", "weather", "pomodoro", "shelf",
+                                                   "clipboard", "notes", "lyrics",   "system",  "storage",  "audio",
+                                                   "ai",      "capture", "remover",  "face",    "tools",    "widgets"};
     return names;
+}
+
+static std::string canonicalView(const std::string &view)
+{
+    if (view == "music")
+        return "media";
+    if (view == "mixer")
+        return "audio";
+    if (view == "cleaner")
+        return "storage";
+    if (view == "dashboard" || view == "edit")
+        return "home";
+    return view;
 }
 
 Island::Island(Shell *shell, IslandSources sources)
@@ -847,42 +785,53 @@ Island::Island(Shell *shell, IslandSources sources)
     , m_sources(std::move(sources))
     , m_hudTimer(core::mainLoop())
     , m_tick(core::mainLoop())
+    , m_frame(core::mainLoop())
+    , m_hoverTimer(core::mainLoop())
 {
+    m_services = std::make_unique<Services>(this);
     m_window = std::make_unique<ShellWindow>(shell, wm::WindowRole::Osd);
     m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
+    // The shapes draw their own shadow; the window (mostly transparent) casts none.
+    if (m_window->surface())
+        m_window->surface()->setCastsShadow(false);
     auto view = std::make_unique<IslandView>(this);
     m_view_ = view.get();
     m_window->setContentView(std::move(view));
 
     m_hudTimer.setSingleShot(true);
-    m_hudTimer.setInterval(std::chrono::milliseconds(1600));
     m_hudTimer.onTimeout = [this] {
         if (m_state == State::Hud) {
-            m_state = m_before;
+            m_state = m_before == State::Hud ? State::Idle : m_before;
+            if (m_state == State::Idle && !ranked().empty())
+                m_state = State::Compact;
             apply();
         }
     };
-    m_tick.setInterval(std::chrono::seconds(1));
-    m_tick.onTimeout = [this] {
-        for (auto &[name, page] : m_pages)
-            page->tick(*this);
-        if (m_recording) {
-            const auto s = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() -
-                                                                            m_recordingSince)
-                                   .count();
-            setActivity({"recording", two(int(s / 60)) + ":" + two(int(s % 60)), "Screen recording", 0xFF453A});
+    m_hoverTimer.setSingleShot(true);
+    m_hoverTimer.onTimeout = [this] {
+        const std::string openOn = nexiloop::Config::instance().value("Island/OpenOn", "click");
+        if (m_hoverWanted && m_hovering) {
+            if (m_state == State::Idle || m_state == State::Compact) {
+                if (openOn == "hover")
+                    expand(m_view);
+                else
+                    peek(true);
+            }
+        } else if (!m_hoverWanted && !m_hovering) {
+            if (m_state == State::Peek)
+                peek(false);
+            else if (m_state == State::Expanded && !m_editing && !m_keyboard &&
+                     nexiloop::Config::instance().flag("Island/CloseOnLeave", true))
+                collapse();
         }
-        if (m_sources.track) {
-            const auto t = m_sources.track();
-            if (t.present && t.playing)
-                setActivity({"music", t.title.empty() ? "Playing" : t.title, t.artist, 0x34C759});
-            else
-                clearActivity("music");
-        }
-        refresh();
     };
+    m_frame.setInterval(std::chrono::milliseconds(16));
+    m_frame.onTimeout = [this] { frame(); };
+    m_tick.setInterval(std::chrono::seconds(1));
+    m_tick.onTimeout = [this] { tick(); };
     m_tick.start();
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { apply(); }));
+    m_body = m_from = m_to = targetBody();
     if (nexiloop::Config::instance().flag("Island/Enabled", true))
         apply();
 }
@@ -890,10 +839,14 @@ Island::Island(Shell *shell, IslandSources sources)
 Island::~Island()
 {
     m_subscriptions.clear();
+    m_frame.stop();
+    m_tick.stop();
     if (m_service && m_shell->bus())
         m_shell->bus()->releaseName("org.nexiloop.Island");
     m_service.reset();
     m_window.reset();
+    m_pages.clear();
+    m_services.reset();
 }
 
 bool Island::registerService()
@@ -907,10 +860,34 @@ bool Island::registerService()
     object->addMethod("idle", [this] { idle(); });
     object->addMethod("compact", [this] { compact(); });
     object->addMethod("collapse", [this] { collapse(); });
-    object->addMethod("expand", [this](const std::string &view) { expand(view); },
-                      dbus::ArgumentNames {{"view"}, {}});
+    object->addMethod("expand", [this](const std::string &view) { expand(view); }, dbus::ArgumentNames {{"view"}, {}});
+    object->addMethod("openWidget", [this](const std::string &id) { expand(id); }, dbus::ArgumentNames {{"id"}, {}});
+    object->addMethod("setEditing", [this](bool on) {
+        if (on)
+            expand("edit");
+        else
+            setEditing(false);
+    }, dbus::ArgumentNames {{"editing"}, {}});
     object->addMethod("hud", [this](const std::string &kind, double level) { hud(kind, level); },
                       dbus::ArgumentNames {{"kind", "level"}, {}});
+    object->addMethod("headset",
+                      [this](const std::string &name, int32_t left, int32_t right, int32_t box) {
+                          auto &h = m_services->headset;
+                          h.name = name;
+                          h.pods = {};
+                          if (left >= 0 || right >= 0) {
+                              h.pods.valid = true;
+                              h.pods.left = left;
+                              h.pods.right = right;
+                              h.pods.box = box;
+                              h.single = -1;
+                          } else {
+                              h.single = box;
+                          }
+                          hud("airpods", 0);
+                      },
+                      dbus::ArgumentNames {{"name", "left", "right", "box"}, {}});
+    // Agents ask; only a click in the island answers (there is no answer method on the bus).
     object->addMethod("requestApproval",
                       [this](const std::string &agent, const std::string &action, const std::string &detail) {
                           return requestApproval(agent, action, detail);
@@ -918,24 +895,61 @@ bool Island::registerService()
                       dbus::ArgumentNames {{"agent", "action", "detail"}, {"id"}});
     object->addMethod("approvalAnswer", [this](uint32_t id) { return int32_t(approvalAnswer(id)); },
                       dbus::ArgumentNames {{"id"}, {"answer"}});
-    object->addMethod("answerApproval", [this](bool allow) { answerApproval(allow); },
-                      dbus::ArgumentNames {{"allow"}, {}});
     object->addMethod("setActivity",
-                      [this](const std::string &id, const std::string &label, const std::string &detail,
-                             uint32_t color) { setActivity({id, label, detail, color}); },
+                      [this](const std::string &id, const std::string &label, const std::string &detail, uint32_t color) {
+                          setActivity({id, label, detail, color});
+                      },
                       dbus::ArgumentNames {{"id", "label", "detail", "color"}, {}});
+    object->addMethod("setProgress",
+                      [this](const std::string &id, double progress) {
+                          for (auto &a : m_activities)
+                              if (a.id == id)
+                                  a.progress = progress;
+                          refresh();
+                      },
+                      dbus::ArgumentNames {{"id", "progress"}, {}});
     object->addMethod("clearActivity", [this](const std::string &id) { clearActivity(id); },
                       dbus::ArgumentNames {{"id"}, {}});
-    object->addMethod("reply", [this](const std::string &text) { reply(text); }, dbus::ArgumentNames {{"text"}, {}});
+    object->addMethod("toast", [this](const std::string &title, const std::string &detail) { toast(title, detail); },
+                      dbus::ArgumentNames {{"title", "detail"}, {}});
     object->addMethod("shelfAdd",
                       [this](const std::string &path) {
                           std::error_code ec;
-                          fs::create_directories(shelfDirectory(), ec);
-                          fs::create_symlink(path, shelfDirectory() + "/" + fs::path(path).filename().string(), ec);
+                          if (!fs::exists(path, ec))
+                              return false;
+                          m_services->shelfAdd({path});
                           refresh();
-                          return !ec;
+                          return true;
                       },
                       dbus::ArgumentNames {{"path"}, {"ok"}});
+    object->addMethod("pomodoro",
+                      [this](const std::string &command) {
+                          auto &pm = m_services->pomodoro;
+                          if (command == "start" && !pm.running)
+                              m_services->startPomodoro();
+                          else if (command == "stop" && pm.running)
+                              m_services->stopPomodoro();
+                          else if (command == "break")
+                              pm.breakMode = true;
+                          else if (command == "focus")
+                              pm.breakMode = false;
+                          refresh();
+                          return std::string(pm.running ? "running " : "stopped ") + (pm.breakMode ? "break " : "focus ") +
+                                 std::to_string(pm.running ? pm.remaining() : pm.length());
+                      },
+                      dbus::ArgumentNames {{"command"}, {"status"}});
+    object->addMethod("lockMediaState", [this] {
+        MprisPlayer *pl = player();
+        if (!pl)
+            return std::string("{}");
+        base::json::Value v = base::json::Value::object();
+        v.insert("title", pl->title());
+        v.insert("artist", pl->artist());
+        v.insert("playing", pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing);
+        v.insert("art", m_services->artPath());
+        v.insert("lyrics", int64_t(m_services->lyrics().size()));
+        return v.serialize();
+    });
     object->addMethod("state", [this] { return stateName(); });
     object->addMethod("createdViews", [this] {
         std::string names;
@@ -957,106 +971,325 @@ std::string Island::stateName() const
     case State::Idle:
         return "idle";
     case State::Compact:
-        return "compact";
+        return m_activities.size() > 1 ? "compact:tri" : "compact";
     case State::Peek:
         return "peek";
     case State::Expanded:
-        return "expanded:" + m_view;
+        return "expanded:" + m_view + (m_editing ? ":edit" : "");
     case State::Hud:
         return "hud:" + m_hudKind;
     case State::Approval:
         return "approval";
+    case State::Reply:
+        return "reply";
     }
     return "idle";
 }
 
-IslandPage *Island::page(const std::string &name)
+Page *Island::page(const std::string &name)
 {
     auto it = m_pages.find(name);
     if (it != m_pages.end())
         return it->second.get();
-    std::unique_ptr<IslandPage> page;
-    if (name == "music")
-        page = std::make_unique<MusicPage>();
-    else if (name == "clipboard")
-        page = std::make_unique<ClipboardPage>();
-    else if (name == "shelf")
-        page = std::make_unique<ShelfPage>();
-    else if (name == "tools")
-        page = std::make_unique<ToolsPage>();
-    else if (name == "calendar")
-        page = std::make_unique<CalendarPage>();
-    else if (name == "face")
-        page = std::make_unique<FacePage>();
-    else if (name == "widgets")
-        page = std::make_unique<WidgetsPage>();
-    else if (name == "pomodoro")
-        page = std::make_unique<PomodoroPage>();
-    else if (name == "storage")
-        page = std::make_unique<StoragePage>();
-    else if (name == "mixer")
-        page = std::make_unique<MixerPage>();
-    else if (name == "ai")
-        page = std::make_unique<AiUsagePage>();
+    std::unique_ptr<Page> page = makePage(name);
     if (!page)
         return nullptr;
     CF_DEBUG(cfIsland) << "Created island view " << name;
     return m_pages.emplace(name, std::move(page)).first->second.get();
 }
 
-base::Rect Island::geometry() const
+MprisPlayer *Island::player() const
 {
-    int width = 200, height = 32;
+    if (!m_sources.players)
+        return nullptr;
+    MprisManager *mgr = m_sources.players();
+    MprisPlayer *pl = mgr ? mgr->current() : nullptr;
+    if (!pl || !pl->isReady())
+        return nullptr;
+    if (pl->playbackStatus() == MprisPlayer::PlaybackStatus::Stopped && pl->title().empty())
+        return nullptr;
+    return pl;
+}
+
+std::vector<Island::Activity> Island::ranked() const
+{
+    std::vector<Activity> out = m_activities;
+    std::stable_sort(out.begin(), out.end(),
+                     [](const Activity &a, const Activity &b) { return activityRank(a.id) < activityRank(b.id); });
+    if (out.size() > 3)
+        out.resize(3);
+    return out;
+}
+
+std::string Island::idleShape() const
+{
+    return nexiloop::Config::instance().value("Island/IdleShape", "squircle");
+}
+
+std::string Island::material() const
+{
+    const std::string m = nexiloop::Config::instance().value("Island/Material", "black");
+    return m == "glass" || m == "acrylic" ? m : "black";
+}
+
+bool Island::lightTone() const
+{
+    return nexiloop::Config::instance().value("Island/GlassTone", "dark") == "light";
+}
+
+bool Island::flush() const
+{
+    if (nexiloop::Config::instance().flag("Island/Flush", false))
+        return m_state != State::Idle || idleShape() == "hardware";
     switch (m_state) {
     case State::Idle:
-        break;
-    case State::Compact:
-        width = m_activities.empty() ? 200 : m_activities.size() > 1 ? 400 : 320;
-        break;
-    case State::Peek:
-        width = m_activities.empty() ? 230 : 420;
-        height = m_activities.empty() ? 36 : 46;
-        break;
+        return idleShape() == "hardware";
     case State::Hud:
-        width = 340;
-        height = 40;
-        break;
-    case State::Approval:
-        width = 560;
-        height = 140;
-        break;
+        return m_hudKind == "airpods" || m_hudKind == "headset";
     case State::Expanded:
-        width = 760;
-        height = 300;
-        break;
+        return m_view == "ai" || m_view == "pomodoro";
+    default:
+        return false;
     }
+}
+
+bool Island::toastVisible() const
+{
+    return !toastTitle.empty() && seconds(std::chrono::steady_clock::now() - toastAt) < 3.2;
+}
+
+ui::SizeF Island::targetSize() const
+{
+    const RectF r = targetBody();
+    return {r.width, r.height};
+}
+
+Island::CompactLayout Island::compactLayout() const
+{
+    CompactLayout l;
+    const auto r = ranked();
+    if (m_state != State::Compact || r.size() < 2)
+        return l;
+    const RectF b = m_body;
+    const double d = b.height;
+    if (r.size() == 2) {
+        l.circles.push_back({b.right() + 8, b.y, d, d});
+    } else {
+        l.circles.push_back({b.x - 8 - d, b.y, d, d});
+        l.circles.push_back({b.right() + 8, b.y, d, d});
+    }
+    return l;
+}
+
+RectF Island::targetBody() const
+{
+    const double cx = kWindowWidth / 2;
+    auto centred = [cx](double w, double h, double y) { return RectF {cx - w / 2, y, w, h}; };
+    switch (m_state) {
+    case State::Idle: {
+        const std::string shape = idleShape();
+        if (shape == "dot")
+            return centred(10, 10, 11);
+        if (shape == "hardware") {
+            const auto parts = nexiloop::Config::instance().value("Island/NotchRect", "180,32");
+            const auto comma = parts.find(',');
+            double w = 180, h = 32;
+            try {
+                w = std::stod(parts.substr(0, comma));
+                h = comma == std::string::npos ? 32 : std::stod(parts.substr(comma + 1));
+            } catch (...) {
+            }
+            return centred(std::clamp(w, 60.0, 400.0), std::clamp(h, 16.0, 48.0), 0);
+        }
+        return centred(36, 12, 10);
+    }
+    case State::Compact:
+        return ranked().size() > 1 ? centred(160, 28, 2) : centred(242, 28, 2);
+    case State::Peek:
+        return centred(236, 58, 2);
+    case State::Hud:
+        if (m_hudKind == "airpods" || m_hudKind == "headset")
+            return centred(292, 64, 0);
+        return centred(284, 28, 2);
+    case State::Approval:
+        return centred(440, 132, 6);
+    case State::Reply:
+        return centred(432, 104, 6);
+    case State::Expanded: {
+        Page *p = const_cast<Island *>(this)->page(m_view);
+        const SizeF s = p ? p->size(*const_cast<Island *>(this)) : SizeF {600, 190};
+        return centred(s.width, s.height, flush() ? 0 : 6);
+    }
+    }
+    return centred(36, 12, 10);
+}
+
+void Island::startMorph()
+{
+    m_from = m_body;
+    m_to = targetBody();
+    m_opening = m_to.width * m_to.height >= m_from.width * m_from.height;
+    m_morphAt = std::chrono::steady_clock::now();
+    m_anim = 0;
+    if (reduceMotion()) {
+        m_body = m_to;
+        m_anim = 1;
+    }
+    updateWindow();
+    if (!m_frame.isActive())
+        m_frame.start();
+}
+
+bool Island::needsFrames() const
+{
+    if (m_anim < 1 || toastVisible())
+        return true;
+    if (m_state == State::Compact || m_state == State::Peek || m_state == State::Reply)
+        return true;
+    if (m_state == State::Expanded) {
+        auto it = m_pages.find(m_view);
+        if (it != m_pages.end() && it->second->animating(*const_cast<Island *>(this)))
+            return true;
+    }
+    return false;
+}
+
+void Island::frame()
+{
+    if (m_anim < 1) {
+        const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
+        const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
+        const double v = spring(t, response, damping);
+        m_body = lerp(m_from, m_to, v);
+        m_body.width = std::max(1.0, m_body.width);
+        m_body.height = std::max(1.0, m_body.height);
+        m_anim = std::clamp(t / (response * 1.1), 0.0, 1.0);
+        if (t > response * 2.4) {
+            m_body = m_to;
+            m_anim = 1;
+            updateWindow();
+        } else {
+            applyGlass();
+        }
+    } else if (m_state == State::Expanded) {
+        // Pages whose size follows their data (drawers, mixer rows).
+        const RectF target = targetBody();
+        if (target != m_to) {
+            startMorph();
+            return;
+        }
+    }
+    refresh();
+    if (!needsFrames()) {
+        m_frame.stop();
+        updateWindow();
+        return;
+    }
+    // 60 Hz while morphing, 30 Hz for ambient animation.
+    m_frame.setInterval(std::chrono::milliseconds(m_anim < 1 ? 16 : 33));
+}
+
+void Island::updateWindow()
+{
+    if (!m_window)
+        return;
     const Shell::Output *output = m_shell->output({});
     const base::Rect area = output ? output->bounds : base::Rect(0, 0, 1920, 1080);
-    return base::Rect(area.x() + (area.width() - width) / 2, area.y() + 2, width, height);
+    const RectF span = unite(m_from, m_to);
+    const double height = std::ceil(std::max(span.bottom(), m_body.bottom()) + kPillGap + kPillHeight + 10 + 40 + 24);
+    const base::Rect g(area.x() + (area.width() - int(kWindowWidth)) / 2, area.y(), int(kWindowWidth), int(height));
+    if (g != m_windowRect) {
+        m_windowRect = g;
+        m_window->setGeometry(g);
+    }
+    // Input: the shapes drawn (the idle notch gets a menu-bar-high target).
+    std::vector<base::Rect> rects;
+    RectF body = m_anim < 1 ? unite(m_body, m_to) : m_body;
+    if (m_state == State::Idle)
+        body = unite(body, RectF {kWindowWidth / 2 - 90, 0, 180, 32});
+    rects.push_back(snap(body));
+    if (m_state == State::Compact)
+        for (const RectF &c : compactLayout().circles)
+            rects.push_back(snap(c));
+    if (m_view_) {
+        if (m_state == State::Expanded) {
+            // The pill sits under the body; reserve its row across the window's middle.
+            rects.push_back(snap({body.x + body.width / 2 - 140, body.bottom(), 280, kPillGap + kPillHeight}));
+        }
+        if (toastVisible() && m_view_->toastRect().width > 0)
+            rects.push_back(snap(m_view_->toastRect()));
+    }
+    m_window->setInputRegion(base::Region::fromRects(rects));
+    applyGlass();
 }
 
 void Island::applyGlass()
 {
-    const base::Rect g = geometry();
-    if (nexiloop::Config::instance().value("Appearance/NotchMaterial", "black") == "glass") {
-        m_window->setBackgroundBlur(base::Rect(0, 0, g.width(), g.height()),
-                                    m_state == State::Expanded ? 30 : g.height() / 2,
-                                    nexiloop::applyMaterial(popupGlass(0.06, 0.06, 0.08, 0.55), "Notch"));
-    } else {
-        m_window->setBackgroundBlur(base::Rect(), 0, render::GlassParams {});
+    if (!m_window)
+        return;
+    if (material() == "black") {
+        if (!m_glassRects.empty()) {
+            m_glassRects.clear();
+            m_window->setBackgroundBlur(base::Rect(), 0, render::GlassParams {});
+        }
+        return;
     }
+    std::vector<RectF> rects = {m_body};
+    std::vector<render::BackdropItem> items;
+    render::BackdropItem body;
+    body.rect = base::RectF(m_body.x, m_body.y, m_body.width, m_body.height);
+    body.radius = m_view_ ? m_view_->cornerRadius() : m_body.height / 2;
+    items.push_back(body);
+    if (m_view_ && m_state == State::Expanded && m_view_->pillRect().width > 0) {
+        const RectF p = m_view_->pillRect();
+        rects.push_back(p);
+        render::BackdropItem pill;
+        pill.rect = base::RectF(p.x, p.y, p.width, p.height);
+        pill.radius = p.height / 2;
+        pill.circular = true;
+        items.push_back(pill);
+        if (m_view_->closeRect().width > 0) {
+            const RectF c = m_view_->closeRect();
+            rects.push_back(c);
+            render::BackdropItem close;
+            close.rect = base::RectF(c.x, c.y, c.width, c.height);
+            close.radius = c.height / 2;
+            close.circular = true;
+            items.push_back(close);
+        }
+    }
+    if (rects == m_glassRects)
+        return;
+    m_glassRects = rects;
+    const double tint = lightTone() ? 0.92 : 0.06;
+    m_window->setBackgroundBlurItems(
+            items, nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, material() == "acrylic" ? 0.7 : 0.42), "Notch"));
 }
 
 void Island::apply()
 {
-    if (!nexiloop::Config::instance().flag("Island/Enabled", true)) {
+    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked) {
         m_window->hide();
+        m_shown = false;
         return;
     }
-    m_window->setGeometry(geometry());
-    applyGlass();
-    m_window->show();
+    layout();
+    if (!m_shown) {
+        m_body = m_to;
+        m_anim = 1;
+        updateWindow();
+        m_window->show();
+        m_shown = true;
+    }
     refresh();
+}
+
+void Island::layout()
+{
+    if (targetBody() != m_to || m_anim >= 1 && m_body != m_to)
+        startMorph();
+    else if (needsFrames() && !m_frame.isActive())
+        m_frame.start();
 }
 
 void Island::refresh()
@@ -1065,53 +1298,175 @@ void Island::refresh()
         m_view_->requestPaint();
 }
 
+void Island::hoverChanged(bool inside)
+{
+    m_hovering = inside;
+    m_hoverWanted = inside;
+    if (inside) {
+        if (m_state == State::Idle || m_state == State::Compact) {
+            m_hoverTimer.setInterval(std::chrono::milliseconds(150));
+            m_hoverTimer.start();
+        } else {
+            m_hoverTimer.stop();
+        }
+    } else if (m_state == State::Peek || m_state == State::Expanded) {
+        m_hoverTimer.setInterval(std::chrono::milliseconds(m_state == State::Peek ? 120 : 600));
+        m_hoverTimer.start();
+    }
+}
+
+void Island::grabKeyboard()
+{
+    if (m_keyboard)
+        return;
+    m_keyboard = true;
+    m_window->setFocusPolicy(wm::FocusPolicy::Normal);
+    m_window->activate();
+    if (m_view_)
+        m_view_->setFocus();
+}
+
+void Island::releaseKeyboard()
+{
+    if (!m_keyboard)
+        return;
+    m_keyboard = false;
+    m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
+}
+
+void Island::tick()
+{
+    ++m_ticks;
+    Services &sv = *m_services;
+    if (m_recording) {
+        const auto s = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - m_recordingSince)
+                               .count();
+        setActivity({"recording", two(int(s / 60)) + ":" + two(int(s % 60)), "Screen recording", 0xF93E42});
+    }
+    // Music.
+    if (MprisPlayer *pl = player(); pl && pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing) {
+        pl->refresh();
+        setActivity({"music", pl->title().empty() ? pl->identity() : pl->title(), pl->artist(), 0xFF6B5E});
+    } else {
+        clearActivity("music");
+    }
+    // Focus timer.
+    sv.tickPomodoro();
+    if (sv.pomodoro.running) {
+        const int left = sv.pomodoro.remaining();
+        Activity a {"timer", mmss(left), sv.pomodoro.breakMode ? "Break" : "Focus",
+                    sv.pomodoro.breakMode ? 0x30D158u : 0xFF9F0Au};
+        a.progress = sv.pomodoro.length() > 0 ? double(left) / sv.pomodoro.length() : 0;
+        setActivity(a);
+    } else {
+        clearActivity("timer");
+    }
+    // The next event within ten minutes.
+    if (nexiloop::Config::instance().flag("Island/EventCountdown", true)) {
+        const time_t now = time(nullptr);
+        const CalendarEvent *next = nullptr;
+        auto events = sv.events(now - 60, now + 600);
+        for (const auto &e : events)
+            if (!e.allDay && e.start >= now && (!next || e.start < next->start))
+                next = &e;
+        if (next)
+            setActivity({"event", next->title, mmss(next->start - now), 0xF93E42});
+        else
+            clearActivity("event");
+    }
+    // Charging.
+    int pct = 0;
+    bool charging = false;
+    if (readBattery(pct, charging) && charging && pct < 100)
+        setActivity({"charging", std::to_string(pct) + "%", "Charging", 0x30D158});
+    else
+        clearActivity("charging");
+    if (m_ticks % 5 == 0)
+        sv.scanTracked();
+    if (m_state == State::Idle && !ranked().empty()) {
+        m_state = State::Compact;
+        apply();
+    } else if (m_state == State::Compact && ranked().empty()) {
+        m_state = State::Idle;
+        apply();
+    } else {
+        layout();
+        refresh();
+    }
+}
+
 void Island::idle()
 {
     m_state = State::Idle;
+    releaseKeyboard();
     apply();
 }
 
 void Island::compact()
 {
-    m_state = m_activities.empty() ? State::Idle : State::Compact;
+    m_state = ranked().empty() ? State::Idle : State::Compact;
+    releaseKeyboard();
     apply();
 }
 
 void Island::peek(bool hovering)
 {
     if (m_state == State::Idle || m_state == State::Compact || m_state == State::Peek) {
-        m_state = hovering ? State::Peek : (m_activities.empty() ? State::Idle : State::Compact);
+        m_state = hovering ? State::Peek : (ranked().empty() ? State::Idle : State::Compact);
         apply();
     }
 }
 
-void Island::expand(const std::string &view)
+void Island::expand(const std::string &viewIn)
 {
     if (pendingApproval())
         return; // Approvals first.
-    if (std::find(viewNames().begin(), viewNames().end(), view) != viewNames().end())
-        m_view = view;
-    page(m_view);
+    const auto colon = viewIn.find(':');
+    const std::string arg = colon == std::string::npos ? std::string() : viewIn.substr(colon + 1);
+    const std::string view = canonicalView(viewIn.empty() ? "home" : viewIn.substr(0, colon));
+    if (std::find(viewNames().begin(), viewNames().end(), view) == viewNames().end())
+        return;
+    if (view != m_view)
+        m_editing = false;
+    m_view = view;
+    if (viewIn == "edit")
+        m_editing = true;
+    if (Page *p = page(m_view); p && colon != std::string::npos)
+        p->open(arg);
+    if (m_view == "audio" || (m_view == "media" && arg == "output"))
+        m_services->refreshAudio();
     m_state = State::Expanded;
+    if (Page *p = page(m_view); p && p->wantsKeyboard(*this))
+        grabKeyboard();
     apply();
 }
 
 void Island::collapse()
 {
-    m_state = m_activities.empty() ? State::Idle : State::Compact;
+    m_editing = false;
+    m_state = ranked().empty() ? State::Idle : State::Compact;
+    releaseKeyboard();
     apply();
+}
+
+void Island::setEditing(bool editing)
+{
+    m_editing = editing;
+    layout();
+    refresh();
 }
 
 void Island::hud(const std::string &kind, double level)
 {
-    if (m_state == State::Approval)
+    if (m_state == State::Approval || m_state == State::Reply)
         return;
     if (m_state != State::Hud)
-        m_before = m_state == State::Expanded ? State::Idle : m_state;
+        m_before = m_state == State::Expanded || m_state == State::Peek ? State::Idle : m_state;
     m_hudKind = kind;
     m_hudLevel = std::clamp(level, 0.0, 1.0);
     m_state = State::Hud;
     apply();
+    m_hudTimer.setInterval(std::chrono::milliseconds(kind == "airpods" || kind == "headset" ? 3500 : 1600));
     m_hudTimer.start();
 }
 
@@ -1124,6 +1479,7 @@ uint32_t Island::requestApproval(const std::string &agent, const std::string &ac
     a.detail = detail;
     m_approvals.push_back(a);
     m_state = State::Approval;
+    m_editing = false;
     apply();
     return a.id;
 }
@@ -1152,12 +1508,10 @@ void Island::answerApproval(bool allow)
             break;
         }
     }
-    if (!pendingApproval()) {
-        m_state = m_activities.empty() ? State::Idle : State::Compact;
-        apply();
-    } else {
+    if (!pendingApproval())
+        collapse();
+    else
         refresh();
-    }
 }
 
 void Island::setRecording(bool recording)
@@ -1167,7 +1521,7 @@ void Island::setRecording(bool recording)
     m_recording = recording;
     if (recording) {
         m_recordingSince = std::chrono::steady_clock::now();
-        setActivity({"recording", "00:00", "Screen recording", 0xFF453A});
+        setActivity({"recording", "00:00", "Screen recording", 0xF93E42});
     } else {
         clearActivity("recording");
     }
@@ -1175,24 +1529,25 @@ void Island::setRecording(bool recording)
 
 void Island::setActivity(const Activity &activity)
 {
-    // nexiloop: Control Center > Appearance > Agents > "Show agent activity in the notch".
+    // Control Center > Appearance > Agents > "Show agent activity in the notch".
     if (activity.id == "agent" && !nexiloop::Config::instance().flag("Agents/ShowActivity", true))
         return;
-    auto it = std::find_if(m_activities.begin(), m_activities.end(),
-                           [&](const Activity &a) { return a.id == activity.id; });
+    auto it = std::find_if(m_activities.begin(), m_activities.end(), [&](const Activity &a) { return a.id == activity.id; });
     if (it != m_activities.end()) {
+        const double progress = activity.progress >= 0 ? activity.progress : it->progress;
         *it = activity;
+        it->progress = progress;
         refresh();
         return;
     }
-    // Recording and agents outrank music and timers.
-    const bool urgent = activity.id == "recording" || activity.id == "agent";
-    m_activities.insert(urgent ? m_activities.begin() : m_activities.end(), activity);
-    if (m_activities.size() > 3)
-        m_activities.resize(3);
-    if (m_state == State::Idle)
+    m_activities.push_back(activity);
+    if (m_state == State::Idle) {
         m_state = State::Compact;
-    apply();
+        apply();
+    } else {
+        layout();
+        refresh();
+    }
 }
 
 void Island::clearActivity(const std::string &id)
@@ -1201,18 +1556,54 @@ void Island::clearActivity(const std::string &id)
     std::erase_if(m_activities, [&](const Activity &a) { return a.id == id; });
     if (m_activities.size() == before)
         return;
-    if (m_activities.empty() && (m_state == State::Compact || m_state == State::Peek))
+    if (ranked().empty() && (m_state == State::Compact || m_state == State::Peek))
         m_state = State::Idle;
+    apply();
+}
+
+void Island::startReply(const std::string &app, const std::string &summary, uint32_t notification)
+{
+    if (pendingApproval())
+        return;
+    m_replyApp = app;
+    m_replySummary = summary;
+    m_replyNotification = notification;
+    if (m_view_)
+        m_view_->m_replyText.clear();
+    m_state = State::Reply;
+    grabKeyboard();
     apply();
 }
 
 void Island::reply(const std::string &text)
 {
-    // Reply from the island: answers the newest notification's sender through
-    // the run hook (nexiloop-reply hands it to the notification's reply action).
-    if (m_sources.run)
-        m_sources.run({"nexiloop-reply", text});
-    setActivity({"reply", "Sent", text, 0x3B82F6});
+    if (m_replyNotification && m_sources.replyTo)
+        m_sources.replyTo(m_replyNotification, text);
+    toast("Reply sent", m_replyApp, "chat-round-line-bold");
+    m_replyNotification = 0;
+    collapse();
+}
+
+void Island::toast(const std::string &title, const std::string &detail, const std::string &iconName)
+{
+    toastTitle = title;
+    toastDetail = detail;
+    toastIcon = iconName;
+    toastAt = std::chrono::steady_clock::now();
+    updateWindow();
+    refresh();
+    if (!m_frame.isActive())
+        m_frame.start();
+}
+
+void Island::setLocked(bool locked)
+{
+    if (m_locked == locked)
+        return;
+    m_locked = locked;
+    if (locked)
+        collapse();
+    apply();
 }
 
 } // namespace cutefish::shell
