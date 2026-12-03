@@ -7,8 +7,8 @@ export SHOTS=${SHOTS:-/workspace/infi-ai-screens/notch}
 mkdir -p "$SHOTS"
 run() { timeout 120 python3 "$HERE/vmstep.py" "$SH" "ns-$$-$RANDOM" "$1" 100 >/dev/null 2>&1; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $*"; }
-conf() { # conf Section Key Value: edit ~/.config/nexiloop/shell.conf in the guest
-  echo "python3 - <<'PY'
+conf() { # conf Section Key Value: edit ~/.config/nexiloop/shell.conf in the guest (1 s apart: the shell reloads on mtime)
+  echo "sleep 1.05; python3 - <<'PY'
 import configparser,os
 p=os.path.expanduser('~/.config/nexiloop/shell.conf'); c=configparser.ConfigParser(); c.optionxform=str; c.read(p)
 c.has_section('$1') or c.add_section('$1'); c.set('$1','$2','$3'); os.makedirs(os.path.dirname(p),exist_ok=True); c.write(open(p,'w'))
@@ -21,8 +21,8 @@ media_off() { echo "playerctl -p mpv pause 2>/dev/null; true"; }
 N01-idle-squircle() { run "$(media_off); $(reset); sleep 2"; shot N01-idle-squircle; }
 N01-idle-dot() { run "$(media_off); $(isl collapse); $(conf Island IdleShape dot); sleep 2"; shot N01-idle-dot; }
 N01-idle-hardware() { run "$(media_off); $(isl collapse); $(conf Island IdleShape hardware); sleep 2"; shot N01-idle-hardware; run "$(conf Island IdleShape squircle)"; }
-N05-compact-music() { run "$(reset); $(media_on); sleep 3"; shot N05-compact-music; }
-N07-peek() { run "$(media_on); $(isl collapse); nxctl move 960 14; sleep 2"; shot N07-peek; run "nxctl move 1500 700"; }
+N05-compact-music() { run "$(reset); $(media_on); sleep 6"; shot N05-compact-music; }
+N07-peek() { run "$(media_on); $(isl collapse); nxctl move 1500 700; sleep 2; nxctl move 960 14; sleep 2.5"; shot N07-peek; run "nxctl move 1500 700"; }
 N12-media-expanded() { run "$(media_on); $(isl expand s media:none); nxctl move 960 90; sleep 2"; shot N12-media-expanded; }
 N09-tab-pill() { run "$(isl expand s media); nxctl move 960 90; sleep 1"; shot N09-tab-pill; }
 N14-lyrics-drawer() { run "$(media_on); playerctl -p mpv open \$HOME/Music/Demo/'01 Harbour Lights.mp3' 2>/dev/null; $(isl expand s media:lyrics); nxctl move 960 90; sleep 3"; shot N14-lyrics-drawer; }
@@ -38,9 +38,11 @@ N26-pomodoro-running-compact() { run "$(media_off); $(isl pomodoro s start); $(i
 N06-tri-island() { run "$(media_off); $(isl pomodoro s start); $(isl setActivity sssu agent 'Claude' 'Refactoring' 16739166); $(isl collapse); nxctl move 1500 700; sleep 3"; shot N06-tri-island;
   run "$(isl clearActivity s agent); $(isl pomodoro s stop)"; }
 N08-recording() { run "$(media_off); $(isl setActivity sssu recording '00:12' 'Screen recording' 16334402); $(isl collapse); sleep 2"; shot N08-recording; run "$(isl clearActivity s recording)"; }
-N32-hud-volume() { run "$(media_off); $(isl hud sd volume 0.62); sleep 0.6"; SETTLE=0.3 shot N32-hud-volume; }
-N33-airpods-lrc-test() { run "$(isl headset siii 'Test AirPods (test device)' 80 70 50); sleep 0.8"; SETTLE=0.3 shot N33-airpods-lrc-test-device; }
-N41-approval() { run "$(isl requestApproval sss 'Claude' 'Run rm -rf build/' 'in ~/Projects/demo'); sleep 2"; shot N41-approval; }
+N32-hud-volume() { run "$(media_off); $(isl collapse); sleep 1; $(isl hud sd volume 0.62); sleep 0.5"; SETTLE=0.1 shot N32-hud-volume; }
+N33-airpods-lrc-test() { run "$(isl headset siii 'Test AirPods (test device)' 80 70 50); sleep 1.2"; SETTLE=0.1 shot N33-airpods-lrc-test-device; }
+N41-approval() { run "$(isl requestApproval sss 'Claude' 'Run rm -rf build/' 'in ~/Projects/demo'); sleep 2"; shot N41-approval
+  # Answered by a click only (Deny), then the answer is read back over the bus.
+  run "nxctl click 856 106; sleep 1; $(isl approvalAnswer u 1) > /tmp/n41.txt; $(isl state) >> /tmp/n41.txt; cp /tmp/n41.txt /mnt/share/n41-answer.txt"; }
 N34-reply() { run "notify-send -a Messages -A inline-reply=Reply 'Sam' 'Lunch at 1?' & sleep 3"; shot N34-reply; run "nxctl key esc"; }
 N27-shelf() { run "$(isl shelfAdd s \$HOME/Desktop/ShelfDemo/Hills.jpg); $(isl shelfAdd s \$HOME/Desktop/ShelfDemo/Coast.jpg); $(isl shelfAdd s \$HOME/Desktop/ShelfDemo/Keynote_Deck.pdf); $(isl shelfAdd s \$HOME/Desktop/ShelfDemo/Notes.md); $(isl expand s shelf); nxctl move 960 80; sleep 3"; shot N27-shelf; }
 N28-compress-toast() { run "$(isl expand s shelf); nxctl move 960 80; sleep 1; nxctl click 773 37; sleep 6"; shot N28-compress-toast; }

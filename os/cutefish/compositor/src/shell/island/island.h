@@ -159,6 +159,8 @@ private:
     void applyGlass();
     void startMorph();
     void frame();
+    // Moves the morph to now (from the clock, so a late frame never leaves it half-way).
+    bool advance();
     void tick();
     void updateWindow();
     bool needsFrames() const;
@@ -197,7 +199,8 @@ private:
     bool m_keyboard = false;
     bool m_shown = false;
     int m_ticks = 0;
-    int m_settle = 0; // frames painted after a morph or resize, so the last state lands
+    int m_settle = 0;
+    bool m_windowStale = false; // frames painted after a morph or resize, so the last state lands
     double m_windowHeight = 0;
     std::vector<ui::RectF> m_glassRects;
     base::Rect m_windowRect;

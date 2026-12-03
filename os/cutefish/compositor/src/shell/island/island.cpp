@@ -374,6 +374,8 @@ public:
     void paint(ui::Painter &p) override
     {
         Island &is = *m_island;
+        if (is.advance() && !is.m_frame.isActive())
+            is.m_frame.start();
         m_tabs.clear();
         m_pill = {};
         m_close = {};
@@ -1144,13 +1146,14 @@ void Island::startMorph()
         m_anim = 1;
     }
     updateWindow();
-    if (!m_frame.isActive())
-        m_frame.start();
+    m_frame.stop();
+    m_frame.setInterval(std::chrono::milliseconds(16));
+    m_frame.start();
 }
 
 bool Island::needsFrames() const
 {
-    if (m_anim < 1 || toastVisible() || m_settle > 0)
+    if (m_anim < 1 || toastVisible() || m_settle > 0 || m_windowStale)
         return true;
     if (m_state == State::Compact || m_state == State::Peek || m_state == State::Reply)
         return true;
@@ -1162,28 +1165,38 @@ bool Island::needsFrames() const
     return false;
 }
 
+bool Island::advance()
+{
+    if (m_anim >= 1)
+        return false;
+    const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
+    const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
+    const double v = spring(t, response, damping);
+    m_body = lerp(m_from, m_to, v);
+    m_body.width = std::max(1.0, m_body.width);
+    m_body.height = std::max(1.0, m_body.height);
+    m_anim = std::clamp(t / (response * 1.1), 0.0, 0.999);
+    if (t > response * 2.4) {
+        m_body = m_to;
+        m_anim = 1;
+        m_settle = 4;
+        m_windowStale = true;
+        return true; // finished
+    }
+    return false;
+}
+
 void Island::frame()
 {
-    if (m_anim < 1) {
-        const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
-        const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
-        const double v = spring(t, response, damping);
-        m_body = lerp(m_from, m_to, v);
-        m_body.width = std::max(1.0, m_body.width);
-        m_body.height = std::max(1.0, m_body.height);
-        m_anim = std::clamp(t / (response * 1.1), 0.0, 1.0);
-        if (t > response * 2.4) {
-            m_body = m_to;
-            m_anim = 1;
-            m_settle = 4;
-            updateWindow();
-        } else {
-            applyGlass();
-        }
+    if (m_anim < 1 && !advance())
+        applyGlass();
+    if (m_windowStale) {
+        m_windowStale = false;
+        updateWindow();
     } else if (m_state == State::Expanded) {
         // Pages whose size follows their data (drawers, mixer rows).
         const RectF target = targetBody();
-        if (target != m_to) {
+        if (m_anim >= 1 && target != m_to) {
             startMorph();
             return;
         }
@@ -1195,8 +1208,14 @@ void Island::frame()
         m_frame.stop();
         return;
     }
-    // 60 Hz while morphing, 30 Hz for ambient animation.
-    m_frame.setInterval(std::chrono::milliseconds(m_anim < 1 ? 16 : 33));
+    // 60 Hz while morphing, 30 Hz for ambient animation (a running timer keeps its period, so
+    // re-arm it when the rate changes).
+    const auto rate = std::chrono::milliseconds(m_anim < 1 ? 16 : 33);
+    if (m_frame.interval() != rate) {
+        m_frame.stop();
+        m_frame.setInterval(rate);
+        m_frame.start();
+    }
 }
 
 void Island::updateWindow()
