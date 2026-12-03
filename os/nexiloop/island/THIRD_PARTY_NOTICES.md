@@ -8,3 +8,7 @@
 | CodexBar (steipete/CodexBar@a26ca57b) | Behaviour reference for reading AI usage from signed-in CLIs; no code copied | MIT |
 | Open-Meteo | Weather and geocoding data | CC BY 4.0 (data) |
 | LRCLIB (lrclib.net) | Synced lyrics, fetched only when Island/LyricsOnline is on | credited in Settings |
+| Stooq (stooq.com) | The taskbar stock tile's quote (`/q/l/` CSV, no key), fetched every 15 min while the tile shows | data per Stooq's terms; credited here |
+| Tesseract OCR (Debian `tesseract-ocr`, `tesseract-ocr-eng`) | Text Capture, installed on demand | Apache-2.0 |
+| Ghostscript (Debian `ghostscript`) | Shelf PDF compression, installed on demand | AGPL-3.0 (separate program, not linked) |
+| ONNX Runtime (Debian `python3-onnxruntime`) | Runs U²-Netp, installed on demand | MIT |
