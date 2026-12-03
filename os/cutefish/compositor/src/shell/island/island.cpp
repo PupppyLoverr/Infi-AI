@@ -1138,6 +1138,7 @@ void Island::startMorph()
     m_opening = m_to.width * m_to.height >= m_from.width * m_from.height;
     m_morphAt = std::chrono::steady_clock::now();
     m_anim = 0;
+    m_settle = 4;
     if (reduceMotion()) {
         m_body = m_to;
         m_anim = 1;
@@ -1149,7 +1150,7 @@ void Island::startMorph()
 
 bool Island::needsFrames() const
 {
-    if (m_anim < 1 || toastVisible())
+    if (m_anim < 1 || toastVisible() || m_settle > 0)
         return true;
     if (m_state == State::Compact || m_state == State::Peek || m_state == State::Reply)
         return true;
@@ -1174,6 +1175,7 @@ void Island::frame()
         if (t > response * 2.4) {
             m_body = m_to;
             m_anim = 1;
+            m_settle = 4;
             updateWindow();
         } else {
             applyGlass();
@@ -1187,9 +1189,10 @@ void Island::frame()
         }
     }
     refresh();
+    if (m_anim >= 1 && m_settle > 0)
+        --m_settle;
     if (!needsFrames()) {
         m_frame.stop();
-        updateWindow();
         return;
     }
     // 60 Hz while morphing, 30 Hz for ambient animation.
@@ -1301,6 +1304,11 @@ void Island::layout()
 
 void Island::refresh()
 {
+    if (m_shown && !m_frame.isActive()) {
+        // One more painted frame after any change (a resize can swallow a lone repaint).
+        m_settle = std::max(m_settle, 2);
+        m_frame.start();
+    }
     if (m_view_)
         m_view_->requestPaint();
 }
@@ -1597,6 +1605,7 @@ void Island::toast(const std::string &title, const std::string &detail, const st
     toastDetail = detail;
     toastIcon = iconName;
     toastAt = std::chrono::steady_clock::now();
+    m_settle = 4;
     updateWindow();
     refresh();
     if (!m_frame.isActive())
