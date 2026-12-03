@@ -1,3 +1,11 @@
+nexiloop-tools (1.0~20261203.1) trixie; urgency=medium
+
+  * Mac Apps: Reef is no longer on the image; the first Mac app installs cutefish-reef through
+    pkexec + apt-get (NEXILOOP_REEF_ON_DEMAND=0 turns it off), as Windows Apps does with Wine.
+  * Windows Apps: icoutils (with Perl, ~55 MB) is a Recommends and is installed with Wine on first use.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Thu, 03 Dec 2026 13:30:00 +1100
+
 nexiloop-tools (1.0~20261203) trixie; urgency=medium
 
   * Windows Apps: on first use, fetch the APT lists when the image has none, and install

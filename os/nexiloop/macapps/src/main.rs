@@ -348,6 +348,40 @@ fn install(path: &Path) -> Result<Vec<Installed>, String> {
 
 // ---------------------------------------------------------------- run
 
+/// Reef is not on the image (it and libclang-cpp19 are about 136 MB); the first Mac app installs it
+/// through pkexec + apt-get, the way Windows Apps gets Wine. `NEXILOOP_REEF_ON_DEMAND=0` turns that off.
+fn ensure_runtime(bundle: &Bundle) {
+    if bundle.executable.is_none() || bundle.cpus.is_empty() || backends().iter().any(|b| b.available()) {
+        return;
+    }
+    let on_demand = std::env::var("NEXILOOP_REEF_ON_DEMAND").map(|v| v != "0").unwrap_or(true)
+        && core::which("pkexec").is_some()
+        && core::which("apt-get").is_some();
+    if !on_demand {
+        return;
+    }
+    core::notify(
+        "Getting Mac app support",
+        "The first Mac app needs Reef, the Mac app runtime (about 140 MB). You will be asked for your password.",
+        "system-software-install",
+    );
+    // The live image ships without APT package lists; they are fetched first when missing.
+    let installed = Command::new("pkexec")
+        .args([
+            "sh",
+            "-c",
+            "{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && \
+             apt-get install -y --no-install-recommends cutefish-reef",
+        ])
+        .env("DEBIAN_FRONTEND", "noninteractive")
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !installed {
+        core::notify("Mac app support was not installed", "Reef could not be installed. Try again when online.", "dialog-warning");
+    }
+}
+
 fn run(path: &Path, args: &[String]) -> ExitCode {
     let bundle = match read_bundle(path) {
         Ok(b) => b,
@@ -356,6 +390,7 @@ fn run(path: &Path, args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    ensure_runtime(&bundle);
     match assess(&bundle) {
         (Outcome::Runs { .. }, Some(backend)) => {
             let mut command = backend.command(&bundle, args);

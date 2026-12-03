@@ -18,7 +18,7 @@ int main(int argc, char** argv)
     parser.setApplicationDescription("nexiloopOS Setup Assistant: the first run after installing.");
     parser.addHelpOption();
     parser.addOption({"autostart", "Started with the session: only until setup is done, never on the live system."});
-    parser.addOption({"page", "Open on this page (0-15), for screenshots and tests.", "n"});
+    parser.addOption({"page", "Open on this page (0-16), for screenshots and tests.", "n"});
     parser.process(argc, argv);
     const char* home = getenv("HOME");
     if (parser.isSet("autostart")

@@ -19,6 +19,11 @@ install_system() {
                mkdir -p /opt/jetbrains-toolbox && tar -xzf "$tmp/tb.tar.gz" -C /opt/jetbrains-toolbox --strip-components=1; rm -rf "$tmp" ;;
     firefox)   apt-get install -y firefox-esr ;;
     chromium)  apt-get install -y chromium ;;
+    # Optional components: kept off the image to fit its 2 GB budget, offered by the Setup Assistant.
+    firmware-extra) apt-get install -y firmware-misc-nonfree firmware-atheros firmware-brcm80211 firmware-mediatek firmware-nvidia-graphics ;;
+    cjk-fonts) apt-get install -y fonts-noto-cjk ;;
+    mac-apps)  apt-get install -y --no-install-recommends cutefish-reef ;;
+    dev-tools) apt-get install -y git ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }

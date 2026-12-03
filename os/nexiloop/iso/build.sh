@@ -34,6 +34,16 @@ sed -i '/^chromium$/d; /^chromium-sandbox$/d' config/package-lists/*.list.chroot
 # Vulkan drivers (~80 MB installed): nothing on the desktop uses Vulkan (the compositor, toolkit and
 # Ask draw with GL); Windows Apps installs them with Wine, for DXVK and vkd3d.
 sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
+# 2 GB installed-size budget: these are optional components the Setup Assistant offers (and
+# nexiloop-setup-helper installs after setup), not part of the image. Wi-Fi/GPU firmware beyond Intel,
+# AMD and Realtek (firmware-extra: atheros 95 MB, nvidia 63, mediatek 45, brcm80211 18, misc 13),
+# Noto CJK (cjk-fonts, 89 MB; Droid Sans Fallback, 4 MB, keeps CJK text readable meanwhile), git
+# (dev-tools, 48 MB). Reef with libclang-cpp19 (136 MB) is installed by nexiloop-macapps on the first
+# Mac app, or by mac-apps. The arm64 GRUB packages have no use on this amd64 image.
+sed -i '/^firmware-misc-nonfree$/d; /^firmware-atheros$/d; /^firmware-brcm80211$/d; /^firmware-mediatek$/d; /^firmware-nvidia-graphics$/d' config/package-lists/firmware.list.chroot
+sed -i 's/^fonts-noto-cjk$/fonts-droid-fallback/; /^git$/d; /^grub-efi-arm64-bin$/d; /^grub-efi-arm64-signed$/d' config/package-lists/*.list.chroot
+# The input-method frontends without GTK 4 (no GTK 4 app on the desktop; libgtk-4 is ~30 MB).
+sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt5\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 lb config \
