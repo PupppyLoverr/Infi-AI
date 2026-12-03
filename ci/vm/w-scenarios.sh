@@ -13,6 +13,7 @@ settings() { # settings PANE: Settings open on a pane, alone
   echo "pkill -x cupertino-setti; sleep 1; systemd-run --user --collect --unit=ws-settings-\$RANDOM cupertino-settings --pane $1; sleep 25"; }
 settings_close() { echo "pkill -x cupertino-setti; true"; }
 scroll() { sudo python3 "$HERE/qmp.py" $S scroll "$1" "$2" "$3" >/dev/null 2>&1; sleep 6; }
+click() { sudo python3 "$HERE/qmp.py" $S click "$1" "$2" >/dev/null 2>&1; }
 # Settings reads ~/.config/cupertino/dock.conf ("Layout = ..."), the shell ~/.config/nexiloop/shell.conf:
 # both are set so the Desktop & Dock pane shows the layout the shot is in.
 dockconf() { echo "f=\$HOME/.config/cupertino/dock.conf; touch \$f; grep -q '^$1 *=' \$f && sed -i 's/^$1 *=.*/$1 = $2/' \$f || echo '$1 = $2' >> \$f"; }
@@ -30,10 +31,11 @@ W01-taskbar-light() { run "$(appearance light); $(taskbar_on); sleep 12"; shot W
 W01-taskbar-left() { run "$(conf Dock TaskbarAlign left); $(taskbar_on)"; shot W01-taskbar-left; run "$(conf Dock TaskbarAlign center)"; }
 W02-taskbar-widgets() { run "$(music); $(taskbar_on); sleep 4"; shot W02-taskbar-widgets; }
 W03-tray-clock() { run "$(taskbar_on); notify-send 'Backup finished' 'All files are up to date' 2>/dev/null; sleep 6"; shot W03-tray-clock; }
+W01-start-launchpad() { run "$(taskbar_on); sleep 4"; click 752 1042; sleep 12; shot W01-start-opens-launchpad; sudo python3 "$HERE/qmp.py" $S keys esc >/dev/null 2>&1; sleep 4; }
 W01-back-to-macos() { run "$(music_stop); $(taskbar_off); sleep 4"; shot W01-back-to-macos-dock; }
 W09-desktop-clock() { run "$(conf Desktop BigClock true); sleep 8"; shot W09-desktop-clock; run "$(appearance light); sleep 4"; shot W09-desktop-clock-light; run "$(appearance dark); $(conf Desktop BigClock false)"; }
 
-ALL="S01-notch-pane S03-lock-pane S04-dock-layout-picker S04-dock-layout-taskbar-options W01-taskbar-dark W02-taskbar-widgets W03-tray-clock W01-taskbar-light W01-taskbar-left W01-back-to-macos W09-desktop-clock"
+ALL="S01-notch-pane S03-lock-pane S04-dock-layout-picker S04-dock-layout-taskbar-options W01-taskbar-dark W02-taskbar-widgets W03-tray-clock W01-taskbar-light W01-taskbar-left W01-start-launchpad W01-back-to-macos W09-desktop-clock"
 [ $# -eq 0 ] && { echo "usage: $0 all|SHOT..." >&2; exit 2; }
 [ "$1" = all ] && set -- $ALL
 for s in "$@"; do echo "== $s"; "$s"; done
