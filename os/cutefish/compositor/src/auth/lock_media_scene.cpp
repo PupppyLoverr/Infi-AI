@@ -620,9 +620,12 @@ void LockMediaScene::paintQueue(ui::Painter &p, const RectF &col)
                 p.fillRoundedRect(art, 4 * u, kWhite.withAlpha(0.12));
                 isl::icon(p, "music-note-2-linear", art.adjusted(11 * u, 11 * u, -11 * u, -11 * u), kWhite.withAlpha(0.6));
             }
-            isl::text(p, r->title, {art.right() + 12 * u, y + 12 * u, list.width - 60 * u, 16 * u}, 12 * u, 600, kWhite);
-            isl::text(p, r->artist.empty() ? std::string("—") : r->artist,
-                      {art.right() + 12 * u, y + 29 * u, list.width - 60 * u, 14 * u}, 10.5 * u, 500, kWhite.withAlpha(0.6));
+            // A track known only by its file name has no artist line: the title sits centred.
+            const double titleY = r->artist.empty() ? y + 20 * u : y + 12 * u;
+            isl::text(p, r->title, {art.right() + 12 * u, titleY, list.width - 60 * u, 16 * u}, 12 * u, 600, kWhite);
+            if (!r->artist.empty())
+                isl::text(p, r->artist, {art.right() + 12 * u, y + 29 * u, list.width - 60 * u, 14 * u}, 10.5 * u, 500,
+                          kWhite.withAlpha(0.6));
             p.drawHorizontalLine(art.right() + 12 * u, y + rowH - 0.5, list.width - 52 * u, kWhite.withAlpha(0.12));
         }
         y += rowH;
