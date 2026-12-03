@@ -8,7 +8,9 @@ OUT=/workspace/infi-ai-out/evidence/notch-gates-vm.txt
 g() { timeout 400 python3 "$HERE/vmstep.py" "$SH" "gates-$$-$RANDOM" "$1" 380; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; }
 P='C=$(pgrep -o cutefish-compos)'
-pss() { echo "$P; for i in 1 2 3; do awk '/^Pss:/{print \$2}' /proc/\$C/smaps_rollup; sleep 5; done | sort -n | sed -n 2p"; }
+pss() { echo "$P; for i in 1 2 3; do awk '/^Pss:/{print \$2}' /proc/\$C/smaps_rollup; sleep 5; done | sort -n | sed -n 2p; $MEM"; }
+# The compositor's own account (org.cutefish.WindowDebug1 MemoryStats): heap, GL textures, Skia.
+MEM='busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 org.cutefish.WindowDebug1 MemoryStats 2>/dev/null | tr "\"" "\n" | grep -E "^(heap|gl textures|gl owned by (panel|glass)|skia)" | sed "s/^/    /"'
 {
 echo "== notch gates, VM half ($(date '+%Y-%m-%d %H:%M %Z'))"
 echo "-- G2 idle: island collapsed, media paused, 60 s idle; compositor PSS kB (median of 3)"
@@ -16,7 +18,7 @@ g "playerctl -p mpv pause 2>/dev/null; pkill -x cupertino-setti; $(isl collapse)
 echo "-- G4 idle: island repaints and compositor CPU over 60 s idle"
 g "$P; J0=\$(journalctl --user -b -o cat _PID=\$C | grep -c island-timing); T0=\$(awk '{print \$14+\$15}' /proc/\$C/stat); sleep 60; T1=\$(awk '{print \$14+\$15}' /proc/\$C/stat); J1=\$(journalctl --user -b -o cat _PID=\$C | grep -c island-timing); echo \"island repaints in 60 s idle: \$((J1-J0))\"; echo \"compositor CPU over 60 s: \$(( (T1-T0) * 100 / (60 * \$(getconf CLK_TCK)) ))% of one core (whole desktop, llvmpipe under TCG)\""
 echo "-- G2 peak: media expanded (art, lyrics, queue), then dashboard, then shelf; compositor PSS kB"
-g "systemctl --user is-active -q notch-mpv || systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist \$HOME/Music/Demo/*.mp3; sleep 2; playerctl -p mpv play; $(isl expand s media:lyrics); sleep 15; echo -n 'media+lyrics: '; $(pss)"
+g "systemctl --user is-active -q notch-mpv || systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist \$HOME/Music/Demo/*.mp3; for i in \$(seq 30); do playerctl -p mpv status >/dev/null 2>&1 && break; sleep 1; done; playerctl -p mpv play; $(isl expand s media:lyrics); sleep 15; echo -n 'media+lyrics: '; $(pss)"
 g "$(isl expand s media:queue); sleep 10; echo -n 'media+queue: '; $(pss)"
 g "$(isl expand s home); sleep 15; echo -n 'dashboard: '; $(pss)"
 g "for f in Hills.jpg Coast.jpg Keynote_Deck.pdf Notes.md; do $(isl shelfAdd s) \$HOME/Desktop/ShelfDemo/\$f; done; $(isl expand s shelf); sleep 15; echo -n 'shelf (4 previews): '; $(pss)"

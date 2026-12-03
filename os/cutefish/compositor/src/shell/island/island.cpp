@@ -28,6 +28,7 @@
 #include "shell/island/island_pages.h"
 #include "shell/menubar/mpris.h"
 #include "shell/nexiloop/liquid_glass.h"
+#include "toolkit/toolkit_host.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/shell_data.h"
 #include "shell/shell_window.h"
@@ -1592,6 +1593,8 @@ void Island::trim(bool all)
     if (all) {
         island::releasePictures(island::PicturePool::Notch);
         island::releaseText();
+        // What Skia keeps on the GPU for the pages (glyph atlas pages, uploaded pictures).
+        toolkit::purgeGpuResources();
     }
     const struct mallinfo2 before = mallinfo2();
     if (all || dropped > 0)
