@@ -7,7 +7,7 @@ export SHOTS=${SHOTS:-/workspace/infi-ai-screens/notch}
 mkdir -p "$SHOTS"
 cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
 run() { timeout 120 python3 "$HERE/vmstep.py" "$SH" "ns-$$-$RANDOM" "$1" 100 >/dev/null 2>&1; }
-isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $*"; }
+isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; } # each argument quoted for the guest shell
 conf() { echo "sleep 1.05; python3 /mnt/share/conf.py '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime
 shot() { SETTLE=${SETTLE:-2} bash "$HERE/vmshot.sh" "$1"; }
 reset() { echo "$(isl collapse); $(conf Island Material black); $(conf Island IdleShape squircle); nxctl move 1500 700"; }

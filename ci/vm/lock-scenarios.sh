@@ -7,7 +7,7 @@ export SHOTS=${SHOTS:-/workspace/infi-ai-screens/lock}; mkdir -p "$SHOTS"
 S=/workspace/infi-ai-vm/qmp.sock
 cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
 run() { timeout 150 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "$1" 130 >/dev/null 2>&1; }
-isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $*"; }
+isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; } # each argument quoted for the guest shell
 conf() { echo "sleep 1.05; python3 /mnt/share/conf.py --both '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime
 # The lock may blank the screen: a click on the background (nothing there) wakes it first.
 shot() { sudo python3 "$HERE/qmp.py" $S click 30 30 >/dev/null 2>&1; sleep 2; SETTLE=${SETTLE:-2} bash "$HERE/vmshot.sh" "$1"; }
