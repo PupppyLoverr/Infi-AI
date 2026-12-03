@@ -55,6 +55,9 @@ public:
     // With the context current: drops what Skia caches but does not need
     // now, keeping the context usable.
     void purgeResources();
+    // Frees every GPU resource Skia holds, glyph and path atlases too; the
+    // context stays usable and rebuilds them on the next draw.
+    void freeResources();
 
     // Renders into textures between these share one save and reset of the
     // GL state and one submit, for a host drawing several windows a frame:

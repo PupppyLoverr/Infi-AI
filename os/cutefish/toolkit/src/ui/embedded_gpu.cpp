@@ -85,6 +85,12 @@ void EmbeddedGpu::purgeResources()
         d->context->purgeUnlockedResources(GrPurgeResourceOptions::kAllResources);
 }
 
+void EmbeddedGpu::freeResources()
+{
+    if (!isAbandoned() && eglGetCurrentContext() == d->egl)
+        d->context->freeGpuResources();
+}
+
 EmbeddedGpu::CacheUsage EmbeddedGpu::cacheUsage() const
 {
     CacheUsage usage;
