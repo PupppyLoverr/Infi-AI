@@ -46,5 +46,15 @@ elif op == "move":
     ax, ay = int(x / 1920.0 * 32767), int(y / 1080.0 * 32767)
     cmd(f, "input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": ax}},
                                        {"type": "abs", "data": {"axis": "y", "value": ay}}])
+elif op == "scroll":  # scroll X Y N: N wheel notches down (negative: up) at X,Y
+    import time
+    x, y, n = float(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])
+    cmd(f, "input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(x / 1920.0 * 32767)}},
+                                       {"type": "abs", "data": {"axis": "y", "value": int(y / 1080.0 * 32767)}}])
+    b = "wheel-down" if n > 0 else "wheel-up"
+    for _ in range(abs(n)):
+        cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": True, "button": b}}])
+        cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": False, "button": b}}])
+        time.sleep(0.15)
 elif op == "quit":
     cmd(f, "quit")
