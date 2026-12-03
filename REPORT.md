@@ -21,9 +21,9 @@ so the session clients could install without the PDFium link.
 |---|---|
 | cutefish-toolkit (Skia included) | Release build installed to `/usr/local`. Gallery and demo ran on the compositor. |
 | cutefish-framework clients | Built and installed. PDF wrapper not linked into this build. |
-| cutefish-compositor | Release build installed. Ran with `--no-drm --no-xwayland`. Shell modules (island, stage strip, spotlight, snap layouts, tour) are linked in and constructed at startup. |
+| cutefish-compositor | Release build. Ran with `--no-drm --no-xwayland` and a surfaceless llvmpipe renderer (`NEXILOOP_SHELL_DUMP`). The scene was read back from the framebuffer the shell had just drawn. |
 | calculator, clock, text editor, calendar, settings, system monitor, disk utility | Built, installed, and each drew a real frame on that compositor. |
-| nexiloop setup assistant | Built against the toolkit and drew its first page on the compositor. |
+| nexiloop setup assistant | Built against the toolkit. All 16 pages were started with `NEXILOOP_SETUP_PAGE` and each first frame was read from the client's Skia surface. |
 | nexiloop settings, settingsd, wl-glass, macapps, winapps, setup helper | `cargo test` / `self-test` passed. Settings drew all 19 panes on Xvfb. |
 | cutefish-computer-use | `cargo test`: 20 passed, including look/undo/scene and hide-refusal. |
 | installer fast image copy | Standalone test copied 3 MiB with `copy_file_range` and checked the bytes. |
@@ -40,18 +40,18 @@ the Xvfb root window. Neither set is a mockup.
 | Firmware / systemd-boot / live ISO | not done | No live-build ISO and no QEMU guest boot. `ci/vm/make-rootfs.sh` is still the handoff scaffold. This VM has no `/boot` kernel and no DRM device. |
 | Plymouth nL splash | partial | Theme script and `.plymouth` file are in `os/nexiloop/branding/plymouth`. Not run under Plymouth. |
 | Installer fast image copy | partial | `copyImageFile` is in the installer and tested on files. Not timed on a disk image inside a live session. |
-| Setup assistant, 16 pages | partial | Toolkit app shows Hello and the other page strings, with Back/Continue. Screenshot is page 1. The helper records locale, name, user and zone (`self-test` passed). Not all 16 pages were captured. |
+| Setup assistant, 16 pages | done for the pages | `setup-page-0.png` through `setup-page-15.png` are the frames the assistant drew, Hello through Done. The helper records locale, name, user and zone (`self-test` passed). |
 | 19 greetings | partial | The list is in `greetings.h` and `branding/greetings.txt`. Login draws the current one. Plymouth shows greeting 0 (`Welcome`) only. |
-| Login / dm | partial | `cutefish-dm` was not rebuilt. Lock/login layout code is in the compositor auth view (compiled into the running compositor) and was not given its own frame dump. |
-| Menu bar | partial | Height is 30 px. The user menu is labelled `nL` and contains About, Settings, Sleep, Restart, Shut down, Lock, Log out. Compiled and constructed. No composite menu-bar screenshot: headless mode does not scan out. |
-| Dock | partial | Corner radius is 0.46 of the dock thickness. Glass rim follows the theme (1.4 px). Same scan-out gap. |
-| Control Center | partial | Cutefish module is still the one that runs. Theme material is read from `services.conf`. Not opened in a screenshot. |
-| Notch / Dynamic Island | partial | `shell/nexiloop/island.cpp` is a real shell window: idle pill, compact peek, and lazy pages (music, clipboard, shelf with drop, tools, calendar, face, widgets, pomodoro timer, storage via `statvfs`, ALSA cards, AI usage file, recording, reply, approval). `NEXILOOP_TOUR=1` walks them. No island screenshot without scan-out. |
-| Spotlight | partial | Capsule with All/Apps/Files/Actions/Clipboard/Ask, key 1–6 and Tab, Ask launches `cutefish-webkit` or `xdg-open`. Same scan-out gap. |
+| Login / dm | partial | `cutefish-dm` was not rebuilt. The compositor's own login view was run with `--login --no-drm` and read back: `lock-classic.png`, `lock-depth.png`, `lock-lyrics.png`, `lock-playing.png`, `lock-editorial.png`, `lock-glance.png`. Lyrics shows "Nothing playing"; Editorial does not. The background is black because the lock wallpaper path did not decode. |
+| Menu bar | partial | Height is 30 px. The user menu is labelled `nL`. `desktop.png` is the composited frame: Desktop and Stage on the left, the clock on the right, over the wallpaper. |
+| Dock | partial | `desktop.png` shows the dock along the bottom with one launcher. Corner radius is 0.46 of the dock thickness. |
+| Control Center | partial | Opening it changes the frame (`control-center.png` is not the desktop). The panel that appeared is a small "Window" chip, not the full control center. |
+| Notch / Dynamic Island | partial | The idle pill is in `desktop.png`. `NEXILOOP_TOUR_ONLY` was rendered for every mode. Compact, music and clipboard matched the desktop pixels. Shelf, calendar, face, widgets, pomodoro, storage, mixer, approval and the stage strip shared one different frame (`island-shelf.png`) that does not show an expanded island. |
+| Spotlight | partial | Capsule with All/Apps/Files/Actions/Clipboard/Ask. The tour frame matched `desktop.png`, so the capsule was not visible in the composite. |
 | Notifications | partial | Cutefish notification module is unchanged and linked. Not screenshotted. |
-| Lock screen layouts | partial | Classic, Depth, Lyrics, Playing Next, Editorial, Glance cycle from a button and are stored as `LockScreen/Layout`. Code compiled. No lock-screen frame. |
-| Window management | partial | Snap layouts (halves, quarters, thirds, fill) apply through the existing snap events or `setBounds`. The green caption button calls the chooser. Stage strip lists normal windows, draws tilted cards, and activates on click. Overview, switcher and hot corners are the existing Cutefish ones. Not screenshotted. |
-| Desktop wallpaper and widgets | partial | Default wallpaper is `/usr/share/backgrounds/nexiloop/sea-sunset.png` when that file is installed. The five user images are in `os/nexiloop/branding/wallpapers`. Widgets live in the island, not on the desktop. |
+| Lock screen layouts | partial | All six layouts were read back from the login scene. See the `lock-*.png` files. The wallpaper behind them did not decode, so the field is black. |
+| Window management | partial | Snap chooser frame is `snap.png` (pixels differ from the desktop). The stage strip frame matched `island-shelf.png`. Overview, switcher and hot corners are the existing Cutefish ones. |
+| Desktop wallpaper and widgets | partial | `desktop.png` is the boat-sunset photograph composited under the bar and dock. `sea-sunset.png` did not decode through the toolkit's Skia PNG path, so the dump used `boat-sunset.jpg`. Widgets live in the island. |
 | Screenshot tool, OSD, power panel | partial | Existing Cutefish modules. Not screenshotted. |
 | Cupertino Settings, 19 panes | done for the front end and the bridge | Rust settings window, one pane per spec row, writing Cutefish INI via settingsd. 19 framebuffer shots plus 19 Xvfb shots. It is this app, not a vendored copy of orafaelfragoso/cupertino. Cutefish Settings remains installed and was screenshotted separately. |
 | Files | partial | Sidebar places for Mac Apps, Windows Apps and tag folders are written in `places.cpp`. The file manager package was not built (FUSE, SMB, MTP, LZFSE). Column and gallery views were not added. |
@@ -72,6 +72,9 @@ Compositor client frames (`artifacts/screenshots/`):
 - `system-monitor.png`, `disk-utility.png`
 - `toolkit-gallery.png`, `toolkit-demo.png`
 - `setup-assistant.png`
+- `desktop.png`, `launchpad.png`, `control-center.png`, `island-shelf.png`, `snap.png`
+- `lock-classic.png`, `lock-depth.png`, `lock-lyrics.png`, `lock-playing.png`, `lock-editorial.png`, `lock-glance.png`
+- `setup-page-0.png` through `setup-page-15.png`
 
 Rust settings, framebuffer and the Xvfb root for each pane:
 
@@ -91,10 +94,11 @@ Rust settings, framebuffer and the Xvfb root for each pane:
 
 ## Honest gaps
 
-The shell features are in the compositor binary and the process starts, but this
-machine has no DRM device, so the compositor cannot scan out the menu bar, dock,
-island, lock screen or a wallpaper. Client windows were captured by reading the
-GL surface they drew. A live ISO, QEMU install, Plymouth boot, Darling GUI,
-Wine window, zgx terminal build, WebKit, Preview and the file manager package
-are not done. The Arch/Hyprland tree was left in place because those gates are
-not green.
+This machine has no DRM device. The shell frames above were read from a
+surfaceless llvmpipe framebuffer after the compositor had advanced panel
+slides and uploaded CPU rasters of the shell windows. Client windows were
+captured by reading the Skia surface they drew. A live ISO, QEMU install,
+Plymouth boot, Darling GUI, Wine window, zgx terminal build, WebKit, Preview
+and the file manager package are not done. Several island modes and Spotlight
+did not change the composited pixels. The Arch/Hyprland tree was left in place
+because those gates are not green.

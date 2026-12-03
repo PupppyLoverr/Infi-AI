@@ -4,6 +4,7 @@
 
 #include "core/compositor_shell.h"
 
+#include <GLES3/gl3.h>
 #include <malloc.h>
 #include <unistd.h>
 
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <utility>
 
 #include "accelerators/accelerator_configuration.h"
@@ -26,6 +28,9 @@
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_output.h"
 #include "backend/headless/headless_backend.h"
+#include "render/egl_renderer.h"
+#include "scene/wallpaper_node.h"
+#include "toolkit/toolkit_host.h"
 #include "backend/input/libinput_backend.h"
 #include "backend/session/libseat_session.h"
 #include "base/dbus.h"
@@ -703,8 +708,10 @@ std::string CompositorShell::shortcutText(const std::string &key, uint32_t modif
 
 void CompositorShell::initShell()
 {
-    if (m_options.login)
+    if (m_options.login) {
+        armHeadlessDump();
         return;
+    }
     shell::ShellEnvironment environment;
     environment.compositor = &m_compositor;
     environment.windowManager = &m_windowManager;
@@ -794,6 +801,7 @@ void CompositorShell::initShell()
         targets.menuBar = bar;
         m_shell->addComponent(std::make_unique<shell::Tour>(m_shell.get(), targets));
     }
+    armHeadlessDump();
     if (shell::DeviceUsage *usage = bar->deviceUsage()) {
         controlCenter->setDeviceUsersSource([usage] {
             std::vector<shell::DeviceUser> users;
@@ -1121,6 +1129,118 @@ void CompositorShell::syncSceneToClients()
     }
     if (m_globals)
         m_globals->sceneChanged();
+}
+
+void CompositorShell::armHeadlessDump()
+{
+    const char *dir = std::getenv("NEXILOOP_SHELL_DUMP");
+    if (!dir || !*dir || !m_options.noDrm)
+        return;
+    std::error_code error;
+    std::filesystem::create_directories(dir, error);
+    m_shellDumpDir = dir;
+    m_shellDumpTimer.setSingleShot(false);
+    m_shellDumpTimer.setInterval(std::chrono::milliseconds(2000));
+    m_shellDumpTimer.onTimeout = [this] { dumpHeadlessScene(); };
+    m_shellDumpTimer.start();
+}
+
+void CompositorShell::dumpHeadlessScene()
+{
+    if (!m_headlessRenderer) {
+        m_headlessRenderer = render::EglRenderer::createSurfaceless();
+        if (!m_headlessRenderer) {
+            std::fprintf(stderr, "nexiloop-dump: surfaceless EGL is unavailable\n");
+            m_shellDumpTimer.stop();
+            return;
+        }
+        std::fprintf(stderr, "nexiloop-dump: renderer %s\n",
+                     m_headlessRenderer->glesRenderer().c_str());
+    }
+
+    std::string phase = "desktop";
+    if (const char *only = std::getenv("NEXILOOP_TOUR_ONLY"); only && *only)
+        phase = only;
+    else if (m_options.login)
+        phase = "lock";
+    else {
+        std::ifstream in("/tmp/nexiloop-tour-phase");
+        std::string line;
+        if (std::getline(in, line) && !line.empty())
+            phase = line;
+    }
+    if (const char *layout = std::getenv("NEXILOOP_LOCK_LAYOUT"); layout && *layout && m_options.login)
+        phase = std::string("lock-") + layout;
+
+    for (char &character : phase) {
+        const bool ok = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9')
+                || character == '-';
+        if (!ok)
+            character = '-';
+    }
+    if (phase != m_shellDumpPhase) {
+        m_shellDumpPhase = phase;
+        m_shellDumpStable = 0;
+        return;
+    }
+    if (m_shellDumpStable++ < 1)
+        return;
+
+    m_compositor.frameStarted(0);
+    m_compositor.frameStarted(5000);
+    toolkit::setGpuRenderingAllowed(false);
+
+    render::OutputRenderContext context;
+    context.outputId = "headless";
+    const base::Size size = backend::HeadlessBackend::outputSize();
+    context.logicalViewport = base::Rect(base::Point(), size);
+    context.nativeTargetSize = size;
+    context.nativeContentRect = context.logicalViewport;
+    context.scale = 1;
+    m_headlessRenderer->setOutputContext(context);
+    m_headlessRenderer->frameTime = 20000;
+    m_headlessRenderer->framePeriod = 16;
+    m_headlessRenderer->capturing = true;
+    ui::Bitmap wallpaper = ui::Bitmap::decodeFile("/usr/share/backgrounds/nexiloop/sea-sunset.png");
+    if (wallpaper.isNull())
+        wallpaper = ui::Bitmap::decodeFile("/usr/share/backgrounds/nexiloop/boat-sunset.jpg");
+    const ui::Bitmap image = m_headlessRenderer->renderToImage(size, [this, &wallpaper, size] {
+        if (!wallpaper.isNull()) {
+            const std::function<void(scene::Node *)> paintWallpaper = [&](scene::Node *node) {
+                if (!node)
+                    return;
+                if (auto *picture = dynamic_cast<scene::WallpaperNode *>(node)) {
+                    if (picture->picture().isNull())
+                        picture->setPicture(wallpaper);
+                }
+                for (scene::Node *child : node->children())
+                    paintWallpaper(child);
+            };
+            paintWallpaper(m_scene.root());
+        }
+        GLint framebuffer = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+        m_compositor.updateTextures(*m_headlessRenderer);
+        m_scene.render(*m_headlessRenderer);
+        glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(framebuffer));
+        glViewport(0, 0, size.width(), size.height());
+    });
+    m_headlessRenderer->capturing = false;
+    if (image.isNull()) {
+        std::fprintf(stderr, "nexiloop-dump: empty frame for %s\n", phase.c_str());
+        return;
+    }
+    const std::string path = m_shellDumpDir + "/" + phase + ".png";
+    if (!image.savePng(path)) {
+        std::fprintf(stderr, "nexiloop-dump: could not write %s\n", path.c_str());
+        return;
+    }
+    std::fprintf(stderr, "nexiloop-dump: wrote %s (%dx%d)\n", path.c_str(), image.width(),
+                 image.height());
+    if (std::getenv("NEXILOOP_SHELL_DUMP_ONCE")) {
+        m_shellDumpTimer.stop();
+        core::mainLoop()->quit();
+    }
 }
 
 bool CompositorShell::initHeadless()

@@ -162,7 +162,7 @@ void EglRenderer::fillRectF(const base::RectF &rect, const Color &color)
 
 void EglRenderer::fillColorRects(std::initializer_list<base::RectF> rects, const Color &color)
 {
-    if (!m_current)
+    if (!draws())
         return;
     assert(rects.size() <= 4);
     float vertices[48] = {};
@@ -212,7 +212,7 @@ void EglRenderer::drawCrossFade(Texture *from, const base::RectF &fromTarget, Te
 {
     auto *fromGl = dynamic_cast<GlTexture *>(from);
     auto *toGl = dynamic_cast<GlTexture *>(to);
-    if (!m_current || !m_crossFadeProgram || !fromGl || !toGl || fromTarget.isEmpty()
+    if (!draws() || !m_crossFadeProgram || !fromGl || !toGl || fromTarget.isEmpty()
         || toTarget.isEmpty() || fromGl->target() != GL_TEXTURE_2D
         || toGl->target() != GL_TEXTURE_2D) {
         Renderer::drawCrossFade(from, fromTarget, to, toTarget, blend, alpha);
@@ -337,7 +337,7 @@ void EglRenderer::drawTextureMappedRects(Texture *texture, const std::vector<Map
                                          float alpha)
 {
     auto *glTexture = dynamic_cast<GlTexture *>(texture);
-    if (!m_current || !glTexture)
+    if (!draws() || !glTexture)
         return;
     constexpr size_t kBatch = 16;
     TextureQuad quads[kBatch];
@@ -434,7 +434,7 @@ void EglRenderer::drawTextureMappedF(Texture *texture, const base::RectF &target
                                      const base::AffineTransform &mapping, const base::AffineTransform &geometry)
 {
     auto *glTexture = dynamic_cast<GlTexture *>(texture);
-    if (!m_current || !glTexture || target.isEmpty())
+    if (!draws() || !glTexture || target.isEmpty())
         return;
     TextureQuad quad;
     textureQuad(*glTexture, target, mapping, geometry, quad);
@@ -538,7 +538,7 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
                                      const GlassParams &glass, const ui::Path &shape,
                                      uint64_t owner)
 {
-    if (!m_current || !m_backdrop)
+    if (!draws() || !m_backdrop)
         return;
     const double scale = rasterScale();
     const auto coverage = [scale](const base::Rect &rect) {
@@ -585,7 +585,7 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
 void EglRenderer::drawBackgroundBlurItems(const base::Rect &bounds, const std::vector<BackdropItem> &items,
                                           const base::Rect &clip, const GlassParams &glass, uint64_t owner)
 {
-    if (!m_current || !m_backdrop || items.empty() || bounds.isEmpty())
+    if (!draws() || !m_backdrop || items.empty() || bounds.isEmpty())
         return;
     const double scale = rasterScale();
     const auto coverage = [scale](const base::Rect &rect) {

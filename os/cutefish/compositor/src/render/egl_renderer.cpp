@@ -59,6 +59,18 @@ std::unique_ptr<EglRenderer> EglRenderer::create(gbm_device *device, uint32_t fo
     return std::unique_ptr<EglRenderer>(new EglRenderer(std::move(context), device));
 }
 
+std::unique_ptr<EglRenderer> EglRenderer::createSurfaceless()
+{
+    auto context = EglContext::createSurfaceless();
+    if (!context)
+        return nullptr;
+    auto renderer = std::unique_ptr<EglRenderer>(new EglRenderer(std::move(context), nullptr));
+    if (!renderer->m_context->makeCurrent() || !renderer->initPrograms())
+        return nullptr;
+    renderer->m_offscreen = true;
+    return renderer;
+}
+
 std::unique_ptr<EglRenderTarget> EglRenderer::createTarget(gbm_surface *surface, const base::Size &size)
 {
     auto target = EglRenderTarget::create(m_context->display(), m_context->config(), surface, size);
@@ -434,7 +446,7 @@ dev_t EglRenderer::captureDmaBufDevice() const
 
 ui::Bitmap EglRenderer::renderToImage(const base::Size &size, const std::function<void()> &paint)
 {
-    if (!m_current)
+    if (!m_current && !makeContextCurrent())
         return {};
     ScopedValue clips(m_roundedClips);
     m_roundedClips.clear();
@@ -450,7 +462,7 @@ bool EglRenderer::renderToTexture(std::unique_ptr<Texture> &texture, const base:
 bool EglRenderer::renderToTexture(std::unique_ptr<Texture> &texture, const base::Rect &bounds,
                                   const base::Rect &repaint, const std::function<void()> &paint)
 {
-    if (!m_current)
+    if (!draws())
         return false;
     return m_pass.render(*this, texture, bounds, paint, repaint);
 }

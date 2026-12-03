@@ -48,6 +48,12 @@ public:
         m_body->setFontSize(16);
         m_back = addChild<cutefish::ui::Button>("Back");
         m_next = addChild<cutefish::ui::Button>("Continue");
+        if (const char *page = std::getenv("NEXILOOP_SETUP_PAGE")) {
+            const int index = std::atoi(page);
+            if (index > 0 && index < int(kPages.size()))
+                m_page = size_t(index);
+        }
+        showPage();
         m_back->onClicked = [this] {
             if (m_page > 0) {
                 --m_page;

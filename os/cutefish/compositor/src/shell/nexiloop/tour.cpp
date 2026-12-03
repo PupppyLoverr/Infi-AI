@@ -65,9 +65,14 @@ void Tour::step()
             "island-calendar", "island-face", "island-widgets", "island-pomodoro",
             "island-storage", "island-mixer", "island-approval", "stage", "snap",
     };
-    if (m_index >= int(phases.size()))
-        m_index = 0;
-    m_phase = phases[size_t(m_index++)];
+    const char *only = std::getenv("NEXILOOP_TOUR_ONLY");
+    if (only && *only) {
+        m_phase = only;
+    } else {
+        if (m_index >= int(phases.size()))
+            m_index = 0;
+        m_phase = phases[size_t(m_index++)];
+    }
 
     if (m_phase == "launchpad" && m_targets.launchpad)
         m_targets.launchpad->show();
@@ -110,6 +115,8 @@ void Tour::step()
         m_targets.snap->present(target);
     }
     publish();
+    if (only && *only)
+        m_timer.stop();
 }
 
 } // namespace cutefish::shell

@@ -56,6 +56,10 @@ class LibinputBackend;
 class LibseatSession;
 } // namespace backend
 
+namespace render {
+class EglRenderer;
+}
+
 namespace computer_control {
 class Controller;
 class PermissionConsent;
@@ -148,6 +152,8 @@ private:
 
     bool initWayland();
     bool initHeadless();
+    void armHeadlessDump();
+    void dumpHeadlessScene();
     void initKeyboard();
     void initComputerControl();
     void initAccelerators();
@@ -331,6 +337,11 @@ private:
     std::unique_ptr<xwayland::XwaylandServer> m_xwayland;
     std::unique_ptr<wayland::ShellControlChannel> m_shellControl;
     std::unique_ptr<backend::HeadlessBackend> m_headless;
+    std::unique_ptr<render::EglRenderer> m_headlessRenderer;
+    base::Timer m_shellDumpTimer {mainLoop()};
+    std::string m_shellDumpDir;
+    std::string m_shellDumpPhase;
+    int m_shellDumpStable = 0;
 
     std::unique_ptr<display::DisplayRuntime> m_displayRuntime;
     std::unique_ptr<display::DisplayTopologyCoordinator> m_topologyCoordinator;

@@ -46,6 +46,9 @@ public:
     // through EGL_NATIVE_VISUAL_ID.
     static std::unique_ptr<EglRenderer> create(gbm_device *device, uint32_t format);
 
+    // No GBM device. Used to read the scene back where KMS cannot scan out.
+    static std::unique_ptr<EglRenderer> createSurfaceless();
+
     std::unique_ptr<EglRenderTarget> createTarget(gbm_surface *surface, const base::Size &size);
 
     // Must be called before an output destroys its target.
@@ -157,6 +160,7 @@ private:
                       const char *backdropOverride = nullptr);
     bool makeCurrent(EglRenderTarget *target);
     bool makeContextCurrent();
+    bool draws() const { return m_current || m_offscreen; }
     void applyRepaint(const base::Rect &repaint);
     void scheduleBackdropRelease();
     void releaseUnshownBackdrops();
@@ -238,6 +242,7 @@ private:
     GpuTimer m_timer;
     EglDmaBufImporter m_importer;
     gbm_device *m_device = nullptr;
+    bool m_offscreen = false;
     mutable std::optional<DmaBufFormats> m_captureFormats;
     mutable dev_t m_captureDevice = 0;
     GlTextureUploader m_upload;
