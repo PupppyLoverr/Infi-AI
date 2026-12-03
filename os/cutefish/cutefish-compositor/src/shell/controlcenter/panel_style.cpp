@@ -25,8 +25,8 @@ bool dark()
 
 ui::Color tileColor()
 {
-    // Cupertino modules: a brighter well in dark mode, a milkier one in light.
-    return dark() ? rgba(1, 1, 1, 0.14) : rgba(1, 1, 1, 0.62);
+    // Floating Liquid Glass module body, letting desktop color refract through.
+    return dark() ? rgba(0.08, 0.10, 0.14, 0.42) : rgba(1, 1, 1, 0.50);
 }
 
 ui::Color tileInkColor()
@@ -36,13 +36,26 @@ ui::Color tileInkColor()
 
 ui::Color secondaryTextColor()
 {
-    return dark() ? rgba(1, 1, 1, 0.6) : ui::Theme::current().disabledText;
+    return dark() ? rgba(1, 1, 1, 0.62) : ui::Theme::current().disabledText;
 }
 
 render::GlassParams panelGlass()
 {
     return dark() ? popupGlass(0.10, 0.10, 0.12, 0.55, nexiloop::Surface::ControlCenter)
                   : popupGlass(1, 1, 1, 0.6, nexiloop::Surface::ControlCenter);
+}
+
+render::GlassParams modulesPanelGlass()
+{
+    render::GlassParams glass = panelGlass();
+    // Shaped multi-capsule Control Center lets each tile draw its own lens rim,
+    // keeping wallpaper completely crisp in the gutters between capsules.
+    glass.rim = 0;
+    glass.displacement = 0;
+    glass.specularIntensity = 0;
+    glass.sheen = 0;
+    glass.tintAlpha = dark() ? 0.12f : 0.16f;
+    return glass;
 }
 
 ui::Color statusSurfaceColor()
@@ -100,11 +113,29 @@ ui::RectF parityPlate(const ui::RectF &slot, double glyph, double scale)
     return {slot.x + (slot.width - size) / 2, slot.y + (slot.height - size) / 2, size, size};
 }
 
+void paintGlassModule(ui::Painter &painter, const ui::RectF &rect, double radius,
+                      bool active, std::optional<ui::Color> activeTint)
+{
+    const double r = std::min(radius, std::min(rect.width, rect.height) / 2);
+    painter.drawOuterShadow(rect, r, ui::Corners::Continuous, kTileShadowSigma,
+                            dark() ? rgba(0, 0, 0, 0.28) : rgba(0, 0, 0, 0.10), {0, kTileShadowOffset});
+    const ui::Color base = activeTint.value_or(tileColor());
+    const ui::LinearGradient body = ui::LinearGradient::vertical(
+            rect,
+            dark() ? shade(base, active ? 0.12 : 0.08) : shade(base, 0.12),
+            base);
+    painter.fillRoundedRect(rect, r, body, ui::Corners::Continuous);
+
+    const ui::Color rim = dark()
+            ? rgba(1, 1, 1, active ? 0.40 : 0.28)
+            : rgba(1, 1, 1, active ? 0.72 : 0.62);
+    const int rimPx = std::max(1, int(std::lround(1.25 * painter.scale())));
+    painter.strokeRoundedRect(rect, r, rim, rimPx, ui::Corners::Continuous);
+}
+
 void paintTile(ui::Painter &painter, const ui::RectF &rect)
 {
-    painter.drawOuterShadow(rect, kTileRadius, ui::themeCorners(), kTileShadowSigma,
-                            dark() ? rgba(0, 0, 0, 0.24) : rgba(0, 0, 0, 0.08), {0, kTileShadowOffset});
-    painter.fillRoundedRect(rect, kTileRadius, tileColor(), ui::themeCorners());
+    paintGlassModule(painter, rect, kTileRadius);
 }
 
 std::string artwork(std::string_view name, bool white)

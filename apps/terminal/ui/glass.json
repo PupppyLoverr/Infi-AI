@@ -6,7 +6,7 @@
 	"type": "dark",
 	"extends": "zgx-dark",
 	"tokens": {
-		"glass.tint": "#0c0f135c",
+		"glass.tint": "#0c0f15ba",
 		"text": {
 			"primary": "#fffffff2",
 			"secondary": "#ffffffb8",

@@ -25,6 +25,8 @@ public:
     enum ViewMethod {
         List = 0,
         Grid = 1,
+        Columns = 2,
+        Gallery = 3,
     };
 
     // Sort columns, the directory model's.

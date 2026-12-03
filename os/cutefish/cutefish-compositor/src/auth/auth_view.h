@@ -33,6 +33,7 @@ class UserGrid;
 class UnlockPrompt;
 class UserNameField;
 class UserView;
+class LayoutPill;
 
 class AuthScreen final : public ui::View
 {
@@ -67,6 +68,8 @@ private:
     void updateSwappable();
     void setPickerOpen(bool open);
     void updatePicker();
+    void cycleLockLayout();
+    void writeLockLayout(const char *name);
 
     ui::Window *m_window;
     AuthController *m_controller;
@@ -76,8 +79,10 @@ private:
     bool m_blocked = false;
     RaisedLabel *m_date = nullptr;
     RaisedLabel *m_time = nullptr;
-    // nexiloop: the lock layout from look.conf, and the one last applied.
-    enum class LockLayout { Classic, Editorial, Glance, Depth };
+    RaisedLabel *m_greeting = nullptr;
+    LayoutPill *m_layoutPill = nullptr;
+    // nexiloop: all 6 lock screen layouts (classic, poster, editorial, minimal, glance, depth).
+    enum class LockLayout { Classic, Editorial, Glance, Depth, Poster, Minimal };
     static LockLayout readLockLayout();
     LockLayout m_lockLayout = LockLayout::Classic;
     int m_appliedLockLayout = -1;

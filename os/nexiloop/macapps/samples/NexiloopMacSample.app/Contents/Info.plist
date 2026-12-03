@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>org.nexiloop.sample.hello-mac</string>
+  <key>CFBundleName</key>
+  <string>Nexiloop Mac Sample</string>
+  <key>CFBundleDisplayName</key>
+  <string>Nexiloop Mac Sample</string>
+  <key>CFBundleExecutable</key>
+  <string>NexiloopMacSample</string>
+  <key>CFBundleVersion</key>
+  <string>1.0</string>
+  <key>LSArchitecturePriority</key>
+  <array>
+    <string>x86_64</string>
+  </array>
+</dict>
+</plist>

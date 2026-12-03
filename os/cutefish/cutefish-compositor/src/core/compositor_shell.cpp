@@ -70,6 +70,7 @@
 #include "shell/launchpad/launchpad_window.h"
 #include "shell/menubar/app_menus_view.h"
 #include "shell/island/island.h"
+#include "shell/nexiloop/desktop_extras.h"
 #include "shell/osd/osd.h"
 #include "shell/screenshot/screen_capture.h"
 #include "shell/screenshot/screen_grabber.h"
@@ -775,6 +776,8 @@ void CompositorShell::initShell()
             shell::ControlCenter::create(m_shell.get(), bar->menuBar(), &notifications->notifications().settings()));
     bar->addPanels(controlCenter);
     bar->setIndicators(controlCenter);
+    auto *extras = m_shell->addComponent(std::make_unique<shell::DesktopExtras>(
+            m_shell.get(), environment.bus, bar, controlCenter, &bar->menuBar().powerActions()));
     m_shellSubscriptions.push_back(controlCenter->vpnFailed.connect(
             [bar](const std::string &name, const std::string &message) { bar->vpnNotifier().vpnFailed(name, message); }));
     if (shell::DeviceUsage *usage = bar->deviceUsage()) {
@@ -792,6 +795,7 @@ void CompositorShell::initShell()
     if (!m_options.noDrm) {
         osd->registerService();
         island->registerService();
+        extras->registerService();
         dockService->registerService();
         clipboard->history().registerService();
         screenshot->registerService();

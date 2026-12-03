@@ -326,7 +326,7 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
     EXPECT_GT(bounds.height(), 400);
     EXPECT_TRUE(window->surface()->glass().enabled);
     EXPECT_EQ(base::Rect(0, 0, 360, bounds.height()), window->surface()->backgroundBlurRect());
-    EXPECT_EQ(16, window->surface()->backgroundBlurRadius());
+    EXPECT_EQ(26, window->surface()->backgroundBlurRadius());
 
     key(KEY_ESC);
     test::runFor(std::chrono::milliseconds(20));
@@ -371,7 +371,8 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     services->changed();
     test::runFor(std::chrono::milliseconds(5));
     frame();
-    EXPECT_FALSE(view->wirelessCard()->isVisible());
+    EXPECT_TRUE(view->wirelessCard()->isVisible());
+    EXPECT_FALSE(view->wirelessCard()->isChecked());
     EXPECT_EQ(before, center->popupWindow(Panel::ControlCenter)->drawnBounds().height());
 }
 

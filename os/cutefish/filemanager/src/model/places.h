@@ -42,6 +42,7 @@ public:
         // An encrypted disk that takes a passphrase before it can be mounted.
         bool locked = false;
         bool accessible = false;
+        uint32_t tagRgb = 0;
 
         bool isDevice() const { return !udi.empty(); }
         bool setupNeeded() const { return (hasFilesystem || locked) && !accessible; }

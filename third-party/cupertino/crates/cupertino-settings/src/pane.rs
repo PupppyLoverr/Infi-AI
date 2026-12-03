@@ -33,6 +33,9 @@ pub enum PaneId {
     Keyboard,
     Mouse,
     Trackpad,
+    MacApps,
+    WindowsApps,
+    DefaultApps,
 }
 
 /// The fill of a row's icon enclosure: a system colour of the design tokens (names).
@@ -91,8 +94,8 @@ const fn pane(
     }
 }
 
-/// Every pane of the minimum set.
-pub const PANES: [Pane; 24] = [
+/// Every pane of the minimum set (plus nexiloopOS Mac Apps, Windows Apps & Default Apps).
+pub const PANES: [Pane; 27] = [
     pane(
         PaneId::Account,
         "Account",
@@ -448,6 +451,33 @@ pub const PANES: [Pane; 24] = [
         &["Tracking", "Scrolling"],
         &["speed", "tracking speed", "natural scrolling", "touchpad"],
     ),
+    pane(
+        PaneId::MacApps,
+        "Mac Apps",
+        "symbol.applications.fill",
+        Enclosure::Blue,
+        Tier::File,
+        &["Runtime Backend", "Compatibility List"],
+        &["mac", "macos", "dmg", "app", "pkg", "darling", "reef"],
+    ),
+    pane(
+        PaneId::WindowsApps,
+        "Windows Apps",
+        "symbol.computer.fill",
+        Enclosure::Indigo,
+        Tier::File,
+        &["Windows Runtime", "Compatibility List"],
+        &["windows", "exe", "msi", "wine", "dxvk", "vkd3d", "proton", "steam"],
+    ),
+    pane(
+        PaneId::DefaultApps,
+        "Default Apps",
+        "symbol.applications.fill",
+        Enclosure::Green,
+        Tier::File,
+        &["Default Applications"],
+        &["terminal", "browser", "files", "ask", "default"],
+    ),
 ];
 
 impl PaneId {
@@ -495,6 +525,9 @@ impl PaneId {
             PaneId::Keyboard => "keyboard",
             PaneId::Mouse => "mouse",
             PaneId::Trackpad => "trackpad",
+            PaneId::MacApps => "mac-apps",
+            PaneId::WindowsApps => "windows-apps",
+            PaneId::DefaultApps => "default-apps",
         }
     }
 

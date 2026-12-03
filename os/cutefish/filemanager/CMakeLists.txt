@@ -132,11 +132,13 @@ target_link_libraries(fm-core PUBLIC Cutefish::Toolkit Cutefish::Files Cutefish:
 # The browser window, its views and dialogs.
 add_library(fm-ui STATIC
     src/views/colors.cpp
+    src/views/columnsview.cpp
     src/views/completionpopup.cpp
     src/views/foldermenu.cpp
     src/views/folderpage.cpp
     src/views/folderview.cpp
     src/views/folderwindow.cpp
+    src/views/galleryview.cpp
     src/views/gridview.cpp
     src/views/icongridview.cpp
     src/views/listview.cpp

@@ -4,11 +4,14 @@
 
 #include "shell/menubar/app_menus_model.h"
 #include "shell/nexiloop/layouts.h"
+#include "shell/nexiloop/look.h"
 
 #include <algorithm>
 #include <chrono>
 
+#include "base/dbus.h"
 #include "base/i18n.h"
+#include "base/settings.h"
 #include "compositor/menu_model.h"
 #include "compositor/surface.h"
 #include "shell/common/task_windows.h"
@@ -96,6 +99,12 @@ void AppMenusModel::buildUserMenu()
     Shell *shell = m_shell;
     menu.addItem(tr("About This Computer"), [shell] { shell->openSettings({"-m", "about"}); });
     menu.addItem(tr("System Settings…"), [shell] { shell->openSettings(); });
+    menu.addItem(tr("Spotlight Search…"), [shell] {
+        if (shell->bus()) {
+            base::dbus::Proxy p(shell->bus(), "org.nexiloop.Shell", "/Shell", "org.nexiloop.Shell");
+            p.send("OpenSpotlight", std::string());
+        }
+    });
     menu.addSeparator();
     PowerActions *power = m_power;
     menu.addItem(tr("Sleep"), [power] {
@@ -159,6 +168,22 @@ void AppMenusModel::fillApplicationMenu()
             if (layout == layouts::Layout::Centre || layout == layouts::Layout::RightTwoThirds)
                 layouts->addSeparator();
         }
+        layouts->addSeparator();
+        layouts->addItem(tr("Toggle Stage Manager"), [shell] {
+            if (!shell->bus())
+                return;
+            base::Settings s(nexiloop::lookPath());
+            const std::string cur = s.stringValue("WM/StageManager", "false");
+            const bool next = !(cur == "1" || cur == "true");
+            base::dbus::Proxy p(shell->bus(), "org.nexiloop.Shell", "/Shell", "org.nexiloop.Shell");
+            p.send("SetStageManager", next);
+        });
+        layouts->addItem(tr("Snap Flyout…"), [shell] {
+            if (shell->bus()) {
+                base::dbus::Proxy p(shell->bus(), "org.nexiloop.Shell", "/Shell", "org.nexiloop.Shell");
+                p.send("OpenSnapFlyout");
+            }
+        });
         menu.addSeparator();
     }
     const size_t quit = menu.addItem(tr("Quit"), [application] { application->quitApplication(); });

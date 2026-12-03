@@ -3,6 +3,8 @@ project(unsplash-wallpapers)
 
 set(BACKGROUNDS
 	default.jpg
+	nexiloop-dark.jpg
+	nexiloop-light.jpg
 	wallpaper-1.jpg
 	wallpaper-2.jpg
 	wallpaper-3.jpg

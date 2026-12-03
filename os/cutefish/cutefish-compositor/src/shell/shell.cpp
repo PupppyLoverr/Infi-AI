@@ -224,9 +224,33 @@ void Shell::openSettings(const std::vector<std::string> &arguments)
     // other modules open on Cupertino's first pane.
     if (::access("/usr/bin/cupertino-settings", X_OK) == 0) {
         std::vector<std::string> cupertino;
-        for (size_t i = 0; i + 1 < arguments.size(); ++i) {
-            if (arguments[i] == "-m" && arguments[i + 1] == "about")
+        for (size_t i = 0; i < arguments.size(); ++i) {
+            const std::string &arg = arguments[i];
+            if (arg == "--about") {
                 cupertino = {"--about"};
+                break;
+            }
+            if (arg == "--pane" && i + 1 < arguments.size()) {
+                cupertino = {"--pane", arguments[i + 1]};
+                break;
+            }
+            if (arg == "-m" && i + 1 < arguments.size()) {
+                const std::string &mod = arguments[i + 1];
+                if (mod == "about") cupertino = {"--about"};
+                else if (mod == "wlan" || mod == "wifi") cupertino = {"--pane", "wifi"};
+                else if (mod == "bluetooth") cupertino = {"--pane", "bluetooth"};
+                else if (mod == "network") cupertino = {"--pane", "network"};
+                else if (mod == "sound") cupertino = {"--pane", "sound"};
+                else if (mod == "display" || mod == "displays") cupertino = {"--pane", "displays"};
+                else if (mod == "appearance") cupertino = {"--pane", "appearance"};
+                else if (mod == "background" || mod == "wallpaper") cupertino = {"--pane", "wallpaper"};
+                else if (mod == "dock") cupertino = {"--pane", "desktop-dock"};
+                else if (mod == "notifications") cupertino = {"--pane", "notifications"};
+                else if (mod == "accounts" || mod == "users") cupertino = {"--pane", "users"};
+                else if (mod == "power" || mod == "battery") cupertino = {"--pane", "general"};
+                else if (mod == "control-center") cupertino = {"--pane", "control-center"};
+                break;
+            }
         }
         ApplicationLauncher::startDetached("cupertino-settings", cupertino, environment);
         return;

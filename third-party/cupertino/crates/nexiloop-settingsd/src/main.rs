@@ -37,6 +37,10 @@ fn look_path() -> PathBuf {
     config_home().join("solyra").join("look.json")
 }
 
+fn nexiloop_look_path() -> PathBuf {
+    config_home().join("nexiloop").join("look.json")
+}
+
 /// `key = value` lines of a Cupertino settings file (`#` starts a comment).
 fn read_conf(path: &Path) -> HashMap<String, String> {
     let mut out = HashMap::new();
@@ -109,6 +113,7 @@ fn patch_look(patch: Map<String, Value>) {
         if let Err(e) = atomic_write(&look_path(), text.as_bytes()) {
             eprintln!("nexiloop-settingsd: cannot write look.json: {e}");
         }
+        let _ = atomic_write(&nexiloop_look_path(), text.as_bytes());
     }
 }
 
@@ -300,6 +305,22 @@ fn sync_nexiloop() {
     if policy != before {
         let text = serde_json::to_string_pretty(&Value::Object(policy)).unwrap_or_default() + "\n";
         let _ = atomic_write(&policy_path, text.as_bytes());
+    }
+    let defaults_path = config_home().join("nexiloop").join("default-apps.json");
+    let mut defaults = read_json(&defaults_path);
+    let before_defaults = defaults.clone();
+    for (conf_key, json_key) in [
+        ("default_terminal", "terminal"),
+        ("default_browser", "browser"),
+        ("default_files", "files"),
+    ] {
+        if let Some(val) = c.get(conf_key) {
+            defaults.insert(json_key.into(), json!(val));
+        }
+    }
+    if defaults != before_defaults {
+        let text = serde_json::to_string_pretty(&Value::Object(defaults)).unwrap_or_default() + "\n";
+        let _ = atomic_write(&defaults_path, text.as_bytes());
     }
 }
 

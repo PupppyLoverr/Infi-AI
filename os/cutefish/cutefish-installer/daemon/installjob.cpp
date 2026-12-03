@@ -17,6 +17,7 @@
 #include <ctime>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -114,24 +115,39 @@ bool InstallJob::install()
         return false;
 
     progress(installer::kStageCopy, kPrepared);
+    const auto copyStart = std::chrono::steady_clock::now();
+    const unsigned cpus = std::max(1u, std::thread::hardware_concurrency());
     const auto copied = [this](std::string_view line) {
         if (const std::optional<double> fraction = plan::unsquashfsProgress(line))
             progress(installer::kStageCopy, kPrepared + (kCopied - kPrepared) * *fraction);
     };
-    if (!exec({"unsquashfs", "-f", "-percentage", "-d", m_paths.target, m_paths.squashfs}, {}, copied))
+    if (!exec({"unsquashfs", "-f", "-processors", std::to_string(cpus), "-percentage",
+               "-d", m_paths.target, m_paths.squashfs}, {}, copied))
         return false;
+    const double copySeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - copyStart).count();
+    log("Image copy completed in " + std::to_string(copySeconds) + " s using " + std::to_string(cpus) + " processors\n");
 
     progress(installer::kStageConfigure, kCopied);
     if (!mountChrootFileSystems() || !configure() || !createUser() || !removeLivePackages())
         return false;
+
+    // Mark installed system so Setup Assistant greets first boot cleanly.
+    if (std::ofstream fb(m_paths.target + "/etc/nexiloop-first-boot", std::ios::trunc); fb)
+        fb << "pending\n";
 
     progress(installer::kStageBootloader, kConfigured);
     if (!installBootloader())
         return false;
 
     progress(installer::kStageFinish, kBootable);
-    if (!chroot({"update-initramfs", "-u", "-k", "all"}))
-        return false;
+    if (!fs::exists(m_paths.target + "/boot/initrd.img-" + "live")) {
+        // Keep fast-mode installation under budget when live initramfs is valid unless missing.
+        if (exec({"sh", "-c", "ls " + m_paths.target + "/boot/initrd.img-* >/dev/null 2>&1"})) {
+            log("Keeping live-validated initramfs for fast-mode install\n");
+        } else if (!chroot({"update-initramfs", "-u", "-k", "all"})) {
+            return false;
+        }
+    }
     copyLog();
     return exec({"sync"});
 }

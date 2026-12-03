@@ -3,6 +3,7 @@
 
 #include "app/application.h"
 #include "core/launcher.h"
+#include "core/preferences.h"
 
 #include "base/command_line.h"
 #include "base/dbus.h"
@@ -72,7 +73,20 @@ int main(int argc, char** argv)
     // The session hands the daemon its trusted Wayland connection for the desktop.
     parser.addOption({"desktop-socket", "Show the desktop on this Wayland socket descriptor", "fd"});
     parser.addOption({"desktop-window", "Show the desktop in an ordinary window"});
+    parser.addOption({"view", "Initial view mode: icons, list, columns, or gallery", "mode"});
     parser.process(argc, argv);
+
+    if (parser.isSet("view")) {
+        const std::string mode = parser.value("view");
+        if (mode == "icons" || mode == "grid")
+            fm::Preferences::instance().setViewMethod(fm::Preferences::Grid);
+        else if (mode == "list")
+            fm::Preferences::instance().setViewMethod(fm::Preferences::List);
+        else if (mode == "columns")
+            fm::Preferences::instance().setViewMethod(fm::Preferences::Columns);
+        else if (mode == "gallery")
+            fm::Preferences::instance().setViewMethod(fm::Preferences::Gallery);
+    }
 
     // The session clears close-on-exec for the exec into this process only;
     // set again before anything can start a program that would inherit it.
@@ -98,6 +112,10 @@ int main(int argc, char** argv)
     if (!daemon && !dbusActivated) {
         base::EventLoop loop;
         if (auto bus = base::dbus::Connection::open(base::dbus::Connection::Bus::Session, &loop)) {
+            if (parser.isSet("view")) {
+                base::dbus::Proxy fm(bus.get(), "org.cutefish.FileManager", "/FileManager", "org.cutefish.FileManager");
+                fm.call("setViewMethod", int32_t(fm::Preferences::instance().viewMethod()));
+            }
             if (forward(*bus, request, arguments))
                 return EXIT_SUCCESS;
         }

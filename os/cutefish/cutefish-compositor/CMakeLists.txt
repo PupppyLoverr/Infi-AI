@@ -478,6 +478,8 @@ add_library(cutefish-wm STATIC
     src/wm/window_positioner.h
     src/wm/window_snap.cpp
     src/wm/window_snap.h
+    src/wm/stage_manager.cpp
+    src/wm/stage_manager.h
     src/wm/resize_handles.cpp
     src/wm/resize_handles.h
     src/wm/window_resizer.cpp
@@ -884,6 +886,7 @@ add_library(cutefish-auth STATIC
     src/auth/auth_status.cpp src/auth/auth_status.h
     src/auth/auth_ui.cpp src/auth/auth_ui.h
     src/auth/auth_view.cpp src/auth/auth_view.h
+    src/auth/nexiloop_greetings.cpp src/auth/nexiloop_greetings.h
     src/auth/auth_controller.cpp src/auth/auth_controller.h src/auth/auth_backend.h
     src/auth/pam_backend.cpp src/auth/pam_backend.h
     src/auth/greetd_backend.cpp src/auth/greetd_backend.h

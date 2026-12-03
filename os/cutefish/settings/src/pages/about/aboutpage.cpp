@@ -43,9 +43,9 @@ public:
         brandHints.margins.top = metrics::l;
         brand->setLayoutHints(brandHints);
         Picture* logo = brand->addChild<Picture>(dataPath("images/logo.svg"));
-        logo->setLayoutHints({.preferredWidth = 140, .preferredHeight = 72,
+        logo->setLayoutHints({.preferredWidth = 72, .preferredHeight = 72,
                               .horizontalAlignment = Alignment::Center, .verticalAlignment = Alignment::Start});
-        Label* name = brand->addChild<Label>("Cutefish");
+        Label* name = brand->addChild<Label>("nexiloopOS");
         name->setFontSize(metrics::points(22));
         name->setWeight(700);
         name->setColor(Color::rgb(0x3385FF));

@@ -1,0 +1,122 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 nexiloopOS Contributors
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Isolated Agent Desktop launcher: starts a dedicated headless nested
+# cutefish-compositor instance on wayland-agent-0 with computer-control and
+# capture enabled only for cutefish-computer-use, announces itself in the
+# Notch via org.nexiloop.Island, and optionally runs a command inside it.
+
+set -euo pipefail
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+SOCKET="${NEXILOOP_AGENT_SOCKET:-wayland-agent-0}"
+PID_FILE="$RUNTIME_DIR/nexiloop-agent-desktop.pid"
+LOG_FILE="$RUNTIME_DIR/nexiloop-agent-desktop.log"
+CUTEFISH_CU="${CUTEFISH_COMPUTER_USE_BIN:-/usr/bin/cutefish-computer-use}"
+
+island_call() {
+    local method="$1"; shift
+    if command -v gdbus >/dev/null 2>&1 && [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+        gdbus call --session --dest org.nexiloop.Island --object-path /Island \
+            --method "org.nexiloop.Island.$method" "$@" >/dev/null 2>&1 || true
+    fi
+}
+
+is_running() {
+    if [[ -f "$PID_FILE" ]]; then
+        local pid
+        pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && [[ -S "$RUNTIME_DIR/$SOCKET" ]]; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+start_desktop() {
+    if is_running; then
+        return 0
+    fi
+    rm -f "$RUNTIME_DIR/$SOCKET" "$RUNTIME_DIR/$SOCKET.lock" "$PID_FILE"
+    mkdir -p "$RUNTIME_DIR"
+    env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$RUNTIME_DIR" \
+        nohup cutefish-compositor \
+            --no-drm \
+            --headless-outputs 1 \
+            --socket "$SOCKET" \
+            --no-xwayland \
+            --computer-control-client "$CUTEFISH_CU" \
+            --capture-client "$CUTEFISH_CU" \
+            >"$LOG_FILE" 2>&1 &
+    local pid=$!
+    echo "$pid" >"$PID_FILE"
+
+    local i=0
+    while [[ $i -lt 50 ]]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "nexiloop-agent-desktop: compositor exited early" >&2
+            cat "$LOG_FILE" >&2 || true
+            rm -f "$PID_FILE"
+            return 1
+        fi
+        if [[ -S "$RUNTIME_DIR/$SOCKET" ]]; then
+            island_call Post "agent-desktop" "Agent Desktop" "Isolated session on $SOCKET"
+            return 0
+        fi
+        sleep 0.1
+        i=$((i + 1))
+    done
+
+    echo "nexiloop-agent-desktop: timed out waiting for $RUNTIME_DIR/$SOCKET" >&2
+    return 1
+}
+
+stop_desktop() {
+    if [[ -f "$PID_FILE" ]]; then
+        local pid
+        pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            local i=0
+            while kill -0 "$pid" 2>/dev/null && [[ $i -lt 20 ]]; do
+                sleep 0.1
+                i=$((i + 1))
+            done
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+        rm -f "$PID_FILE"
+    fi
+    rm -f "$RUNTIME_DIR/$SOCKET" "$RUNTIME_DIR/$SOCKET.lock"
+    island_call Clear "agent-desktop"
+}
+
+case "${1:-}" in
+    --start|--daemon)
+        start_desktop
+        echo "{\"running\":true,\"socket\":\"$SOCKET\",\"pid\":$(cat "$PID_FILE" 2>/dev/null || echo 0)}"
+        ;;
+    --status)
+        if is_running; then
+            echo "{\"running\":true,\"socket\":\"$SOCKET\",\"pid\":$(cat "$PID_FILE" 2>/dev/null || echo 0)}"
+            exit 0
+        fi
+        echo "{\"running\":false,\"socket\":\"$SOCKET\"}"
+        exit 1
+        ;;
+    --stop)
+        stop_desktop
+        echo "{\"running\":false,\"socket\":\"$SOCKET\"}"
+        ;;
+    -h|--help)
+        echo "Usage: nexiloop-agent-desktop [--start|--status|--stop|COMMAND [ARGS...]]"
+        ;;
+    "")
+        start_desktop
+        exec env WAYLAND_DISPLAY="$SOCKET" XDG_RUNTIME_DIR="$RUNTIME_DIR" nexiloop-terminal
+        ;;
+    *)
+        start_desktop
+        exec env WAYLAND_DISPLAY="$SOCKET" XDG_RUNTIME_DIR="$RUNTIME_DIR" "$@"
+        ;;
+esac

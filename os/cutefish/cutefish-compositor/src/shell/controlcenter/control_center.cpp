@@ -310,9 +310,15 @@ void ControlCenter::updateWindow(Panel panel)
         height = std::max(1, int(std::lround(open.panel->shownBottom())));
         open.window->resize({double(open.geometry.width()), double(height)});
     }
+    const bool shapedModules = panel == Panel::ControlCenter && open.controlCenter && open.pager
+            && open.pager->progress() == 0;
+    ui::Path blurShape;
+    if (shapedModules)
+        blurShape = open.controlCenter->tileBlurShape();
     window->setBackgroundBlur(base::Rect(0, 0, open.geometry.width(), height),
                               int(panel::kPanelRadius),
-                              panel::panelGlass());
+                              shapedModules ? panel::modulesPanelGlass() : panel::panelGlass(),
+                              blurShape);
 }
 
 void ControlCenter::fitToWorkArea(Panel panel)

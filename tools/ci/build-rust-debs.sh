@@ -14,20 +14,25 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git pkg-config cmake clang libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libdbus-1-dev libegl-dev libgl-dev dpkg-dev libvulkan-dev libx11-xcb-dev libxcb1-dev >/dev/null
 git config --global --add safe.directory "*"
-export CARGO_HOME="$root/.cargo-home" RUSTUP_HOME="$root/.rustup-home"
-if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
+export RUSTUP_HOME="${RUSTUP_HOME:-$root/.rustup-home}"
+export CARGO_HOME="${CARGO_HOME:-$root/.cargo-home}"
+if [ ! -x "$root/.cargo-home/bin/cargo" ] && [ ! -x "$CARGO_HOME/bin/cargo" ]; then
     curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable --no-modify-path
 fi
-export PATH="$CARGO_HOME/bin:$PATH"
+export PATH="$root/.cargo-home/bin:$CARGO_HOME/bin:$PATH"
 rustup update -q stable >/dev/null 2>&1 || true
 arch="$(dpkg --print-architecture)"
-version="1.0~git$(git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- apps/terminal)"
+stamp() {
+    git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- "$1" 2>/dev/null || date -u +%Y%m%d%H%M%S
+}
+version="1.0~git$(stamp apps/terminal)"
 
 # --- nexiloop Terminal ---------------------------------------------------
-(cd apps/terminal && LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
+tdir_term="${CARGO_TARGET_DIR_TERM:-${CARGO_TARGET_DIR:-$root/apps/terminal/target}}"
+(cd apps/terminal && CARGO_TARGET_DIR="$tdir_term" LUAU_CXXFLAGS=-DNDEBUG cargo build --locked --release)
 pkg="$(mktemp -d)/nexiloop-terminal"
-install -Dm755 apps/terminal/target/release/solyra-term "$pkg/usr/bin/nexiloop-terminal"
-install -Dm644 shell/qs/apps/terminal.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-terminal.png"
+install -Dm755 "$tdir_term/release/solyra-term" "$pkg/usr/bin/nexiloop-terminal"
+install -Dm644 os/nexiloop/branding/icons/terminal.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-terminal.png"
 install -Dm644 /dev/stdin "$pkg/usr/share/applications/nexiloop-terminal.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -64,11 +69,12 @@ CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/nexiloop-terminal_${version}_${arch}.deb" >/dev/null
 
 # --- System Settings (Cupertino) + bridge ----------------------------------
-(cd third-party/cupertino && cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd)
-sversion="1.0~git$(git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- third-party/cupertino)"
+tdir_cup="${CARGO_TARGET_DIR_CUP:-${CARGO_TARGET_DIR:-$root/third-party/cupertino/target}}"
+(cd third-party/cupertino && CARGO_TARGET_DIR="$tdir_cup" cargo build --locked --release -p cupertino-settings -p nexiloop-settingsd)
+sversion="1.0~git$(stamp third-party/cupertino)"
 pkg="$(mktemp -d)/nexiloop-settings"
-install -Dm755 third-party/cupertino/target/release/cupertino-settings "$pkg/usr/lib/nexiloop/cupertino/cupertino-settings"
-install -Dm755 third-party/cupertino/target/release/nexiloop-settingsd "$pkg/usr/bin/nexiloop-settingsd"
+install -Dm755 "$tdir_cup/release/cupertino-settings" "$pkg/usr/lib/nexiloop/cupertino/cupertino-settings"
+install -Dm755 "$tdir_cup/release/nexiloop-settingsd" "$pkg/usr/bin/nexiloop-settingsd"
 mkdir -p "$pkg/usr/share/nexiloop/cupertino"
 cp -r third-party/cupertino/data/assets third-party/cupertino/data/theme "$pkg/usr/share/nexiloop/cupertino/"
 install -Dm755 /dev/stdin "$pkg/usr/bin/cupertino-settings" <<'WRAPPER'
@@ -103,7 +109,7 @@ Icon=nexiloop-settings
 Categories=Settings;System;
 StartupWMClass=cupertino-settings
 DESKTOP
-install -Dm644 shell/qs/apps/settings.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-settings.png"
+install -Dm644 os/nexiloop/branding/icons/settings.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-settings.png"
 install -Dm644 /dev/stdin "$pkg/etc/xdg/autostart/nexiloop-settingsd.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -136,11 +142,12 @@ ls -l "$out"
 # --- nexiloop Notes (Markdown notepad, Rust + GPUI) ------------------------
 # GPUI is the heaviest of the three and still young; when it does not build
 # the terminal and Settings still ship, and the ISO simply omits the app.
-if (cd apps/nexiloop-notes && cargo build --release); then
-    nversion="1.0~git$(git -C "$root" log -1 --format=%cd --date=format:%Y%m%d%H%M%S -- apps/nexiloop-notes)"
+tdir_notes="${CARGO_TARGET_DIR_NOTES:-${CARGO_TARGET_DIR:-$root/apps/nexiloop-notes/target}}"
+if (cd apps/nexiloop-notes && CARGO_TARGET_DIR="$tdir_notes" cargo build --release); then
+    nversion="1.0~git$(stamp apps/nexiloop-notes)"
     pkg="$(mktemp -d)/nexiloop-notes"
-    install -Dm755 apps/nexiloop-notes/target/release/nexiloop-notes "$pkg/usr/bin/nexiloop-notes"
-    install -Dm644 shell/qs/apps/editor.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-notes.png"
+    install -Dm755 "$tdir_notes/release/nexiloop-notes" "$pkg/usr/bin/nexiloop-notes"
+    install -Dm644 os/nexiloop/branding/icons/editor.png "$pkg/usr/share/icons/hicolor/256x256/apps/nexiloop-notes.png"
     install -Dm644 apps/nexiloop-notes/WELCOME.md "$pkg/usr/share/doc/nexiloop-notes/WELCOME.md"
     install -Dm644 /dev/stdin "$pkg/usr/share/applications/nexiloop-notes.desktop" <<'DESKTOP'
 [Desktop Entry]

@@ -23,16 +23,18 @@ set -Eeuo pipefail
 
 PACKAGING="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCES="$(dirname "$PACKAGING")"
-OUT="$PACKAGING/out/debian"
+OUT="${OUT:-$PACKAGING/out/debian}"
 
 INSTALL=false
 SNAPSHOT=false
+WORKTREE=false
 BUILD=
 SKIP=()
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --install) INSTALL=true ;;
     --snapshot) SNAPSHOT=true ;;
+    --worktree) WORKTREE=true ;;
     --build) BUILD="${2:?--build needs an id}"; shift ;;
     --skip) SKIP+=("${2:?--skip needs a project}"); shift ;;
     *) echo "Error: unknown option $1" >&2; exit 1 ;;
@@ -197,18 +199,28 @@ for project in "${PROJECTS[@]}"; do
 
   # A released tarball has no commit to name a snapshot after.
   if [[ "$SNAPSHOT" == true && "$native" == false && "$released" == false ]]; then
-    # nexiloop: projects live in one monorepo, so name the snapshot after the
-    # newest commit that touched this project's directory.
-    stamp="$(TZ=UTC0 git -C "$src" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd HEAD -- .)"
-    upstream="$upstream~git$stamp.$(git -C "$src" log -1 --abbrev=7 --format=%h HEAD -- .)"
+    if [[ "$WORKTREE" == true ]]; then
+      stamp="$(TZ=UTC0 date +%Y%m%d%H%M%S)"
+      upstream="$upstream+wt$stamp"
+    else
+      # nexiloop: projects live in one monorepo, so name the snapshot after the
+      # newest commit that touched this project's directory.
+      stamp="$(TZ=UTC0 git -C "$src" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd HEAD -- .)"
+      upstream="$upstream~git$stamp.$(git -C "$src" log -1 --abbrev=7 --format=%h HEAD -- .)"
+    fi
     version="$upstream-${version##*-}"
   fi
 
   # A native package was first published at its plain version, so its
   # snapshots sort after it and are named for the last commit to its packaging.
   if [[ "$SNAPSHOT" == true && "$native" == true ]]; then
-    stamp="$(TZ=UTC0 git -C "$PACKAGING" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd -- "debian/$project")"
-    version="$upstream+git$stamp.$(git -C "$PACKAGING" log -1 --abbrev=7 --format=%h -- "debian/$project")"
+    if [[ "$WORKTREE" == true ]]; then
+      stamp="$(TZ=UTC0 date +%Y%m%d%H%M%S)"
+      version="$upstream+wt$stamp"
+    else
+      stamp="$(TZ=UTC0 git -C "$PACKAGING" log -1 --date=format-local:%Y%m%d%H%M%S --format=%cd -- "debian/$project")"
+      version="$upstream+git$stamp.$(git -C "$PACKAGING" log -1 --abbrev=7 --format=%h -- "debian/$project")"
+    fi
   fi
 
   # A rebuild of an unchanged commit differs from the published one, and
@@ -262,28 +274,40 @@ for project in "${PROJECTS[@]}"; do
 
   tree="$OUT/$source-$upstream"
   rm -rf "$tree"
-  # Run from the project's directory, git archive takes only that directory,
-  # which is what a project inside the nexiloop monorepo needs.
-  git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" HEAD
-  # Trees the project fetches rather than tracks, such as a pinned library's
-  # sources, are taken from the checkout's working tree.
   vendor="$PACKAGING/debian/$project/vendor"
-  if [[ -f "$vendor" ]]; then
-    paths=()
-    excludes=(--exclude=.git)
-    while read -r path; do
-      [[ -z "$path" || "$path" == \#* ]] && continue
-      if [[ "$path" == !* ]]; then
-        excludes+=("--exclude=${path#!}")
-      elif [[ -d "$src/$path" ]]; then
-        paths+=("$path")
-      else
-        echo "Error: $src/$path is missing; fetch it first" >&2
-        exit 1
-      fi
-    done < "$vendor"
-    tar -rf "$OUT/${source}_$upstream.orig.tar" -C "$src" "${excludes[@]}" \
-      --owner=0 --group=0 --numeric-owner --transform="s|^|$source-$upstream/|" "${paths[@]}"
+  if [[ "$WORKTREE" == true ]]; then
+    excludes=(--exclude=.git --exclude=build --exclude=debian)
+    if [[ -f "$vendor" ]]; then
+      while read -r path; do
+        [[ "$path" == !* ]] && excludes+=("--exclude=${path#!}")
+      done < "$vendor"
+    fi
+    tar "${excludes[@]}" --owner=0 --group=0 --numeric-owner \
+      --transform="s|^\./|$source-$upstream/|;s|^\.$|$source-$upstream|" \
+      -cf "$OUT/${source}_$upstream.orig.tar" -C "$src" .
+  else
+    # Run from the project's directory, git archive takes only that directory,
+    # which is what a project inside the nexiloop monorepo needs.
+    git -C "$src" archive --prefix="$source-$upstream/" -o "$OUT/${source}_$upstream.orig.tar" HEAD
+    # Trees the project fetches rather than tracks, such as a pinned library's
+    # sources, are taken from the checkout's working tree.
+    if [[ -f "$vendor" ]]; then
+      paths=()
+      excludes=(--exclude=.git)
+      while read -r path; do
+        [[ -z "$path" || "$path" == \#* ]] && continue
+        if [[ "$path" == !* ]]; then
+          excludes+=("--exclude=${path#!}")
+        elif [[ -d "$src/$path" ]]; then
+          paths+=("$path")
+        else
+          echo "Error: $src/$path is missing; fetch it first" >&2
+          exit 1
+        fi
+      done < "$vendor"
+      tar -rf "$OUT/${source}_$upstream.orig.tar" -C "$src" "${excludes[@]}" \
+        --owner=0 --group=0 --numeric-owner --transform="s|^|$source-$upstream/|" "${paths[@]}"
+    fi
   fi
   xz -T0 -f "$OUT/${source}_$upstream.orig.tar"
   tar -xf "$OUT/${source}_$upstream.orig.tar.xz" -C "$OUT"

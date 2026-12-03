@@ -1159,6 +1159,28 @@ fn resize(session: &Session, live: &mut Live, cols: u16, rows: u16) {
     }
 }
 
+/// Processes PTY output into `screen`, explicitly dropping scrollback on ED 3 (`\x1b[3J`)
+/// so `clear` never replays stale pre-clear history on reattach.
+fn process_screen_bytes(screen: &mut vt100::Parser<Recorder>, mut bytes: &[u8]) {
+    const ED3: &[u8] = b"\x1b[3J";
+    while let Some(pos) = bytes.windows(ED3.len()).position(|w| w == ED3) {
+        if pos > 0 {
+            screen.process(&bytes[..pos]);
+        }
+        if !screen.screen().alternate_screen() {
+            let (rows, cols) = screen.screen().size();
+            let state = screen.screen().state_formatted();
+            let records = std::mem::take(screen.callbacks_mut());
+            *screen = vt100::Parser::new_with_callbacks(rows, cols, SCROLLBACK, records);
+            screen.process(&state);
+        }
+        bytes = &bytes[pos + ED3.len()..];
+    }
+    if !bytes.is_empty() {
+        screen.process(bytes);
+    }
+}
+
 /// What redraws a session for a terminal that attaches: its scrollback
 /// (scrolled up out of view), then its screen, modes, title and directory.
 fn replay(screen: &mut vt100::Parser<Recorder>) -> Vec<u8> {
@@ -1220,7 +1242,7 @@ fn read_session(session: Arc<Session>) {
             recorder.group = unsafe { libc::tcgetpgrp(session.master) };
             recorder.now_ms = unix_ms();
         }
-        live.with_screen(|screen| screen.process(bytes));
+        live.with_screen(|screen| process_screen_bytes(screen, bytes));
         if live.observe(&session, unix_ms()) {
             watchers().changed();
         }
@@ -1489,5 +1511,17 @@ mod hang_up_tests {
         assert!(session.reap().reaped);
         session.hang_up();
         assert_eq!(session.reap().hanging_up, 0);
+    }
+
+    #[test]
+    fn clear_sequence_drops_scrollback_before_replay() {
+        let mut screen = vt100::Parser::new_with_callbacks(4, 40, SCROLLBACK, Recorder::default());
+        for i in 0..12 {
+            process_screen_bytes(&mut screen, format!("OLD_LINE_{i:02}\r\n").as_bytes());
+        }
+        process_screen_bytes(&mut screen, b"\x1b[H\x1b[2J\x1b[3JAFTER_CLEAR\r\n");
+        let replayed = String::from_utf8_lossy(&replay(&mut screen)).into_owned();
+        assert!(!replayed.contains("OLD_LINE_00"), "stale scrollback leaked: {replayed:?}");
+        assert!(replayed.contains("AFTER_CLEAR"));
     }
 }

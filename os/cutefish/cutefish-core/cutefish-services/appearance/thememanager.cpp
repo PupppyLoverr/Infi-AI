@@ -48,11 +48,18 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
     // init value
     m_continuousCorners = m_settings.boolValue("Appearance/ContinuousCorners", true);
     m_reduceTransparency = m_settings.boolValue("Appearance/ReduceTransparency", false);
-    m_coloredWindowControls = m_settings.boolValue("Appearance/ColoredWindowControls", false);
+    m_coloredWindowControls = m_settings.boolValue("Appearance/ColoredWindowControls", true);
     m_accentColor = int(m_settings.intValue("Appearance/AccentColor", 0));
     m_cursorTheme = m_settings.stringValue("Appearance/CursorTheme", "default");
     m_cursorSize = int(m_settings.intValue("Appearance/CursorSize", 24));
     m_iconTheme = m_settings.stringValue("Appearance/IconTheme", "Cutefish");
+
+    // nexiloopOS defaults to dark mode with the supplied dark wallpaper unless already chosen.
+    if (!m_settings.contains("Appearance/DarkMode")) {
+        m_settings.setValue("Appearance/DarkMode", true);
+        if (!m_settings.contains("Appearance/Wallpaper"))
+            m_wallpaperManager->setWallpaper("/usr/share/backgrounds/cutefishos/nexiloop-dark.jpg");
+    }
 
     // Init fonts.
     if (!m_settings.contains(s_systemFixedFontName))
@@ -73,6 +80,16 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
             ScheduledFeature::Keys {"Appearance", "DarkMode", "DarkModeSchedule", "DarkModeHoldUntil", {}, {}},
             settings, ScheduleUtils::currentDateTime);
     m_subscriptions.push_back(m_darkMode->enabledChanged.connect([this](bool darkMode) {
+        const std::string curWp = m_wallpaperManager->wallpaper();
+        const bool isDefaultPair = curWp.empty()
+                || curWp == "/usr/share/backgrounds/cutefishos/default.jpg"
+                || curWp == "/usr/share/backgrounds/cutefishos/nexiloop-dark.jpg"
+                || curWp == "/usr/share/backgrounds/cutefishos/nexiloop-light.jpg";
+        if (isDefaultPair) {
+            m_wallpaperManager->setWallpaper(darkMode
+                    ? "/usr/share/backgrounds/cutefishos/nexiloop-dark.jpg"
+                    : "/usr/share/backgrounds/cutefishos/nexiloop-light.jpg");
+        }
         updateGtk3Config();
         emitSignal("darkModeChanged", darkMode);
     }));

@@ -56,14 +56,22 @@ private:
 class CardItem : public ui::View
 {
 public:
-    // A Control Center module: square-ish, icon plate top-left, label under it.
+    enum class Style {
+        Capsule,
+        Circle,
+    };
+
+    // A Control Center module: Cupertino capsule pill (height 54) or circle toggle.
     static constexpr double kPlateSize = 36;
-    static constexpr double kIconSize = 20;
-    static constexpr double kHeight = 88;
+    static constexpr double kIconSize = 18;
+    static constexpr double kHeight = 54;
 
     CardItem();
     ~CardItem() override;
 
+    void setStyle(Style style);
+    Style style() const { return m_style; }
+    void setAccentTint(std::optional<ui::Color> tint);
     void setArtwork(std::string name);
     void setGlyph(std::string name);
     void setChecked(bool checked);
@@ -72,6 +80,7 @@ public:
     void setStatus(std::string status);
     void setHasDetail(bool detail);
     bool hasDetail() const { return m_hasDetail; }
+    double cornerRadius() const;
     // In the card's coordinates.
     ui::RectF plateRect() const;
     DetailChevron *chevron() const { return m_chevron; }
@@ -93,6 +102,8 @@ private:
     void updateIcon();
     bool onPlate(const ui::PointF &point) const;
 
+    Style m_style = Style::Capsule;
+    std::optional<ui::Color> m_accentTint;
     std::string m_artwork;
     bool m_checked = false;
     bool m_pressed = false;
@@ -136,7 +147,7 @@ private:
 class MediaTile : public ui::View
 {
 public:
-    static constexpr double kHeight = 60;
+    static constexpr double kHeight = 118;
 
     MediaTile();
 
@@ -168,6 +179,31 @@ private:
     IconButton *m_play;
     IconButton *m_next;
     bool m_artReady = false;
+};
+
+class ControlPillButton : public ui::View
+{
+public:
+    static constexpr double kHeight = 28;
+
+    explicit ControlPillButton(std::string text = {});
+
+    void setText(std::string text);
+    ui::SizeF sizeHint() const override;
+    bool acceptsPointer() const override { return true; }
+
+    std::function<void()> onClicked;
+
+protected:
+    void layout() override;
+    void paint(ui::Painter &painter) override;
+    void hoverChanged() override;
+    void pointerPress(const ui::PointerEvent &event) override;
+    void pointerRelease(const ui::PointerEvent &event) override;
+
+private:
+    ui::Label *m_label;
+    bool m_pressed = false;
 };
 
 class DeviceUsersTile : public ui::View

@@ -6,6 +6,8 @@
 #include "core/mounts.h"
 #include "core/preferences.h"
 #include "model/foldermodel.h"
+#include "views/columnsview.h"
+#include "views/galleryview.h"
 #include "views/gridview.h"
 #include "views/listview.h"
 #include "views/pathbar.h"
@@ -268,6 +270,10 @@ void FolderPage::createView()
     FolderView* view;
     if (m_viewMethod == Preferences::List)
         view = addChild<FolderListView>(*m_model);
+    else if (m_viewMethod == Preferences::Columns)
+        view = addChild<FolderColumnsView>(*m_model);
+    else if (m_viewMethod == Preferences::Gallery)
+        view = addChild<FolderGalleryView>(*m_model);
     else
         view = addChild<FolderGridView>(*m_model);
     if (auto* grid = dynamic_cast<FolderGridView*>(view))

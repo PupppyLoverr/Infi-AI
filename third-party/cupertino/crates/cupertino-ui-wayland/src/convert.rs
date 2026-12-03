@@ -266,6 +266,19 @@ pub(crate) fn window_style(
 }
 
 pub(crate) fn decorations(mode: platform::DecorationMode) -> wl::Decorations {
+    // nexiloopOS: on Cutefish (or whenever CUPERTINO_CSD=1), Cupertino draws its own
+    // macOS traffic-light sidebar/header chrome, so request client-side decorations to
+    // prevent a duplicate server-side titlebar strip.
+    let force_csd = std::env::var("CUPERTINO_CSD").as_deref() == Ok("1")
+        || std::env::var("WAYLAND_DISPLAY")
+            .map(|v| v.starts_with("cutefish"))
+            .unwrap_or(false)
+        || std::env::var("XDG_CURRENT_DESKTOP")
+            .map(|v| v.contains("Cutefish") || v.contains("nexiloop"))
+            .unwrap_or(false);
+    if force_csd {
+        return wl::Decorations::Client;
+    }
     match mode {
         platform::DecorationMode::Preferred
         | platform::DecorationMode::Unified

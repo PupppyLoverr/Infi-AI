@@ -5,6 +5,7 @@
 #include "auth/auth_view.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 
 #include <algorithm>
@@ -16,7 +17,9 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #include "auth/auth_controller.h"
+#include "auth/nexiloop_greetings.h"
 #include "base/i18n.h"
+#include "base/settings.h"
 #include "base/locale.h"
 #include "cutefish/accounts/account_picture.h"
 #include "ui/animation.h"
@@ -1300,6 +1303,58 @@ private:
     double m_availableWidth = 0;
 };
 
+class LayoutPill final : public ui::View
+{
+public:
+    LayoutPill()
+    {
+        m_label = addChild<ui::Label>();
+        m_label->setFontSize(11);
+        m_label->setWeight(600);
+        m_label->setColor(kWhite.withAlpha(0.90));
+        m_label->setTextAlignment(ui::Label::TextAlignment::Center);
+    }
+
+    void setText(std::string text)
+    {
+        m_label->setText(std::move(text));
+        requestLayout();
+        requestPaint();
+    }
+
+    ui::SizeF sizeHint() const override
+    {
+        return {std::max(128.0, m_label->sizeHint().width + 26.0), 26.0};
+    }
+
+    bool acceptsPointer() const override { return true; }
+
+    void pointerRelease(const ui::PointerEvent &event) override
+    {
+        if (event.button == ui::MouseButton::Left && localRect().contains(event.position) && onClicked)
+            onClicked();
+    }
+
+    std::function<void()> onClicked;
+
+protected:
+    void layout() override
+    {
+        const double lh = m_label->sizeHint().height;
+        m_label->setGeometry({10, centeredStart(geometry().height, lh),
+                              std::max(0.0, geometry().width - 20), lh});
+    }
+
+    void paint(ui::Painter &painter) override
+    {
+        painter.fillRoundedRect(localRect(), 13, ui::Color{255, 255, 255, 36});
+        painter.strokeRoundedRect(localRect(), 13, kWhite.withAlpha(0.28), 1);
+    }
+
+private:
+    ui::Label *m_label;
+};
+
 AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     : m_window(window)
     , m_controller(controller)
@@ -1310,6 +1365,14 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
+    m_greeting = addChild<RaisedLabel>(13, 500, kWhite.withAlpha(0.84), kBlack.withAlpha(0.25));
+    m_greeting->setName("greeting");
+    const Greeting g = NexiloopGreetings::nextRotating();
+    if (!g.lines.empty())
+        m_greeting->setText(g.lines.front());
+    m_layoutPill = addChild<LayoutPill>();
+    m_layoutPill->setName("lock-layout-pill");
+    m_layoutPill->onClicked = [this] { cycleLockLayout(); };
 
     m_pod = addChild<ui::ColumnLayout>();
     m_pod->setSpacing(18);
@@ -1617,8 +1680,6 @@ void AuthScreen::closeMenus(ui::PointF position)
 
 AuthScreen::LockLayout AuthScreen::readLockLayout()
 {
-    // nexiloop: [Lock] Layout= in ~/.config/nexiloop/look.conf (Settings and
-    // agents write it). The login screen, whose user has none, stays classic.
     const char *config = std::getenv("XDG_CONFIG_HOME");
     const char *home = std::getenv("HOME");
     const std::string path = config && *config ? std::string(config) + "/nexiloop/look.conf"
@@ -1637,19 +1698,60 @@ AuthScreen::LockLayout AuthScreen::readLockLayout()
         const std::string value = line.substr(7);
         if (value.rfind("editorial", 0) == 0)
             return LockLayout::Editorial;
-        if (value.rfind("glance", 0) == 0)
+        if (value.rfind("glance", 0) == 0 || value.rfind("weather", 0) == 0)
             return LockLayout::Glance;
         if (value.rfind("depth", 0) == 0)
             return LockLayout::Depth;
+        if (value.rfind("poster", 0) == 0 || value.rfind("goldengate", 0) == 0)
+            return LockLayout::Poster;
+        if (value.rfind("minimal", 0) == 0)
+            return LockLayout::Minimal;
         return LockLayout::Classic;
     }
     return LockLayout::Classic;
+}
+
+void AuthScreen::writeLockLayout(const char *name)
+{
+    const char *config = std::getenv("XDG_CONFIG_HOME");
+    const char *home = std::getenv("HOME");
+    const std::string path = config && *config ? std::string(config) + "/nexiloop/look.conf"
+            : home && *home                     ? std::string(home) + "/.config/nexiloop/look.conf"
+                                                : std::string();
+    if (path.empty())
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    base::Settings settings(path);
+    settings.setValue("Lock/Layout", name);
+}
+
+void AuthScreen::cycleLockLayout()
+{
+    static constexpr const char *kNames[6] = {"classic", "poster", "editorial", "minimal", "glance", "depth"};
+    static constexpr LockLayout kOrder[6] = {
+            LockLayout::Classic, LockLayout::Poster, LockLayout::Editorial,
+            LockLayout::Minimal, LockLayout::Glance, LockLayout::Depth};
+    int cur = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (kOrder[i] == m_lockLayout) { cur = i; break; }
+    }
+    const int next = (cur + 1) % 6;
+    m_lockLayout = kOrder[next];
+    writeLockLayout(kNames[next]);
+    tick();
 }
 
 void AuthScreen::layout()
 {
     const double width = geometry().width;
     const double height = geometry().height;
+    static constexpr const char *kLabelNames[6] = {
+            "Layout: Classic ▾", "Layout: Editorial ▾", "Layout: Glance ▾",
+            "Layout: Depth ▾",   "Layout: Poster ▾",    "Layout: Minimal ▾"};
+    if (m_layoutPill)
+        m_layoutPill->setText(kLabelNames[int(m_lockLayout) % 6]);
+
     // nexiloop: each layout sets its own type sizes once, when it changes.
     if (m_appliedLockLayout != int(m_lockLayout)) {
         m_appliedLockLayout = int(m_lockLayout);
@@ -1669,6 +1771,14 @@ void AuthScreen::layout()
         case LockLayout::Depth:
             m_date->setFontSize(20);
             m_time->setFontSize(56);
+            break;
+        case LockLayout::Poster:
+            m_date->setFontSize(24);
+            m_time->setFontSize(128);
+            break;
+        case LockLayout::Minimal:
+            m_date->setFontSize(16);
+            m_time->setFontSize(72);
             break;
         }
     }
@@ -1694,6 +1804,18 @@ void AuthScreen::layout()
         m_time->setGeometry({centeredStart(width, timeWidth), height / 3 - time.height / 2, time.width, time.height});
         m_date->setGeometry({0, 0, 0, 0});
         break;
+    case LockLayout::Poster: {
+        const double col = std::max(date.width, timeWidth);
+        const double left = centeredStart(width, col);
+        m_date->setGeometry({left + centeredStart(col, date.width), height * 0.14, date.width, date.height});
+        m_time->setGeometry({left + centeredStart(col, timeWidth), height * 0.14 + date.height,
+                             time.width, time.height});
+        break;
+    }
+    case LockLayout::Minimal:
+        m_time->setGeometry({centeredStart(width, timeWidth), 72, time.width, time.height});
+        m_date->setGeometry({0, 0, 0, 0});
+        break;
     case LockLayout::Classic: {
         const double column = std::max(date.width, timeWidth);
         const double left = centeredStart(width, column);
@@ -1704,10 +1826,20 @@ void AuthScreen::layout()
     }
     }
 
+    if (m_greeting) {
+        const ui::SizeF gs = m_greeting->sizeHint();
+        m_greeting->setGeometry({centeredStart(width, gs.width), 20, gs.width, gs.height});
+    }
+
     const double podWidth = std::min(width - 48, 240.0);
     m_unlock->setAvailableWidth(width - 48);
     const double podHeight = m_pod->verticalExtent(podWidth).preferred;
     m_pod->setGeometry({centeredStart(width, podWidth), height - 64 - podHeight, podWidth, podHeight});
+
+    if (m_layoutPill) {
+        const ui::SizeF pill = m_layoutPill->sizeHint();
+        m_layoutPill->setGeometry({centeredStart(width, pill.width), height - 34, pill.width, pill.height});
+    }
 
     const ui::SizeF grid = m_picker->sizeFor(width - 48);
     const double gridTop = std::min(height - 64 - podHeight - UserTile::kHalo, height - 64 - grid.height);

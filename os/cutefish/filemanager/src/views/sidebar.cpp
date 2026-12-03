@@ -196,11 +196,14 @@ protected:
             row.rect = {0, y, width, rowHeight};
             const bool checked = i == m_selected;
             const ui::Color color = !active ? theme.disabledText : checked ? theme.highlight : theme.text;
-            row.icon->setIconName(place.iconName);
-            row.icon->setColor(color);
             const double iconX = snap(inset + kSmallSpacing);
             const double iconSize = snap(20);
-            row.icon->setGeometry({iconX, y + snap((rowHeight - iconSize) / 2), iconSize, iconSize});
+            row.icon->setVisible(place.tagRgb == 0);
+            if (place.tagRgb == 0) {
+                row.icon->setIconName(place.iconName);
+                row.icon->setColor(color);
+                row.icon->setGeometry({iconX, y + snap((rowHeight - iconSize) / 2), iconSize, iconSize});
+            }
 
             row.ejectVisible = (place.isDevice() && place.canEject)
                     || (place.isDevice() && !place.setupNeeded() && !place.path().empty() && place.path() != "/");
@@ -264,6 +267,19 @@ protected:
             const double width = geometry().width - x - inset;
             painter.drawRoundedRect({x, m_dropY - 1, width, 2}, {1, 0, ui::Corners::Circular}, theme.highlight);
             painter.drawRoundedRect({x - 3, m_dropY - 3, 6, 6}, {3, 0, ui::Corners::Circular}, theme.highlight);
+        }
+
+        // Coloured circular dots for Finder-style sidebar Tags.
+        const double dotX = snap(inset + kSmallSpacing) + 5;
+        for (int i = 0; i < places.count() && size_t(i) < m_rows.size(); ++i) {
+            const PlacesModel::Place& place = places.at(i);
+            if (place.tagRgb == 0)
+                continue;
+            const ui::RectF& r = m_rows[size_t(i)].rect;
+            const ui::Color dot {uint8_t((place.tagRgb >> 16) & 0xFF),
+                                 uint8_t((place.tagRgb >> 8) & 0xFF),
+                                 uint8_t(place.tagRgb & 0xFF), 255};
+            painter.drawRoundedRect({dotX, r.y + (r.height - 10) / 2, 10, 10}, {5, 0, ui::Corners::Circular}, dot);
         }
     }
 

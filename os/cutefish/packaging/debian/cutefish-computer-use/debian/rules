@@ -8,15 +8,19 @@ export CARGO_HOME = $(CURDIR)/debian/cargo-home
 	dh $@
 
 override_dh_auto_build:
+	rm -f Cargo.lock
 	cargo build --release --offline
 
 override_dh_auto_test:
+	rm -f Cargo.lock
 	cargo test --release --offline
 
 # The compositor only trusts the server at this path.
 override_dh_auto_install:
 	install -D -m 755 target/release/cutefish-computer-use \
 		debian/cutefish-computer-use/usr/bin/cutefish-computer-use
+	install -D -m 755 nexiloop-agent-desktop \
+		debian/cutefish-computer-use/usr/bin/nexiloop-agent-desktop
 
 override_dh_auto_clean:
 	rm -rf target debian/cargo-home

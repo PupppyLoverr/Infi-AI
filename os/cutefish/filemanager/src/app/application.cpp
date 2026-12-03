@@ -7,6 +7,7 @@
 #include "app/previewservice.h"
 #include "desktop/desktopwindow.h"
 #include "core/launcher.h"
+#include "core/preferences.h"
 #include "core/lister.h"
 #include "core/mounts.h"
 #include "core/notifications.h"
@@ -92,6 +93,7 @@ void Application::exportObjects()
     m_fileManager->addMethod("openFiles", [this](const std::vector<std::string>& paths) { openFiles(paths); });
     m_fileManager->addMethod("moveToTrash", [this](const std::vector<std::string>& paths) { moveToTrash(paths); });
     m_fileManager->addMethod("emptyTrash", [this] { emptyTrash(); });
+    m_fileManager->addMethod("setViewMethod", [](int32_t method) { Preferences::instance().setViewMethod(method); });
     m_fileManager->publish();
 
     m_freedesktop = std::make_unique<base::dbus::Object>(m_bus, "/org/freedesktop/FileManager1",

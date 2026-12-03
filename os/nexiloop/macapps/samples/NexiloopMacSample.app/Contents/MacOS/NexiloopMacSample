@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "Nexiloop Mac Sample running via nexiloop-macapps backend"

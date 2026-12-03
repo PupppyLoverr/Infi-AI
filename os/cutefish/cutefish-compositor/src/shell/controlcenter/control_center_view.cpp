@@ -4,6 +4,7 @@
 
 #include "shell/controlcenter/control_center_view.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "shell/controlcenter/status_panel.h"
 #include "shell/controlcenter/tiles.h"
 #include "ui/animation.h"
+#include "ui/path.h"
 #include "ui/theme.h"
 #include "ui/window.h"
 
@@ -28,9 +30,13 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     m_users = addChild<DeviceUsersTile>();
 
     m_wireless = addChild<CardItem>();
+    m_wireless->setStyle(CardItem::Style::Capsule);
     m_wireless->setGlyph("network-wireless-connected-100");
     m_wireless->setTitle(tr("Wi-Fi"));
-    m_wireless->onClicked = [this] { m_services.enableWireless(!m_wireless->isChecked()); };
+    m_wireless->onClicked = [this] {
+        if (m_services.wirelessHardwareEnabled())
+            m_services.enableWireless(!m_wireless->isChecked());
+    };
     m_wireless->setHasDetail(true);
     m_wireless->onDetail = [this] {
         if (onWirelessDetail)
@@ -38,9 +44,13 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     };
 
     m_bluetooth = addChild<CardItem>();
+    m_bluetooth->setStyle(CardItem::Style::Capsule);
     m_bluetooth->setArtwork("bluetooth-symbolic");
     m_bluetooth->setTitle(tr("Bluetooth"));
-    m_bluetooth->onClicked = [this] { m_services.setBluetoothEnabled(!m_services.bluetoothEnabled()); };
+    m_bluetooth->onClicked = [this] {
+        if (m_services.bluetoothAvailable())
+            m_services.setBluetoothEnabled(!m_services.bluetoothEnabled());
+    };
     m_bluetooth->setHasDetail(true);
     m_bluetooth->onDetail = [this] {
         if (onBluetoothDetail)
@@ -48,26 +58,42 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     };
 
     m_darkMode = addChild<CardItem>();
+    m_darkMode->setStyle(CardItem::Style::Circle);
     m_darkMode->setArtwork("dark-mode");
     m_darkMode->setTitle(tr("Dark Mode"));
     m_darkMode->onClicked = [this] { m_services.setDarkMode(!ui::Theme::current().darkMode); };
 
     m_doNotDisturb = addChild<CardItem>();
+    m_doNotDisturb->setStyle(CardItem::Style::Capsule);
     m_doNotDisturb->setArtwork("do-not-disturb");
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_doNotDisturb->onClicked = [this] { m_services.setDoNotDisturb(!m_services.doNotDisturb()); };
 
     m_camera = addChild<CardItem>();
+    m_camera->setStyle(CardItem::Style::Circle);
+    m_camera->setAccentTint(ui::Color{74, 134, 34, 168});
     m_camera->setArtwork("camera");
     m_camera->setTitle(tr("Camera"));
     m_camera->onClicked = [this] { m_services.setCameraEnabled(!m_camera->isChecked()); };
 
     m_microphone = addChild<CardItem>();
+    m_microphone->setStyle(CardItem::Style::Capsule);
     m_microphone->setArtwork("microphone");
     m_microphone->setTitle(tr("Microphone"));
     m_microphone->onClicked = [this] { m_services.setMicrophoneEnabled(!m_microphone->isChecked()); };
 
+    m_mute = addChild<CardItem>();
+    m_mute->setStyle(CardItem::Style::Circle);
+    m_mute->setAccentTint(ui::Color{74, 134, 34, 168});
+    m_mute->setArtwork("audio-volume-muted-symbolic");
+    m_mute->setTitle(tr("Mute"));
+    m_mute->onClicked = [this] {
+        if (m_services.hasSink())
+            m_services.setMuted(!m_services.muted());
+    };
+
     m_material = addChild<CardItem>();
+    m_material->setStyle(CardItem::Style::Circle);
     m_material->setArtwork("material");
     m_material->setTitle(tr("Material"));
     m_material->onClicked = [this] {
@@ -88,7 +114,8 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     m_brightness->slider()->setRange(1, 100, 1);
     m_brightness->slider()->setIcon(panel::artwork("brightness", false));
     m_brightness->slider()->onMoved = [this](double value) {
-        m_services.setBrightness(int(std::lround(value)));
+        if (m_services.brightnessEnabled())
+            m_services.setBrightness(int(std::lround(value)));
     };
 
     m_sound = addChild<TileSlider>(tr("Sound"));
@@ -105,6 +132,11 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
         m_services.setMuted(value == 0);
     };
 
+    m_editControls = addChild<ControlPillButton>(tr("Edit Controls"));
+    m_editControls->onClicked = [this] {
+        m_services.openSettings({"--pane", "control-center"});
+    };
+
     refresh();
 }
 
@@ -115,13 +147,15 @@ void ControlCenterView::retranslate()
     m_wireless->setTitle(tr("Wi-Fi"));
     m_bluetooth->setTitle(tr("Bluetooth"));
     m_darkMode->setTitle(tr("Dark Mode"));
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_camera->setTitle(tr("Camera"));
     m_microphone->setTitle(tr("Microphone"));
+    m_mute->setTitle(tr("Mute"));
     m_material->setTitle(tr("Material"));
     // TRANSLATORS: the title of the screen brightness slider.
     m_brightness->setTitle(tr("Display"));
     m_sound->setTitle(tr("Sound"));
+    m_editControls->setText(tr("Edit Controls"));
     m_users->retranslate();
     refresh();
 }
@@ -133,23 +167,36 @@ void ControlCenterView::refresh()
     m_users->setUsers(m_services.deviceUsers());
     m_users->setVisible(!m_users->users().empty());
 
-    m_wireless->setVisible(m_services.wirelessHardwareEnabled());
-    m_wireless->setChecked(m_services.wirelessEnabled());
+    const bool wifiHw = m_services.wirelessHardwareEnabled();
+    m_wireless->setVisible(true);
+    m_wireless->setChecked(wifiHw && m_services.wirelessEnabled());
     const std::string network = m_services.wirelessName();
-    m_wireless->setStatus(!m_wireless->isChecked() ? tr("Off") : !network.empty() ? network : tr("On"));
+    m_wireless->setStatus(!wifiHw ? tr("Unavailable")
+                                  : !m_wireless->isChecked() ? tr("Off")
+                                                             : !network.empty() ? network : tr("On"));
 
-    m_bluetooth->setVisible(m_services.bluetoothAvailable());
-    m_bluetooth->setChecked(m_services.bluetoothEnabled());
-    m_bluetooth->setStatus(m_bluetooth->isChecked() ? tr("On") : tr("Off"));
+    const bool btAvail = m_services.bluetoothAvailable();
+    m_bluetooth->setVisible(true);
+    m_bluetooth->setChecked(btAvail && m_services.bluetoothEnabled());
+    m_bluetooth->setStatus(!btAvail ? tr("Unavailable") : m_bluetooth->isChecked() ? tr("On") : tr("Off"));
 
     m_darkMode->setChecked(ui::Theme::current().darkMode);
     m_darkMode->setStatus(m_darkMode->isChecked() ? tr("On") : tr("Off"));
+
     m_doNotDisturb->setChecked(m_services.doNotDisturb());
-    m_doNotDisturb->setStatus(m_doNotDisturb->isChecked() ? tr("On") : tr("Off"));
+    m_doNotDisturb->setStatus(m_doNotDisturb->isChecked() ? tr("On") : std::string());
+
     m_camera->setChecked(m_services.cameraEnabled());
     m_camera->setStatus(m_camera->isChecked() ? tr("On") : tr("Off"));
+
     m_microphone->setChecked(m_services.microphoneEnabled());
     m_microphone->setStatus(m_microphone->isChecked() ? tr("On") : tr("Off"));
+
+    const bool sink = m_services.hasSink();
+    const bool muted = sink ? m_services.muted() : true;
+    m_mute->setChecked(muted);
+    m_mute->setStatus(muted ? tr("Muted") : tr("On"));
+
     switch (nexiloop::materialFor(nexiloop::Surface::ControlCenter)) {
     case nexiloop::Material::Glass:
         m_material->setStatus(tr("Glass"));
@@ -165,13 +212,12 @@ void ControlCenterView::refresh()
 
     m_media->setState(m_services.media());
 
-    m_brightness->setVisible(m_services.brightnessEnabled());
-    m_brightness->slider()->setValue(m_services.brightness());
+    m_brightness->setVisible(true);
+    m_brightness->slider()->setValue(m_services.brightnessEnabled() ? m_services.brightness() : 75);
 
-    const bool sink = m_services.hasSink();
-    m_sound->setVisible(sink);
-    m_sound->slider()->setValue(sink ? m_services.volume() : 0);
-    m_sound->slider()->setIcon(panel::artwork(volumeIconName(sink, m_services.volume()), false));
+    m_sound->setVisible(true);
+    m_sound->slider()->setValue(sink ? m_services.volume() : 0.45);
+    m_sound->slider()->setIcon(panel::artwork(volumeIconName(sink, sink ? m_services.volume() : 0.45), false));
 
     requestLayout();
     if (layoutHeight() != before && onHeightChanged)
@@ -181,24 +227,21 @@ void ControlCenterView::refresh()
 double ControlCenterView::layoutHeight() const
 {
     const double width = kWidth - 2 * kGap;
-    std::vector<double> heights;
-    if (m_users->isVisible())
-        heights.push_back(m_users->heightForWidth(width));
-    int cards = 0;
-    for (const CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_material})
-        cards += card->isVisible();
-    const int rows = (cards + 1) / 2;
-    if (rows > 0)
-        heights.push_back(rows * CardItem::kHeight + (rows - 1) * kGap);
-    heights.push_back(MediaTile::kHeight);
-    if (m_brightness->isVisible())
-        heights.push_back(m_brightness->heightForWidth(width));
-    if (m_sound->isVisible())
-        heights.push_back(m_sound->heightForWidth(width));
     double height = 0;
-    for (double value : heights)
-        height += value;
-    return height + (heights.size() - 1) * kGap;
+    if (m_users->isVisible())
+        height += m_users->heightForWidth(width) + kGap;
+    // Rows 1-2: Wi-Fi + Bluetooth capsules / Media card (2*54 + 10 = 118).
+    height += MediaTile::kHeight + kGap;
+    // Row 3: Microphone capsule / Material + DarkMode circles.
+    height += CardItem::kHeight + kGap;
+    // Row 4: Mute + Camera circles / Focus capsule.
+    height += CardItem::kHeight + kGap;
+    // Row 5 & Row 6: Display & Sound glass sliders.
+    height += m_brightness->heightForWidth(width) + kGap;
+    height += m_sound->heightForWidth(width) + kGap;
+    // Row 7: Centered Edit Controls pill.
+    height += ControlPillButton::kHeight;
+    return height;
 }
 
 double ControlCenterView::windowHeight(double scale) const
@@ -207,6 +250,32 @@ double ControlCenterView::windowHeight(double scale) const
     for (int i = 0; i < 120 && std::abs(size * scale - std::round(size * scale)) > 0.001; ++i)
         ++size;
     return size;
+}
+
+ui::Path ControlCenterView::tileBlurShape() const
+{
+    ui::Path shape;
+    auto addView = [&shape](const ui::View *view, double radius) {
+        if (!view || !view->isVisible())
+            return;
+        const ui::RectF g = view->geometry();
+        const double r = std::min(radius, std::min(g.width, g.height) / 2);
+        shape.addRoundedRect(g, r, r);
+    };
+    addView(m_users, panel::kTileRadius);
+    addView(m_wireless, m_wireless->cornerRadius());
+    addView(m_bluetooth, m_bluetooth->cornerRadius());
+    addView(m_media, panel::kTileRadius);
+    addView(m_microphone, m_microphone->cornerRadius());
+    addView(m_material, m_material->cornerRadius());
+    addView(m_darkMode, m_darkMode->cornerRadius());
+    addView(m_mute, m_mute->cornerRadius());
+    addView(m_camera, m_camera->cornerRadius());
+    addView(m_doNotDisturb, m_doNotDisturb->cornerRadius());
+    addView(m_brightness, panel::kTileRadius);
+    addView(m_sound, panel::kTileRadius);
+    addView(m_editControls, ControlPillButton::kHeight / 2);
+    return shape;
 }
 
 void ControlCenterView::layout()
@@ -219,39 +288,50 @@ void ControlCenterView::layout()
     }
 
     const double width = kWidth - 2 * kGap;
+    const double colW = (width - kGap) / 2;
+    const double leftX = kGap;
+    const double rightX = kGap + colW + kGap;
     double y = kGap;
 
     if (m_users->isVisible()) {
         const double height = m_users->heightForWidth(width);
-        m_users->setGeometry({kGap, y, width, height});
+        m_users->setGeometry({leftX, y, width, height});
         y += height + kGap;
     }
 
-    const double cellWidth = (width - kGap) / 2;
-    int index = 0;
-    for (CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_material}) {
-        if (!card->isVisible())
-            continue;
-        const int row = index / 2;
-        const int column = index % 2;
-        card->setGeometry({kGap + column * (cellWidth + kGap), y + row * (CardItem::kHeight + kGap), cellWidth,
-                           CardItem::kHeight});
-        ++index;
-    }
-    const int rows = (index + 1) / 2;
-    if (rows > 0)
-        y += rows * CardItem::kHeight + (rows - 1) * kGap + kGap;
-
-    m_media->setGeometry({kGap, y, width, MediaTile::kHeight});
+    // Rows 1-2: Left Wi-Fi & Bluetooth capsules; Right Media square card.
+    m_wireless->setGeometry({leftX, y, colW, CardItem::kHeight});
+    m_bluetooth->setGeometry({leftX, y + CardItem::kHeight + kGap, colW, CardItem::kHeight});
+    m_media->setGeometry({rightX, y, colW, MediaTile::kHeight});
     y += MediaTile::kHeight + kGap;
 
+    // Pairs of 54x54 circles centered horizontally inside each 165px column.
+    const double circleSize = CardItem::kHeight;
+    const double circleGap = 16;
+    const double pairMargin = (colW - (2 * circleSize + circleGap)) / 2;
+
+    // Row 3: Microphone capsule left; Material + DarkMode circles right.
+    m_microphone->setGeometry({leftX, y, colW, CardItem::kHeight});
+    m_material->setGeometry({rightX + pairMargin, y, circleSize, circleSize});
+    m_darkMode->setGeometry({rightX + pairMargin + circleSize + circleGap, y, circleSize, circleSize});
+    y += CardItem::kHeight + kGap;
+
+    // Row 4: Mute + Camera circles left; Focus capsule right.
+    m_mute->setGeometry({leftX + pairMargin, y, circleSize, circleSize});
+    m_camera->setGeometry({leftX + pairMargin + circleSize + circleGap, y, circleSize, circleSize});
+    m_doNotDisturb->setGeometry({rightX, y, colW, CardItem::kHeight});
+    y += CardItem::kHeight + kGap;
+
+    // Rows 5-6: Display & Sound glass sliders.
     for (TileSlider *slider : {m_brightness, m_sound}) {
-        if (!slider->isVisible())
-            continue;
         const double height = slider->heightForWidth(width);
-        slider->setGeometry({kGap, y, width, height});
+        slider->setGeometry({leftX, y, width, height});
         y += height + kGap;
     }
+
+    // Row 7: Centered Edit Controls pill.
+    const double pillWidth = m_editControls->sizeHint().width;
+    m_editControls->setGeometry({(kWidth - pillWidth) / 2, y, pillWidth, ControlPillButton::kHeight});
 }
 
 static double windowScale(const ui::View *view)

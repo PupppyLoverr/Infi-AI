@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Setup Assistant Autostart
+Comment=Launch nexiloopOS First-Run Setup Assistant on first boot
+Exec=nexiloop-setup --autostart
+Icon=preferences-system
+Type=Application
+Categories=System;Settings;
+OnlyShowIn=Cutefish;
+NoDisplay=true

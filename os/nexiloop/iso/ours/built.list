@@ -1,5 +1,8 @@
 # Packages nexiloopOS builds itself; each is added only when its .deb is present.
 nexiloop-winapps
+nexiloop-macapps
 nexiloop-terminal
 nexiloop-settings
 nexiloop-notes
+nexiloop-setup
+nexiloop-ask

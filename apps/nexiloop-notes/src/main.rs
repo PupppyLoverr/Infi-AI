@@ -21,6 +21,10 @@ const SIDEBAR: u32 = 0x171719;
 const INK: u32 = 0xECF6F4;
 const MUTED: u32 = 0x8A8A8E;
 const ACCENT: u32 = 0x8BCAB5;
+const WARN: u32 = 0xF5C46B;
+const ERR_BG: u32 = 0x2A181A;
+const ERR_FG: u32 = 0xFF7A6B;
+const NL_BADGE: u32 = 0x2B3550;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -151,6 +155,36 @@ impl Document {
     fn words(&self) -> usize {
         self.text.split_whitespace().count()
     }
+
+    fn find_next(&mut self, query: &str) -> bool {
+        if query.is_empty() {
+            return false;
+        }
+        let start = nearest_boundary(&self.text, self.cursor);
+        let found = self.text[start..]
+            .find(query)
+            .map(|o| start + o)
+            .or_else(|| self.text.find(query));
+        if let Some(pos) = found {
+            self.cursor = pos + query.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn replace_all(&mut self, query: &str, replacement: &str) -> usize {
+        if query.is_empty() {
+            return 0;
+        }
+        let count = self.text.matches(query).count();
+        if count > 0 {
+            self.text = self.text.replace(query, replacement);
+            self.cursor = self.cursor.min(self.text.len());
+            self.dirty = true;
+        }
+        count
+    }
 }
 
 fn nearest_boundary(text: &str, mut index: usize) -> usize {
@@ -160,6 +194,15 @@ fn nearest_boundary(text: &str, mut index: usize) -> usize {
     index
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BarMode {
+    None,
+    Find,
+    Replace,
+    OpenPath,
+    SaveAsPath,
+}
+
 struct NotesApp {
     document: Document,
     mode: Mode,
@@ -167,6 +210,12 @@ struct NotesApp {
     status: String,
     files: Vec<PathBuf>,
     focused: bool,
+    confirm_quit: bool,
+    confirm_discard: bool,
+    bar: BarMode,
+    find_query: String,
+    replace_query: String,
+    path_input: String,
 }
 
 impl NotesApp {
@@ -186,19 +235,84 @@ impl NotesApp {
             status: String::new(),
             files: scan_files(path.as_deref()),
             focused: false,
+            confirm_quit: false,
+            confirm_discard: false,
+            bar: BarMode::None,
+            find_query: String::new(),
+            replace_query: String::new(),
+            path_input: String::new(),
         }
+    }
+
+    fn default_save_path(&self) -> PathBuf {
+        if let Some(p) = &self.document.path {
+            return p.clone();
+        }
+        let docs = std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join("Documents"))
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
+        docs.join("note.md")
+    }
+
+    fn new_note(&mut self) {
+        if self.document.dirty && !self.confirm_discard {
+            self.confirm_discard = true;
+            self.status = "Unsaved changes — press Ctrl+S to save or Ctrl+N again to discard".into();
+            return;
+        }
+        self.confirm_discard = false;
+        self.confirm_quit = false;
+        self.document = Document {
+            path: None,
+            text: "# New Note\n\n".into(),
+            cursor: 12,
+            dirty: false,
+        };
+        self.mode = Mode::Text;
+        self.status = "New untitled note".into();
+    }
+
+    fn open_path_prompt(&mut self) {
+        self.bar = BarMode::OpenPath;
+        self.path_input = self
+            .document
+            .path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|h| PathBuf::from(h).join("Documents").display().to_string())
+                    .unwrap_or_default()
+            });
+    }
+
+    fn save_as_prompt(&mut self) {
+        self.bar = BarMode::SaveAsPath;
+        self.path_input = self.default_save_path().display().to_string();
     }
 
     fn set_file(&mut self, path: PathBuf) {
         self.document = Document::open(&path);
         self.mode = if is_image(&path) { Mode::Image } else { Mode::Preview };
         self.files = scan_files(Some(&path));
+        self.confirm_quit = false;
+        self.confirm_discard = false;
+        self.bar = BarMode::None;
         self.status = format!("Opened {}", display_name(&path));
     }
 
     fn save(&mut self) {
+        if self.document.path.is_none() {
+            self.save_as_prompt();
+            return;
+        }
         match self.document.save() {
-            Ok(()) => self.status = "Saved".into(),
+            Ok(()) => {
+                self.confirm_quit = false;
+                self.confirm_discard = false;
+                self.status = "Saved".into();
+            }
             Err(error) => self.status = format!("Cannot save: {error}"),
         }
     }
@@ -206,8 +320,16 @@ impl NotesApp {
     fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let control = event.keystroke.modifiers.control;
+        let shift = event.keystroke.modifiers.shift;
         if control {
             match key {
+                "n" => self.new_note(),
+                "o" => self.open_path_prompt(),
+                "f" => {
+                    self.bar = if self.bar == BarMode::Find { BarMode::None } else { BarMode::Find };
+                }
+                "h" => self.bar = BarMode::Replace,
+                "s" if shift => self.save_as_prompt(),
                 "s" => self.save(),
                 "e" => {
                     self.mode = match self.mode {
@@ -216,18 +338,105 @@ impl NotesApp {
                         Mode::Image => Mode::Preview,
                     }
                 }
-                "q" => cx.quit(),
+                "q" => {
+                    if self.document.dirty && !self.confirm_quit {
+                        self.confirm_quit = true;
+                        self.status = "Unsaved changes — press Ctrl+S to save or Ctrl+Q again to quit".into();
+                    } else {
+                        cx.quit();
+                    }
+                }
+                "enter" | "return" if self.bar == BarMode::Find || self.bar == BarMode::Replace => {
+                    let count = self.document.replace_all(&self.find_query.clone(), &self.replace_query.clone());
+                    self.status = format!("Replaced {count} match(es)");
+                }
                 _ => {}
             }
             cx.notify();
             return;
         }
-        if self.mode != Mode::Text {
-            if key == "escape" {
-                cx.quit();
+
+        if self.bar != BarMode::None {
+            match key {
+                "escape" => self.bar = BarMode::None,
+                "tab" if self.bar == BarMode::Find => self.bar = BarMode::Replace,
+                "tab" if self.bar == BarMode::Replace => self.bar = BarMode::Find,
+                "backspace" => {
+                    let buf = match self.bar {
+                        BarMode::Find => &mut self.find_query,
+                        BarMode::Replace => &mut self.replace_query,
+                        BarMode::OpenPath | BarMode::SaveAsPath => &mut self.path_input,
+                        BarMode::None => unreachable!(),
+                    };
+                    buf.pop();
+                }
+                "enter" | "return" => match self.bar {
+                    BarMode::Find | BarMode::Replace => {
+                        let q = self.find_query.clone();
+                        if !self.document.find_next(&q) {
+                            self.status = format!("No match for \"{q}\"");
+                        } else {
+                            self.mode = Mode::Text;
+                            self.status = format!("Found \"{q}\"");
+                        }
+                    }
+                    BarMode::OpenPath => {
+                        let p = PathBuf::from(self.path_input.trim());
+                        if p.is_file() {
+                            self.set_file(p);
+                        } else {
+                            self.status = format!("File not found: {}", p.display());
+                        }
+                    }
+                    BarMode::SaveAsPath => {
+                        let p = PathBuf::from(self.path_input.trim());
+                        if !self.path_input.trim().is_empty() {
+                            if let Some(parent) = p.parent() {
+                                let _ = fs::create_dir_all(parent);
+                            }
+                            self.document.path = Some(p.clone());
+                            self.save();
+                            self.files = scan_files(Some(&p));
+                            self.bar = BarMode::None;
+                        }
+                    }
+                    BarMode::None => {}
+                },
+                "space" => match self.bar {
+                    BarMode::Find => self.find_query.push(' '),
+                    BarMode::Replace => self.replace_query.push(' '),
+                    BarMode::OpenPath | BarMode::SaveAsPath => self.path_input.push(' '),
+                    BarMode::None => {}
+                },
+                _ => {
+                    if let Some(text) = &event.keystroke.key_char {
+                        match self.bar {
+                            BarMode::Find => self.find_query.push_str(text),
+                            BarMode::Replace => self.replace_query.push_str(text),
+                            BarMode::OpenPath | BarMode::SaveAsPath => self.path_input.push_str(text),
+                            BarMode::None => {}
+                        }
+                    }
+                }
             }
+            cx.notify();
             return;
         }
+
+        if self.mode != Mode::Text {
+            if key == "escape" {
+                if self.document.dirty && !self.confirm_quit {
+                    self.confirm_quit = true;
+                    self.status = "Unsaved changes — press Ctrl+S to save or Esc again to quit".into();
+                } else {
+                    cx.quit();
+                }
+            }
+            cx.notify();
+            return;
+        }
+        self.confirm_quit = false;
+        self.confirm_discard = false;
         match key {
             "backspace" => self.document.backspace(),
             "delete" => self.document.delete(),
@@ -302,7 +511,93 @@ impl Render for NotesApp {
             .as_ref()
             .map(|path| display_name(path))
             .unwrap_or_else(|| "nexiloop Notes".into());
-        let dirty = if self.document.dirty { " —" } else { "" };
+        let dirty = if self.document.dirty { " ● Unsaved" } else { "" };
+
+        let action_bar = match self.bar {
+            BarMode::None => None,
+            BarMode::Find | BarMode::Replace => Some(
+                div()
+                    .h(px(36.))
+                    .w_full()
+                    .px_4()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .bg(rgb(PANEL))
+                    .border_b_1()
+                    .border_color(rgb(0x262628))
+                    .child(div().text_xs().text_color(rgb(MUTED)).child("Find:"))
+                    .child(
+                        div()
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .bg(rgb(BG))
+                            .text_xs()
+                            .text_color(rgb(INK))
+                            .child(if self.find_query.is_empty() { "type query…".to_string() } else { self.find_query.clone() }),
+                    )
+                    .child(div().text_xs().text_color(rgb(MUTED)).child("Replace:"))
+                    .child(
+                        div()
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .bg(rgb(BG))
+                            .text_xs()
+                            .text_color(rgb(INK))
+                            .child(if self.replace_query.is_empty() { "replacement…".to_string() } else { self.replace_query.clone() }),
+                    )
+                    .child(
+                        div()
+                            .id("replace-all")
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .bg(rgb(0x2A2A2D))
+                            .text_xs()
+                            .text_color(rgb(ACCENT))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    let q = this.find_query.clone();
+                                    let r = this.replace_query.clone();
+                                    let n = this.document.replace_all(&q, &r);
+                                    this.status = format!("Replaced {n} match(es)");
+                                    cx.notify();
+                                }),
+                            )
+                            .child("Replace All"),
+                    ),
+            ),
+            BarMode::OpenPath | BarMode::SaveAsPath => {
+                let heading = if self.bar == BarMode::OpenPath { "Open Path:" } else { "Save As:" };
+                Some(
+                    div()
+                        .h(px(36.))
+                        .w_full()
+                        .px_4()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .bg(rgb(PANEL))
+                        .border_b_1()
+                        .border_color(rgb(0x262628))
+                        .child(div().text_xs().text_color(rgb(ACCENT)).child(heading))
+                        .child(
+                            div()
+                                .flex_1()
+                                .px_2()
+                                .py_1()
+                                .rounded_md()
+                                .bg(rgb(BG))
+                                .text_xs()
+                                .text_color(rgb(INK))
+                                .child(self.path_input.clone()),
+                        ),
+                )
+            }
+        };
 
         let sidebar = div()
             .id("sidebar")
@@ -338,11 +633,25 @@ impl Render for NotesApp {
         let body: gpui::AnyElement = match self.mode {
             Mode::Image => {
                 let path = self.document.path.clone().unwrap_or_default();
-                div()
-                    .size_full()
-                    .p_4()
-                    .child(gpui::img(path).object_fit(ObjectFit::Contain).max_w_full().max_h_full())
-                    .into_any_element()
+                if path.exists() {
+                    div()
+                        .size_full()
+                        .p_4()
+                        .child(gpui::img(path).object_fit(ObjectFit::Contain).max_w_full().max_h_full())
+                        .into_any_element()
+                } else {
+                    div()
+                        .m_4()
+                        .p_4()
+                        .rounded_md()
+                        .bg(rgb(ERR_BG))
+                        .border_1()
+                        .border_color(rgb(ERR_FG))
+                        .text_sm()
+                        .text_color(rgb(ERR_FG))
+                        .child(format!("Image not found: {}", path.display()))
+                        .into_any_element()
+                }
             }
             Mode::Preview => div()
                 .id("preview")
@@ -410,14 +719,88 @@ impl Render for NotesApp {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .child(
+                                div()
+                                    .w(px(22.))
+                                    .h(px(22.))
+                                    .rounded_md()
+                                    .bg(rgb(NL_BADGE))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_xs()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(0xFFFFFF))
+                                    .child("nL"),
+                            )
                             .child(div().text_sm().font_weight(FontWeight::BOLD).child(title))
-                            .child(div().text_sm().text_color(rgb(MUTED)).child(dirty)),
+                            .child(div().text_xs().text_color(rgb(WARN)).child(dirty)),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_2()
+                            .child(
+                                div()
+                                    .id("btn-new")
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_md()
+                                    .bg(rgb(0x1B1B1D))
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                        this.new_note();
+                                        cx.notify();
+                                    }))
+                                    .child("New"),
+                            )
+                            .child(
+                                div()
+                                    .id("btn-open")
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_md()
+                                    .bg(rgb(0x1B1B1D))
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                        this.open_path_prompt();
+                                        cx.notify();
+                                    }))
+                                    .child("Open"),
+                            )
+                            .child(
+                                div()
+                                    .id("btn-save-as")
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_md()
+                                    .bg(rgb(0x1B1B1D))
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                        this.save_as_prompt();
+                                        cx.notify();
+                                    }))
+                                    .child("Save As"),
+                            )
+                            .child(
+                                div()
+                                    .id("btn-find")
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_md()
+                                    .bg(rgb(0x1B1B1D))
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                        this.bar = if this.bar == BarMode::Find { BarMode::None } else { BarMode::Find };
+                                        cx.notify();
+                                    }))
+                                    .child("Find"),
+                            )
                             .children([Mode::Preview, Mode::Text, Mode::Image].into_iter().enumerate().map(
                                 |(index, mode)| {
                                     let label = match mode {
@@ -445,6 +828,7 @@ impl Render for NotesApp {
                             )),
                     ),
             )
+            .children(action_bar)
             .child(
                 div()
                     .flex_1()
@@ -516,12 +900,25 @@ fn markdown_lines(document: &Document) -> Vec<gpui::AnyElement> {
             div().flex().gap_2().text_sm().child(div().text_color(rgb(ACCENT)).child("•")).child(rest.to_string())
         } else if let Some((alt, target)) = image_reference(line) {
             let path = resolve_image(document, target);
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(div().text_xs().text_color(rgb(MUTED)).child(alt.to_string()))
-                .child(gpui::img(path).object_fit(ObjectFit::Contain).max_w_full().max_h(px(420.)))
+            if path.exists() {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(alt.to_string()))
+                    .child(gpui::img(path).object_fit(ObjectFit::Contain).max_w_full().max_h(px(420.)))
+            } else {
+                div()
+                    .rounded_md()
+                    .bg(rgb(ERR_BG))
+                    .border_1()
+                    .border_color(rgb(ERR_FG))
+                    .px_3()
+                    .py_2()
+                    .text_xs()
+                    .text_color(rgb(ERR_FG))
+                    .child(format!("Missing image ({alt}): {}", path.display()))
+            }
         } else {
             div().text_sm().child(strip_emphasis(line))
         };
@@ -532,11 +929,26 @@ fn markdown_lines(document: &Document) -> Vec<gpui::AnyElement> {
 
 fn source_lines(document: &Document) -> Vec<gpui::AnyElement> {
     let (cursor_line, line_start) = document.line_of(document.cursor);
+    let lines: Vec<&str> = document.text.split('\n').collect();
+    let total = lines.len();
+    let (win_start, win_end) = if total > 240 {
+        let s = cursor_line.saturating_sub(100);
+        let e = (s + 220).min(total);
+        (s, e)
+    } else {
+        (0, total)
+    };
     let mut elements = Vec::new();
-    let mut offset = 0usize;
-    for (index, line) in document.text.split('\n').enumerate() {
-        let start = offset;
-        offset += line.len() + 1;
+    if win_start > 0 {
+        elements.push(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child(format!("… {win_start} lines above …"))
+                .into_any_element(),
+        );
+    }
+    for (index, line) in lines.iter().enumerate().take(win_end).skip(win_start) {
         let mut row = div().flex().items_center().h(px(19.)).text_sm();
         if index == cursor_line {
             let column = document.cursor.saturating_sub(line_start).min(line.len());
@@ -547,10 +959,18 @@ fn source_lines(document: &Document) -> Vec<gpui::AnyElement> {
                 .child(div().w(px(2.)).h(px(16.)).bg(rgb(ACCENT)))
                 .child(div().text_color(rgb(INK)).child(after.to_string()));
         } else {
-            row = row.child(div().text_color(rgb(INK)).child(line.to_string()));
+            row = row.child(div().text_color(rgb(INK)).child((*line).to_string()));
         }
-        let _ = start;
         elements.push(row.into_any_element());
+    }
+    if win_end < total {
+        elements.push(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child(format!("… {} lines below …", total - win_end))
+                .into_any_element(),
+        );
     }
     elements
 }
@@ -592,4 +1012,43 @@ fn main() {
         .expect("window");
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn document_edit_find_replace_and_save() {
+        let dir = std::env::temp_dir().join(format!("nx-notes-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("note.md");
+        let mut doc = Document::welcome();
+        doc.path = Some(file.clone());
+        assert!(!doc.dirty);
+        doc.insert("\nHello Cutefish\nHello Cutefish\n");
+        assert!(doc.dirty);
+        let hits = doc.replace_all("Cutefish", "nexiloopOS");
+        assert_eq!(hits, 2);
+        assert!(doc.find_next("nexiloopOS"));
+        doc.save().unwrap();
+        assert!(!doc.dirty);
+        let reloaded = Document::open(&file);
+        assert!(reloaded.text.contains("Hello nexiloopOS"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolves_relative_and_missing_images() {
+        let doc = Document {
+            path: Some(PathBuf::from("/tmp/notes-dir/readme.md")),
+            text: "![Shot](pic.png)".into(),
+            cursor: 0,
+            dirty: false,
+        };
+        let (alt, tgt) = image_reference(&doc.text).unwrap();
+        assert_eq!(alt, "Shot");
+        assert_eq!(resolve_image(&doc, tgt), PathBuf::from("/tmp/notes-dir/pic.png"));
+    }
 }

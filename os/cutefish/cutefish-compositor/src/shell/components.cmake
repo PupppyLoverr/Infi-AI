@@ -21,10 +21,12 @@ target_link_libraries(cutefish-shell-osd PUBLIC cutefish-shell cutefish-shell-me
     Cutefish::AudioClient)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-osd)
 
-# nexiloop: the notch / Dynamic Island.
+# nexiloop: the notch / Dynamic Island & declarative Skia scene overlay.
 add_library(cutefish-shell-island STATIC
     src/shell/island/island.cpp
     src/shell/island/island.h
+    src/shell/scene/decoration_scene.cpp
+    src/shell/scene/decoration_scene.h
 )
 target_link_libraries(cutefish-shell-island PUBLIC cutefish-shell cutefish-shell-menubar)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island)
@@ -193,5 +195,15 @@ add_library(cutefish-shell-menubar-view STATIC
 )
 target_link_libraries(cutefish-shell-menubar-view PUBLIC cutefish-shell cutefish-shell-bar-items
     cutefish-shell-menubar cutefish-shell-wallpaper Cutefish::AudioClient)
+
+# nexiloop: desktop widgets, screen corner mask, Stage Manager strip,
+# standalone Spotlight capsule, green-button Snap Flyout, and org.nexiloop.Shell.
+add_library(cutefish-shell-extras STATIC
+    src/shell/nexiloop/desktop_extras.cpp
+    src/shell/nexiloop/desktop_extras.h
+)
+target_link_libraries(cutefish-shell-extras PUBLIC cutefish-shell cutefish-shell-controlcenter
+    cutefish-shell-menubar cutefish-shell-menubar-view cutefish-shell-island)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-extras)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-menubar-view)
 include(src/shell/menubar/app_menus.cmake)

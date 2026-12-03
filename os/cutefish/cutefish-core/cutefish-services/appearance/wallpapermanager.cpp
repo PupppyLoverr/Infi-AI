@@ -181,7 +181,7 @@ static std::string importUserWallpaper(const std::string &path)
 WallpaperManager::WallpaperManager(Settings &settings)
     : m_settings(settings)
 {
-    m_wallpaperPath = m_settings.stringValue("Appearance/Wallpaper", "/usr/share/backgrounds/cutefishos/default.jpg");
+    m_wallpaperPath = m_settings.stringValue("Appearance/Wallpaper", "/usr/share/backgrounds/cutefishos/nexiloop-dark.jpg");
     // A folder stays in the list even when its source is gone: what the list
     // shows is the copy taken when the folder was added.
     for (const std::string &folder : m_settings.stringListValue("Appearance/WallpaperFolders")) {

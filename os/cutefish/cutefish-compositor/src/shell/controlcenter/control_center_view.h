@@ -12,6 +12,7 @@
 
 namespace cutefish::ui {
 class Animation;
+class Path;
 } // namespace cutefish::ui
 
 namespace cutefish::shell {
@@ -20,6 +21,7 @@ class CardItem;
 class ControlCenterServices;
 class DeviceUsersTile;
 class MediaTile;
+class ControlPillButton;
 class StatusPanelView;
 class TileSlider;
 
@@ -35,6 +37,7 @@ public:
     void refresh();
     void retranslate();
     double windowHeight(double scale) const;
+    ui::Path tileBlurShape() const;
 
     CardItem *wirelessCard() const { return m_wireless; }
     CardItem *bluetoothCard() const { return m_bluetooth; }
@@ -67,11 +70,13 @@ private:
     CardItem *m_doNotDisturb;
     CardItem *m_camera;
     CardItem *m_microphone;
+    CardItem *m_mute;
     // nexiloop: Glass / Acrylic / Normal for every shell surface.
     CardItem *m_material;
     MediaTile *m_media;
     TileSlider *m_brightness;
     TileSlider *m_sound;
+    ControlPillButton *m_editControls;
     bool m_darkModeShown = false;
 };
 

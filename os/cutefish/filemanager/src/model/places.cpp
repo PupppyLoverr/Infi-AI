@@ -19,6 +19,7 @@
 #include "cutefish/files/volume_manager.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <set>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -36,6 +37,7 @@ static constexpr const char* kFavorites = trNoop("Favorites");
 static constexpr const char* kLocations = trNoop("Locations");
 static constexpr const char* kInternalDrives = trNoop("Internal Drives");
 static constexpr const char* kNetwork = trNoop("Network");
+static constexpr const char* kTags = trNoop("Tags");
 
 static std::string settingsPath()
 {
@@ -83,28 +85,43 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     : m_settingsFile(settingsFile.empty() ? settingsPath() : std::move(settingsFile))
 {
     using base::paths::userDirectory;
-    const std::vector<std::pair<std::string, std::string>> defaults = {
-        {"/Applications", "folder"},
-        {homePath(), "folder-home"},
-        // The folders the Mac and Windows layers install into; shown once
-        // they exist, so Files carries the Cupertino sidebar to them.
-        {homePath() + "/Applications (Mac)", "folder"},
-        {homePath() + "/Applications (Windows)", "folder"},
-        {userDirectory(UserDirectory::Desktop), "folder-desktop"},
-        {userDirectory(UserDirectory::Documents), "folder-documents"},
-        {userDirectory(UserDirectory::Downloads), "folder-download"},
-        {userDirectory(UserDirectory::Music), "folder-music"},
-        {userDirectory(UserDirectory::Pictures), "folder-picture"},
-        {userDirectory(UserDirectory::Videos), "folder-video"},
+    const std::string home = homePath();
+    const std::string nexiloopData = home.empty() ? std::string() : (home + "/.local/share/nexiloop");
+    if (settingsFile.empty() && !home.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(home + "/Applications (Mac)", ec);
+        std::filesystem::create_directories(home + "/Applications (Windows)", ec);
+        std::filesystem::create_directories(nexiloopData + "/recents", ec);
+        std::filesystem::create_directories(nexiloopData + "/shelf", ec);
+    }
+    struct DefaultPlace {
+        std::string path;
+        std::string icon;
+        std::string label;
+    };
+    const std::vector<DefaultPlace> defaults = {
+        {nexiloopData.empty() ? std::string() : (nexiloopData + "/recents"), "document-open-recent", tr("Recents")},
+        {"/Applications", "folder", tr("Applications")},
+        {home + "/Applications (Mac)", "folder", tr("Applications (Mac)")},
+        {home + "/Applications (Windows)", "folder", tr("Applications (Windows)")},
+        {nexiloopData.empty() ? std::string() : (nexiloopData + "/shelf"), "folder-bookmark", tr("Notch Shelf")},
+        {home, "folder-home", {}},
+        {userDirectory(UserDirectory::Desktop), "folder-desktop", {}},
+        {userDirectory(UserDirectory::Documents), "folder-documents", {}},
+        {userDirectory(UserDirectory::Downloads), "folder-download", {}},
+        {userDirectory(UserDirectory::Music), "folder-music", {}},
+        {userDirectory(UserDirectory::Pictures), "folder-picture", {}},
+        {userDirectory(UserDirectory::Videos), "folder-video", {}},
     };
     std::vector<Place> standard;
-    for (const auto& [path, icon] : defaults) {
-        if (path.empty() || !isDirectory(path))
+    for (const auto& entry : defaults) {
+        if (entry.path.empty() || !isDirectory(entry.path))
             continue;
         Place place;
-        place.name = standardFolderName(path);
-        place.url = base::url::fromLocalFile(path);
-        place.iconName = icon;
+        const std::string stdName = entry.label.empty() ? standardFolderName(entry.path) : entry.label;
+        place.name = stdName.empty() ? fileName(entry.path) : stdName;
+        place.url = base::url::fromLocalFile(entry.path);
+        place.iconName = entry.icon;
         standard.push_back(place);
     }
 
@@ -165,6 +182,29 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
     trash.url = "trash:///";
     trash.iconName = "user-trash";
     m_items.push_back(trash);
+
+    if (settingsFile.empty() && !nexiloopData.empty()) {
+        struct TagSpec {
+            const char* name;
+            uint32_t rgb;
+        };
+        static constexpr TagSpec kTagColors[] = {
+            {"Red", 0xFF3B30},   {"Orange", 0xFF9500}, {"Yellow", 0xFFCC00}, {"Green", 0x34C759},
+            {"Blue", 0x0A84FF},  {"Purple", 0xAF52DE}, {"Gray", 0x8E8E93},
+        };
+        for (const auto& tag : kTagColors) {
+            const std::string tagDir = nexiloopData + "/tags/" + tag.name;
+            std::error_code ec;
+            std::filesystem::create_directories(tagDir, ec);
+            Place p;
+            p.name = tr(tag.name);
+            p.url = base::url::fromLocalFile(tagDir);
+            p.iconName = "tag";
+            p.category = kTags;
+            p.tagRgb = tag.rgb;
+            m_items.push_back(p);
+        }
+    }
 
     m_subscriptions.push_back(MountsClient::instance().mountsChanged.connect([this] { syncMounts(); }));
     syncMounts();
