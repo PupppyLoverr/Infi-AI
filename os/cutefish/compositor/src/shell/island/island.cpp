@@ -1594,7 +1594,7 @@ void Island::trim(bool all)
         island::releasePictures(island::PicturePool::Notch);
         island::releaseText();
         // What Skia keeps on the GPU for the pages (glyph atlas pages, uploaded pictures).
-        toolkit::purgeGpuResources(true);
+        toolkit::purgeGpuResources();
     }
     const struct mallinfo2 before = mallinfo2();
     if (all || dropped > 0)

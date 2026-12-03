@@ -30,8 +30,7 @@ ui::Application &application();
 void setGpuRenderingAllowed(bool allowed);
 
 // Only what no window holds now.
-// full also drops Skia's glyph/path atlases (rebuilt on the next draw).
-void purgeGpuResources(bool full = false);
+void purgeGpuResources();
 // Reads counters, so it needs no context current.
 ui::EmbeddedGpu::CacheUsage gpuCacheUsage();
 

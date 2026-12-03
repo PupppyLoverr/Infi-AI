@@ -108,17 +108,13 @@ void setGpuRenderingAllowed(bool allowed)
     gpuHost().allowed = allowed;
 }
 
-void purgeGpuResources(bool full)
+void purgeGpuResources()
 {
     GpuHost &host = gpuHost();
     if (!host.gpu || host.gpu->isAbandoned() || !host.context || batchState().open)
         return;
     render::ScopedEglCurrent current(*host.context);
-    if (!current.valid())
-        return;
-    if (full)
-        host.gpu->freeResources();
-    else
+    if (current.valid())
         host.gpu->purgeResources();
 }
 
