@@ -58,7 +58,9 @@ N25-widgets() { run "$(isl expand s widgets); nxctl move 960 80; sleep 2"; shot 
 N04-materials() { for m in black glass acrylic; do run "$(conf Island Material $m); $(isl expand s calendar); nxctl move 960 80; sleep 3"; shot N04-material-$m; done
   run "$(conf Island Material glass); $(conf Island GlassTone light); sleep 2"; shot N04-material-glass-light; run "$(conf Island GlassTone dark); $(conf Island Material black)"; }
 baseline-dock() { SHOTS=/workspace/infi-ai-screens/baseline; run "$(isl collapse); nxctl move 960 600; sleep 2"; SHOTS=/workspace/infi-ai-screens/baseline shot dock-idle; }
-G6-dock-after() { run "$(media_off); $(isl collapse); nxctl move 960 600; sleep 2"; SHOTS=/workspace/infi-ai-screens/notch shot G6-dock-after; }
+# The T00 baseline was taken with System Settings open on Bluetooth (its running-app section in
+# the Dock), so the after shot opens the same window before the shot.
+G6-dock-after() { run "$(media_off); $(isl collapse); pkill -x cupertino-settings; sleep 1; systemd-run --user --collect --unit=g6-settings-\$RANDOM cupertino-settings --pane bluetooth; sleep 25; nxctl move 960 600; sleep 2"; SHOTS=/workspace/infi-ai-screens/notch shot G6-dock-after; run "pkill -x cupertino-settings; true"; }
 
 ALL="N01-idle-squircle N01-idle-dot N01-idle-hardware N05-compact-music N07-peek N12-media-expanded N09-tab-pill N14-lyrics-drawer
 N15-queue-drawer N16-output-picker N21-dashboard N24-edit-mode N20-calendar N20-calendar-glass N22-weather N26-pomodoro
