@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use cupertino_defaults::notch::{
     AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
-    OPEN_ON, WIDGETS,
+    OPEN_ON, WEATHER_PLACE_NAMES, WIDGETS,
 };
 
 use crate::controls::{Control, Value};
@@ -53,6 +53,8 @@ pub enum Notch {
     TaskbarWidget(usize),
     TaskbarTray,
     TaskbarClock,
+    WeatherPlace,
+    BigClock,
 }
 
 const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
@@ -289,6 +291,19 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
         header: header("Widgets"),
         rows,
         footer: Some("Widgets that are off leave the notch's catalogue and its home.".to_string()),
+    });
+    out.push(Section {
+        header: header("Weather"),
+        rows: vec![row(
+            id(Notch::WeatherPlace),
+            "Location",
+            Control::Popup {
+                choices: WEATHER_PLACE_NAMES.iter().map(|p| p.to_string()).collect(),
+                selected: pos(WEATHER_PLACE_NAMES, &s.weather_place),
+            },
+            key("WeatherPlace"),
+        )],
+        footer: Some("The weather widget's forecast comes from Open-Meteo for this place, every 30 minutes.".to_string()),
     });
     out.push(Section {
         header: header("Now Playing"),
@@ -606,6 +621,10 @@ pub fn dock_layout_section(settings: &Settings) -> Section {
             key("TaskbarClock"),
         ));
     }
+    rows.push(with_detail(
+        row(id(Notch::BigClock), "Big clock on the desktop", switch(d.big_clock.unwrap_or(false)), key("BigClock")),
+        "A large clock on the wallpaper, under the windows.",
+    ));
     Section {
         header: header("Layout"),
         rows,
@@ -819,6 +838,17 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         }
         Notch::TaskbarClock => {
             settings.dock.taskbar_clock = Some(b());
+            dock
+        }
+        Notch::WeatherPlace => match pick(WEATHER_PLACE_NAMES, i()) {
+            Some(v) => {
+                s.weather_place = v;
+                island
+            }
+            None => Vec::new(),
+        },
+        Notch::BigClock => {
+            settings.dock.big_clock = Some(b());
             dock
         }
     }

@@ -233,6 +233,8 @@ pub struct DockSettings {
     pub taskbar_stocks: Option<Vec<String>>,
     pub taskbar_tray: Option<bool>,
     pub taskbar_clock: Option<bool>,
+    /// nexiloop (W09): the desktop's big clock layer; unset is off.
+    pub big_clock: Option<bool>,
 }
 
 fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {
@@ -430,6 +432,12 @@ const KEYS: &[Key<DockSettings>] = &[
         read: |s, v| parse_switch(v).map(|on| s.taskbar_clock = Some(on)),
         write: |s| s.taskbar_clock.map(switch_text),
         keep: |s, g| s.taskbar_clock = g.taskbar_clock,
+    },
+    Key {
+        name: "BigClock",
+        read: |s, v| parse_switch(v).map(|on| s.big_clock = Some(on)),
+        write: |s| s.big_clock.map(switch_text),
+        keep: |s, g| s.big_clock = g.big_clock,
     },
 ];
 

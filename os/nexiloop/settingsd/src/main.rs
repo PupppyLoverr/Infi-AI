@@ -40,6 +40,8 @@ fn shell_conf() -> PathBuf {
 pub enum Action {
     Call { dest: &'static str, path: &'static str, iface: &'static str, method: &'static str, arg: Arg },
     Shell { section: &'static str, key: &'static str, value: String },
+    /// The weather widget's place: ~/.config/nexiloop/weather.conf, then a fetch (nexiloop-weather.service).
+    Weather { place: String, latitude: f64, longitude: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -63,6 +65,16 @@ fn dock(method: &'static str, arg: Arg) -> Action {
 fn shell(section: &'static str, key: &'static str, value: impl Into<String>) -> Action {
     Action::Shell { section, key, value: value.into() }
 }
+
+/// Settings > Notch > Weather's places (cupertino-defaults WEATHER_PLACES).
+const WEATHER_PLACES: &[(&str, f64, f64)] = &[
+    ("Melbourne", -37.81, 144.96), ("Sydney", -33.87, 151.21), ("Brisbane", -27.47, 153.03), ("Perth", -31.95, 115.86),
+    ("Adelaide", -34.93, 138.60), ("Canberra", -35.28, 149.13), ("Hobart", -42.88, 147.33), ("Darwin", -12.46, 130.84),
+    ("Auckland", -36.85, 174.76), ("Singapore", 1.35, 103.82), ("Tokyo", 35.68, 139.69), ("Delhi", 28.61, 77.21),
+    ("Mumbai", 19.08, 72.88), ("Bengaluru", 12.97, 77.59), ("Dubai", 25.20, 55.27), ("London", 51.51, -0.13),
+    ("Paris", 48.86, 2.35), ("Berlin", 52.52, 13.40), ("New York", 40.71, -74.01), ("San Francisco", 37.77, -122.42),
+    ("Los Angeles", 34.05, -118.24), ("Toronto", 43.65, -79.38),
+];
 
 /// Cupertino's accent names → Cutefish's accent index (toolkit `kAccents`: blue red green purple pink orange grey).
 fn accent_index(name: &str) -> Option<i32> {
@@ -175,6 +187,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(shell("Dock", key, items.join(",")));
                 }
             }
+            // Desktop & Dock > Big clock on the desktop (W09).
+            if let Some(v) = on("BigClock") {
+                out.push(shell("Desktop", "BigClock", v.to_string()));
+            }
             for key in ["TaskbarTray", "TaskbarClock"] {
                 if let Some(v) = on(key) {
                     out.push(shell("Dock", key, v.to_string()));
@@ -230,6 +246,11 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             }
         }
         "island.conf" => {
+            if let Some(&(place, latitude, longitude)) =
+                get("WeatherPlace").and_then(|v| WEATHER_PLACES.iter().find(|(p, _, _)| *p == v))
+            {
+                out.push(Action::Weather { place: place.to_string(), latitude, longitude });
+            }
             // Notch pane (§4.4): each key lands in shell.conf [Island] under the name the notch reads.
             for (key, choices) in ISLAND_CHOICES {
                 if let Some(v) = get(key).filter(|v| choices.contains(v)) {
@@ -366,6 +387,22 @@ fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
 fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     match action {
         Action::Shell { section, key, value } => conf::ini_set(&shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string()),
+        Action::Weather { place, latitude, longitude } => {
+            let path = config_home().join("nexiloop/weather.conf");
+            let text = format!("place={place}\nlatitude={latitude:.2}\nlongitude={longitude:.2}\n");
+            if std::fs::read_to_string(&path).ok().as_deref() == Some(text.as_str()) {
+                return Ok(());
+            }
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(&path, text).map_err(|e| e.to_string())?;
+            // A fresh forecast for the new place now, not at the next half hour.
+            let _ = std::process::Command::new("systemctl")
+                .args(["--user", "start", "--no-block", "nexiloop-weather.service"])
+                .status();
+            Ok(())
+        }
         Action::Call { dest, path, iface, method, arg } => {
             let bus = bus.ok_or("no session bus")?;
             let r = match arg {
@@ -645,6 +682,15 @@ mod tests {
         assert!(a.contains(&shell("Lock", "ShowLyricsLocked", "false")));
         assert!(translate("lock.conf", &map(&[("layout", "depth")])).contains(&shell("Lock", "Layout", "depth")));
         assert!(translate("lock.conf", &map(&[("MediaLayout", "spin"), ("Wallpaper", "relative.jpg")])).is_empty());
+    }
+
+    #[test]
+    fn weather_place_and_big_clock() {
+        let a = translate("island.conf", &map(&[("WeatherPlace", "Sydney")]));
+        assert!(a.contains(&Action::Weather { place: "Sydney".into(), latitude: -33.87, longitude: 151.21 }), "{a:?}");
+        assert!(translate("island.conf", &map(&[("WeatherPlace", "Atlantis")])).iter().all(|x| !matches!(x, Action::Weather { .. })));
+        let d = translate("dock.conf", &map(&[("BigClock", "on")]));
+        assert!(d.contains(&shell("Desktop", "BigClock", "true")), "{d:?}");
     }
 
     #[test]

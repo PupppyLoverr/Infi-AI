@@ -18,6 +18,37 @@ pub const IDLE_SHAPES: &[&str] = &["auto", "squircle", "dot", "hardware"];
 pub const MATERIALS: &[&str] = &["black", "glass", "acrylic"];
 pub const GLASS_TONES: &[&str] = &["auto", "light", "dark"];
 pub const OPEN_ON: &[&str] = &["click", "hover"];
+/// The places the weather widget can follow (Settings > Notch > Weather), with their coordinates:
+/// written to ~/.config/nexiloop/weather.conf by settingsd for `nexiloop-weather` (Open-Meteo).
+pub const WEATHER_PLACES: &[(&str, f64, f64)] = &[
+    ("Melbourne", -37.81, 144.96),
+    ("Sydney", -33.87, 151.21),
+    ("Brisbane", -27.47, 153.03),
+    ("Perth", -31.95, 115.86),
+    ("Adelaide", -34.93, 138.60),
+    ("Canberra", -35.28, 149.13),
+    ("Hobart", -42.88, 147.33),
+    ("Darwin", -12.46, 130.84),
+    ("Auckland", -36.85, 174.76),
+    ("Singapore", 1.35, 103.82),
+    ("Tokyo", 35.68, 139.69),
+    ("Delhi", 28.61, 77.21),
+    ("Mumbai", 19.08, 72.88),
+    ("Bengaluru", 12.97, 77.59),
+    ("Dubai", 25.20, 55.27),
+    ("London", 51.51, -0.13),
+    ("Paris", 48.86, 2.35),
+    ("Berlin", 52.52, 13.40),
+    ("New York", 40.71, -74.01),
+    ("San Francisco", 37.77, -122.42),
+    ("Los Angeles", 34.05, -118.24),
+    ("Toronto", 43.65, -79.38),
+];
+pub const WEATHER_PLACE_NAMES: &[&str] = &[
+    "Melbourne", "Sydney", "Brisbane", "Perth", "Adelaide", "Canberra", "Hobart", "Darwin", "Auckland", "Singapore",
+    "Tokyo", "Delhi", "Mumbai", "Bengaluru", "Dubai", "London", "Paris", "Berlin", "New York", "San Francisco",
+    "Los Angeles", "Toronto",
+];
 /// The 13 widgets of the notch's catalogue, in its order.
 pub const WIDGETS: &[&str] = &[
     "media", "calendar", "weather", "pomodoro", "shelf", "clipboard", "notes", "system", "storage", "audio", "ai",
@@ -115,6 +146,8 @@ pub struct IslandSettings {
     pub shelf_pinned: Vec<String>,
     pub ai_providers: Vec<String>,
     pub ai_refresh: u32,
+    /// The weather widget's place, one of [`WEATHER_PLACE_NAMES`].
+    pub weather_place: String,
 }
 
 const ISLAND_KEYS: &[Key<IslandSettings>] = &[
@@ -138,6 +171,7 @@ const ISLAND_KEYS: &[Key<IslandSettings>] = &[
     list_key!("Shelf.Pinned", shelf_pinned),
     list_key!("AI.Providers", ai_providers),
     number_key!("AI.Refresh", ai_refresh, 1, 120),
+    choice_key!("WeatherPlace", weather_place, WEATHER_PLACE_NAMES),
 ];
 
 impl IslandSettings {
@@ -164,6 +198,7 @@ impl IslandSettings {
             shelf_pinned: Vec::new(),
             ai_providers: AI_PROVIDERS.iter().map(|p| p.to_string()).collect(),
             ai_refresh: 5,
+            weather_place: "Melbourne".into(),
         }
     }
 
