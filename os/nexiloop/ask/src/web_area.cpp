@@ -326,8 +326,9 @@ void WebArea::pointerRelease(const ui::PointerEvent& event)
 bool WebArea::scroll(const ui::ScrollEvent& event)
 {
     WKWheelEvent e {};
-    e.delta = WKSize {-event.deltaX, -event.deltaY};
-    e.wheelTicks = WKSize {-event.value120X / 120.0, -event.value120Y / 120.0};
+    // Both run as the toolkit's do: positive towards the end of the content (WKEventCutefish.h).
+    e.delta = WKSize {event.deltaX, event.deltaY};
+    e.wheelTicks = WKSize {event.value120X / 120.0, event.value120Y / 120.0};
     // WebKit scrolls what is under this point; without it, the page's top-left corner.
     e.position = m_pointer;
     e.globalPosition = m_pointer;
