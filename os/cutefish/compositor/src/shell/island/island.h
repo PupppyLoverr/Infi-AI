@@ -167,6 +167,7 @@ private:
     // G2: drops the pages not shown for a minute (all hidden ones when `all`), and with `all` the
     // notch's pictures and laid-out text; then returns freed heap to the system.
     void trim(bool all);
+    bool paintLive();
 
     Shell *m_shell;
     IslandSources m_sources;

@@ -14,7 +14,7 @@ echo "== notch gates, VM half ($(date '+%Y-%m-%d %H:%M %Z'))"
 echo "-- G2 idle: island collapsed, media paused, 60 s idle; compositor PSS kB (median of 3)"
 g "playerctl -p mpv pause 2>/dev/null; pkill -x cupertino-setti; $(isl collapse); sleep 60; $(pss)"
 echo "-- G4 idle: island repaints and compositor CPU over 60 s idle"
-g "$P; J0=\$(journalctl --user -b -o cat | grep -c island-timing); T0=\$(awk '{print \$14+\$15}' /proc/\$C/stat); sleep 60; T1=\$(awk '{print \$14+\$15}' /proc/\$C/stat); J1=\$(journalctl --user -b -o cat | grep -c island-timing); echo \"island repaints in 60 s idle: \$((J1-J0))\"; echo \"compositor CPU over 60 s: \$(( (T1-T0) * 100 / (60 * \$(getconf CLK_TCK)) ))% of one core (whole desktop, llvmpipe under TCG)\""
+g "$P; J0=\$(journalctl --user -b -o cat _PID=\$C | grep -c island-timing); T0=\$(awk '{print \$14+\$15}' /proc/\$C/stat); sleep 60; T1=\$(awk '{print \$14+\$15}' /proc/\$C/stat); J1=\$(journalctl --user -b -o cat _PID=\$C | grep -c island-timing); echo \"island repaints in 60 s idle: \$((J1-J0))\"; echo \"compositor CPU over 60 s: \$(( (T1-T0) * 100 / (60 * \$(getconf CLK_TCK)) ))% of one core (whole desktop, llvmpipe under TCG)\""
 echo "-- G2 peak: media expanded (art, lyrics, queue), then dashboard, then shelf; compositor PSS kB"
 g "systemctl --user is-active -q notch-mpv || systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist \$HOME/Music/Demo/*.mp3; sleep 2; playerctl -p mpv play; $(isl expand s media:lyrics); sleep 15; echo -n 'media+lyrics: '; $(pss)"
 g "$(isl expand s media:queue); sleep 10; echo -n 'media+queue: '; $(pss)"
@@ -22,17 +22,23 @@ g "$(isl expand s home); sleep 15; echo -n 'dashboard: '; $(pss)"
 g "for f in Hills.jpg Coast.jpg Keynote_Deck.pdf Notes.md; do $(isl shelfAdd s) \$HOME/Desktop/ShelfDemo/\$f; done; $(isl expand s shelf); sleep 15; echo -n 'shelf (4 previews): '; $(pss)"
 g "$(isl collapse); playerctl -p mpv pause; sleep 30; echo -n 'collapsed again after 30 s: '; $(pss)"
 echo "-- G3 frame time: island-timing log (paint_ms per frame, CPU raster)"
-g "journalctl --user -b -o cat | grep island-timing > /mnt/share/g3-timing.txt; wc -l < /mnt/share/g3-timing.txt"
+g "$P; journalctl --user -b -o cat _PID=\$C | grep island-timing > /mnt/share/g3-timing.txt; journalctl --user -b -o cat _PID=\$C | grep island-trim | tail -3; wc -l < /mnt/share/g3-timing.txt"
 python3 - <<'PY'
 import re, collections
 d = collections.defaultdict(list)
+parts = collections.defaultdict(lambda: collections.defaultdict(list))
 for l in open('/workspace/infi-ai-vmshare/g3-timing.txt'):
-    m = re.search(r'state=(\S+) anim=(\S+) paint_ms=([\d.]+)', l)
+    m = re.search(r'state=(\S+) anim=(\S+) paint_ms=([\d.]+)(.*)', l)
     if m:
-        d[m[1] + (' animating' if float(m[2]) < 1 else '')].append(float(m[3]))
+        k = m[1] + (' animating' if float(m[2]) < 1 else '')
+        d[k].append(float(m[3]))
+        for n, v in re.findall(r'(\w[\w.]*)=([\d.]+)', m[4]):
+            parts[k][n].append(float(v))
 for k, v in sorted(d.items()):
     v.sort()
     print(f"{k:22s} frames={len(v):5d} median={v[len(v)//2]:.2f} p95={v[int(len(v)*.95)]:.2f} max={v[-1]:.2f} ms  over 8 ms: {sum(x > 8 for x in v)}")
+    if parts[k]:
+        print("    " + "  ".join(f"{n} {sorted(x)[len(x)//2]:.2f}" for n, x in sorted(parts[k].items())))
 PY
 } > "$OUT" 2>&1
 cat "$OUT"

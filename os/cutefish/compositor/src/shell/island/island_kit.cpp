@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <list>
 #include <tuple>
 #include <map>
@@ -19,12 +20,19 @@
 
 #include "shell/nexiloop/nexiloop_config.h"
 #include "base/thread_pool.h"
+#include "ui/bitmap.h"
 #include "ui/image.h"
 #include "ui/label.h"
 
 namespace cutefish::shell::island {
 
 // ---- Text ------------------------------------------------------------------
+
+bool visible(const ui::Painter &p, const ui::RectF &r)
+{
+    const ui::RectF c = p.clipBounds();
+    return r.x < c.x + c.width && r.x + r.width > c.x && r.y < c.y + c.height && r.y + r.height > c.y;
+}
 
 namespace {
 // Label's paint, callable from immediate-mode drawing.
@@ -145,6 +153,10 @@ double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double s
 {
     if (s.empty() || box.width <= 0 || box.height <= 0 || color.a == 0)
         return 0;
+    // G3: a partial repaint (the live parts of a page) runs the whole page; text outside the
+    // repainted part is neither laid out nor drawn.
+    if (!visible(p, box))
+        return std::min(box.width, textWidth(s, size, weight, tabular));
     TextLabel *l = label(s, size, weight, tabular, align, box.width, box.height);
     p.save();
     p.translate({box.x, box.y});
@@ -166,6 +178,8 @@ std::string iconPath(const std::string &name)
 
 void icon(ui::Painter &p, const std::string &name, const ui::RectF &rect, ui::Color color)
 {
+    if (!visible(p, rect))
+        return;
     p.drawSvg(iconPath(name), rect, color);
 }
 
@@ -306,11 +320,30 @@ long long mtimeOf(const std::string &path)
     return stat(path.c_str(), &st) == 0 ? (long long)st.st_mtime : -1;
 }
 // Box-filter downscale of unpremultiplied ARGB.
-std::vector<uint32_t> downscale(const ui::Image &img, int w, int h)
+// What a worker hands back: plain pixels (the RasterImage is made on the loop).
+struct Pixels {
+    int width = 0, height = 0;
+    std::vector<uint32_t> px;
+    bool premultiplied = true;
+};
+// The file decoded on the thread pool, scaled down while decoding to fit the box (JPEG scales in
+// the decoder, so a 4000 px photo never lands whole); premultiplied 0xAARRGGBB.
+Pixels decodeFit(const std::string &path, int box)
+{
+    const ui::Bitmap b = ui::Bitmap::decodeFile(path, {box, box}, ui::Bitmap::Scaling::Fit, true);
+    if (b.isNull() || b.format() != ui::Bitmap::Format::Argb32Premultiplied)
+        return {};
+    Pixels out {b.width(), b.height(), std::vector<uint32_t>(size_t(b.width()) * size_t(b.height())), true};
+    for (int y = 0; y < b.height(); ++y)
+        std::memcpy(out.px.data() + size_t(y) * size_t(b.width()), b.constScanLine(y), size_t(b.width()) * 4);
+    return out;
+}
+// Box-filter downscale of ARGB words.
+std::vector<uint32_t> downscale(const Pixels &img, int w, int h)
 {
     std::vector<uint32_t> out(size_t(w) * size_t(h));
-    const int sw = img.width(), sh = img.height();
-    const uint32_t *src = img.bits();
+    const int sw = img.width, sh = img.height;
+    const uint32_t *src = img.px.data();
     for (int y = 0; y < h; ++y) {
         const int y0 = y * sh / h, y1 = std::max(y0 + 1, (y + 1) * sh / h);
         for (int x = 0; x < w; ++x) {
@@ -332,11 +365,6 @@ std::vector<uint32_t> downscale(const ui::Image &img, int w, int h)
     }
     return out;
 }
-// What a worker hands back: plain pixels (the RasterImage is made on the loop).
-struct Pixels {
-    int width = 0, height = 0;
-    std::vector<uint32_t> px;
-};
 base::Signal<> &loadedSignal()
 {
     static base::Signal<> signal;
@@ -349,8 +377,8 @@ void evict(PictureCache &cache)
         cache.entries.pop_back();
     }
 }
-const ui::RasterImage *cached(PicturePool pool, const std::string &key, const std::string &path,
-                              std::function<Pixels(const ui::Image &)> make)
+const ui::RasterImage *cached(PicturePool pool, const std::string &key, const std::string &path, int box,
+                              std::function<Pixels(Pixels)> make)
 {
     PictureCache &cache = pictures(pool);
     const long long mtime = mtimeOf(path);
@@ -367,9 +395,9 @@ const ui::RasterImage *cached(PicturePool pool, const std::string &key, const st
     PendingDecode &pending = cache.pending[key];
     pending.mtime = mtime;
     pending.job = base::runInThread(
-            [path, make = std::move(make)] {
-                const ui::Image img = ui::Image::fromFile(path);
-                return img.isNull() ? Pixels {} : make(img);
+            [path, box, make = std::move(make)] {
+                Pixels img = decodeFit(path, box);
+                return img.px.empty() ? Pixels {} : make(std::move(img));
             },
             [pool, key, mtime](Pixels out) {
                 PictureCache &c = pictures(pool);
@@ -382,7 +410,8 @@ const ui::RasterImage *cached(PicturePool pool, const std::string &key, const st
                     }
                 PictureEntry e {key,
                                 out.px.empty() ? ui::RasterImage()
-                                               : ui::RasterImage(out.width, out.height, std::move(out.px), false),
+                                               : ui::RasterImage(out.width, out.height, std::move(out.px),
+                                                                 out.premultiplied),
                                 mtime};
                 c.bytes += e.image.isNull() ? 0 : e.image.sizeInBytes();
                 c.entries.push_front(std::move(e));
@@ -415,10 +444,12 @@ const ui::RasterImage *picture(const std::string &path, int maxSide, PicturePool
 {
     if (path.empty())
         return nullptr;
-    return cached(pool, path + "#" + std::to_string(maxSide), path, [maxSide](const ui::Image &img) {
-        const double s = std::min(1.0, double(maxSide) / std::max(img.width(), img.height()));
-        const int w = std::max(1, int(img.width() * s)), h = std::max(1, int(img.height() * s));
-        return Pixels {w, h, downscale(img, w, h)};
+    return cached(pool, path + "#" + std::to_string(maxSide), path, maxSide, [maxSide](Pixels img) {
+        if (std::max(img.width, img.height) <= maxSide)
+            return img;
+        const double s = double(maxSide) / std::max(img.width, img.height);
+        const int w = std::max(1, int(img.width * s)), h = std::max(1, int(img.height * s));
+        return Pixels {w, h, downscale(img, w, h), true};
     });
 }
 
@@ -426,8 +457,8 @@ const ui::RasterImage *blurredPicture(const std::string &path, int side, Picture
 {
     if (path.empty())
         return nullptr;
-    return cached(pool, path + "#blur" + std::to_string(side), path, [side](const ui::Image &img) {
-        const int w = side, h = std::max(1, side * img.height() / std::max(1, img.width()));
+    return cached(pool, path + "#blur" + std::to_string(side), path, side * 2, [side](Pixels img) {
+        const int w = side, h = std::max(1, side * img.height / std::max(1, img.width));
         std::vector<uint32_t> px = downscale(img, w, h);
         // Three box passes approximate a gaussian; then a 1.3x saturation lift and darkening.
         std::vector<uint32_t> tmp(px.size());
@@ -460,7 +491,7 @@ const ui::RasterImage *blurredPicture(const std::string &path, int side, Picture
             cb = std::clamp((l + (cb - l) * 1.3) * 0.78, 0.0, 255.0);
             v = 0xFF000000u | uint32_t(cr) << 16 | uint32_t(cg) << 8 | uint32_t(cb);
         }
-        return Pixels {w, h, std::move(px)};
+        return Pixels {w, h, std::move(px), true};
     });
 }
 
@@ -526,8 +557,8 @@ Palette palette(const std::string &path)
     k.ready = false;
     k.job = base::runInThread(
             [path] {
-                const ui::Image img = ui::Image::fromFile(path);
-                return img.isNull() ? Palette {} : paletteOf(downscale(img, 24, 24));
+                const Pixels img = decodeFit(path, 96);
+                return img.px.empty() ? Palette {} : paletteOf(downscale(img, 24, 24));
             },
             [path, m](Palette pal) {
                 auto it = known.find(path);

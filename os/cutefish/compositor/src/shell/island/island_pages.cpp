@@ -232,6 +232,17 @@ public:
         return {304, 163};
     }
     bool animating(Island &island) override { return isPlaying(island) || island.services().lyricsFetching; }
+    std::vector<RectF> liveRects(Island &) override
+    {
+        const double w = m_size.width, h = m_size.height;
+        if (w <= 0)
+            return {};
+        // The equaliser, the scrubber row with its times, and the lyrics as they are sung.
+        std::vector<RectF> out = {{w - 42, 30, 30, 20}, {0, 82, w, 20}};
+        if (m_drawer == Drawer::Lyrics)
+            out.push_back({0, 160, w, h - 160});
+        return out;
+    }
     void open(const std::string &arg) override
     {
         m_drawer = arg == "lyrics" ? Drawer::Lyrics : arg == "queue" ? Drawer::Queue : arg == "output" ? Drawer::Output
@@ -1955,6 +1966,24 @@ class HomePage : public Base
 public:
     SizeF size(Island &island) override { return {760, island.editing() ? 238.0 : 146.0}; }
     bool animating(Island &island) override { return isPlaying(island); }
+    std::vector<RectF> liveRects(Island &island) override
+    {
+        if (island.editing() || m_columns.size() != m_ids.size())
+            return {};
+        std::vector<RectF> out;
+        for (size_t i = 0; i < m_ids.size(); ++i) {
+            const RectF &r = m_columns[i];
+            if (m_ids[i] == "media") {
+                out.push_back({r.right() - 30, r.y + 10, 28, 19}); // equaliser
+                out.push_back({r.x, r.y + 57, r.width, 18});      // times and scrubber
+            } else if (m_ids[i] == "lyrics" || m_ids[i] == "pomodoro" || m_ids[i] == "system") {
+                out.push_back(r);
+            }
+        }
+        if (out.empty())
+            out.push_back({0, 0, 1, 1}); // nothing on the page moves
+        return out;
+    }
     bool rightPress(PointF, Island &island) override
     {
         startEdit(island);

@@ -821,6 +821,10 @@ Island::Island(Shell *shell, IslandSources sources)
     , m_hoverTimer(core::mainLoop())
     , m_trimTimer(core::mainLoop())
 {
+    // G2: blocks of 512 KB and up (decoded pictures, raster and texture buffers) are mapped on
+    // their own, so they go back to the system when freed instead of growing the heap (glibc
+    // otherwise raises this threshold up to 32 MB after the first large free).
+    mallopt(M_MMAP_THRESHOLD, 512 * 1024);
     m_services = std::make_unique<Services>(this);
     m_window = std::make_unique<ShellWindow>(shell, wm::WindowRole::Osd);
     m_window->setFocusPolicy(wm::FocusPolicy::NoFocus);
@@ -1249,7 +1253,8 @@ void Island::frame()
             return;
         }
     }
-    refresh();
+    if (!paintLive())
+        refresh();
     if (m_anim >= 1 && m_settle > 0)
         --m_settle;
     if (!needsFrames()) {
@@ -1264,6 +1269,23 @@ void Island::frame()
         m_frame.setInterval(rate);
         m_frame.start();
     }
+}
+
+bool Island::paintLive()
+{
+    // G3: an ambient frame (the equaliser, the scrubber, sung lyrics) repaints only the parts
+    // the page says move; any change of state, size or data still repaints the whole window.
+    if (!m_view_ || m_anim < 1 || m_settle > 0 || m_windowStale || m_state != State::Expanded || toastVisible())
+        return false;
+    auto it = m_pages.find(m_view);
+    if (it == m_pages.end() || !it->second->animating(*this))
+        return false;
+    const std::vector<RectF> rects = it->second->liveRects(*this);
+    if (rects.empty())
+        return false;
+    for (const RectF &r : rects)
+        m_view_->requestPaint(RectF {m_body.x + r.x, m_body.y + r.y, r.width, r.height});
+    return true;
 }
 
 void Island::updateWindow()
@@ -1571,9 +1593,20 @@ void Island::trim(bool all)
         island::releasePictures(island::PicturePool::Notch);
         island::releaseText();
     }
+    const struct mallinfo2 before = mallinfo2();
     if (all || dropped > 0)
         malloc_trim(0);
     CF_DEBUG(cfIsland) << "Trimmed " << dropped << " island views" << (all ? " and the caches" : "");
+    if (island::timingEnabled()) {
+        const struct mallinfo2 after = mallinfo2();
+        fprintf(stderr,
+                "island-trim all=%d pages_dropped=%d pages_left=%zu notch_pictures=%zu lock_pictures=%zu "
+                "heap_kb=%zu->%zu in_use_kb=%zu->%zu free_kb=%zu->%zu mmapped_kb=%zu->%zu\n",
+                int(all), dropped, m_pages.size(), island::pictureBytes(island::PicturePool::Notch),
+                island::pictureBytes(island::PicturePool::Lock), before.arena / 1024, after.arena / 1024,
+                before.uordblks / 1024, after.uordblks / 1024, before.fordblks / 1024, after.fordblks / 1024,
+                before.hblkhd / 1024, after.hblkhd / 1024);
+    }
 }
 
 void Island::setEditing(bool editing)

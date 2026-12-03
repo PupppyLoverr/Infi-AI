@@ -209,6 +209,9 @@ public:
     virtual void open(const std::string &) {}
     // Animates (equaliser, spinner, marquee, running timer): frames at 30 Hz while shown.
     virtual bool animating(Island &) { return false; }
+    // G3: while animating, the parts (body-local) that change frame to frame; the frame then
+    // repaints only these. Empty repaints the whole page.
+    virtual std::vector<ui::RectF> liveRects(Island &) { return {}; }
     // A widget page: the tab pill shows its icon as the 4th tab, and a close circle.
     virtual std::string widgetIcon() const { return {}; }
     // A drag the page starts (shelf drag-out); empty mimeTypes for none.

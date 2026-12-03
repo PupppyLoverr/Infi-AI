@@ -59,6 +59,8 @@ enum class Align { Left, Center, Right };
 // Returns the drawn width.
 double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, int weight, ui::Color color,
             Align align = Align::Left, bool tabular = false);
+// Whether any of the rect lies inside the painter's clip (a partial repaint skips the rest).
+bool visible(const ui::Painter &p, const ui::RectF &r);
 double textWidth(const std::string &s, double size, int weight, bool tabular = false);
 // Drops the laid-out text (the island collapsed).
 void releaseText();
