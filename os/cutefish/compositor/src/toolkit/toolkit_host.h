@@ -30,7 +30,10 @@ ui::Application &application();
 void setGpuRenderingAllowed(bool allowed);
 
 // Only what no window holds now.
-void purgeGpuResources();
+// full also frees Skia's glyph/path atlases when the installed toolkit has
+// EmbeddedGpu::freeResources() (looked up at run time; older toolkits purge only).
+void purgeGpuResources(bool full = false);
+bool gpuFullFreeAvailable();
 // Reads counters, so it needs no context current.
 ui::EmbeddedGpu::CacheUsage gpuCacheUsage();
 

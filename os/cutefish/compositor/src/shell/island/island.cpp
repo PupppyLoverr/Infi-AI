@@ -1594,7 +1594,7 @@ void Island::trim(bool all)
         island::releasePictures(island::PicturePool::Notch);
         island::releaseText();
         // What Skia keeps on the GPU for the pages (glyph atlas pages, uploaded pictures).
-        toolkit::purgeGpuResources();
+        toolkit::purgeGpuResources(true);
     }
     const struct mallinfo2 before = mallinfo2();
     if (all || dropped > 0)
@@ -1603,9 +1603,9 @@ void Island::trim(bool all)
     if (island::timingEnabled()) {
         const struct mallinfo2 after = mallinfo2();
         fprintf(stderr,
-                "island-trim all=%d pages_dropped=%d pages_left=%zu notch_pictures=%zu lock_pictures=%zu "
+                "island-trim all=%d gpu_full_free=%d pages_dropped=%d pages_left=%zu notch_pictures=%zu lock_pictures=%zu "
                 "heap_kb=%zu->%zu in_use_kb=%zu->%zu free_kb=%zu->%zu mmapped_kb=%zu->%zu\n",
-                int(all), dropped, m_pages.size(), island::pictureBytes(island::PicturePool::Notch),
+                int(all), int(toolkit::gpuFullFreeAvailable()), dropped, m_pages.size(), island::pictureBytes(island::PicturePool::Notch),
                 island::pictureBytes(island::PicturePool::Lock), before.arena / 1024, after.arena / 1024,
                 before.uordblks / 1024, after.uordblks / 1024, before.fordblks / 1024, after.fordblks / 1024,
                 before.hblkhd / 1024, after.hblkhd / 1024);

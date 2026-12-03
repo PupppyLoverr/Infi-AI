@@ -4,6 +4,8 @@
 
 #include "toolkit/toolkit_host.h"
 
+#include <dlfcn.h>
+
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -108,13 +110,34 @@ void setGpuRenderingAllowed(bool allowed)
     gpuHost().allowed = allowed;
 }
 
-void purgeGpuResources()
+namespace {
+// EmbeddedGpu::freeResources() arrived in a later toolkit: found at run time so this compositor
+// still starts against a toolkit without it (a direct call failed to resolve and ended the session).
+using FreeResources = void (*)(ui::EmbeddedGpu *);
+FreeResources freeResourcesFunction()
+{
+    static const FreeResources function =
+            reinterpret_cast<FreeResources>(dlsym(RTLD_DEFAULT, "_ZN8cutefish2ui11EmbeddedGpu13freeResourcesEv"));
+    return function;
+}
+} // namespace
+
+bool gpuFullFreeAvailable()
+{
+    return freeResourcesFunction() != nullptr;
+}
+
+void purgeGpuResources(bool full)
 {
     GpuHost &host = gpuHost();
     if (!host.gpu || host.gpu->isAbandoned() || !host.context || batchState().open)
         return;
     render::ScopedEglCurrent current(*host.context);
-    if (current.valid())
+    if (!current.valid())
+        return;
+    if (full && freeResourcesFunction())
+        freeResourcesFunction()(host.gpu.get());
+    else
         host.gpu->purgeResources();
 }
 
