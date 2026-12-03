@@ -19,6 +19,7 @@
 
 #include "auth/auth_controller.h"
 #include "auth/lock_media_scene.h"
+#include "shell/nexiloop/nexiloop_config.h"
 #include "base/i18n.h"
 #include "base/locale.h"
 #include "cutefish/accounts/account_picture.h"
@@ -1308,9 +1309,13 @@ namespace {
 // ~/.config/cutefish/shell.conf [Lock] Layout (classic, depth, editorial, glance, lyrics,
 // playing-next). Read each time the clock ticks, so a
 // change applies on the next lock (the lockLayout IPC goes through this file).
-// A [Lock] key of ~/.config/cutefish/shell.conf (written by Settings), or the fallback.
+// A [Lock] key of ~/.config/nexiloop/shell.conf (what Settings writes), then of the older
+// ~/.config/cutefish/shell.conf, or the fallback.
 std::string nexiloopLockOption(const std::string &key, const std::string &fallback)
 {
+    const std::string own = shell::nexiloop::Config::instance().value("Lock/" + key);
+    if (!own.empty())
+        return own;
     const char *home = getenv("HOME");
     if (!home)
         return fallback;
@@ -1328,8 +1333,19 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
             inLock = l == "[Lock]";
             continue;
         }
-        if (inLock && l.rfind(key + "=", 0) == 0)
-            value = l.substr(key.size() + 1);
+        if (!inLock)
+            continue;
+        // "Key=value" or "Key = value".
+        const size_t eq = l.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string k = l.substr(0, eq), v = l.substr(eq + 1);
+        while (!k.empty() && k.back() == ' ')
+            k.pop_back();
+        while (!v.empty() && v.front() == ' ')
+            v.erase(v.begin());
+        if (k == key)
+            value = v;
     }
     fclose(f);
     return value;
@@ -2006,7 +2022,7 @@ void AuthScreen::updateMedia()
     }
     m_scene->setPrivacy(nexiloopLockFlag("ShowLyrics", true), nexiloopLockFlag("ShowQueue", true),
                         nexiloopLockFlag("ShowControls", true));
-    m_scene->setMotion(nexiloopLockFlag("MotionArt", true));
+    m_scene->setMotion(nexiloopLockFlag("MotionArt", false));
     m_scene->setLayout(mediaLayout() ? m_layout : "full-art");
     if (!mediaLayout())
         media.present = false; // only the Pomodoro shows over the user's layout

@@ -91,7 +91,7 @@ private:
     std::string m_layout = "full-art";
     LockMedia m_media;
     bool m_showLyrics = true, m_showQueue = true, m_showControls = true;
-    bool m_kenBurns = true;
+    bool m_kenBurns = false;
     bool m_active = false;
     bool m_podRevealed = false;
     double m_podTop = 0;

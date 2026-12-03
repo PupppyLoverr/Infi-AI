@@ -136,12 +136,21 @@ void LockMediaScene::setPrivacy(bool lyrics, bool queue, bool controls)
 void LockMediaScene::setActive(bool active)
 {
     m_active = active;
-    // Frames for the Ken Burns drift, the scrubber and the word highlight; none when idle.
-    const bool needed = active && (showsArt() || m_media.pomodoroRunning);
-    if (needed && !m_frame.isActive())
-        m_frame.start();
-    else if (!needed)
+    // The lock repaints once a second with each read of the player; faster frames only for the
+    // word highlight in Live Lyrics (4 a second) and the Ken Burns drift when it is on (10 a
+    // second), as a full-screen repaint is costly on software rendering.
+    const bool drift = m_kenBurns && !isl::reduceMotion() && showsArt();
+    const bool words = m_layout == "lyrics" && m_showLyrics && showsArt() && m_media.playing && !m_media.lyrics.empty();
+    const auto rate = std::chrono::milliseconds(drift ? 100 : 250);
+    if (active && (drift || words)) {
+        if (!m_frame.isActive() || m_frame.interval() != rate) {
+            m_frame.stop();
+            m_frame.setInterval(rate);
+            m_frame.start();
+        }
+    } else {
         m_frame.stop();
+    }
 }
 
 void LockMediaScene::setPodRevealed(bool revealed)

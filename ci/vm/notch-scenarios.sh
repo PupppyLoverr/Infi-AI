@@ -5,14 +5,10 @@
 set -u; HERE=$(cd "$(dirname "$0")" && pwd); SH=${SH:-/workspace/infi-ai-vmshare}
 export SHOTS=${SHOTS:-/workspace/infi-ai-screens/notch}
 mkdir -p "$SHOTS"
+cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
 run() { timeout 120 python3 "$HERE/vmstep.py" "$SH" "ns-$$-$RANDOM" "$1" 100 >/dev/null 2>&1; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $*"; }
-conf() { # conf Section Key Value: edit ~/.config/nexiloop/shell.conf in the guest (1 s apart: the shell reloads on mtime)
-  echo "sleep 1.05; python3 - <<'PY'
-import configparser,os
-p=os.path.expanduser('~/.config/nexiloop/shell.conf'); c=configparser.ConfigParser(); c.optionxform=str; c.read(p)
-c.has_section('$1') or c.add_section('$1'); c.set('$1','$2','$3'); os.makedirs(os.path.dirname(p),exist_ok=True); c.write(open(p,'w'))
-PY"; }
+conf() { echo "sleep 1.05; python3 /mnt/share/conf.py '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime
 shot() { SETTLE=${SETTLE:-2} bash "$HERE/vmshot.sh" "$1"; }
 reset() { echo "$(isl collapse); $(conf Island Material black); $(conf Island IdleShape squircle); nxctl move 1500 700"; }
 media_on() { echo "systemctl --user is-active -q notch-mpv || systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist \$HOME/Music/Demo/*.mp3; sleep 2; playerctl -p mpv play"; }

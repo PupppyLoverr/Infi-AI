@@ -79,7 +79,7 @@ void dashedRoundedRect(ui::Painter &p, const ui::RectF &r, double radius, ui::Co
 void spinner(ui::Painter &p, ui::PointF centre, double radius, double phase, ui::Color color);
 
 // Pictures from files, scaled to at most maxSide px, cached by path with an
-// 8 MB cap (oldest out first). Null when unreadable.
+// 32 MB cap (oldest out first). Null when unreadable.
 const ui::RasterImage *picture(const std::string &path, int maxSide = 512);
 // The three dominant colours of a picture (k-means on 24x24), dark first.
 struct Palette {

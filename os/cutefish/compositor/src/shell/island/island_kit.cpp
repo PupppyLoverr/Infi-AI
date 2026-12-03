@@ -296,7 +296,8 @@ const ui::RasterImage *cached(const std::string &key, const std::string &path,
     PictureEntry e {key, img.isNull() ? ui::RasterImage() : make(img), mtime};
     cache.bytes += e.image.isNull() ? 0 : e.image.sizeInBytes();
     cache.entries.push_front(std::move(e));
-    constexpr size_t kCap = 8 * 1024 * 1024;
+    // Room for the lock's full-screen cover and depth layer (4 MB each) beside the notch's pictures.
+    constexpr size_t kCap = 32 * 1024 * 1024;
     while (cache.bytes > kCap && cache.entries.size() > 1) {
         cache.bytes -= cache.entries.back().image.isNull() ? 0 : cache.entries.back().image.sizeInBytes();
         cache.entries.pop_back();

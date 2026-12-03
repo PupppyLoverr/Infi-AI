@@ -954,10 +954,14 @@ bool Island::registerService()
     });
     object->addMethod("state", [this] { return stateName(); });
     object->addMethod("geometry", [this] {
-        char b[200];
-        snprintf(b, sizeof b, "body=%.0f,%.0f %.0fx%.0f to=%.0f,%.0f %.0fx%.0f anim=%.2f frames=%d window=%d,%d %dx%d", m_body.x,
-                 m_body.y, m_body.width, m_body.height, m_to.x, m_to.y, m_to.width, m_to.height, m_anim,
-                 int(m_frame.isActive()), m_windowRect.x(), m_windowRect.y(), m_windowRect.width(), m_windowRect.height());
+        char b[320];
+        const RectF target = targetBody();
+        snprintf(b, sizeof b,
+                 "body=%.0f,%.0f %.0fx%.0f to=%.0f,%.0f %.0fx%.0f target=%.2f,%.2f %.2fx%.2f anim=%.4f frames=%d settle=%d "
+                 "stale=%d toast=%d window=%d,%d %dx%d",
+                 m_body.x, m_body.y, m_body.width, m_body.height, m_to.x, m_to.y, m_to.width, m_to.height, target.x, target.y,
+                 target.width, target.height, m_anim, int(m_frame.isActive()), m_settle, int(m_windowStale),
+                 int(toastVisible()), m_windowRect.x(), m_windowRect.y(), m_windowRect.width(), m_windowRect.height());
         return std::string(b);
     });
     object->addMethod("createdViews", [this] {
