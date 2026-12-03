@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include "shell/island/island_data.h"
+#include "shell/dock/taskbar/taskbar.h"
 
 using namespace cutefish::shell::island;
 
@@ -156,4 +157,17 @@ TEST(IslandData, Formatting)
 {
     EXPECT_EQ(mmss(65), "1:05");
     EXPECT_EQ(humanBytes(1500), "1.5 KB");
+}
+
+// W02: the taskbar's stock tile reads Stooq's CSV (the change from the day's open).
+TEST(TaskbarStock, ParsesStooqCsv)
+{
+    const cutefish::shell::StockQuote q = cutefish::shell::parseStooq(
+            "Symbol,Date,Time,Open,High,Low,Close,Volume\nMSFT.US,2026-12-02,22:00:12,410.5,415.2,409.1,414.61,18273645\n");
+    ASSERT_TRUE(q.present);
+    EXPECT_EQ(q.symbol, "MSFT");
+    EXPECT_NEAR((q.close - q.open) / q.open * 100, 1.0012, 0.001);
+    // Stooq answers N/D for an unknown symbol: no quote, the tile shows a dash.
+    EXPECT_FALSE(cutefish::shell::parseStooq("Symbol,Date,Time,Open,High,Low,Close,Volume\nZZZZ.US,N/D,N/D,N/D,N/D,N/D,N/D,N/D\n").present);
+    EXPECT_FALSE(cutefish::shell::parseStooq("").present);
 }
