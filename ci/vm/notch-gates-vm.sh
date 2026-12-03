@@ -12,7 +12,7 @@ pss() { echo "$P; for i in 1 2 3; do awk '/^Pss:/{print \$2}' /proc/\$C/smaps_ro
 {
 echo "== notch gates, VM half ($(date '+%Y-%m-%d %H:%M %Z'))"
 echo "-- G2 idle: island collapsed, media paused, 60 s idle; compositor PSS kB (median of 3)"
-g "playerctl -p mpv pause 2>/dev/null; pkill -x cupertino-settings; $(isl collapse); sleep 60; $(pss)"
+g "playerctl -p mpv pause 2>/dev/null; pkill -x cupertino-setti; $(isl collapse); sleep 60; $(pss)"
 echo "-- G4 idle: island repaints and compositor CPU over 60 s idle"
 g "$P; J0=\$(journalctl --user -b -o cat | grep -c island-timing); T0=\$(awk '{print \$14+\$15}' /proc/\$C/stat); sleep 60; T1=\$(awk '{print \$14+\$15}' /proc/\$C/stat); J1=\$(journalctl --user -b -o cat | grep -c island-timing); echo \"island repaints in 60 s idle: \$((J1-J0))\"; echo \"compositor CPU over 60 s: \$(( (T1-T0) * 100 / (60 * \$(getconf CLK_TCK)) ))% of one core (whole desktop, llvmpipe under TCG)\""
 echo "-- G2 peak: media expanded (art, lyrics, queue), then dashboard, then shelf; compositor PSS kB"
