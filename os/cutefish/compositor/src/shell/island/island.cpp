@@ -373,6 +373,20 @@ public:
 
     void paint(ui::Painter &p) override
     {
+        // G3: NEXILOOP_ISLAND_TIMING=1 logs each paint's CPU time (the morph frames included).
+        // (or the file ~/.cache/nexiloop/island-timing at start, for a session started by the display manager).
+        static const bool timing = getenv("NEXILOOP_ISLAND_TIMING") != nullptr ||
+                std::filesystem::exists(std::string(getenv("HOME") ? getenv("HOME") : "/") + "/.cache/nexiloop/island-timing");
+        const auto started = std::chrono::steady_clock::now();
+        paintIsland(p);
+        if (timing)
+            fprintf(stderr, "island-timing state=%s anim=%.3f paint_ms=%.3f\n", m_island->stateName().c_str(),
+                    m_island->m_anim,
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+    }
+
+    void paintIsland(ui::Painter &p)
+    {
         Island &is = *m_island;
         if (is.advance() && !is.m_frame.isActive())
             is.m_frame.start();
