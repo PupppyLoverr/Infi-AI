@@ -22,7 +22,16 @@ NOTCH = [("N12-media-expanded", "ref-03"), ("N21-dashboard", "ref-05"), ("N24-ed
          ("N25-widget-catalogue", "ref-21"), ("N14-lyrics-drawer", "ref-11")]
 LOCK = [("L01-lock-full-art", "ref-09"), ("L01-lock-full-art", "ref-01"), ("L06-lock-lyrics", "ref-10"),
         ("L07-lock-playing-next", "ref-08"), ("L14-lock-pomodoro", "ref-24"), ("L03-depth-occlusion", "ref-15")]
-DISTRO = []  # filled by Phase 10 (W01 taskbar vs ref-25/26, W04-W06 Files vs ref-27, W07 vs ref-28)
+# (shot, ref[, shot crop]): the taskbar band is the bottom 76 px of a 1920x1080 shot.
+BAR = "0,1004,1920,76"
+DISTRO = [("W01-taskbar-dark", "ref-25", BAR), ("W02-taskbar-widgets", "ref-25", BAR),
+          ("W01-taskbar-light", "ref-26", BAR), ("W03-tray-clock", "ref-26", "1500,1004,420,76"),
+          ("W01-taskbar-dark", "ref-25"), ("W01-taskbar-light", "ref-26"),
+          ("W09-desktop-clock-light", "ref-26"), ("W09-desktop-clock", "ref-26"),
+          ("S03-lock-pane", "ref-16"), ("S01-notch-pane", "ref-16")]
+# G6: the macOS Dock after the work against the T00 baseline, on the dock's band.
+G6 = [("/workspace/infi-ai-screens/notch/G6-dock-after.png", "/workspace/infi-ai-screens/baseline/dock-idle.png",
+       "0,960,1920,120")]
 
 
 def island_crop(path):
@@ -60,14 +69,22 @@ def island_crop(path):
     return f"{X0},0,{X1 - X0},{Y1}"
 
 
-def run(kind, shot, ref, crop=None):
+def run_g6(shot, base, crop):
+    os.makedirs(f"{OUT}/dock", exist_ok=True)
+    out = f"{OUT}/dock/G6-dock-after--baseline-dock-idle.png"
+    subprocess.run([sys.executable, f"{HERE}/compare-ref.py", "--ref", base, "--ref-crop", crop, "--shot", shot,
+                    "--shot-crop", crop, "--out", out, "--title", "G6 macOS Dock: after vs T00 baseline"], check=True)
+    print(out)
+
+
+def run(kind, shot, ref, crop=None, suffix=""):
     s = f"{SHOTS}/{kind}/{shot}.png"
     r = f"{REFS}/{ref}.png"
     if not os.path.exists(s):
         print(f"missing shot {s}")
         return False
     os.makedirs(f"{OUT}/{kind}", exist_ok=True)
-    out = f"{OUT}/{kind}/{shot}--{ref}.png"
+    out = f"{OUT}/{kind}/{shot}--{ref}{suffix}.png"
     cmd = [sys.executable, f"{HERE}/compare-ref.py", "--ref", r, "--shot", s, "--out", out, "--title", f"{shot} vs {ref}"]
     if crop:
         cmd += ["--shot-crop", crop]
@@ -77,10 +94,15 @@ def run(kind, shot, ref, crop=None):
 
 
 if __name__ == "__main__":
-    which = sys.argv[1:] or ["notch", "lock", "distro"]
+    which = sys.argv[1:] or ["notch", "lock", "distro", "g6"]
     for kind, pairs in (("notch", NOTCH), ("lock", LOCK), ("distro", DISTRO)):
         if kind not in which:
             continue
-        for shot, ref in pairs:
+        for shot, ref, *rest in pairs:
             s = f"{SHOTS}/{kind}/{shot}.png"
-            run(kind, shot, ref, island_crop(s) if kind == "notch" and os.path.exists(s) else None)
+            crop = rest[0] if rest else (island_crop(s) if kind == "notch" and os.path.exists(s) else None)
+            run(kind, shot, ref, crop, "-band" if rest and kind == "distro" else "")
+    if "g6" in which or not sys.argv[1:]:
+        for shot, base, crop in G6:
+            if os.path.exists(shot) and os.path.exists(base):
+                run_g6(shot, base, crop)
