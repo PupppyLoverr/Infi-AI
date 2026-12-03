@@ -20,9 +20,13 @@ namespace {
 class DesktopClockView : public ui::View
 {
 public:
+    bool on = false;
+
     void paint(ui::Painter &p) override
     {
         namespace isl = island;
+        if (!on)
+            return;
         const std::time_t now = std::time(nullptr);
         std::tm tm {};
         localtime_r(&now, &tm);
@@ -33,9 +37,10 @@ public:
         std::string time = t;
         while (!time.empty() && time.front() == ' ')
             time.erase(time.begin());
-        const bool dark = ui::Theme::current().darkMode;
-        const ui::Color ink = dark ? ui::Color::rgb(0xFFFFFF) : ui::Color::rgb(0x1D1D1F);
-        const ui::Color shade = dark ? ui::Color::rgb(0x000000).withAlpha(0.28) : ui::Color::rgb(0xFFFFFF).withAlpha(0.35);
+        // White over a soft shade in both appearances, as on the lock screen: the wallpaper, not the
+        // appearance, decides what is under it, and the shade keeps it readable on a bright one.
+        const ui::Color ink = ui::Color::rgb(0xFFFFFF);
+        const ui::Color shade = ui::Color::rgb(0x000000).withAlpha(0.30);
         const ui::RectF timeBox {0, 0, geometry().width, 150};
         const ui::RectF dateBox {0, 150, geometry().width, 34};
         isl::text(p, time, timeBox.adjusted(0, 2, 0, 2), 128, 250, shade, isl::Align::Center, true);
@@ -66,6 +71,10 @@ DesktopClock::DesktopClock(Shell *shell)
     m_tick.setInterval(std::chrono::seconds(5));
     m_tick.onTimeout = [this] { tick(); };
     m_tick.start();
+    // Mapped once, at startup, before any app window: windows map above it and cover it, like the
+    // desktop widgets. Turning the setting off draws nothing (and takes no input) instead of unmapping.
+    place();
+    m_window->show();
     tick();
 }
 
@@ -91,12 +100,10 @@ void DesktopClock::tick()
     const bool want = wanted();
     if (want != m_shown) {
         m_shown = want;
-        if (want) {
-            place();
-            m_window->show();
-        } else {
-            m_window->hide();
-        }
+        static_cast<DesktopClockView *>(m_view)->on = want;
+        place();
+        m_view->requestPaint();
+        return;
     }
     if (m_shown)
         m_view->requestPaint();

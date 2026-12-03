@@ -10,20 +10,23 @@ conf() { echo "sleep 1.05; python3 /mnt/share/conf.py '$1' '$2' '$3'"; }
 shot() { sudo python3 "$HERE/qmp.py" $S move 1900 300 >/dev/null 2>&1; SETTLE=${SETTLE:-3} bash "$HERE/vmshot.sh" "$1"; }
 appearance() { echo "gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.cupertino.Session1.SetAppearance $1 >/dev/null 2>&1; sleep 3"; }
 settings() { # settings PANE: Settings open on a pane, alone
-  echo "pkill -x cupertino-settings; sleep 1; systemd-run --user --collect --unit=ws-settings-\$RANDOM cupertino-settings --pane $1; sleep 25"; }
-settings_close() { echo "pkill -x cupertino-settings; true"; }
+  echo "pkill -x cupertino-setti; sleep 1; systemd-run --user --collect --unit=ws-settings-\$RANDOM cupertino-settings --pane $1; sleep 25"; }
+settings_close() { echo "pkill -x cupertino-setti; true"; }
 scroll() { sudo python3 "$HERE/qmp.py" $S scroll "$1" "$2" "$3" >/dev/null 2>&1; sleep 6; }
-taskbar_on() { echo "$(conf Dock Layout taskbar); sleep 6"; }
-taskbar_off() { echo "$(conf Dock Layout macos); sleep 6"; }
+# Settings reads ~/.config/cupertino/dock.conf ("Layout = ..."), the shell ~/.config/nexiloop/shell.conf:
+# both are set so the Desktop & Dock pane shows the layout the shot is in.
+dockconf() { echo "f=\$HOME/.config/cupertino/dock.conf; touch \$f; grep -q '^$1 *=' \$f && sed -i 's/^$1 *=.*/$1 = $2/' \$f || echo '$1 = $2' >> \$f"; }
+taskbar_on() { echo "$(dockconf Layout taskbar); $(conf Dock Layout taskbar); sleep 6"; }
+taskbar_off() { echo "$(dockconf Layout macos); $(conf Dock Layout macos); sleep 6"; }
 music() { echo "systemctl --user stop notch-mpv 2>/dev/null; systemctl --user reset-failed notch-mpv 2>/dev/null; systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist \$HOME/Music/Demo/*.mp3; for i in 1 2 3 4 5 6 7 8 9 10; do playerctl -l 2>/dev/null | grep -q mpv && break; sleep 1; done"; }
 music_stop() { echo "systemctl --user stop notch-mpv 2>/dev/null; systemctl --user reset-failed notch-mpv 2>/dev/null; true"; }
 
 S01-notch-pane() { run "$(settings notch)"; shot S01-notch-pane; scroll 960 600 8; shot S01-notch-pane-widgets; scroll 960 600 14; shot S02-ai-providers; scroll 960 600 20; shot S05-ondemand; run "$(settings_close)"; }
 S03-lock-pane() { run "$(settings lock-screen)"; shot S03-lock-pane; scroll 960 600 10; shot S03-lock-pane-while-locked; run "$(settings_close)"; }
 S04-dock-layout-picker() { run "$(settings desktop-dock)"; shot S04-dock-layout-picker; run "$(settings_close)"; }
-S04-dock-layout-taskbar-options() { run "$(conf Dock Layout taskbar); $(settings desktop-dock)"; shot S04-dock-layout-taskbar-options; run "$(settings_close); $(taskbar_off)"; }
+S04-dock-layout-taskbar-options() { run "$(taskbar_on); $(settings desktop-dock)"; shot S04-dock-layout-taskbar-options; run "$(settings_close); $(taskbar_off)"; }
 W01-taskbar-dark() { run "$(appearance dark); $(music); $(taskbar_on); sleep 6"; shot W01-taskbar-dark; }
-W01-taskbar-light() { run "$(appearance light); $(taskbar_on); sleep 6"; shot W01-taskbar-light; run "$(appearance dark)"; }
+W01-taskbar-light() { run "$(appearance light); $(taskbar_on); sleep 12"; shot W01-taskbar-light; run "$(appearance dark)"; }
 W01-taskbar-left() { run "$(conf Dock TaskbarAlign left); $(taskbar_on)"; shot W01-taskbar-left; run "$(conf Dock TaskbarAlign center)"; }
 W02-taskbar-widgets() { run "$(music); $(taskbar_on); sleep 4"; shot W02-taskbar-widgets; }
 W03-tray-clock() { run "$(taskbar_on); notify-send 'Backup finished' 'All files are up to date' 2>/dev/null; sleep 6"; shot W03-tray-clock; }

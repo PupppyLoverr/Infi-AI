@@ -391,7 +391,7 @@ private:
         const std::string sym = q.present ? q.symbol : (wanted.empty() ? "MSFT" : wanted.front());
         isl::text(p, sym, {r.x + 12, r.y + 8, r.width - 20, 18}, 13, 700, fg());
         if (!q.present) {
-            isl::text(p, "\u2014", {r.x + 12, r.y + 27, r.width - 20, 16}, 12, 600, fg(0.5));
+            isl::text(p, "No quote yet", {r.x + 12, r.y + 27, r.width - 20, 16}, 11, 500, fg(0.55));
             return;
         }
         const double change = (q.close - q.open) / q.open * 100;
@@ -579,9 +579,11 @@ void Taskbar::place()
 
 void Taskbar::setShapes(std::vector<RectF> rects, double radius)
 {
-    if (rects == m_shapes)
+    // The glass tint follows the appearance, so a switch re-applies it even with the same shapes.
+    if (rects == m_shapes && dark() == m_glassDark)
         return;
     m_shapes = rects;
+    m_glassDark = dark();
     std::vector<base::Rect> input;
     std::vector<render::BackdropItem> items;
     for (const RectF &r : rects) {

@@ -89,6 +89,7 @@ private:
     TaskbarView *m_view = nullptr;
     base::Timer m_tick;
     std::vector<ui::RectF> m_shapes;
+    bool m_glassDark = true;
     std::vector<base::Subscription> m_subscriptions;
     long long m_stockFetchedAt = 0;
     bool m_active = false;
