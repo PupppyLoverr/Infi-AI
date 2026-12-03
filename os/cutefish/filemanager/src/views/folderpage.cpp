@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "views/folderpage.h"
+#include "core/tags.h"
 #include "views/previewclient.h"
 #include "core/mounts.h"
 #include "core/preferences.h"
@@ -138,6 +139,9 @@ std::string FolderPage::tabTitle() const
 {
     if (!m_model->searchText().empty())
         return format(tr("Searching “{text}”"), {{"text", m_model->searchText()}});
+    // W05: a tag open as a tab reads "● Important".
+    if (tags::isTagUrl(currentUrl()))
+        return "● " + tags::tagOfUrl(currentUrl());
     return folderName();
 }
 

@@ -31,9 +31,24 @@ const std::vector<TagColor>& colors()
     return list;
 }
 
+// The named tags Files offers by default (ref-27), each with its colour.
+static const std::vector<TagColor>& namedColors()
+{
+    static const std::vector<TagColor> list = {
+        {"Work", 0xff, 0x6b, 0x6b},    {"Important", 0xff, 0x2d, 0x95}, {"Project", 0xff, 0x9f, 0x0a},
+        {"Design", 0xbf, 0x5a, 0xf2},  {"Family", 0x30, 0xd1, 0xb0},    {"Trips", 0xff, 0x45, 0x3a},
+        {"Finance", 0x32, 0xad, 0xe6},
+    };
+    return list;
+}
+
 TagColor colorOf(const std::string& tag)
 {
     const std::string key = lower(tag);
+    for (const TagColor& color : namedColors()) {
+        if (lower(color.name) == key)
+            return color;
+    }
     for (const TagColor& color : colors()) {
         if (lower(color.name) == key)
             return color;
