@@ -26,7 +26,7 @@ install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/application
 # Its agent input: a Weston module (needs libweston-14-dev to build).
 mkdir -p "$root/usr/lib/nexiloop/agent-desktop"
 gcc -O2 -Wall -shared -fPIC -o "$root/usr/lib/nexiloop/agent-desktop/agent-input.so" "$AD/agent-input.c" \
-  $(pkg-config --cflags libweston-14 wayland-server) -lweston-14 -lwayland-server
+  $(pkg-config --cflags libweston-14 wayland-server xkbcommon) -lweston-14 -lwayland-server -lxkbcommon
 strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/agent-input.so"
 # A private copy of our toolkit library (os/cutefish/toolkit built in $TOOLKIT_BUILD), which also
 # runs where the compositor has no fractional scaling, as in Weston. Only Agent Desktop apps load

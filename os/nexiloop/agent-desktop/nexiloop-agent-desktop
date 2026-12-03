@@ -11,6 +11,8 @@
 #   nexiloop-agent-desktop type TEXT | key CODE [CODE..] (Linux key codes, held together:
 #                                           28 is Enter, 29 30 is Ctrl+A)
 #                                           the agent's pointer and keyboard in it
+#   nexiloop-agent-desktop scroll X Y DY [DX]  the wheel: DY lines down (negative: up)
+#   nexiloop-agent-desktop copy TEXT | paste  its clipboard ("\n" for a new line)
 #   nexiloop-agent-desktop info             where its pointer is and what has focus
 #   nexiloop-agent-desktop status | stop
 set -eu
@@ -106,19 +108,17 @@ case "${1:-start}" in
        d=$(mktemp -d); ( cd "$d" && AGENT_DESKTOP_SANDBOX=0 agent_env sh -c "cd '$d' && weston-screenshooter" >/dev/null 2>&1 ) || true
        f=$(ls "$d"/*.png 2>/dev/null | head -1); [ -n "$f" ] || { rm -rf "$d"; echo "no picture" >&2; exit 1; }
        mv "$f" "$2"; rm -rf "$d"; echo "$2" ;;
-  info) send info ;;
+  info|paste) send "$1" ;;
+  scroll) shift; send scroll "$@" ;;
+  copy) shift; send copy "$*" ;;
   click|move|type) verb=$1; shift; [ "$verb" = type ] && set -- "$*"
        send "$verb" "$@" ;;
   key) shift; [ $# -gt 0 ] || { echo "usage: nexiloop-agent-desktop key CODE [CODE...]" >&2; exit 2; }
-       if [ $# = 1 ]; then send tap "$1"; else
-         for c in "$@"; do send key "$c" down >/dev/null || exit 1; done
-         up=; for c in "$@"; do up="$c $up"; done
-         for c in $up; do send key "$c" up >/dev/null || exit 1; done; echo ok
-       fi ;;
+       send keys "$@" ;;
   status) if running; then echo "running pid $(cat "$STATE/pid") socket $SOCKET home $AHOME"; else echo stopped; fi ;;
   stop) [ -f "$STATE/pid" ] && kill "$(cat "$STATE/pid")" 2>/dev/null || true
         [ -f "$STATE/bus.pid" ] && kill "$(cat "$STATE/bus.pid")" 2>/dev/null || true
         rm -f "$STATE/pid" "$STATE/bus.pid"; echo stopped ;;
-  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "usage: nexiloop-agent-desktop start|run CMD|shot FILE|click X Y|move X Y|type TEXT|key CODE|status|stop" >&2; exit 2 ;;
+  -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: nexiloop-agent-desktop start|run CMD|shot FILE|click X Y|move X Y|type TEXT|key CODE|scroll X Y DY|copy TEXT|paste|info|status|stop" >&2; exit 2 ;;
 esac

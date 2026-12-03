@@ -300,6 +300,7 @@ void WebArea::sendMouse(int type, const ui::PointerEvent& event)
     e.buttons = m_buttons;
     e.position = WKPoint {event.position.x, event.position.y};
     e.globalPosition = e.position;
+    m_pointer = e.position;
     e.clickCount = event.clickCount;
     e.modifiers = modifiersOf(event.modifiers);
     e.timestamp = now();
@@ -327,6 +328,9 @@ bool WebArea::scroll(const ui::ScrollEvent& event)
     WKWheelEvent e {};
     e.delta = WKSize {-event.deltaX, -event.deltaY};
     e.wheelTicks = WKSize {-event.value120X / 120.0, -event.value120Y / 120.0};
+    // WebKit scrolls what is under this point; without it, the page's top-left corner.
+    e.position = m_pointer;
+    e.globalPosition = m_pointer;
     e.hasPreciseDeltas = event.precise;
     e.modifiers = modifiersOf(event.modifiers);
     e.timestamp = now();

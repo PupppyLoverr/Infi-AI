@@ -439,11 +439,6 @@ struct ConnectionListeners
         self->m_scrollPending = true;
     }
 
-    // Superseded by axis_value120 at the version bound.
-    static void pointerAxisDiscrete(void*, wl_pointer*, uint32_t, int32_t)
-    {
-    }
-
     static void pointerAxisValue120(void* data, wl_pointer*, uint32_t axis, int32_t value120)
     {
         auto* self = static_cast<Connection*>(data);
@@ -452,6 +447,15 @@ struct ConnectionListeners
         else
             self->m_scroll.value120X += value120;
         self->m_scrollPending = true;
+    }
+
+    // Superseded by axis_value120 from wl_pointer version 8; compositors offering less (Weston 14,
+    // so the Agent Desktop) send only this, one step per wheel notch.
+    static void pointerAxisDiscrete(void* data, wl_pointer* pointer, uint32_t axis, int32_t discrete)
+    {
+        if (wl_pointer_get_version(pointer) >= WL_POINTER_AXIS_VALUE120_SINCE_VERSION)
+            return;
+        pointerAxisValue120(data, pointer, axis, discrete * 120);
     }
 
     static ShellSurface* touchFocus(Connection* self, int32_t id)

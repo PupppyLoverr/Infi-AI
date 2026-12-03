@@ -11,7 +11,12 @@
  *   click X Y [left|right|middle]
  *   key CODE down|up       a Linux key code (KEY_A is 30)
  *   tap CODE               down then up
- *   type TEXT              ASCII text on a US layout
+ *   keys CODE [CODE..]     a chord: down in order, then up in reverse
+ *   type TEXT              text: US-layout keys for ASCII, and any other character through a
+ *                          keymap that puts it on a spare key for that one press
+ *   scroll X Y DY [DX]     the wheel at X,Y: DY lines down (negative: up), DX right
+ *   copy TEXT              put TEXT on the clipboard ("\n" is a new line)
+ *   paste                  what the clipboard holds, as "ok TEXT" ("\n" for new lines)
  *   info                   the seat, pointer position and what has focus
  *
  * Events go to Weston's first seat, the one clients bind, as if they came from its input. Weston
@@ -23,6 +28,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
+#include <poll.h>
+#include <xkbcommon/xkbcommon.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +52,9 @@ void notify_key(struct weston_seat *seat, const struct timespec *time, uint32_t 
 void notify_pointer_frame(struct weston_seat *seat);
 void weston_seat_init(struct weston_seat *seat, struct weston_compositor *ec, const char *seat_name);
 void weston_seat_init_pointer(struct weston_seat *seat);
+void notify_axis(struct weston_seat *seat, const struct timespec *time, struct weston_pointer_axis_event *event);
+void notify_axis_source(struct weston_seat *seat, uint32_t source);
+void weston_seat_update_keymap(struct weston_seat *seat, struct xkb_keymap *keymap);
 int weston_seat_init_keyboard(struct weston_seat *seat, struct xkb_keymap *keymap);
 
 struct agent_input {
@@ -184,6 +194,240 @@ static struct weston_output *first_output(struct agent_input *input)
     return NULL;
 }
 
+/* Characters with no key on the US layout get keys of their own: the seat's keymap becomes the US
+ * layout plus every such character typed so far, each on a spare keycode (600 and up). It only
+ * grows, so an app that applies keymaps late (the toolkit compiles them in the background and
+ * then handles the keys it held back) reads each key with a keymap that has it. */
+enum { EXTRA_FIRST = 600, EXTRA_MAX = 240 };
+static uint32_t extra_codepoints[EXTRA_MAX];
+static int extra_count;
+
+static int extra_key(struct agent_input *input, uint32_t codepoint)
+{
+    struct weston_seat *seat = seat_of(input);
+    struct weston_keyboard *keyboard = weston_seat_get_keyboard(seat);
+    struct xkb_context *context;
+    struct xkb_keymap *keymap;
+    char *text, *at, name[64];
+    size_t size;
+    int slot;
+    for (slot = 0; slot < extra_count; ++slot)
+        if (extra_codepoints[slot] == codepoint)
+            return EXTRA_FIRST + slot - 8;
+    if (!keyboard || xkb_utf32_to_keysym(codepoint) == XKB_KEY_NoSymbol)
+        return -1;
+    if (extra_count == EXTRA_MAX)
+        extra_count = 0;  /* starts over; rare */
+    extra_codepoints[extra_count++] = codepoint;
+    size = 512 + (size_t)extra_count * 96;
+    at = text = malloc(size);
+    if (!text)
+        return -1;
+    at += sprintf(at, "xkb_keymap { xkb_keycodes { include \"evdev+aliases(qwerty)\" maximum = %d; ",
+                  EXTRA_FIRST + EXTRA_MAX);
+    for (int i = 0; i < extra_count; ++i)
+        at += sprintf(at, "<AG%03d> = %d; ", i, EXTRA_FIRST + i);
+    at += sprintf(at, "}; xkb_types { include \"complete\" }; xkb_compat { include \"complete\" }; "
+                      "xkb_symbols { include \"pc+us+inet(evdev)\" ");
+    for (int i = 0; i < extra_count; ++i) {
+        xkb_keysym_get_name(xkb_utf32_to_keysym(extra_codepoints[i]), name, sizeof name);
+        at += sprintf(at, "key <AG%03d> { [ %s ] }; ", i, name);
+    }
+    sprintf(at, "}; };");
+    context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+    keymap = context ? xkb_keymap_new_from_string(context, text, XKB_KEYMAP_FORMAT_TEXT_V1, 0) : NULL;
+    free(text);
+    if (!keymap) {
+        --extra_count;
+        if (context)
+            xkb_context_unref(context);
+        return -1;
+    }
+    weston_seat_update_keymap(seat, keymap);
+    xkb_keymap_unref(keymap);
+    xkb_context_unref(context);
+    return EXTRA_FIRST + extra_count - 1 - 8;
+}
+
+static int type_unicode(struct agent_input *input, uint32_t codepoint)
+{
+    int code = extra_key(input, codepoint);
+    if (code < 0)
+        return -1;
+    key(input, (uint32_t)code, 1);
+    key(input, (uint32_t)code, 0);
+    return 0;
+}
+
+/* The next UTF-8 character of *text, or -1 for a malformed one. */
+static int32_t next_codepoint(const char **text)
+{
+    const unsigned char *p = (const unsigned char *)*text;
+    int32_t cp;
+    int more;
+    if (p[0] < 0x80) { cp = p[0]; more = 0; }
+    else if ((p[0] & 0xe0) == 0xc0) { cp = p[0] & 0x1f; more = 1; }
+    else if ((p[0] & 0xf0) == 0xe0) { cp = p[0] & 0x0f; more = 2; }
+    else if ((p[0] & 0xf8) == 0xf0) { cp = p[0] & 0x07; more = 3; }
+    else return -1;
+    for (int i = 1; i <= more; ++i) {
+        if ((p[i] & 0xc0) != 0x80)
+            return -1;
+        cp = (cp << 6) | (p[i] & 0x3f);
+    }
+    *text += more + 1;
+    return cp;
+}
+
+static void scroll(struct agent_input *input, double dy, double dx)
+{
+    struct weston_seat *seat = seat_of(input);
+    struct timespec ts;
+    struct weston_pointer_axis_event event = {0};
+    now(input, &ts);
+    notify_axis_source(seat, WL_POINTER_AXIS_SOURCE_WHEEL);
+    if (dy != 0) {
+        event = (struct weston_pointer_axis_event){WL_POINTER_AXIS_VERTICAL_SCROLL, dy * 10.0, true, (int32_t)dy};
+        notify_axis(seat, &ts, &event);
+    }
+    if (dx != 0) {
+        event = (struct weston_pointer_axis_event){WL_POINTER_AXIS_HORIZONTAL_SCROLL, dx * 10.0, true, (int32_t)dx};
+        notify_axis(seat, &ts, &event);
+    }
+    notify_pointer_frame(seat);
+}
+
+/* "\n" and "\\" in a command line; the clipboard text keeps real new lines. */
+static void unescape(char *text)
+{
+    char *out = text;
+    for (; *text; ++text) {
+        if (text[0] == '\\' && text[1] == 'n') { *out++ = '\n'; ++text; }
+        else if (text[0] == '\\' && text[1] == '\\') { *out++ = '\\'; ++text; }
+        else *out++ = *text;
+    }
+    *out = 0;
+}
+
+struct agent_source {
+    struct weston_data_source base;
+    struct wl_display *display;
+    char *text;
+};
+
+static void source_accept(struct weston_data_source *source, uint32_t serial, const char *mime_type)
+{
+    (void)source; (void)serial; (void)mime_type;
+}
+
+static void source_send(struct weston_data_source *base, const char *mime_type, int32_t fd)
+{
+    struct agent_source *source = (struct agent_source *)base;
+    size_t left = strlen(source->text);
+    const char *at = source->text;
+    (void)mime_type;
+    while (left > 0) {
+        ssize_t n = write(fd, at, left);
+        if (n <= 0)
+            break;
+        at += n;
+        left -= (size_t)n;
+    }
+    close(fd);
+}
+
+static void source_free(void *data)
+{
+    struct agent_source *source = data;
+    char **mime;
+    wl_signal_emit(&source->base.destroy_signal, &source->base);  /* offers made from it let go */
+    wl_array_for_each(mime, &source->base.mime_types) free(*mime);
+    wl_array_release(&source->base.mime_types);
+    free(source->text);
+    free(source);
+}
+
+/* Weston calls this when another selection replaces ours, and detaches the seat from it right
+ * after; the source is destroyed once that is done. */
+static void source_cancel(struct weston_data_source *base)
+{
+    struct agent_source *source = (struct agent_source *)base;
+    wl_event_loop_add_idle(wl_display_get_event_loop(source->display), source_free, source);
+}
+
+static int copy_text(struct agent_input *input, const char *text)
+{
+    static const char *types[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"};
+    struct weston_seat *seat = seat_of(input);
+    struct agent_source *source = calloc(1, sizeof *source);
+    if (!source || !(source->text = strdup(text))) {
+        free(source);
+        return -1;
+    }
+    source->display = input->compositor->wl_display;
+    wl_signal_init(&source->base.destroy_signal);
+    wl_array_init(&source->base.mime_types);
+    for (size_t i = 0; i < sizeof types / sizeof *types; ++i) {
+        char **slot = wl_array_add(&source->base.mime_types, sizeof *slot);
+        if (slot)
+            *slot = strdup(types[i]);
+    }
+    source->base.accept = source_accept;
+    source->base.send = source_send;
+    source->base.cancel = source_cancel;
+    weston_seat_set_selection(seat, &source->base, wl_display_next_serial(input->compositor->wl_display));
+    return 0;
+}
+
+static char paste_text[3072];
+
+/* The clipboard's text. The app that owns it writes into a pipe once Weston forwards the request,
+ * so the clients are flushed first and the pipe read for up to 2 s. */
+static const char *paste(struct agent_input *input)
+{
+    struct weston_seat *seat = seat_of(input);
+    struct weston_data_source *source = seat->selection_data_source;
+    const char *mime = NULL, **each;
+    char raw[2048];
+    size_t used = 0, out = 3;
+    int fds[2];
+    if (!source)
+        return "ok ";
+    wl_array_for_each(each, &source->mime_types) {
+        if (!strcmp(*each, "text/plain;charset=utf-8")) { mime = *each; break; }
+        if (!mime && (!strcmp(*each, "text/plain") || !strcmp(*each, "UTF8_STRING"))) mime = *each;
+    }
+    if (!mime)
+        return "error: the clipboard holds no text";
+    if (pipe2(fds, O_CLOEXEC) != 0)
+        return "error: no pipe";
+    source->send(source, mime, fds[1]);  /* closes the write end */
+    wl_display_flush_clients(input->compositor->wl_display);
+    for (int waited = 0; used < sizeof raw - 1 && waited < 2000;) {
+        struct pollfd poller = {fds[0], POLLIN, 0};
+        ssize_t n;
+        if (poll(&poller, 1, 50) <= 0) {
+            waited += 50;
+            wl_display_flush_clients(input->compositor->wl_display);
+            continue;
+        }
+        n = read(fds[0], raw + used, sizeof raw - 1 - used);
+        if (n <= 0)
+            break;
+        used += (size_t)n;
+    }
+    close(fds[0]);
+    raw[used] = 0;
+    memcpy(paste_text, "ok ", 3);
+    for (size_t i = 0; i < used && out < sizeof paste_text - 3; ++i) {
+        if (raw[i] == '\n') { paste_text[out++] = '\\'; paste_text[out++] = 'n'; }
+        else if (raw[i] == '\\') { paste_text[out++] = '\\'; paste_text[out++] = '\\'; }
+        else if (raw[i] != '\r') paste_text[out++] = raw[i];
+    }
+    paste_text[out] = 0;
+    return paste_text;
+}
+
 static char info_text[256];
 
 static const char *info(struct agent_input *input)
@@ -231,6 +475,24 @@ static const char *run(struct agent_input *input, char *line)
         press(input, button, !strcmp(state, "down"));
         return "ok";
     }
+    if (!strcmp(verb, "keys")) {
+        /* a chord in one go: down in order, up in reverse (no key held long enough to repeat) */
+        long codes[8];
+        int n = 0;
+        char *code;
+        while (n < 8 && (code = strtok_r(NULL, " ", &rest)))
+            codes[n++] = strtol(code, NULL, 10);
+        if (n == 0)
+            return "error: keys CODE [CODE...]";
+        for (int i = 0; i < n; ++i)
+            if (codes[i] <= 0 || codes[i] > KEY_MAX)
+                return "error: keys takes Linux key codes";
+        for (int i = 0; i < n; ++i)
+            key(input, (uint32_t)codes[i], 1);
+        for (int i = n - 1; i >= 0; --i)
+            key(input, (uint32_t)codes[i], 0);
+        return "ok";
+    }
     if (!strcmp(verb, "key") || !strcmp(verb, "tap")) {
         char *code = strtok_r(NULL, " ", &rest);
         char *state = strtok_r(NULL, " ", &rest);
@@ -249,22 +511,46 @@ static const char *run(struct agent_input *input, char *line)
     }
     if (!strcmp(verb, "type")) {
         const char *text = rest ? rest : "";
-        for (; *text; ++text) {
-            int shift, code = ascii_key(*text, &shift);
-            if (code < 0)
-                return "error: type takes ASCII text";
-            if (shift)
-                key(input, KEY_LEFTSHIFT, 1);
-            key(input, (uint32_t)code, 1);
-            key(input, (uint32_t)code, 0);
-            if (shift)
-                key(input, KEY_LEFTSHIFT, 0);
+        while (*text) {
+            int shift, code = *text > 0 ? ascii_key(*text, &shift) : -1;
+            int32_t cp;
+            if (code >= 0) {
+                ++text;
+                if (shift)
+                    key(input, KEY_LEFTSHIFT, 1);
+                key(input, (uint32_t)code, 1);
+                key(input, (uint32_t)code, 0);
+                if (shift)
+                    key(input, KEY_LEFTSHIFT, 0);
+                continue;
+            }
+            cp = next_codepoint(&text);
+            if (cp < 0)
+                return "error: type takes UTF-8 text";
+            if (type_unicode(input, (uint32_t)cp) != 0)
+                return "error: a character has no keysym";
         }
         return "ok";
     }
+    if (!strcmp(verb, "scroll")) {
+        char *xs = strtok_r(NULL, " ", &rest), *ys = strtok_r(NULL, " ", &rest);
+        char *dys = strtok_r(NULL, " ", &rest), *dxs = strtok_r(NULL, " ", &rest);
+        if (!xs || !ys || !dys)
+            return "error: scroll X Y DY [DX]";
+        move_to(input, atof(xs), atof(ys));
+        scroll(input, atof(dys), dxs ? atof(dxs) : 0);
+        return "ok";
+    }
+    if (!strcmp(verb, "copy")) {
+        char *text = rest ? rest : "";
+        unescape(text);
+        return copy_text(input, text) == 0 ? "ok" : "error: out of memory";
+    }
+    if (!strcmp(verb, "paste"))
+        return paste(input);
     if (!strcmp(verb, "info"))
         return info(input);
-    return "error: unknown command (move, click, button, key, tap, type, info)";
+    return "error: unknown command (move, click, button, key, keys, tap, type, scroll, copy, paste, info)";
 }
 
 static void close_client(struct client *client)

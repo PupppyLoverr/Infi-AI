@@ -71,6 +71,8 @@ private:
     cutefish::ui::Image m_image;
     uint64_t m_frames = 0;
     uint16_t m_buttons = 0;
+    // Where the pointer last was: wheel events are hit-tested there.
+    WKPoint m_pointer {0, 0};
 public:
     std::string lastTitle, lastUrl;  // what the tab bar and history last saw
     bool opened = false;              // an address was put to it (it is not a blank new tab)
