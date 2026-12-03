@@ -241,8 +241,9 @@ void SnapAssist::offer(wm::Window *snapped, bool primary)
             continue;
         const uint64_t id = card.window;
         // The window drawn offscreen by the compositor (no capture protocol); under software
-        // rendering the read-back waits for an output frame, so it may take seconds.
-        m_grabber->grabWindowWithin(window, false, std::chrono::milliseconds(20000),
+        // rendering the read-back waits for an output frame and the grabs run one after another, so the
+        // last card may wait tens of seconds (TCG).
+        m_grabber->grabWindowWithin(window, false, std::chrono::milliseconds(60000),
                                     [this, id, generation](std::vector<ui::Bitmap> images) {
             if (generation != m_generation || images.empty() || images.front().isNull())
                 return;

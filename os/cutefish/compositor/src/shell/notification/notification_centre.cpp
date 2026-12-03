@@ -248,8 +248,10 @@ void NotificationCentre::open(ShellWindow *parent, const base::Point &position)
     if (!parent || !parent->window() || !parent->isShown())
         return;
     const Placement placement = placementFor(parent, position);
-    if (placement.geometry.isEmpty())
+    if (placement.geometry.isEmpty()) {
+        std::fprintf(stderr, "notification-centre: no placement for output %s\n", parent->outputName().c_str());
         return;
+    }
     if (m_open) {
         if (placement.parent == m_parent && placement.geometry == m_geometry)
             return;

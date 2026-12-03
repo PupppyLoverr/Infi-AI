@@ -1027,10 +1027,9 @@ void CompositorShell::initShell()
         if (!window)
             return;
         const base::Rect g = window->geometry();
-        // Not from inside the taskbar's own press.
-        core::mainLoop()->post([notifications, window, g] {
-            notifications->centre().toggle(window, base::Point(g.x() + g.width(), g.y()));
-        });
+        // Opened from inside the press, as the menu bar opens it: the popup's grab takes this press.
+        std::fprintf(stderr, "taskbar: clock -> notification centre (open=%d)\n", int(notifications->centre().isOpen()));
+        notifications->centre().toggle(window, base::Point(g.x() + g.width(), g.y()));
     };
     auto *taskbar = m_shell->addComponent(
             std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
