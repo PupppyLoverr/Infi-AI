@@ -26,6 +26,8 @@
 #include "shell/scenes/scenes.h"
 #include "shell/stagemanager/stage_manager.h"
 #include "shell/snaplayouts/snap_layouts_popover.h"
+#include "shell/snaplayouts/snap_assist.h"
+#include "shell/notification/notification_centre.h"
 #include "auth/login_sessions.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_output.h"
@@ -968,6 +970,10 @@ void CompositorShell::initShell()
             }));
     // nexiloop: Snap Layouts under the green button.
     m_shell->addComponent(std::make_unique<shell::SnapLayoutsPopover>(m_shell.get()));
+    // nexiloop (W07): Snap assist, the other windows offered for the free half after a snap.
+    m_shell->addComponent(std::make_unique<shell::SnapAssist>(
+            m_shell.get(), m_globals ? shell::createScreenGrabber(m_globals->imageCapture(), m_globals->toplevelList())
+                                     : nullptr));
     // nexiloop: the decoration scene (Appearance/Scene).
     m_shell->addComponent(std::make_unique<shell::Scenes>(m_shell.get()));
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
@@ -1012,8 +1018,23 @@ void CompositorShell::initShell()
             overview->toggle();
     };
     taskbarSources.spotlight = [spotlight] { spotlight->toggle(); };
+    // The clock capsule opens the Notification Centre at the screen's right edge, as the menu
+    // bar's clock does (the card is placed against the edge and spans the work area).
+    auto taskbarHolder = std::make_shared<shell::Taskbar *>(nullptr);
+    taskbarSources.notificationCentre = [notifications, taskbarHolder] {
+        shell::Taskbar *bar = *taskbarHolder;
+        shell::ShellWindow *window = bar ? bar->window() : nullptr;
+        if (!window)
+            return;
+        const base::Rect g = window->geometry();
+        // Not from inside the taskbar's own press.
+        core::mainLoop()->post([notifications, window, g] {
+            notifications->centre().toggle(window, base::Point(g.x() + g.width(), g.y()));
+        });
+    };
     auto *taskbar = m_shell->addComponent(
             std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
+    *taskbarHolder = taskbar;
     // The factory switch: the macOS Dock's code is untouched (G6); its window is hidden and gives
     // up its exclusive zone while the taskbar shows, and comes back as it was.
     taskbar->activeChanged = [dockWindow](bool active) {

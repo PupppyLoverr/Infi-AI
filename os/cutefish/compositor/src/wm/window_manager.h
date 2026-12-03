@@ -346,6 +346,8 @@ public:
     base::Signal<> pointerTargetsChanged;
     base::Signal<> outputsChanged;
     base::Signal<Window *> windowMoved;
+    // A window was snapped to the left (true) or right half, by any path.
+    base::Signal<Window *, bool> windowSnapped;
     base::Signal<> exclusiveZonesChanged;
     base::Signal<> popupGrabsChanged;
     // The reach into the window, then the slide duration in milliseconds.

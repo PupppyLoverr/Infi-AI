@@ -739,12 +739,16 @@ void Window::snapPrimary()
 {
     const WMEvent event(WMEventType::SnapPrimary);
     m_state->onEvent(event);
+    if (m_manager)
+        m_manager->windowSnapped.emit(this, true);
 }
 
 void Window::snapSecondary()
 {
     const WMEvent event(WMEventType::SnapSecondary);
     m_state->onEvent(event);
+    if (m_manager)
+        m_manager->windowSnapped.emit(this, false);
 }
 
 void Window::minimize()
