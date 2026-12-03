@@ -6,6 +6,14 @@
 #   longitude=144.96
 # Melbourne when unset. Run by nexiloop-weather.timer every 30 minutes; offline leaves the
 # last report, which the widget marks out of date after 3 hours.
+#   nexiloop-weather --search "<place>"   prints up to 5 matching places as JSON lines (name, admin1,
+#   country, latitude, longitude) from Open-Meteo's geocoding API, for Settings > Notch > Weather.
+if [ "${1:-}" = "--search" ]; then
+  q=$(printf '%s' "${2:-}" | sed 's/ /%20/g')
+  curl -fsS --max-time 15 "https://geocoding-api.open-meteo.com/v1/search?name=$q&count=5&format=json" |
+    sed 's/},{/}\n{/g; s/^.*"results":\[//; s/\],"generationtime.*$//' | grep '"latitude"' || exit 1
+  exit 0
+fi
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/weather.conf"
 get() { sed -n "s/^$1=//p" "$conf" 2>/dev/null | tail -n1; }
 place=$(get place); lat=$(get latitude); lon=$(get longitude)
@@ -13,7 +21,7 @@ place=$(get place); lat=$(get latitude); lon=$(get longitude)
 out="${XDG_CACHE_HOME:-$HOME/.cache}/nexiloop/weather.json"
 mkdir -p "$(dirname "$out")"
 tmp="$out.tmp.$$"
-url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_hours=4&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
 if curl -fsS --max-time 20 "$url" -o "$tmp" && grep -q '"current"' "$tmp"; then
   # Append the place and the fetch time to the object.
   body=$(sed 's/}[[:space:]]*$//' "$tmp")

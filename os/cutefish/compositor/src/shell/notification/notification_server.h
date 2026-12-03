@@ -57,6 +57,8 @@ public:
     const std::string &imageDirectory() const { return m_imageDirectory; }
 
     void invokeAction(uint32_t id, const std::string &actionKey);
+    // nexiloop: an inline reply typed in the notch (NotificationReplied, then closed).
+    void reply(uint32_t id, const std::string &text);
     void closeNotification(uint32_t id, CloseReason reason);
 
     base::Signal<const Notification &> notificationAdded;

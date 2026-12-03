@@ -120,7 +120,7 @@ bool NotificationServer::registerService()
             "GetCapabilities",
             [] {
                 return std::vector<std::string>{"body", "body-hyperlinks", "body-markup", "icon-static", "actions",
-                                                "persistence"};
+                                                "persistence", "inline-reply"};
             },
             dbus::ArgumentNames{{}, {"capabilities"}});
     object->addMethod(
@@ -129,6 +129,7 @@ bool NotificationServer::registerService()
             dbus::ArgumentNames{{}, {"name", "vendor", "version", "spec_version"}});
     object->addSignal("ActionInvoked", "us");
     object->addSignal("NotificationClosed", "uu");
+    object->addSignal("NotificationReplied", "us");
     if (!object->publish()) {
         CF_WARNING(cfNotifications) << "Cannot export" << kPath;
         return false;
@@ -390,6 +391,14 @@ void NotificationServer::closeFromBus(dbus::MethodCall &call)
     }
     closeNotification(id, CloseReason::Revoked);
     call.reply();
+}
+
+void NotificationServer::reply(uint32_t id, const std::string &text)
+{
+    if (m_object)
+        m_object->emitSignal("NotificationReplied", id, text);
+    if (m_open.count(id))
+        closeNotification(id, CloseReason::DismissedByUser);
 }
 
 void NotificationServer::invokeAction(uint32_t id, const std::string &actionKey)

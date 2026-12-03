@@ -31,8 +31,8 @@ bool Activation::canActivate(const Window *window) const
         return false;
     if (window->isPopup() || window->focusPolicy() == FocusPolicy::NoFocus)
         return false;
-    if (window->role() == WindowRole::Osd)
-        return false;
+    // nexiloop: an OSD-layer window takes focus only when it asks to (the notch while typing);
+    // the others keep FocusPolicy::NoFocus, caught above.
     if (window->role() == WindowRole::Capture || window->role() == WindowRole::Picker)
         return false;
     if (window->isDragPreview())

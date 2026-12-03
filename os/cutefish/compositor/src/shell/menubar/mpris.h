@@ -62,6 +62,27 @@ public:
     void next();
     void previous();
 
+    // nexiloop: the notch's and the lock's Now Playing.
+    bool shuffle() const;
+    std::string loopStatus() const; // None, Track, Playlist; empty when unsupported
+    bool hasShuffle() const;
+    double volume() const;          // -1 when the player has none
+    std::string trackId() const;
+    void setShuffle(bool on);
+    void setLoopStatus(const std::string &status);
+    void setVolume(double volume);
+    // Seeks within the current track (SetPosition with its track id).
+    void setPosition(int64_t positionUs);
+    // org.mpris.MediaPlayer2.TrackList, when the player shares one.
+    struct QueueItem {
+        std::string id, title, artist, artUrl;
+    };
+    bool hasTrackList() const;
+    const std::vector<QueueItem> &queue() const { return m_queue; }
+    void loadQueue();
+    void goTo(const std::string &trackId);
+    void raise();
+
     base::Signal<> changed;
     base::Signal<> playbackStatusChanged;
 
@@ -75,6 +96,8 @@ private:
     std::string m_service;
     base::dbus::Proxy m_root;
     base::dbus::Proxy m_player;
+    base::dbus::Proxy m_trackList;
+    std::vector<QueueItem> m_queue;
     SenderFilter m_sender;
     std::vector<base::dbus::Match> m_matches;
     PendingCalls m_calls;

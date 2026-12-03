@@ -48,6 +48,7 @@ public:
     NotificationSettings &settings() { return m_settings; }
     NotificationHistory &history() { return m_history; }
     NotificationBanners &banners() { return m_banners; }
+    NotificationServer &server() { return m_server; }
 
 private:
     base::dbus::Connection *m_bus;

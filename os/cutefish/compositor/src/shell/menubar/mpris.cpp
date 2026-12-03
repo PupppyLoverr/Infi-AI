@@ -24,6 +24,7 @@ MprisPlayer::MprisPlayer(dbus::Connection *bus, std::string service)
     , m_service(std::move(service))
     , m_root(bus, m_service, kPath, kRootInterface)
     , m_player(bus, m_service, kPath, kPlayerInterface)
+    , m_trackList(bus, m_service, kPath, "org.mpris.MediaPlayer2.TrackList")
     , m_sender(bus, m_service)
 {
     if (m_bus) {
@@ -244,6 +245,116 @@ void MprisPlayer::next()
 void MprisPlayer::previous()
 {
     callPlayer("Previous");
+}
+
+bool MprisPlayer::shuffle() const
+{
+    return playerFlag("Shuffle");
+}
+
+bool MprisPlayer::hasShuffle() const
+{
+    return m_playerProperties.count("Shuffle") > 0;
+}
+
+std::string MprisPlayer::loopStatus() const
+{
+    return stringOf(m_playerProperties, "LoopStatus");
+}
+
+double MprisPlayer::volume() const
+{
+    const auto it = m_playerProperties.find("Volume");
+    return it == m_playerProperties.end() ? -1.0 : it->second.value<double>(-1.0);
+}
+
+std::string MprisPlayer::trackId() const
+{
+    const auto it = m_metadata.find("mpris:trackid");
+    if (it == m_metadata.end())
+        return {};
+    if (auto path = it->second.get<dbus::ObjectPath>())
+        return path->path;
+    return it->second.value<std::string>();
+}
+
+void MprisPlayer::setShuffle(bool on)
+{
+    m_player.setPropertyAsync("Shuffle", dbus::Variant(on), [](const dbus::Reply &) {});
+}
+
+void MprisPlayer::setLoopStatus(const std::string &status)
+{
+    m_player.setPropertyAsync("LoopStatus", dbus::Variant(status), [](const dbus::Reply &) {});
+}
+
+void MprisPlayer::setVolume(double volume)
+{
+    m_player.setPropertyAsync("Volume", dbus::Variant(std::clamp(volume, 0.0, 1.0)), [](const dbus::Reply &) {});
+}
+
+void MprisPlayer::setPosition(int64_t positionUs)
+{
+    const std::string id = trackId();
+    if (id.empty() || !canControl())
+        return;
+    m_player.send("SetPosition", dbus::ObjectPath {id}, positionUs);
+    m_positionUs = positionUs;
+    m_positionAt = std::chrono::steady_clock::now();
+    changed();
+}
+
+bool MprisPlayer::hasTrackList() const
+{
+    return flagOf(m_rootProperties, "HasTrackList", false);
+}
+
+void MprisPlayer::loadQueue()
+{
+    if (!hasTrackList()) {
+        m_queue.clear();
+        return;
+    }
+    m_trackList.getPropertyAsync("Tracks", [this](const dbus::Reply &reply) {
+        const auto value = reply.value<dbus::Variant>();
+        const auto tracks = value ? value->get<std::vector<dbus::ObjectPath>>() : std::nullopt;
+        if (!tracks)
+            return;
+        m_trackList.callAsync("GetTracksMetadata", [this](const dbus::Reply &r) {
+            const auto list = r.value<std::vector<dbus::VariantMap>>();
+            if (!list)
+                return;
+            m_queue.clear();
+            for (const dbus::VariantMap &m : *list) {
+                QueueItem item;
+                if (auto it = m.find("mpris:trackid"); it != m.end()) {
+                    if (auto p = it->second.get<dbus::ObjectPath>())
+                        item.id = p->path;
+                }
+                item.title = stringOf(m, "xesam:title");
+                if (auto it = m.find("xesam:artist"); it != m.end()) {
+                    if (auto artists = it->second.get<std::vector<std::string>>())
+                        item.artist = base::strings::join(*artists, ", ");
+                    else
+                        item.artist = it->second.value<std::string>();
+                }
+                item.artUrl = stringOf(m, "mpris:artUrl");
+                m_queue.push_back(std::move(item));
+            }
+            changed();
+        }, *tracks);
+    });
+}
+
+void MprisPlayer::goTo(const std::string &trackId)
+{
+    if (!trackId.empty())
+        m_trackList.send("GoTo", dbus::ObjectPath {trackId});
+}
+
+void MprisPlayer::raise()
+{
+    m_root.send("Raise");
 }
 
 static bool playing(const MprisPlayer &player)
