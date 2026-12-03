@@ -372,10 +372,11 @@ pub const PANES: [Pane; 28] = [
         "symbol.control-panel.fill",
         Enclosure::Black,
         Tier::File,
-        &["Widgets", "Now Playing", "Pomodoro", "Shelf", "AI Usage", "On-Demand Components"],
+        &["Weather", "Widgets", "Now Playing", "Pomodoro", "Shelf", "AI Usage", "On-Demand Components"],
         &[
             "island", "dynamic island", "notch", "media", "hud", "pomodoro", "shelf", "ai", "claude",
-            "codex", "gemini", "grok", "cursor", "remover", "text capture", "ocr", "glass",
+            "codex", "gemini", "grok", "cursor", "remover", "text capture", "ocr", "glass", "weather",
+            "location",
         ],
     ),
     pane(

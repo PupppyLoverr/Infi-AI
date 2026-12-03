@@ -53,12 +53,23 @@ fn a_dashboard_widget_shows_in_one_place_only() {
 #[test]
 fn the_taskbar_options_show_only_with_the_taskbar() {
     let mut s = settings();
-    assert_eq!(dock_layout_section(&s).rows.len(), 1);
+    // the layout picker and the big clock switch
+    assert_eq!(dock_layout_section(&s).rows.len(), 2);
     change(Notch::DockLayout, Value::Index(1), &mut s);
     assert_eq!(s.dock.layout.as_deref(), Some("taskbar"));
-    assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2);
+    assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2 + 1);
     change(Notch::TaskbarWidget(1), Value::Bool(false), &mut s);
     assert_eq!(s.dock.taskbar_widgets.as_deref().unwrap(), ["weather", "media"]);
+}
+
+#[test]
+fn the_weather_place_and_big_clock_are_settings() {
+    let mut s = settings();
+    assert_eq!(s.island.weather_place, "Melbourne");
+    change(Notch::WeatherPlace, Value::Index(1), &mut s);
+    assert_eq!(s.island.weather_place, "Sydney");
+    change(Notch::BigClock, Value::Bool(true), &mut s);
+    assert_eq!(s.dock.big_clock, Some(true));
 }
 
 #[test]
@@ -66,4 +77,12 @@ fn the_ondemand_buttons_name_the_helper_component() {
     let mut s = settings();
     let e = change(Notch::OnDemand(1), Value::Index(0), &mut s);
     assert!(matches!(e.as_slice(), [Effect::OnDemand { component: "segment", .. }]));
+}
+
+#[test]
+fn the_weather_section_follows_the_notch_section() {
+    let s = settings();
+    let headers: Vec<Option<String>> =
+        cupertino_settings::pane_notch::notch_sections(&s).into_iter().map(|x| x.header).collect();
+    assert_eq!(headers.get(1).cloned().flatten().as_deref(), Some("Weather"), "{headers:?}");
 }

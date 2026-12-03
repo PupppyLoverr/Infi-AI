@@ -261,6 +261,19 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     // the dashboard: three slots, each any enabled widget or none
     let mut dash_names: Vec<String> = vec!["None".to_string()];
     dash_names.extend(WIDGET_NAMES.iter().map(|n| n.to_string()));
+    out.push(Section {
+        header: header("Weather"),
+        rows: vec![row(
+            id(Notch::WeatherPlace),
+            "Location",
+            Control::Popup {
+                choices: WEATHER_PLACE_NAMES.iter().map(|p| p.to_string()).collect(),
+                selected: pos(WEATHER_PLACE_NAMES, &s.weather_place),
+            },
+            key("WeatherPlace"),
+        )],
+        footer: Some("The weather widget's forecast comes from Open-Meteo for this place, every 30 minutes.".to_string()),
+    });
     let mut rows: Vec<Row> = (0..3)
         .map(|slot| {
             let selected = s
@@ -291,19 +304,6 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
         header: header("Widgets"),
         rows,
         footer: Some("Widgets that are off leave the notch's catalogue and its home.".to_string()),
-    });
-    out.push(Section {
-        header: header("Weather"),
-        rows: vec![row(
-            id(Notch::WeatherPlace),
-            "Location",
-            Control::Popup {
-                choices: WEATHER_PLACE_NAMES.iter().map(|p| p.to_string()).collect(),
-                selected: pos(WEATHER_PLACE_NAMES, &s.weather_place),
-            },
-            key("WeatherPlace"),
-        )],
-        footer: Some("The weather widget's forecast comes from Open-Meteo for this place, every 30 minutes.".to_string()),
     });
     out.push(Section {
         header: header("Now Playing"),
