@@ -344,7 +344,9 @@ void AuthUi::refresh()
     refreshStatus(target);
     const base::Rect output = target.bounds;
     const double scale = target.scale;
-    const base::Size size(std::min(480, output.width()), output.height());
+    // nexiloop: the whole output, so the music scene (L01) and the editorial and glance layouts
+    // reach the screen's edges; the pod and the classic clock still centre in it.
+    const base::Size size(output.width(), output.height());
     const base::Rect bounds(output.origin()
                                     + base::Point((output.width() - size.width()) / 2,
                                                   (output.height() - size.height()) / 2),

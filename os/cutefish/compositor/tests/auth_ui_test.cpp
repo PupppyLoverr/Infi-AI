@@ -628,8 +628,9 @@ TEST(AuthUiTest, PanelIsDrawnAtTheOutputDensity)
     };
     const auto [plainSize, plain] = paintedArea(1);
     const auto [denseSize, dense] = paintedArea(1.5);
-    EXPECT_EQ(plainSize, base::Size(480, 600));
-    EXPECT_EQ(denseSize, base::Size(720, 900));
+    // nexiloop: the panel covers the whole output (the lock's music scene reaches the edges).
+    EXPECT_EQ(plainSize, base::Size(800, 600));
+    EXPECT_EQ(denseSize, base::Size(1200, 900));
     EXPECT_TRUE(!plain.isEmpty());
     EXPECT_TRUE(std::abs(dense.width() - plain.width() * 1.5) <= 2);
     EXPECT_TRUE(std::abs(dense.height() - plain.height() * 1.5) <= 2);
@@ -758,7 +759,7 @@ TEST_F(UserGridTest, TheAvatarOpensTheAccountsAndATilePicksOne)
     const base::RectF first = rectOf("user-tile-0");
     const base::RectF last = rectOf("user-tile-2");
     EXPECT_EQ(first.top(), last.top());
-    EXPECT_NEAR(first.left() + last.right(), 480, 1e-6);
+    EXPECT_NEAR(first.left() + last.right(), screen->geometry().width, 1e-6);
     EXPECT_NEAR(first.top() + 6, rectOf("user-avatar").top(), 1e-6);
 
     click(rectOf("user-tile-2").center());
@@ -902,13 +903,13 @@ TEST(AuthUiTest, PanelTextureFollowsTheImageSize)
     };
     const render::Texture *texture = panelTexture();
     ASSERT_TRUE(texture);
-    EXPECT_EQ(texture->size(), base::Size(480, 600));
+    EXPECT_EQ(texture->size(), base::Size(800, 600));
     controller.setOutputs({{"one", base::Rect(0, 0, 800, 600), 2}});
     ui.refresh();
     texture = panelTexture();
     ASSERT_TRUE(texture);
-    EXPECT_EQ(sizeOf(ui.renderImage()), base::Size(960, 1200));
-    EXPECT_EQ(texture->size(), base::Size(960, 1200));
+    EXPECT_EQ(sizeOf(ui.renderImage()), base::Size(1600, 1200));
+    EXPECT_EQ(texture->size(), base::Size(1600, 1200));
 }
 
 TEST(AuthUiTest, TextureFailureKeepsCompositorShield)
