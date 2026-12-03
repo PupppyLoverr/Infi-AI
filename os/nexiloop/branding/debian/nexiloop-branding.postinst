@@ -4,7 +4,13 @@ if [ "$1" = configure ]; then
     # Cutefish reads its default wallpaper from cutefishos/default.jpg; point it at ours.
     dpkg-divert --package nexiloop-branding --add --rename \
         --divert /usr/share/backgrounds/cutefishos/default.jpg.cutefish /usr/share/backgrounds/cutefishos/default.jpg
-    ln -sf nexiloop-wave.jpg /usr/share/backgrounds/cutefishos/default.jpg
+    # W11: the default is the Cutefish boats picture (the diverted original); the wave only when
+    # that picture is not installed.
+    if [ -e /usr/share/backgrounds/cutefishos/default.jpg.cutefish ]; then
+        ln -sf default.jpg.cutefish /usr/share/backgrounds/cutefishos/default.jpg
+    else
+        ln -sf nexiloop-wave.jpg /usr/share/backgrounds/cutefishos/default.jpg
+    fi
     dpkg-divert --package nexiloop-branding --add --rename \
         --divert /usr/lib/os-release.debian /usr/lib/os-release
     ln -sf nexiloop/os-release /usr/lib/os-release
