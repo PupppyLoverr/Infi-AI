@@ -199,6 +199,7 @@ private:
     bool m_keyboard = false;
     bool m_shown = false;
     int m_ticks = 0;
+    std::string m_tickSignature;
     int m_settle = 0;
     bool m_windowStale = false; // frames painted after a morph or resize, so the last state lands
     double m_windowHeight = 0;

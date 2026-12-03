@@ -1441,7 +1441,19 @@ void Island::tick()
     } else if (m_state == State::Compact && ranked().empty()) {
         m_state = State::Idle;
         apply();
+    } else if (m_state == State::Idle || m_state == State::Compact) {
+        // G4: idle or compact, repaint only when what is drawn changed (an activity's text or ring,
+        // or the minute), not once a second. Live animations (the equaliser) run on the frame timer.
+        std::string sig = std::to_string(int(m_state)) + "|" + std::to_string(time(nullptr) / 60);
+        for (const Activity &a : ranked())
+            sig += "|" + a.id + "\x1f" + a.label + "\x1f" + a.detail + "\x1f" + std::to_string(int(a.progress * 200));
+        if (sig != m_tickSignature) {
+            m_tickSignature = std::move(sig);
+            layout();
+            refresh();
+        }
     } else {
+        m_tickSignature.clear();
         layout();
         refresh();
     }
