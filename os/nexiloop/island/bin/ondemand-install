@@ -3,9 +3,20 @@
 #   ocr        Text Capture: tesseract with the English model
 #   pdfshrink  Shelf > Compress for PDFs: ghostscript
 #   segment    Remover: onnxruntime + the U2-Net-p model (rembg release, sha256-pinned)
+#   --remove <component>  takes it out again (Settings > Notch > On-Demand Components)
 set -eu
-c="${1:-}"
 export DEBIAN_FRONTEND=noninteractive
+if [ "${1:-}" = "--remove" ]; then
+  case "${2:-}" in
+    ocr) apt-get remove -y tesseract-ocr tesseract-ocr-eng ;;
+    pdfshrink) apt-get remove -y ghostscript ;;
+    segment) rm -f /usr/share/nexiloop/models/u2netp.onnx; apt-get remove -y python3-onnxruntime ;;
+    *) echo "usage: ondemand-install [--remove] ocr|pdfshrink|segment" >&2; exit 2 ;;
+  esac
+  apt-get autoremove -y >/dev/null 2>&1 || true
+  exit 0
+fi
+c="${1:-}"
 case "$c" in
   ocr) apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng wl-clipboard ;;
   pdfshrink) apt-get install -y --no-install-recommends ghostscript ;;

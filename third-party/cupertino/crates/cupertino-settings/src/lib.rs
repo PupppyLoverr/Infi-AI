@@ -27,6 +27,7 @@ pub mod pages;
 pub mod pane;
 pub mod pane_extras;
 pub mod pane_more;
+pub mod pane_notch;
 pub mod panes;
 pub mod screen_sharing;
 pub mod search;

@@ -22,6 +22,8 @@ pub enum PaneId {
     ControlPanel,
     DesktopDock,
     Displays,
+    /// nexiloop: the notch (island) above the screen's top edge.
+    Notch,
     Wallpaper,
     Sound,
     Notifications,
@@ -95,7 +97,7 @@ const fn pane(
 }
 
 /// Every pane of the minimum set.
-pub const PANES: [Pane; 27] = [
+pub const PANES: [Pane; 28] = [
     pane(
         PaneId::Account,
         "Account",
@@ -358,8 +360,23 @@ pub const PANES: [Pane; 27] = [
         "symbol.lock-screen.fill",
         Enclosure::Black,
         Tier::File,
-        &["Display Sleep", "Password"],
-        &["lock", "inactive", "screen off"],
+        &["Display Sleep", "Password", "Layout", "While Locked"],
+        &[
+            "lock", "inactive", "screen off", "music", "lyrics", "full art", "playing next", "depth",
+            "clock", "wallpaper",
+        ],
+    ),
+    pane(
+        PaneId::Notch,
+        "Notch",
+        "symbol.control-panel.fill",
+        Enclosure::Black,
+        Tier::File,
+        &["Widgets", "Now Playing", "Pomodoro", "Shelf", "AI Usage", "On-Demand Components"],
+        &[
+            "island", "dynamic island", "notch", "media", "hud", "pomodoro", "shelf", "ai", "claude",
+            "codex", "gemini", "grok", "cursor", "remover", "text capture", "ocr", "glass",
+        ],
     ),
     pane(
         PaneId::Privacy,
@@ -519,6 +536,7 @@ impl PaneId {
             PaneId::Notifications => "notifications",
             PaneId::Focus => "focus",
             PaneId::LockScreen => "lock-screen",
+            PaneId::Notch => "notch",
             PaneId::Privacy => "privacy",
             PaneId::Search => "search",
             PaneId::Users => "users",

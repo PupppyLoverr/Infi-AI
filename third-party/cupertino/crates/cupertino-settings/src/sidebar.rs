@@ -26,6 +26,7 @@ pub const GROUPS: [&[PaneId]; 7] = [
         PaneId::Displays,
         PaneId::General,
         PaneId::MenuBar,
+        PaneId::Notch,
         PaneId::Wallpaper,
     ],
     &[PaneId::Notifications, PaneId::Sound, PaneId::Focus],

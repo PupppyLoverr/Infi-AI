@@ -177,6 +177,8 @@ pub enum ControlId {
     NotificationAppPreviews(usize),
     /// A control of the networks, battery, sound, display, search and notification options.
     More(crate::pane_more::More),
+    /// nexiloop: the Notch pane, the lock screen's music rows, the Dock layout and the on-demand components.
+    Notch(crate::pane_notch::Notch),
 }
 
 /// What a control's value reaches the system through.
@@ -269,6 +271,8 @@ pub enum Effect {
     AskExclusion,
     /// The change is refused for this reason; nothing changed.
     Refuse(String),
+    /// Install (or remove) an on-demand component through `pkexec ondemand-install`.
+    OnDemand { component: &'static str, remove: bool },
 }
 
 /// A change to the default audio devices.
@@ -1042,6 +1046,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
         PaneId::WindowsApps => crate::compat::windows_sections(),
         PaneId::DefaultApps => crate::compat::default_apps_sections(live),
         PaneId::General => crate::pane_extras::general_sections(live),
+        PaneId::Notch => crate::pane_notch::notch_sections(settings),
         PaneId::DesktopDock => {
             let dock = Backend::Key;
             let mut corners: Vec<Row> = Vec::new();
@@ -1131,6 +1136,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
             }];
             sections.push(crate::pane_extras::windows_section(settings));
             sections.extend(crate::pane_extras::browser_section(live));
+            sections.insert(0, crate::pane_notch::dock_layout_section(settings));
             sections.push(Section {
                 header: header("Hot Corners"),
                 rows: corners,
@@ -1600,11 +1606,13 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
                 timer_popup(&mapping::PASSWORD_CHOICES, p.require_password_after),
                 key("require_password_after"),
             ));
-            vec![Section {
+            let mut out = vec![Section {
                 header: None,
                 rows,
                 footer: file_footer(File::Power),
-            }]
+            }];
+            out.extend(crate::pane_notch::lock_sections(settings));
+            out
         }
         PaneId::Battery => {
             let p = &settings.power;
@@ -3144,6 +3152,7 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
         }
         ControlId::Reading => Vec::new(),
         ControlId::More(more) => crate::pane_more::change(more, value, settings, live),
+        ControlId::Notch(n) => crate::pane_notch::change(n, value, settings),
         ControlId::BluetoothDevice(i) => {
             match live.bluetooth.ready().and_then(|b| b.devices.get(i)) {
                 // its actions wait while it pairs or connects

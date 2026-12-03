@@ -225,6 +225,22 @@ pub struct DockSettings {
     /// A dot under the tile of a running application.
     pub indicators: Option<bool>,
     pub actions: ActionMap,
+    /// nexiloop (W01): `macos` (this dock) or `taskbar` (the Windows 12 style bar); unset is macos.
+    pub layout: Option<String>,
+    /// The taskbar's options: alignment (center, left), widget strip, stock symbols, tray and clock capsules.
+    pub taskbar_align: Option<String>,
+    pub taskbar_widgets: Option<Vec<String>>,
+    pub taskbar_stocks: Option<Vec<String>>,
+    pub taskbar_tray: Option<bool>,
+    pub taskbar_clock: Option<bool>,
+}
+
+fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {
+    choices
+        .iter()
+        .find(|c| **c == value)
+        .map(|c| c.to_string())
+        .ok_or_else(|| format!("expected one of {}, got {value:?}", choices.join(", ")))
 }
 
 fn parse_size(value: &str) -> Result<f64, String> {
@@ -373,6 +389,48 @@ const KEYS: &[Key<DockSettings>] = &[
     trigger_key!(5),
     trigger_key!(6),
     trigger_key!(7),
+    Key {
+        name: "Layout",
+        read: |s, v| one_of(v, &["macos", "taskbar"]).map(|l| s.layout = Some(l)),
+        write: |s| s.layout.clone(),
+        keep: |s, g| s.layout = g.layout.clone(),
+    },
+    Key {
+        name: "TaskbarAlign",
+        read: |s, v| one_of(v, &["center", "left"]).map(|l| s.taskbar_align = Some(l)),
+        write: |s| s.taskbar_align.clone(),
+        keep: |s, g| s.taskbar_align = g.taskbar_align.clone(),
+    },
+    Key {
+        name: "TaskbarWidgets",
+        read: |s, v| {
+            s.taskbar_widgets = Some(conf::parse_list(v));
+            Ok(())
+        },
+        write: |s| s.taskbar_widgets.as_ref().map(|l| l.join(",")),
+        keep: |s, g| s.taskbar_widgets = g.taskbar_widgets.clone(),
+    },
+    Key {
+        name: "TaskbarStocks",
+        read: |s, v| {
+            s.taskbar_stocks = Some(conf::parse_list(v));
+            Ok(())
+        },
+        write: |s| s.taskbar_stocks.as_ref().map(|l| l.join(",")),
+        keep: |s, g| s.taskbar_stocks = g.taskbar_stocks.clone(),
+    },
+    Key {
+        name: "TaskbarTray",
+        read: |s, v| parse_switch(v).map(|on| s.taskbar_tray = Some(on)),
+        write: |s| s.taskbar_tray.map(switch_text),
+        keep: |s, g| s.taskbar_tray = g.taskbar_tray,
+    },
+    Key {
+        name: "TaskbarClock",
+        read: |s, v| parse_switch(v).map(|on| s.taskbar_clock = Some(on)),
+        write: |s| s.taskbar_clock.map(switch_text),
+        keep: |s, g| s.taskbar_clock = g.taskbar_clock,
+    },
 ];
 
 fn bare_pin(s: &mut DockSettings, word: &str) {

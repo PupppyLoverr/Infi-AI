@@ -649,6 +649,24 @@ impl State {
                     Ok(())
                 }
                 Effect::Refuse(reason) => Err(reason),
+                Effect::OnDemand { component, remove } => {
+                    let mut cmd = std::process::Command::new("pkexec");
+                    cmd.arg(crate::pane_notch::ONDEMAND_HELPER);
+                    if remove {
+                        cmd.arg("--remove");
+                    }
+                    cmd.arg(component);
+                    match cmd.spawn() {
+                        Ok(mut child) => {
+                            // reaped off the loop; the row reads the component's files again at the next refresh
+                            std::thread::spawn(move || {
+                                let _ = child.wait();
+                            });
+                            Ok(())
+                        }
+                        Err(e) => Err(format!("could not start the installer: {e}")),
+                    }
+                }
                 Effect::ForgetGrant(grant) => self.settings.forget_grant(&self.paths, &grant),
                 Effect::DecideApp {
                     service,

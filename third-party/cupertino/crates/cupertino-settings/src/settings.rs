@@ -18,6 +18,7 @@ use cupertino_defaults::dock::{sanitize_large_size, sanitize_tile_size, DockSett
 use cupertino_defaults::keyboard::KeyboardSettings;
 use cupertino_defaults::launcher::LauncherSettings;
 use cupertino_defaults::menubar::MenuBarSettings;
+use cupertino_defaults::notch::{IslandSettings, LockSettings};
 use cupertino_defaults::notifications::NotificationSettings;
 use cupertino_defaults::power::PowerSettings;
 use cupertino_defaults::screen_sharing::ScreenSharingConf;
@@ -69,10 +70,14 @@ pub enum File {
     Appearance,
     /// `launcher.conf`, read by the launcher each time its panel opens.
     Launcher,
+    /// `island.conf`, the Notch pane's; nexiloop-settingsd carries it into the notch's shell.conf.
+    Island,
+    /// `lock.conf`, the Lock Screen pane's music and layout choices; carried the same way.
+    Lock,
 }
 
 impl File {
-    pub const ALL: [File; 11] = [
+    pub const ALL: [File; 13] = [
         File::Dock,
         File::Compositor,
         File::MenuBar,
@@ -84,6 +89,8 @@ impl File {
         File::DesktopControl,
         File::Appearance,
         File::Launcher,
+        File::Island,
+        File::Lock,
     ];
 
     /// The process that applies the file.
@@ -98,6 +105,8 @@ impl File {
             File::MenuBar => "the menu bar",
             File::Appearance => "each app",
             File::Launcher => "the launcher",
+            File::Island => "the notch",
+            File::Lock => "the lock screen",
             File::ScreenSharing => "the portal",
             File::Notifications => "the notification center",
         }
@@ -130,6 +139,8 @@ pub struct Paths {
     pub desktop_control: Option<PathBuf>,
     pub appearance: Option<PathBuf>,
     pub launcher: Option<PathBuf>,
+    pub island: Option<PathBuf>,
+    pub lock: Option<PathBuf>,
     /// The installed screen reader (`installed_screen_reader`), which the session's compositor runs; `None` without one.
     /// Settings only shows whether there is one: it never starts it.
     pub screen_reader: Option<PathBuf>,
@@ -151,6 +162,8 @@ impl Paths {
             desktop_control: DesktopControlConf::path(),
             appearance: AppearanceSettings::path(),
             launcher: LauncherSettings::path(),
+            island: IslandSettings::path(),
+            lock: LockSettings::path(),
             screen_reader: cupertino_defaults::accessibility::installed_screen_reader(),
         }
     }
@@ -168,6 +181,8 @@ impl Paths {
             File::DesktopControl => self.desktop_control.as_ref(),
             File::Appearance => self.appearance.as_ref(),
             File::Launcher => self.launcher.as_ref(),
+            File::Island => self.island.as_ref(),
+            File::Lock => self.lock.as_ref(),
         }
     }
 }
@@ -182,6 +197,10 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     /// `launcher.conf`: the kinds of result the launcher lists and the folders its file search leaves out.
     pub launcher: LauncherSettings,
+    /// `island.conf`: the notch (§4.4).
+    pub island: IslandSettings,
+    /// `lock.conf`: the lock screen's layouts, music scene and privacy (§4.4).
+    pub lock: LockSettings,
     pub keyboard: KeyboardSettings,
     pub power: PowerSettings,
     pub accessibility: AccessibilitySettings,
@@ -288,6 +307,20 @@ impl Settings {
             }
             None => LauncherSettings::UNSET,
         };
+        let island = match &paths.island {
+            Some(p) => IslandSettings::load(p, last_good.map(|l| &l.island)).map(|(s, problems)| {
+                lines("island.conf", problems);
+                s
+            })?,
+            None => IslandSettings::unset(),
+        };
+        let lock = match &paths.lock {
+            Some(p) => LockSettings::load(p, last_good.map(|l| &l.lock)).map(|(s, problems)| {
+                lines("lock.conf", problems);
+                s
+            })?,
+            None => LockSettings::unset(),
+        };
         let keyboard = match &paths.keyboard {
             Some(p) => {
                 KeyboardSettings::load(p, last_good.map(|l| &l.keyboard)).map(|(s, problems)| {
@@ -350,6 +383,8 @@ impl Settings {
             menubar,
             appearance,
             launcher,
+            island,
+            lock,
             keyboard,
             power,
             accessibility,
@@ -582,6 +617,8 @@ impl Settings {
             File::MenuBar => self.menubar.store(path).map(drop),
             File::Appearance => self.appearance.store(path).map(drop),
             File::Launcher => self.launcher.store(path).map(drop),
+            File::Island => self.island.store(path).map(drop),
+            File::Lock => self.lock.store(path).map(drop),
             File::Keyboard => self.keyboard.store(path).map(drop),
             File::Power => self.power.store(path).map(drop),
             File::DataControl => self.clipboard.store(path),

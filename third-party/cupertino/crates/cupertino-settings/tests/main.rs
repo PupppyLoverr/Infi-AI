@@ -3,5 +3,6 @@
 
 mod chooser;
 mod compat;
+mod notch;
 mod services;
 mod turns;

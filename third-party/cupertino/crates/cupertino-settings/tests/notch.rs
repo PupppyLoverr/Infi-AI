@@ -1,0 +1,69 @@
+//! The Notch pane, the lock screen's music rows and the Dock layout picker (nexiloop §4.4).
+use cupertino_settings::controls::{Control, Value};
+use cupertino_settings::pane_notch::*;
+use cupertino_settings::panes::{ControlId, Effect};
+use cupertino_settings::settings::{File, Settings};
+use cupertino_defaults::notch::{IslandSettings, LockSettings};
+
+fn settings() -> Settings {
+    let s = Settings::load(&cupertino_settings::settings::Paths::default(), 1080.0).unwrap();
+    assert_eq!(s.island, IslandSettings::unset());
+    assert_eq!(s.lock, LockSettings::unset());
+    s
+}
+
+#[test]
+fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
+    let mut s = settings();
+    for section in notch_sections(&s.clone()) {
+        for r in section.rows {
+            let ControlId::Notch(n) = r.id else { continue };
+            if matches!(n, Notch::OnDemand(_)) {
+                continue;
+            }
+            let v = match r.control {
+                Control::Switch { on } => Value::Bool(!on),
+                _ => Value::Index(1),
+            };
+            assert_eq!(change(n, v, &mut s), vec![Effect::Store(File::Island)], "{n:?}");
+        }
+    }
+}
+
+#[test]
+fn the_music_layout_segments_write_the_plan_names() {
+    let mut s = settings();
+    change(Notch::MediaLayout, Value::Index(1), &mut s);
+    assert_eq!(s.lock.media_layout, "lyrics");
+    change(Notch::MediaLayout, Value::Index(0), &mut s);
+    assert_eq!(s.lock.media_layout, "depth");
+    change(Notch::ShowQueue, Value::Bool(false), &mut s);
+    assert!(!s.lock.show_queue_locked);
+}
+
+#[test]
+fn a_dashboard_widget_shows_in_one_place_only() {
+    let mut s = settings();
+    assert_eq!(s.island.dashboard, ["media", "calendar", "weather"]);
+    // place 3 gets Now Playing: it leaves place 1
+    change(Notch::Dashboard(2), Value::Index(1), &mut s);
+    assert_eq!(s.island.dashboard, ["calendar", "media"]);
+}
+
+#[test]
+fn the_taskbar_options_show_only_with_the_taskbar() {
+    let mut s = settings();
+    assert_eq!(dock_layout_section(&s).rows.len(), 1);
+    change(Notch::DockLayout, Value::Index(1), &mut s);
+    assert_eq!(s.dock.layout.as_deref(), Some("taskbar"));
+    assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2);
+    change(Notch::TaskbarWidget(1), Value::Bool(false), &mut s);
+    assert_eq!(s.dock.taskbar_widgets.as_deref().unwrap(), ["weather", "media"]);
+}
+
+#[test]
+fn the_ondemand_buttons_name_the_helper_component() {
+    let mut s = settings();
+    let e = change(Notch::OnDemand(1), Value::Index(0), &mut s);
+    assert!(matches!(e.as_slice(), [Effect::OnDemand { component: "segment", .. }]));
+}

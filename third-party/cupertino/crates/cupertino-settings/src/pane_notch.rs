@@ -1,0 +1,825 @@
+//! nexiloop: the Notch pane (`island.conf`), the Lock Screen pane's music, layout and privacy rows (`lock.conf`), the
+//! Dock layout picker with the taskbar's options (`dock.conf`), and the on-demand components (plan §4.4, S01–S05).
+
+use std::path::{Path, PathBuf};
+
+use cupertino_defaults::notch::{
+    AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
+    OPEN_ON, WIDGETS,
+};
+
+use crate::controls::{Control, Value};
+use crate::panes::{row, Backend, ControlId, Effect, Row, Section};
+use crate::settings::{File, Settings};
+
+/// A control of the rows of this module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notch {
+    Enabled,
+    IdleShape,
+    Material,
+    GlassTone,
+    OpenOn,
+    ExpandOnDrag,
+    HideInFullscreen,
+    Sounds,
+    Hud,
+    /// A widget of [`WIDGETS`] in the catalogue: on or off.
+    Widget(usize),
+    /// A slot (0–2) of the home dashboard.
+    Dashboard(usize),
+    LyricsOnline,
+    PomodoroFocus,
+    PomodoroBreak,
+    PomodoroAutoBreak,
+    PomodoroSound,
+    /// A provider of [`AI_PROVIDERS`]: shown in the AI usage page or not.
+    Provider(usize),
+    AiRefresh,
+    /// A component of [`COMPONENTS`]: its install or remove button.
+    OnDemand(usize),
+    LockLayout,
+    MediaLayout,
+    Depth,
+    MotionArt,
+    ClockStyle,
+    LockWallpaper,
+    ShowLyrics,
+    ShowQueue,
+    ShowControls,
+    DockLayout,
+    TaskbarAlign,
+    /// A widget of [`TASKBAR_WIDGETS`] on the taskbar's widget strip.
+    TaskbarWidget(usize),
+    TaskbarTray,
+    TaskbarClock,
+}
+
+const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
+const MATERIAL_NAMES: &[&str] = &["Black", "Liquid Glass", "Acrylic"];
+const TONE_NAMES: &[&str] = &["Automatic", "Light", "Dark"];
+const OPEN_NAMES: &[&str] = &["Click", "Hover"];
+const WIDGET_NAMES: &[&str] = &[
+    "Now Playing",
+    "Calendar",
+    "Weather",
+    "Pomodoro",
+    "Shelf",
+    "Clipboard",
+    "Notes",
+    "System",
+    "Storage",
+    "Audio Output",
+    "AI Usage",
+    "Text Capture",
+    "Remover",
+];
+const PROVIDER_NAMES: &[&str] = &["Claude", "Codex", "Cursor", "Gemini", "Grok"];
+const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance"];
+/// The music layouts as segments (ref-16); `off` keeps the no-music layout while music plays.
+const MEDIA_NAMES: &[&str] = &["Full Art", "Lyrics", "Playing Next", "Off"];
+const CLOCK_NAMES: &[&str] = &["One line", "Large"];
+const FOCUS_MINUTES: &[u32] = &[15, 20, 25, 30, 45, 50, 60, 90];
+const BREAK_MINUTES: &[u32] = &[3, 5, 10, 15, 20, 30];
+const REFRESH_MINUTES: &[u32] = &[1, 2, 5, 10, 15, 30, 60];
+const DOCK_LAYOUTS: &[&str] = &["macos", "taskbar"];
+const DOCK_LAYOUT_NAMES: &[&str] = &["macOS Dock", "Taskbar"];
+const ALIGNS: &[&str] = &["center", "left"];
+const ALIGN_NAMES: &[&str] = &["Centre", "Left"];
+pub const TASKBAR_WIDGETS: &[&str] = &["weather", "stocks", "media"];
+const TASKBAR_WIDGET_NAMES: &[&str] = &["Weather", "Stocks", "Now Playing"];
+
+/// An on-demand component: its id for `ondemand-install`, its name, what it brings, its approximate size, and the file
+/// whose presence means it is installed.
+pub struct Component {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub what: &'static str,
+    pub size: &'static str,
+    pub marker: &'static str,
+}
+
+pub const COMPONENTS: &[Component] = &[
+    Component {
+        id: "ocr",
+        name: "Text Capture",
+        what: "Tesseract OCR with the English model",
+        size: "10.3 MB",
+        marker: "/usr/bin/tesseract",
+    },
+    Component {
+        id: "segment",
+        name: "Remover and Lock Screen Depth",
+        what: "ONNX Runtime with the U²-Netp model",
+        size: "21.2 MB",
+        marker: "/usr/share/nexiloop/models/u2netp.onnx",
+    },
+    Component {
+        id: "pdfshrink",
+        name: "Shelf PDF Compression",
+        what: "Ghostscript",
+        size: "about 20 MB",
+        marker: "/usr/bin/gs",
+    },
+];
+
+/// The helper the install and remove buttons run through pkexec.
+pub const ONDEMAND_HELPER: &str = "/usr/lib/nexiloop/ondemand-install";
+
+fn pos(choices: &[&str], value: &str) -> usize {
+    choices.iter().position(|c| *c == value).unwrap_or(0)
+}
+
+fn popup(names: &[&str], selected: usize) -> Control {
+    Control::Popup {
+        choices: names.iter().map(|n| n.to_string()).collect(),
+        selected,
+    }
+}
+
+fn minutes_popup(table: &[u32], value: u32) -> Control {
+    let mut choices: Vec<String> = table.iter().map(|m| format!("{m} min")).collect();
+    let selected = match table.iter().position(|m| *m == value) {
+        Some(i) => i,
+        None => {
+            choices.push(format!("{value} min"));
+            table.len()
+        }
+    };
+    Control::Popup { choices, selected }
+}
+
+fn switch(on: bool) -> Control {
+    Control::Switch { on }
+}
+
+fn with_detail(mut r: Row, detail: impl Into<String>) -> Row {
+    r.detail = Some(detail.into());
+    r
+}
+
+fn header(text: &str) -> Option<String> {
+    Some(text.to_string())
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+/// Whether the provider's CLI has signed in on this machine: only whether its credential file exists (the notch
+/// reads the plan and quota; this pane never opens a token).
+pub fn provider_signed_in(provider: &str, home: &Path) -> bool {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"));
+    let files: Vec<PathBuf> = match provider {
+        "claude" => vec![home.join(".claude/.credentials.json")],
+        "codex" => vec![home.join(".codex/auth.json")],
+        "cursor" => vec![
+            config.join("Cursor/User/globalStorage/state.vscdb"),
+            home.join(".config/cursor/auth.json"),
+        ],
+        "gemini" => vec![home.join(".gemini/oauth_creds.json")],
+        "grok" => vec![home.join(".grok/auth.json")],
+        _ => Vec::new(),
+    };
+    files.iter().any(|f| f.exists())
+}
+
+pub fn installed(c: &Component) -> bool {
+    Path::new(c.marker).exists()
+}
+
+/// The Notch pane.
+pub fn notch_sections(settings: &Settings) -> Vec<Section> {
+    let s = &settings.island;
+    let key = |k| Backend::Key(File::Island, k);
+    let id = ControlId::Notch;
+    let footer = Some("The notch reads island.conf through nexiloop-settingsd as soon as it changes.".to_string());
+    let mut out = vec![
+        Section {
+            header: None,
+            rows: vec![
+                row(id(Notch::Enabled), "Show the notch", switch(s.enabled), key("Enabled")),
+                row(
+                    id(Notch::IdleShape),
+                    "Shape when idle",
+                    popup(SHAPE_NAMES, pos(IDLE_SHAPES, &s.idle_shape)),
+                    key("IdleShape"),
+                ),
+                row(
+                    id(Notch::Material),
+                    "Material",
+                    Control::Segmented {
+                        segments: MATERIAL_NAMES.to_vec(),
+                        selected: pos(MATERIALS, &s.material),
+                    },
+                    key("Material"),
+                ),
+                row(
+                    id(Notch::GlassTone),
+                    "Glass tone",
+                    popup(TONE_NAMES, pos(GLASS_TONES, &s.glass_tone)),
+                    key("GlassTone"),
+                ),
+                row(
+                    id(Notch::OpenOn),
+                    "Open on",
+                    Control::Segmented {
+                        segments: OPEN_NAMES.to_vec(),
+                        selected: pos(OPEN_ON, &s.open_on),
+                    },
+                    key("OpenOn"),
+                ),
+                row(
+                    id(Notch::ExpandOnDrag),
+                    "Expand when dragging files",
+                    switch(s.expand_on_drag),
+                    key("ExpandOnDrag"),
+                ),
+                row(
+                    id(Notch::HideInFullscreen),
+                    "Hide in full screen",
+                    switch(s.hide_in_fullscreen),
+                    key("HideInFullscreen"),
+                ),
+                row(id(Notch::Sounds), "Play sounds", switch(s.sounds), key("Sounds")),
+                row(
+                    id(Notch::Hud),
+                    "Show volume and brightness in the notch",
+                    switch(s.hud),
+                    key("HUD"),
+                ),
+            ],
+            footer: footer.clone(),
+        },
+    ];
+    // the dashboard: three slots, each any enabled widget or none
+    let mut dash_names: Vec<String> = vec!["None".to_string()];
+    dash_names.extend(WIDGET_NAMES.iter().map(|n| n.to_string()));
+    let mut rows: Vec<Row> = (0..3)
+        .map(|slot| {
+            let selected = s
+                .dashboard
+                .get(slot)
+                .map(|w| pos(WIDGETS, w) + 1)
+                .unwrap_or(0);
+            row(
+                id(Notch::Dashboard(slot)),
+                format!("Home, place {}", slot + 1),
+                Control::Popup {
+                    choices: dash_names.clone(),
+                    selected,
+                },
+                key("Dashboard"),
+            )
+        })
+        .collect();
+    rows.extend(WIDGETS.iter().enumerate().map(|(i, w)| {
+        row(
+            id(Notch::Widget(i)),
+            WIDGET_NAMES[i],
+            switch(s.catalog.iter().any(|c| c == w)),
+            key("Catalog"),
+        )
+    }));
+    out.push(Section {
+        header: header("Widgets"),
+        rows,
+        footer: Some("Widgets that are off leave the notch's catalogue and its home.".to_string()),
+    });
+    out.push(Section {
+        header: header("Now Playing"),
+        rows: vec![with_detail(
+            row(
+                id(Notch::LyricsOnline),
+                "Find lyrics online",
+                switch(s.lyrics_online),
+                key("LyricsOnline"),
+            ),
+            "Looks up synced lyrics at LRCLIB when a song has no .lrc file beside it.",
+        )],
+        footer: None,
+    });
+    out.push(Section {
+        header: header("Pomodoro"),
+        rows: vec![
+            row(
+                id(Notch::PomodoroFocus),
+                "Focus",
+                minutes_popup(FOCUS_MINUTES, s.pomodoro_focus),
+                key("Pomodoro.Focus"),
+            ),
+            row(
+                id(Notch::PomodoroBreak),
+                "Break",
+                minutes_popup(BREAK_MINUTES, s.pomodoro_break),
+                key("Pomodoro.Break"),
+            ),
+            row(
+                id(Notch::PomodoroAutoBreak),
+                "Start the break by itself",
+                switch(s.pomodoro_auto_break),
+                key("Pomodoro.AutoBreak"),
+            ),
+            row(
+                id(Notch::PomodoroSound),
+                "Chime at the end",
+                switch(s.pomodoro_sound),
+                key("Pomodoro.Sound"),
+            ),
+        ],
+        footer: None,
+    });
+    let list = |l: &[String]| {
+        if l.is_empty() {
+            "None".to_string()
+        } else {
+            l.join(", ")
+        }
+    };
+    out.push(Section {
+        header: header("Shelf"),
+        rows: vec![
+            row(
+                ControlId::Reading,
+                "Tracked folders",
+                Control::Text {
+                    value: list(&s.shelf_tracked),
+                },
+                key("Shelf.Tracked"),
+            ),
+            row(
+                ControlId::Reading,
+                "Pinned folders",
+                Control::Text {
+                    value: list(&s.shelf_pinned),
+                },
+                key("Shelf.Pinned"),
+            ),
+        ],
+        footer: Some("Pin a folder from the shelf's own menu in the notch.".to_string()),
+    });
+    let h = home();
+    let mut ai: Vec<Row> = AI_PROVIDERS
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let status = if provider_signed_in(p, &h) {
+                "Signed in · the plan and quota show in the notch"
+            } else {
+                "Not signed in"
+            };
+            with_detail(
+                row(
+                    id(Notch::Provider(i)),
+                    PROVIDER_NAMES[i],
+                    switch(s.ai_providers.iter().any(|x| x == p)),
+                    key("AI.Providers"),
+                ),
+                status,
+            )
+        })
+        .collect();
+    ai.push(row(
+        id(Notch::AiRefresh),
+        "Refresh every",
+        minutes_popup(REFRESH_MINUTES, s.ai_refresh),
+        key("AI.Refresh"),
+    ));
+    out.push(Section {
+        header: header("AI Usage"),
+        rows: ai,
+        footer: Some(
+            "Reads each CLI's own sign-in on this computer; tokens are refreshed in memory and never written."
+                .to_string(),
+        ),
+    });
+    out.push(ondemand_section());
+    out
+}
+
+/// The on-demand components with their install and remove buttons (S05).
+pub fn ondemand_section() -> Section {
+    Section {
+        header: header("On-Demand Components"),
+        rows: COMPONENTS
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let on = installed(c);
+                with_detail(
+                    row(
+                        ControlId::Notch(Notch::OnDemand(i)),
+                        c.name,
+                        Control::Button {
+                            title: if on { "Remove" } else { "Install" }.to_string(),
+                        },
+                        Backend::Service("ondemand-install"),
+                    ),
+                    format!(
+                        "{} · {} · {}",
+                        if on { "Installed" } else { "Not installed" },
+                        c.what,
+                        c.size
+                    ),
+                )
+            })
+            .collect(),
+        footer: Some(
+            "Installing downloads from the Debian archive (and the model from its pinned release) and asks for your password."
+                .to_string(),
+        ),
+    }
+}
+
+/// The pictures the lock screen can show besides the desktop's.
+pub fn lock_pictures() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = ["/usr/share/backgrounds/cutefishos", "/usr/share/backgrounds/nexiloop"]
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png"))
+                && !p.file_name().is_some_and(|n| n == "default.jpg")
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn picture_name(p: &Path) -> String {
+    p.file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Picture")
+        .replace(['-', '_'], " ")
+}
+
+/// The Lock Screen pane's layout, music, wallpaper and privacy sections, after its display-sleep rows.
+pub fn lock_sections(settings: &Settings) -> Vec<Section> {
+    let s = &settings.lock;
+    let key = |k| Backend::Key(File::Lock, k);
+    let id = ControlId::Notch;
+    let pictures = lock_pictures();
+    let mut names = vec!["Same as desktop".to_string()];
+    names.extend(pictures.iter().map(|p| picture_name(p)));
+    let wallpaper = if s.wallpaper.is_empty() {
+        0
+    } else {
+        match pictures.iter().position(|p| p.as_os_str() == s.wallpaper.as_str()) {
+            Some(i) => i + 1,
+            None => {
+                names.push(picture_name(Path::new(&s.wallpaper)));
+                names.len() - 1
+            }
+        }
+    };
+    vec![
+        Section {
+            header: header("Layout"),
+            rows: vec![
+                row(
+                    id(Notch::LockLayout),
+                    "With no music",
+                    popup(LAYOUT_NAMES, pos(LOCK_LAYOUTS, &s.layout)),
+                    key("Layout"),
+                ),
+                row(
+                    id(Notch::MediaLayout),
+                    "While music plays",
+                    Control::Segmented {
+                        segments: MEDIA_NAMES.to_vec(),
+                        selected: pos(MEDIA_LAYOUTS, &s.media_layout),
+                    },
+                    key("MediaLayout"),
+                ),
+                with_detail(
+                    row(id(Notch::Depth), "Depth effect", switch(s.depth), key("Depth")),
+                    "The album art's subject stands over the clock (needs Remover and Lock Screen Depth).",
+                ),
+                with_detail(
+                    row(id(Notch::MotionArt), "Motion art", switch(s.motion_art), key("MotionArt")),
+                    "The album art drifts slowly; uses more power.",
+                ),
+                row(
+                    id(Notch::ClockStyle),
+                    "Clock",
+                    Control::Segmented {
+                        segments: CLOCK_NAMES.to_vec(),
+                        selected: pos(CLOCK_STYLES, &s.clock_style),
+                    },
+                    key("ClockStyle"),
+                ),
+                row(
+                    id(Notch::LockWallpaper),
+                    "Wallpaper",
+                    Control::Popup {
+                        choices: names,
+                        selected: wallpaper,
+                    },
+                    key("Wallpaper"),
+                ),
+            ],
+            footer: None,
+        },
+        Section {
+            header: header("While Locked"),
+            rows: vec![
+                row(
+                    id(Notch::ShowLyrics),
+                    "Show lyrics",
+                    switch(s.show_lyrics_locked),
+                    key("ShowLyricsLocked"),
+                ),
+                row(
+                    id(Notch::ShowQueue),
+                    "Show what plays next",
+                    switch(s.show_queue_locked),
+                    key("ShowQueueLocked"),
+                ),
+                row(
+                    id(Notch::ShowControls),
+                    "Allow playback controls",
+                    switch(s.show_controls_locked),
+                    key("ShowControlsLocked"),
+                ),
+            ],
+            footer: Some("Turned off, the lock screen shows only the song and its art.".to_string()),
+        },
+    ]
+}
+
+/// The Dock layout picker, and the taskbar's options while Taskbar is chosen (W01).
+pub fn dock_layout_section(settings: &Settings) -> Section {
+    let d = &settings.dock;
+    let key = |k| Backend::Key(File::Dock, k);
+    let id = ControlId::Notch;
+    let layout = d.layout.as_deref().unwrap_or("macos");
+    let mut rows = vec![row(
+        id(Notch::DockLayout),
+        "Dock layout",
+        Control::Segmented {
+            segments: DOCK_LAYOUT_NAMES.to_vec(),
+            selected: pos(DOCK_LAYOUTS, layout),
+        },
+        key("Layout"),
+    )];
+    if layout == "taskbar" {
+        rows.push(row(
+            id(Notch::TaskbarAlign),
+            "Taskbar alignment",
+            Control::Segmented {
+                segments: ALIGN_NAMES.to_vec(),
+                selected: pos(ALIGNS, d.taskbar_align.as_deref().unwrap_or("center")),
+            },
+            key("TaskbarAlign"),
+        ));
+        let widgets = d
+            .taskbar_widgets
+            .clone()
+            .unwrap_or_else(|| TASKBAR_WIDGETS.iter().map(|w| w.to_string()).collect());
+        rows.extend(TASKBAR_WIDGETS.iter().enumerate().map(|(i, w)| {
+            row(
+                id(Notch::TaskbarWidget(i)),
+                format!("{} widget", TASKBAR_WIDGET_NAMES[i]),
+                switch(widgets.iter().any(|x| x == w)),
+                key("TaskbarWidgets"),
+            )
+        }));
+        rows.push(row(
+            id(Notch::TaskbarTray),
+            "System tray capsule",
+            switch(d.taskbar_tray.unwrap_or(true)),
+            key("TaskbarTray"),
+        ));
+        rows.push(row(
+            id(Notch::TaskbarClock),
+            "Clock capsule",
+            switch(d.taskbar_clock.unwrap_or(true)),
+            key("TaskbarClock"),
+        ));
+    }
+    Section {
+        header: header("Layout"),
+        rows,
+        footer: Some(if layout == "taskbar" {
+            "A full-width bar with the apps in the middle, widgets on the left and the tray and clock on the right."
+                .to_string()
+        } else {
+            "The Dock floats at the edge of the screen with magnification.".to_string()
+        }),
+    }
+}
+
+fn toggle(list: &mut Vec<String>, item: &str, on: bool, order: &[&str]) {
+    list.retain(|x| x != item);
+    if on {
+        list.push(item.to_string());
+        list.sort_by_key(|x| order.iter().position(|o| o == x).unwrap_or(usize::MAX));
+    }
+}
+
+fn pick(table: &[&str], i: usize) -> Option<String> {
+    table.get(i).map(|s| s.to_string())
+}
+
+/// The change a control of this module commits.
+pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
+    let b = || match value {
+        Value::Bool(b) => b,
+        other => panic!("{n:?} is a switch, not {other:?}"),
+    };
+    let i = || match value {
+        Value::Index(i) => i,
+        other => panic!("{n:?} is a choice, not {other:?}"),
+    };
+    let island = vec![Effect::Store(File::Island)];
+    let lock = vec![Effect::Store(File::Lock)];
+    let dock = vec![Effect::Store(File::Dock)];
+    let s = &mut settings.island;
+    let l = &mut settings.lock;
+    macro_rules! choose {
+        ($field:expr, $table:expr, $effects:expr) => {{
+            match pick($table, i()) {
+                Some(v) => {
+                    $field = v;
+                    $effects
+                }
+                None => Vec::new(),
+            }
+        }};
+    }
+    macro_rules! minutes {
+        ($field:expr, $table:expr) => {{
+            match $table.get(i()) {
+                Some(m) => {
+                    $field = *m;
+                    island
+                }
+                None => Vec::new(),
+            }
+        }};
+    }
+    match n {
+        Notch::Enabled => {
+            s.enabled = b();
+            island
+        }
+        Notch::IdleShape => choose!(s.idle_shape, IDLE_SHAPES, island),
+        Notch::Material => choose!(s.material, MATERIALS, island),
+        Notch::GlassTone => choose!(s.glass_tone, GLASS_TONES, island),
+        Notch::OpenOn => choose!(s.open_on, OPEN_ON, island),
+        Notch::ExpandOnDrag => {
+            s.expand_on_drag = b();
+            island
+        }
+        Notch::HideInFullscreen => {
+            s.hide_in_fullscreen = b();
+            island
+        }
+        Notch::Sounds => {
+            s.sounds = b();
+            island
+        }
+        Notch::Hud => {
+            s.hud = b();
+            island
+        }
+        Notch::Widget(w) => {
+            let Some(name) = WIDGETS.get(w) else {
+                return Vec::new();
+            };
+            s.set_widget(name, b());
+            island
+        }
+        Notch::Dashboard(slot) => {
+            let choice = i();
+            let mut slots: Vec<Option<String>> =
+                (0..3).map(|k| s.dashboard.get(k).cloned()).collect();
+            let Some(place) = slots.get_mut(slot) else {
+                return Vec::new();
+            };
+            *place = if choice == 0 { None } else { pick(WIDGETS, choice - 1) };
+            // a widget shows once: a pick moves it out of another place
+            if let Some(w) = slots[slot].clone() {
+                for (k, other) in slots.iter_mut().enumerate() {
+                    if k != slot && other.as_deref() == Some(w.as_str()) {
+                        *other = None;
+                    }
+                }
+                if !s.catalog.contains(&w) {
+                    s.set_widget(&w, true);
+                }
+            }
+            s.dashboard = slots.into_iter().flatten().collect();
+            island
+        }
+        Notch::LyricsOnline => {
+            s.lyrics_online = b();
+            island
+        }
+        Notch::PomodoroFocus => minutes!(s.pomodoro_focus, FOCUS_MINUTES),
+        Notch::PomodoroBreak => minutes!(s.pomodoro_break, BREAK_MINUTES),
+        Notch::PomodoroAutoBreak => {
+            s.pomodoro_auto_break = b();
+            island
+        }
+        Notch::PomodoroSound => {
+            s.pomodoro_sound = b();
+            island
+        }
+        Notch::Provider(p) => {
+            let Some(name) = AI_PROVIDERS.get(p) else {
+                return Vec::new();
+            };
+            s.set_provider(name, b());
+            island
+        }
+        Notch::AiRefresh => minutes!(s.ai_refresh, REFRESH_MINUTES),
+        Notch::OnDemand(c) => match COMPONENTS.get(c) {
+            Some(comp) => vec![Effect::OnDemand {
+                component: comp.id,
+                remove: installed(comp),
+            }],
+            None => Vec::new(),
+        },
+        Notch::LockLayout => choose!(l.layout, LOCK_LAYOUTS, lock),
+        Notch::MediaLayout => choose!(l.media_layout, MEDIA_LAYOUTS, lock),
+        Notch::Depth => {
+            l.depth = b();
+            lock
+        }
+        Notch::MotionArt => {
+            l.motion_art = b();
+            lock
+        }
+        Notch::ClockStyle => choose!(l.clock_style, CLOCK_STYLES, lock),
+        Notch::LockWallpaper => {
+            let choice = i();
+            if choice == 0 {
+                l.wallpaper.clear();
+            } else {
+                match lock_pictures().get(choice - 1) {
+                    Some(p) => l.wallpaper = p.to_string_lossy().into_owned(),
+                    // the file's own picture, shown as the last item: nothing changes
+                    None => return Vec::new(),
+                }
+            }
+            lock
+        }
+        Notch::ShowLyrics => {
+            l.show_lyrics_locked = b();
+            lock
+        }
+        Notch::ShowQueue => {
+            l.show_queue_locked = b();
+            lock
+        }
+        Notch::ShowControls => {
+            l.show_controls_locked = b();
+            lock
+        }
+        Notch::DockLayout => match pick(DOCK_LAYOUTS, i()) {
+            Some(v) => {
+                settings.dock.layout = Some(v);
+                dock
+            }
+            None => Vec::new(),
+        },
+        Notch::TaskbarAlign => match pick(ALIGNS, i()) {
+            Some(v) => {
+                settings.dock.taskbar_align = Some(v);
+                dock
+            }
+            None => Vec::new(),
+        },
+        Notch::TaskbarWidget(w) => {
+            let Some(name) = TASKBAR_WIDGETS.get(w) else {
+                return Vec::new();
+            };
+            let mut list = settings
+                .dock
+                .taskbar_widgets
+                .clone()
+                .unwrap_or_else(|| TASKBAR_WIDGETS.iter().map(|w| w.to_string()).collect());
+            toggle(&mut list, name, b(), TASKBAR_WIDGETS);
+            settings.dock.taskbar_widgets = Some(list);
+            dock
+        }
+        Notch::TaskbarTray => {
+            settings.dock.taskbar_tray = Some(b());
+            dock
+        }
+        Notch::TaskbarClock => {
+            settings.dock.taskbar_clock = Some(b());
+            dock
+        }
+    }
+}

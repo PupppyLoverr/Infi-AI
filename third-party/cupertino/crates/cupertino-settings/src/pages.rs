@@ -229,6 +229,9 @@ pub fn description(pane: PaneId, has_battery: Option<bool>) -> &'static str {
         PaneId::Notifications => {
             "Choose what notifications show on the lock screen, for every app or one at a time."
         }
+        PaneId::Notch => {
+            "Choose what the notch shows, how it looks and opens, and which widgets it offers."
+        }
         PaneId::Focus => "Silence notifications for a while when you need to concentrate.",
         PaneId::LockScreen => {
             "Choose when the display turns off and when your password is asked for."
