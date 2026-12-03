@@ -2038,6 +2038,12 @@ void AuthScreen::placeMedia()
 {
     m_scene->setGeometry(localRect());
     m_depth->setGeometry(localRect());
+    {
+        // Only the clock (and the date above it) sits behind the subject.
+        const ui::RectF time = m_time->geometry();
+        const double top = m_date ? std::min(m_date->geometry().y, time.y) : time.y;
+        m_depth->setBand(ui::RectF {0, top - 8, localRect().width, time.y + time.height + 8 - (top - 8)});
+    }
     m_depth->requestPaint();
     // The Pomodoro capsule sits under a centred clock.
     m_scene->setPomodoroY(m_time->geometry().y + m_time->geometry().height + 20);

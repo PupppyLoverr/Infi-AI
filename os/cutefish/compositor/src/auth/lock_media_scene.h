@@ -127,9 +127,13 @@ class LockDepthLayer final : public ui::View
 public:
     explicit LockDepthLayer(const LockMediaScene *scene);
     void paint(ui::Painter &p) override;
+    // The band the cutout may cover: the clock and date only, never the media controls
+    // or the password field (the cutout has the art's own pixels, so the band edge is invisible).
+    void setBand(ui::RectF band) { m_band = band; }
 
 private:
     const LockMediaScene *m_scene;
+    ui::RectF m_band;
     base::Subscription m_picturesLoaded;
 };
 

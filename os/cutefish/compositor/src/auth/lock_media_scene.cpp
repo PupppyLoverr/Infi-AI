@@ -803,10 +803,13 @@ void LockDepthLayer::paint(ui::Painter &p)
     if (!m_scene || !m_scene->showsArt() || m_scene->layout() != "full-art" || m_scene->depthCutout().empty())
         return;
     const ui::RasterImage *cut = isl::picture(m_scene->depthCutout(), 1600, isl::PicturePool::Lock);
-    if (!cut)
+    if (!cut || m_band.width <= 0 || m_band.height <= 0)
         return;
+    p.save();
+    p.clip(m_band);
     // The cutout is the cover's size, so it lands on the subject when drawn as the cover is.
     isl::drawCover(p, *cut, m_scene->artRect(), m_scene->artZoom(), m_scene->artPan());
+    p.restore();
 }
 
 } // namespace cutefish::auth
