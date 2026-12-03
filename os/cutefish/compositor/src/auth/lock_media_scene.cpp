@@ -397,24 +397,29 @@ void LockMediaScene::paintBackdrop(ui::Painter &p, const RectF &all)
         const RectF left = artRect();
         const Color washEdge = pal.valid ? mix(pal.a, kBlack, 0.35) : Color::rgb(0x15161C);
         const RectF right {left.right() - 1, 0, all.width - left.right() + 1, all.height};
-        p.fillRect(right, washEdge.withAlpha(0.9));
+        // Opaque: the 96 px blurred cover under it upscales into visible blocks on a wide screen.
+        p.fillRect(right, washEdge);
         if (pal.valid) {
             const Color cs[3] = {pal.a, pal.b, pal.c};
             for (int i = 0; i < 3; ++i) {
                 const double phase = still ? 0 : std::sin(t * 2 * M_PI / (30 + 7 * i) + i);
                 const double cy = all.height * (0.2 + 0.3 * i) + 40 * k() * phase;
-                const RectF band {right.x, cy - all.height * 0.35, right.width, all.height * 0.7};
-                edge(p, band, {band.x, cy}, {band.x, band.y}, cs[i].withAlpha(0.30));
-                edge(p, band, {band.x, cy}, {band.x, band.bottom()}, cs[i].withAlpha(0.30));
+                // Each half fills only its own side of the band's centre: a gradient pads its first
+                // stop beyond the start, so one rect for both halves left a hard edge at the band's top.
+                const double half = all.height * 0.35;
+                const RectF top {right.x, cy - half, right.width, half};
+                const RectF bottom {right.x, cy, right.width, half};
+                edge(p, top, {top.x, cy}, {top.x, top.y}, cs[i].withAlpha(0.30));
+                edge(p, bottom, {bottom.x, cy}, {bottom.x, bottom.bottom()}, cs[i].withAlpha(0.30));
             }
         }
         if (art)
             isl::drawCover(p, *art, left, zoom, pan);
         // The art melts into the base, and the bands' left edge melts into the art's fade.
         edge(p, {left.width * 0.62, 0, left.width * 0.38 + 1, all.height}, {left.right(), 0},
-             {left.width * 0.62, 0}, washEdge.withAlpha(0.9));
+             {left.width * 0.62, 0}, washEdge);
         edge(p, {right.x, 0, all.width * 0.16, all.height}, {right.x, 0}, {right.x + all.width * 0.16, 0},
-             washEdge.withAlpha(0.9));
+             washEdge);
     }
     // Vignette and the bottom gradient the controls sit on.
     const Color v = kBlack.withAlpha(0.32);
