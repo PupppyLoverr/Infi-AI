@@ -6,6 +6,7 @@
 
 mod apps;
 mod desktop;
+mod isolated;
 mod nexiloop;
 mod image;
 mod keys;
@@ -54,6 +55,12 @@ const READ_ONLY_TOOLS: &[&str] = &[
 const MAX_CLIPBOARD_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ACTION_STEPS: usize = 50;
 
+const ISOLATED_INSTRUCTIONS: &str = "Controls nexiloop-cua-isolated, a separate Cutefish desktop. \
+The person's home, mail and keys are not mounted. \
+The pointer, keyboard, screenshot, window and application tools are the same as on the person's desktop. \
+run_command, read_file, write_file, remove_path and reset_isolated only affect this machine, and they may delete or replace anything on it. \
+Take a screenshot first: every x and y is a pixel of the latest screenshot.";
+
 const INSTRUCTIONS: &str = "Controls the Cutefish desktop the user is sitting at. \
 Take a screenshot first: every x and y is a pixel of the latest screenshot. \
 A screenshot of one window shows it at full resolution in fewer pixels. \
@@ -70,7 +77,7 @@ The first action asks the user for permission. \
 Input pauses while the user uses the pointer or keyboard, and system dialogs \
 (permission and password prompts) are only for the user to answer.";
 
-fn tools() -> Value {
+fn tools(isolated_desktop: bool) -> Value {
     let point = |description: &str| {
         json!({ "type": "number", "description": description })
     };
@@ -296,6 +303,9 @@ fn tools() -> Value {
     ]);
     if let Some(list) = tools.as_array_mut() {
         list.extend(nexiloop::Nexiloop::schemas());
+        if isolated_desktop {
+            list.extend(isolated::schemas());
+        }
     }
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
@@ -543,6 +553,7 @@ fn untypable(typed: bool) -> String {
 struct Server {
     desktop: Result<Desktop, String>,
     nexiloop: nexiloop::Nexiloop,
+    isolated: bool,
 }
 
 impl Server {
@@ -586,7 +597,7 @@ impl Server {
             return Err(format!("Give at most {MAX_ACTION_STEPS} steps."));
         }
         // A misspelt tool fails the call before any step runs.
-        let tools = tools();
+        let tools = tools(self.isolated);
         let known = |name: &str| tools.as_array().into_iter().flatten().any(|tool| tool["name"] == name);
         for (index, step) in steps.iter().enumerate() {
             let name = step.get("tool").and_then(Value::as_str).unwrap_or_default();
@@ -644,6 +655,11 @@ impl Server {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
+        if self.isolated {
+            if let Some(result) = isolated::call(name, arguments) {
+                return result;
+            }
+        }
         if let Some(result) = self.nexiloop.call(name, arguments) {
             return result;
         }
@@ -962,12 +978,15 @@ impl Server {
                 json!({
                     "protocolVersion": version,
                     "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "cutefish-computer-use", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": INSTRUCTIONS
+                    "serverInfo": {
+                        "name": if self.isolated { "nexiloop-cua-isolated" } else { "cutefish-computer-use" },
+                        "version": env!("CARGO_PKG_VERSION")
+                    },
+                    "instructions": if self.isolated { ISOLATED_INSTRUCTIONS } else { INSTRUCTIONS }
                 })
             }
             "ping" => json!({}),
-            "tools/list" => json!({ "tools": tools() }),
+            "tools/list" => json!({ "tools": tools(self.isolated) }),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
@@ -997,7 +1016,11 @@ fn main() {
     if let Err(error) = &desktop {
         eprintln!("cutefish-computer-use: {error}");
     }
-    let mut server = Server { desktop, nexiloop: nexiloop::Nexiloop::default() };
+    let mut server = Server {
+        desktop,
+        nexiloop: nexiloop::Nexiloop::default(),
+        isolated: isolated::enabled(),
+    };
 
     let stdin = io::stdin();
     let mut stdout = io::stdout();
@@ -1049,7 +1072,11 @@ mod tests {
 
     #[test]
     fn actions_check_every_tool_first_and_stop_at_a_failure() {
-        let mut server = Server { desktop: Err("No desktop.".into()), nexiloop: nexiloop::Nexiloop::default() };
+        let mut server = Server {
+            desktop: Err("No desktop.".into()),
+            nexiloop: nexiloop::Nexiloop::default(),
+            isolated: false,
+        };
         let run = |server: &mut Server, steps: Value| server.call("actions", &json!({ "steps": steps }));
         assert!(run(&mut server, json!([])).is_err());
         assert!(run(&mut server, json!([{ "tool": "actions" }])).is_err());

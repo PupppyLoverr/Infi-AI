@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "nexiloop-cua-isolated": {
+      "command": "nexiloop-cua-isolated",
+      "args": [],
+      "transport": "stdio"
+    }
+  }
+}

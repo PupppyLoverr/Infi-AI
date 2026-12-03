@@ -1,0 +1,11 @@
+[package]
+name = "nexiloop-cua-isolated"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Isolated nexiloop desktop and its computer-use MCP server"
+
+[[bin]]
+name = "nexiloop-cua-isolated"
+path = "src/main.rs"

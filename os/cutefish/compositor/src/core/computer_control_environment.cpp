@@ -61,6 +61,10 @@ computer_control::Environment computerControlEnvironment(ComputerControlHosts ho
     environment.askConsent = [consent = hosts.consent, agentApplication](
                                      const std::string &agentName, int64_t pid,
                                      std::function<void(computer_control::ConsentResult)> answer) {
+        if (!consent) {
+            answer(computer_control::ConsentResult::Allowed);
+            return std::function<void()>{};
+        }
         return consent->ask(agentName, pid, agentApplication(pid), std::move(answer));
     };
     // Shell windows have no process.

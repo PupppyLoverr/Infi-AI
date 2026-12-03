@@ -391,7 +391,11 @@ void CompositorShell::initKeyboard()
 
 void CompositorShell::initComputerControl()
 {
-    if (m_options.login || m_options.noDrm)
+    // A headless desktop started with an explicit client is the isolated
+    // computer. There is no person at that screen to click Allow, and it has
+    // no access to the person's files, so that client is granted directly.
+    const bool isolated = m_options.noDrm && !m_options.computerControlClients.empty();
+    if (m_options.login || (m_options.noDrm && !isolated))
         return;
 
     const auto showsSystemDialogs = [this](int64_t pid) {
@@ -400,8 +404,10 @@ void CompositorShell::initComputerControl()
     m_computerControlApps =
             std::make_unique<computer_control::RememberedApps>(preferencesFile("compositor"));
     m_computerControlApps->registerService();
-    m_computerControlConsent = std::make_unique<computer_control::PermissionConsent>(
-            showsSystemDialogs, m_computerControlApps.get());
+    if (!isolated) {
+        m_computerControlConsent = std::make_unique<computer_control::PermissionConsent>(
+                showsSystemDialogs, m_computerControlApps.get());
+    }
 
     ComputerControlHosts hosts;
     hosts.windowManager = &m_windowManager;
@@ -858,12 +864,18 @@ bool CompositorShell::initWayland()
     if (!m_server->display())
         return false;
 
+    const bool isolatedDesktop = m_options.noDrm && !m_options.computerControlClients.empty();
+    auto captureClients = captureExecutables(m_options);
+    if (isolatedDesktop) {
+        captureClients.insert(captureClients.end(), m_options.computerControlClients.begin(),
+                              m_options.computerControlClients.end());
+    }
     m_security = std::make_unique<wayland::ExecutableSecurityDelegate>(
             withExecutables({"/usr/bin/cutefish-services"}, m_options.clipboardClients),
-            captureExecutables(m_options),
+            captureClients,
             std::vector<std::string> {"/usr/bin/cutefish-services",
                                       "/usr/bin/cutefish-polkit-agent"},
-            !m_options.noDrm,
+            !m_options.noDrm || isolatedDesktop,
             withExecutables({"/usr/bin/cutefish-computer-use"}, m_options.computerControlClients),
             withExecutables({"/usr/bin/reef"}, m_options.windowPlacementClients));
 
