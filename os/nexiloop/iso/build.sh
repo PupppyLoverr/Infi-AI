@@ -61,9 +61,15 @@ lb config \
   --iso-application "nexiloopOS" --iso-volume "nexiloopOS" --iso-publisher "nexiloopOS" \
   --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1"
 start=$(date +%s)
+# A warm tree can hold a box-store snapshot copy of the squashfs (filesystem.squashfs.box-store-snap-*):
+# live-build packs everything in binary/live (and lists it in sha256sum.txt), +~650 MB. Drop it first.
+find binary chroot -maxdepth 3 -name '*.box-store-snap-*' -print -delete 2>/dev/null || true
 lb build
 ISO="live-image-$ARCH.hybrid.iso"
 [[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
 NAME="nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)"
+if xorriso -indev "$ISO" -find / -name '*.box-store-snap-*' 2>/dev/null | grep -q .; then
+  echo "ISO holds a box-store snapshot copy; remove binary/live/*.box-store-snap-* and rerun" >&2; exit 1
+fi
 mv "$ISO" "$NAME.iso"; [[ -f "live-image-$ARCH.packages" ]] && mv "live-image-$ARCH.packages" "$NAME.packages"
 echo "built $NAME.iso $(du -h "$NAME.iso" | cut -f1) in $(( $(date +%s) - start )) s"
