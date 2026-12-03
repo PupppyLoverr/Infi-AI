@@ -22,6 +22,7 @@ use std::path::PathBuf;
 pub mod launcher;
 pub mod login;
 pub mod menubar;
+pub mod notch;
 pub mod notifications;
 pub mod power;
 pub mod screen_sharing;
