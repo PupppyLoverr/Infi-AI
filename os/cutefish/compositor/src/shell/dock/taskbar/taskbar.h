@@ -62,6 +62,8 @@ public:
     // Runs when the layout switches (Settings writes shell.conf; read every 2 s): the shell hides
     // the macOS Dock while the taskbar shows.
     std::function<void(bool active)> activeChanged;
+    // Runs on every poll while the taskbar shows (the shell keeps the macOS Dock out of the way).
+    std::function<void()> whileActive;
 
     ShellWindow *window() const { return m_window.get(); }
     Dock &dock() { return *m_dock; }

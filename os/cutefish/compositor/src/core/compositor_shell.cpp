@@ -1014,7 +1014,26 @@ void CompositorShell::initShell()
     taskbarSources.spotlight = [spotlight] { spotlight->toggle(); };
     auto *taskbar = m_shell->addComponent(
             std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
-    taskbar->activeChanged = [dockWindow](bool active) { dockWindow->setSuppressed(active); };
+    // The factory switch: the macOS Dock's code is untouched (G6); its window is hidden and gives
+    // up its exclusive zone while the taskbar shows, and comes back as it was.
+    taskbar->activeChanged = [dockWindow](bool active) {
+        if (shell::ShellWindow *w = dockWindow->window()) {
+            if (active) {
+                w->clearExclusiveZone();
+                w->hide();
+            } else {
+                // Its settings' own zone and visibility, as at start.
+                dockWindow->dock().settings().visibilityChanged.emit();
+                w->show();
+            }
+        }
+    };
+    taskbar->whileActive = [dockWindow] {
+        if (shell::ShellWindow *w = dockWindow->window()) {
+            w->clearExclusiveZone();
+            w->hide();
+        }
+    };
     taskbar->poll();
 
     if (!m_options.noDrm) {

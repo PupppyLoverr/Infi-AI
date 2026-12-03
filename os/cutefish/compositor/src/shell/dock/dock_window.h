@@ -102,9 +102,6 @@ public:
     void iconBounced(DockIcon *icon);
     void iconMenuRequested(DockIcon *icon);
     void hideTooltip();
-    // nexiloop (W01): hidden, with no exclusive zone, while the Taskbar layout draws instead.
-    void setSuppressed(bool suppressed);
-    bool isSuppressed() const { return m_suppressed; }
 
 private:
     class MagnificationFrames;
@@ -212,7 +209,6 @@ private:
 
     Shell *m_shell;
     std::unique_ptr<Dock> m_dock;
-    bool m_suppressed = false;
     std::unique_ptr<ShellWindow> m_window;
     ui::View *m_panel = nullptr;
     std::unique_ptr<DockPresentation> m_applications;

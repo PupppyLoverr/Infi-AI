@@ -602,6 +602,8 @@ void Taskbar::tick()
     setActive(wanted());
     if (!m_active)
         return;
+    if (whileActive)
+        whileActive();
     // The clock, media and tray read their sources each paint; a layout picks up Settings changes.
     m_view->requestLayout();
     m_view->requestPaint();

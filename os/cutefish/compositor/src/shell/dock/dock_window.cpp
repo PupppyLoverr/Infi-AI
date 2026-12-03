@@ -717,25 +717,8 @@ void DockWindow::updateGlass()
     m_window->setBackgroundBlur(blur, int(std::lround(radius)), params);
 }
 
-void DockWindow::setSuppressed(bool suppressed)
-{
-    if (suppressed == m_suppressed)
-        return;
-    m_suppressed = suppressed;
-    if (suppressed) {
-        hideTooltip();
-        m_window->clearExclusiveZone();
-        m_window->hide();
-    } else {
-        updateStrut();
-        m_window->show();
-    }
-}
-
 void DockWindow::updateStrut()
 {
-    if (m_suppressed)
-        return;
     const DockSettings &settings = m_dock->settings();
     const Shell::Output *output = m_shell->output({});
     if (!output)
