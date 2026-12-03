@@ -1,0 +1,95 @@
+#!/bin/sh
+# Installed-size budget (2 GB): space that is regenerated or never used on this kernel.
+set -e
+
+# APT: no binary caches (pkgcache.bin + srcpkgcache.bin, ~90 MB, rebuilt in memory on each run) and
+# package indexes kept gzip-compressed (~150 MB of lists -> ~25 MB), as Debian's container images do.
+cat > /etc/apt/apt.conf.d/02nexiloop-slim <<'CONF'
+// nexiloopOS: keep APT's on-disk footprint small (see os/nexiloop/iso/hooks/0600-nexiloop-slim.hook.chroot)
+Dir::Cache::pkgcache "";
+Dir::Cache::srcpkgcache "";
+Acquire::GzipIndexes "true";
+Acquire::CompressionTypes::Order:: "gz";
+CONF
+rm -f /var/cache/apt/*.bin
+
+# Intel Wi-Fi: per device, keep the newest firmware API the installed kernel can load (its iwlwifi
+# declares the maximum; it falls back downwards) and drop older or newer-than-supported versions and
+# firmware for devices this kernel does not know. A firmware-iwlwifi upgrade puts all files back.
+for k in /usr/lib/modules/*/kernel/drivers/net/wireless/intel/iwlwifi/iwlwifi.ko*; do
+  [ -e "$k" ] || continue
+  python3 - "$k" <<'PY'
+import os, re, subprocess, sys, collections
+decl = subprocess.run(["/sbin/modinfo", "-F", "firmware", sys.argv[1]], capture_output=True, text=True).stdout.split()
+top = {}
+for d in decl:
+    m = re.match(r"(iwlwifi-.*)-(\d+)\.ucode$", d)
+    if m: top[m.group(1)] = max(top.get(m.group(1), 0), int(m.group(2)))
+fw = "/usr/lib/firmware"; groups = collections.defaultdict(list)
+for f in os.listdir(fw):
+    m = re.match(r"(iwlwifi-.*)-(\d+)\.ucode(\.\w+)?$", f)
+    if m: groups[m.group(1)].append((int(m.group(2)), f))
+freed = 0
+for prefix, files in groups.items():
+    files.sort(); limit = top.get(prefix)
+    usable = [x for x in files if limit is not None and x[0] <= limit]
+    keep = usable[-1][1] if usable else None
+    for _, f in files:
+        if f != keep:
+            p = os.path.join(fw, f); freed += os.path.getsize(p); os.remove(p)
+print(f"nexiloop-slim: iwlwifi firmware pruned, {freed >> 20} MiB freed, {len(top)} device families kept")
+PY
+done
+
+# Qt 5: nothing on the desktop uses it once the fcitx5 Qt 5 frontend is gone (build.sh), but the
+# libraries stay installed through each other's Recommends (~35 MB). Purge them only when the purge
+# touches nothing but Qt 5 packages.
+if dpkg -s libqt5core5t64 >/dev/null 2>&1; then
+	victims="$(apt-get -s purge libqt5core5t64 2>/dev/null | awk '/^Purg/ {print $2}')"
+	others="$(printf '%s\n' $victims | grep -vE '^(libqt5|qtwayland5|qt5-|qttranslations5)' || true)"
+	if [ -z "$others" ]; then
+		apt-get -y purge $victims
+		echo "nexiloop-slim: purged Qt 5: $(echo $victims)"
+	else
+		echo "nexiloop-slim: Qt 5 kept, still needed by: $(echo $others)"
+	fi
+fi
+
+# initramfs: GPU drivers and their firmware (amdgpu alone is ~80 MB) are left out; the boot splash
+# uses the firmware framebuffer (simpledrm) and the GPU driver loads from the root file system.
+mkdir -p /etc/initramfs-tools/hooks
+cat > /etc/initramfs-tools/hooks/zz-nexiloop-no-gpu <<'HOOK'
+#!/bin/sh
+# nexiloopOS: no big GPU drivers/firmware in the initramfs (they load from the root file system).
+# plymouth's hook (MODULES=most) queues every DRM driver with manual_add_modules; mkinitramfs copies
+# that queue after the hooks, so the queue is filtered here as well as the already-copied files.
+[ "$1" = prereqs ] && exit 0
+GPU="amd radeon i915 xe nouveau"
+if [ -n "$__MODULES_TO_ADD" ] && [ -f "$__MODULES_TO_ADD" ]; then
+	drop="$(mktemp)"
+	for d in $GPU; do
+		[ -d "$MODULESDIR/kernel/drivers/gpu/drm/$d" ] || continue
+		find "$MODULESDIR/kernel/drivers/gpu/drm/$d" -name '*.ko*' | sed 's,.*/,,; s,\.ko.*,,'
+	done | sort -u > "$drop"
+	grep -vxF -f "$drop" "$__MODULES_TO_ADD" > "$drop.keep" || true
+	cat "$drop.keep" > "$__MODULES_TO_ADD"
+	rm -f "$drop" "$drop.keep"
+fi
+for d in amdgpu radeon i915 xe nvidia nouveau; do rm -rf "${DESTDIR}/usr/lib/firmware/$d"; done
+for d in $GPU; do rm -rf "${DESTDIR}"/usr/lib/modules/*/kernel/drivers/gpu/drm/$d; done
+exit 0
+HOOK
+chmod 755 /etc/initramfs-tools/hooks/zz-nexiloop-no-gpu
+
+# Docs, man pages and non-English translations stay trimmed after package upgrades too
+# (0500-nexiloop trims what the build installed; this stops dpkg putting them back).
+mkdir -p /etc/dpkg/dpkg.cfg.d
+cat > /etc/dpkg/dpkg.cfg.d/02nexiloop-nodoc <<'CONF'
+path-exclude=/usr/share/doc/*
+path-include=/usr/share/doc/*/copyright
+path-exclude=/usr/share/man/*
+path-exclude=/usr/share/info/*
+path-exclude=/usr/share/locale/*
+path-include=/usr/share/locale/en*
+path-include=/usr/share/locale/locale.alias
+CONF

@@ -42,8 +42,9 @@ sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
 # Mac app, or by mac-apps. The arm64 GRUB packages have no use on this amd64 image.
 sed -i '/^firmware-misc-nonfree$/d; /^firmware-atheros$/d; /^firmware-brcm80211$/d; /^firmware-mediatek$/d; /^firmware-nvidia-graphics$/d' config/package-lists/firmware.list.chroot
 sed -i 's/^fonts-noto-cjk$/fonts-droid-fallback/; /^git$/d; /^grub-efi-arm64-bin$/d; /^grub-efi-arm64-signed$/d' config/package-lists/*.list.chroot
-# The input-method frontends without GTK 4 (no GTK 4 app on the desktop; libgtk-4 is ~30 MB).
-sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt5\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
+# The input-method frontends without GTK 4 or Qt 5 (no GTK 4 or Qt 5 app on the desktop; libgtk-4 is
+# ~30 MB, the Qt 5 stack the qt5 frontend pulls ~35 MB).
+sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 lb config \
