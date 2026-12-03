@@ -314,7 +314,10 @@ void LockMediaScene::updateDepth()
     const std::string stats = out + ".stats";
     const auto use = [this, out](const std::string &report) {
         double subject = 0, peak = 0;
-        sscanf(report.c_str(), "subject=%lf peak=%lf", &subject, &peak);
+        // The report can carry the runtime's own log lines before ours: find our line.
+        const size_t at = report.rfind("subject=");
+        if (at != std::string::npos)
+            sscanf(report.c_str() + at, "subject=%lf peak=%lf", &subject, &peak);
         // A plain gradient has no salient subject: a low peak, or "everything" or "nothing".
         if (peak > 0.6 && subject > 0.04 && subject < 0.75)
             m_depthCutout = out;

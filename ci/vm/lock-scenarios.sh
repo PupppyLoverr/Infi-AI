@@ -11,6 +11,7 @@ cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
 ( n=0; while :; do n=$((1 - n)); sudo python3 "$HERE/qmp.py" $S move $((4 + n)) 4 >/dev/null 2>&1; sleep 6; done ) &
 JIGGLE=$!; trap 'kill $JIGGLE 2>/dev/null' EXIT
 run() { timeout 150 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "$1" 130 >/dev/null 2>&1; }
+runlong() { timeout 720 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "$1" 700 >/dev/null 2>&1; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; } # each argument quoted for the guest shell
 conf() { echo "sleep 1.05; python3 /mnt/share/conf.py --both '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime
 # Waits for the lock, then a click on the background (nothing there) wakes a blanked screen.
@@ -43,8 +44,10 @@ L12-lock-privacy() { run "$(conf Lock MediaLayout lyrics); $(conf Lock ShowLyric
   run "$(conf Lock ShowLyricsLocked true); $(conf Lock ShowControlsLocked true)"; }
 L14-lock-pomodoro() { run "$(music_stop); $(conf Lock Layout classic); $(isl pomodoro s start); sleep 2; $(lock); sleep 4"; shot L14-lock-pomodoro; unlock; run "$(isl pomodoro s stop)"; }
 L14-lock-pomodoro-music() { run "$(conf Lock MediaLayout full-art); $(track 3); $(isl pomodoro s start); sleep 2; $(lock); sleep 4"; shot L14-lock-pomodoro-full-art; unlock; run "$(isl pomodoro s stop)"; }
-L03-depth() { run "$(conf Lock MediaLayout full-art); $(track 1); sleep 2; $(lock); sleep 25"; shot L03-depth-occlusion; unlock; }
-L03-no-depth() { run "$(conf Lock MediaLayout full-art); $(track 3); sleep 2; $(lock); sleep 25"; shot L03-no-depth; unlock; }
+# The cutout runs once per cover (U2-Net-p on the CPU: minutes under TCG), then is cached: wait for it.
+depth_wait() { echo "for i in \$(seq 1 120); do ls \$HOME/.cache/nexiloop/depth/*.stats >/dev/null 2>&1 && [ \$(ls \$HOME/.cache/nexiloop/depth/*.stats | wc -l) -ge $1 ] && break; sleep 5; done; sleep 8"; }
+L03-depth() { runlong "$(conf Lock MediaLayout full-art); $(track 1); sleep 2; $(lock); $(depth_wait 1)"; shot L03-depth-occlusion; unlock; }
+L03-no-depth() { runlong "$(conf Lock MediaLayout full-art); $(track 3); sleep 2; $(lock); $(depth_wait 2)"; shot L03-no-depth; unlock; }
 L13-lock-mediaoff() { run "$(conf Lock MediaLayout off); $(conf Lock Layout glance); $(track 1); sleep 2; $(lock); sleep 4"; shot L13-lock-media-off-glance; unlock; run "$(conf Lock MediaLayout full-art); $(conf Lock Layout classic)"; }
 
 ALL="L10-lock-no-music L01-lock-full-art L01-lock-full-art-b L06-lock-lyrics L07-lock-playing-next L08-lock-pill L12-lock-privacy L14-lock-pomodoro L14-lock-pomodoro-music L13-lock-mediaoff"
