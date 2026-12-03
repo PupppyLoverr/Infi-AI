@@ -22,6 +22,7 @@
 #include "base/thread_pool.h"
 #include "ui/bitmap.h"
 #include "ui/image.h"
+#include "ui/image_info.h"
 #include "ui/label.h"
 
 namespace cutefish::shell::island {
@@ -330,7 +331,28 @@ struct Pixels {
 // the decoder, so a 4000 px photo never lands whole); premultiplied 0xAARRGGBB.
 Pixels decodeFit(const std::string &path, int box)
 {
-    const ui::Bitmap b = ui::Bitmap::decodeFile(path, {box, box}, ui::Bitmap::Scaling::Fit, true);
+    // G2: ask for exactly the size the decoder makes by itself (JPEG: an eighth, a quarter, a
+    // half or the whole, the smallest still covering the box), so nothing is drawn scaled: a
+    // scaled draw builds mipmaps that Skia keeps in its process-wide cache (30 MB measured with
+    // heaptrack after a few covers and shelf photos). The box filter below does the rest.
+    base::Size want {box, box};
+    if (FILE *f = fopen(path.c_str(), "rb")) {
+        unsigned char head[8] = {};
+        const size_t n = fread(head, 1, sizeof head, f);
+        fclose(f);
+        const std::string mime = n >= 3 && head[0] == 0xFF && head[1] == 0xD8 ? "image/jpeg"
+                : n >= 8 && head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G' ? "image/png"
+                                                                                                 : "";
+        const ui::ImageInfo info = mime.empty() ? ui::ImageInfo {} : ui::readImageInfo(path, mime);
+        if (info.width > 0 && info.height > 0) {
+            int k = 1;
+            if (mime == "image/jpeg")
+                while (k < 8 && std::max(info.width, info.height) / (k * 2) >= box)
+                    k *= 2;
+            want = {(info.width + k - 1) / k, (info.height + k - 1) / k};
+        }
+    }
+    const ui::Bitmap b = ui::Bitmap::decodeFile(path, want, ui::Bitmap::Scaling::Fit, true);
     if (b.isNull() || b.format() != ui::Bitmap::Format::Argb32Premultiplied)
         return {};
     Pixels out {b.width(), b.height(), std::vector<uint32_t>(size_t(b.width()) * size_t(b.height())), true};
