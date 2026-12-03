@@ -16,6 +16,8 @@
 #include <wayland-server-core.h>
 
 #include "compositor/compositor.h"
+#include "base/event_loop.h"
+#include "core/main_loop.h"
 #include "fake_renderer.h"
 #include "scene/node.h"
 #include "scene/scene.h"
@@ -349,6 +351,32 @@ TEST_F(ImageCaptureTest, AReadbackWaitsForPresentationRatherThanTheDraw)
     ASSERT_TRUE(roundtrip());
     EXPECT_EQ(ready, 1);
     EXPECT_EQ(timestamp, 1000000456u);
+}
+
+// nexiloop: a frame replaced in the output's queue never flips; an internal capture drawn into it
+// is collected when a later frame is presented, and a client's frame still waits for its own.
+TEST_F(ImageCaptureTest, AnInternalCaptureInAnOvertakenFrameIsCollectedByALaterPresentation)
+{
+    renderer.readsLater = true;
+    makeFrame();
+    submit();
+    ui::Bitmap internal;
+    int calls = 0;
+    auto handle = manager->capture(wayland::ImageCaptureManager::outputSource(model.name), false,
+                                   [&](ui::Bitmap image, uint32_t) {
+                                       internal = std::move(image);
+                                       ++calls;
+                                   });
+    manager->renderPending(renderer, [](bool) { });
+    manager->presented(18, 1000000789);
+    ASSERT_TRUE(roundtrip());
+    core::mainLoop()->dispatch();
+    EXPECT_EQ(calls, 1);
+    EXPECT_FALSE(internal.isNull());
+    EXPECT_EQ(ready, 0);
+    manager->presented(17, 1000000456);
+    ASSERT_TRUE(roundtrip());
+    EXPECT_EQ(ready, 1);
 }
 
 TEST_F(ImageCaptureTest, AReadbackReachesTheBufferWhenTheFrameIsPresented)

@@ -64,10 +64,15 @@ public:
 
     void grabWindow(wm::Window *window, bool cursor, Done done) override
     {
+        grabWindowWithin(window, cursor, kTimeout, std::move(done));
+    }
+
+    void grabWindowWithin(wm::Window *window, bool cursor, std::chrono::milliseconds wait, Done done) override
+    {
         std::shared_ptr<compositor::CaptureSource> source;
         if (m_capture && m_windows && window)
             source = m_windows->shadowedSourceFor(window);
-        start({source}, cursor, std::move(done));
+        start({source}, cursor, std::move(done), wait);
     }
 
     void grabSource(std::shared_ptr<compositor::CaptureSource> source, bool cursor, Done done) override
@@ -96,7 +101,8 @@ private:
 
     using Requests = std::list<Request>;
 
-    void start(std::vector<std::shared_ptr<compositor::CaptureSource>> sources, bool cursor, Done done)
+    void start(std::vector<std::shared_ptr<compositor::CaptureSource>> sources, bool cursor, Done done,
+               std::chrono::milliseconds wait = kTimeout)
     {
         if (sources.empty()) {
             done({});
@@ -116,7 +122,7 @@ private:
                     return;
             }
         };
-        request.timeout.start(kTimeout);
+        request.timeout.start(wait);
         for (size_t i = 0; i < sources.size(); ++i)
             request.slots[i].source = std::move(sources[i]);
         // Every slot may finish at once; the last one ends the request.

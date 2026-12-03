@@ -339,15 +339,21 @@ void StageManager::leaveStage(wm::Window *window)
         if (gone && m_enabled && m_offStage.count(id))
             gone->setPresentationHidden(true);
     };
-    // A picture first, while it is still drawn; it leaves when the picture is in (or after 4 s).
-    m_shell->windowManager()->runLater(std::chrono::milliseconds(4000), hideIt);
+    // A picture first, while it is still drawn; it leaves when the picture is in (or after 32 s).
+    // The window is drawn offscreen on its own (not cut from the screen), so whatever covers it does
+    // not matter; the read-back waits for an output frame, which under software rendering in a VM
+    // (llvmpipe, one composition every few seconds) took up to 16 s in testing; on a GPU it is one frame.
+    m_shell->windowManager()->runLater(std::chrono::milliseconds(32000), hideIt);
     if (!m_grabber) {
         hideIt();
         return;
     }
     const std::string app = appOf(window);
-    m_grabber->grabWindow(window, false, [this, app, hideIt](std::vector<ui::Bitmap> images) {
+    m_grabber->grabWindowWithin(window, false, std::chrono::milliseconds(30000),
+                                [this, app, hideIt](std::vector<ui::Bitmap> images) {
         const bool got = !images.empty() && !images.front().isNull();
+        std::fprintf(stderr, "stage-manager: window picture of %s: %s\n", app.c_str(),
+                     got ? "ok" : "none");
         if (got)
             setPicture(app, images.front());
         hideIt();

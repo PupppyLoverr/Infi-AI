@@ -797,7 +797,12 @@ void ImageCaptureManager::presented(uint64_t generation, uint64_t monotonicNs)
 {
     const auto pending = m_state->pending;
     for (const auto &frame : pending) {
-        if (!generation || frame->generation != generation)
+        // nexiloop: an internal capture drawn into an output frame that was then replaced in the
+        // queue (slow rendering queues frames) never hears of its own frame; a later frame being
+        // presented means its offscreen drawing is long done, so it is collected now.
+        const bool overtaken = frame->internal && frame->generation && !frame->finished
+                && frame->generation < generation;
+        if (!generation || (frame->generation != generation && !overtaken))
             continue;
         if (!monotonicNs) {
             frame->fail(EXT_IMAGE_COPY_CAPTURE_FRAME_V1_FAILURE_REASON_UNKNOWN);
