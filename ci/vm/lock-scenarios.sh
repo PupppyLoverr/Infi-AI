@@ -6,6 +6,10 @@ set -u; HERE=$(cd "$(dirname "$0")" && pwd); SH=${SH:-/workspace/infi-ai-vmshare
 export SHOTS=${SHOTS:-/workspace/infi-ai-screens/lock}; mkdir -p "$SHOTS"
 S=/workspace/infi-ai-vm/qmp.sock
 cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
+# The locked display turns off after 30 s without input (cutefish-services DisplayPolicy), and powering a
+# display off locks again, which under TCG lands mid-unlock: a pointer nudge every 6 s keeps it on.
+( n=0; while :; do n=$((1 - n)); sudo python3 "$HERE/qmp.py" $S move $((4 + n)) 4 >/dev/null 2>&1; sleep 6; done ) &
+JIGGLE=$!; trap 'kill $JIGGLE 2>/dev/null' EXIT
 run() { timeout 150 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "$1" 130 >/dev/null 2>&1; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; } # each argument quoted for the guest shell
 conf() { echo "sleep 1.05; python3 /mnt/share/conf.py --both '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime

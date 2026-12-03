@@ -41,5 +41,10 @@ elif op == "click":
     cmd(f, "input-send-event", events=move); time.sleep(0.3)
     cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.15)
     cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
+elif op == "move":
+    x, y = float(sys.argv[3]), float(sys.argv[4])
+    ax, ay = int(x / 1920.0 * 32767), int(y / 1080.0 * 32767)
+    cmd(f, "input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": ax}},
+                                       {"type": "abs", "data": {"axis": "y", "value": ay}}])
 elif op == "quit":
     cmd(f, "quit")
