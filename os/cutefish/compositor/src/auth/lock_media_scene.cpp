@@ -332,14 +332,15 @@ void LockMediaScene::updateDepth()
     const std::string art = m_media.art;
     isl::runAsync({"/usr/bin/nexiloop-segment", "--input", art, "--output", out, "--full", "--stats"},
                   [this, alive, use, stats, art](int code, std::string report) {
+                      // The cache is kept even when the lock screen closed meanwhile (the cutout takes
+                      // minutes on a slow CPU): the next lock uses it straight away.
+                      if (code == 0)
+                          isl::writeFileAtomic(stats, report);
                       if (!*alive)
                           return;
                       m_depthRunning = false;
-                      if (code == 0) {
-                          isl::writeFileAtomic(stats, report);
-                          if (art == m_media.art)
-                              use(report);
-                      }
+                      if (code == 0 && art == m_media.art)
+                          use(report);
                   });
 }
 
