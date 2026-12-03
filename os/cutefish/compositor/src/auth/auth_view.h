@@ -151,6 +151,8 @@ private:
     void updateMedia();
     void placeMedia();
     base::Timer m_mediaTimer;
+    // Frees the lock's picture pool a while after the unlock (the fade-out still draws it).
+    base::Timer m_releaseTimer;
     std::string m_mediaUrl;
     std::vector<shell::island::LyricLine> m_localLyrics; // .lrc beside the track, when the shell has none
     std::string m_mediaOverride;                         // picked with the layout pill, until unlocked

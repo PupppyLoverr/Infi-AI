@@ -19,6 +19,7 @@
 
 #include "auth/auth_controller.h"
 #include "auth/lock_media_scene.h"
+#include "shell/island/island_kit.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "base/i18n.h"
 #include "base/locale.h"
@@ -1580,6 +1581,11 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_time->setLetterSpacing(kTimeLetterSpacing);
     // L03: the cover's subject over the clock.
     m_depth = addChild<LockDepthLayer>(m_scene);
+    m_releaseTimer.setSingleShot(true);
+    m_releaseTimer.onTimeout = [this] {
+        if (!m_blocked)
+            shell::island::releasePictures(shell::island::PicturePool::Lock);
+    };
     m_mediaTimer.setSingleShot(false);
     m_mediaTimer.onTimeout = [this] { updateMedia(); };
 
@@ -1770,6 +1776,10 @@ void AuthScreen::setBlocked(bool blocked)
     // A layout picked with the pill lasts until the next lock.
     if (!blocked)
         m_mediaOverride.clear();
+    if (blocked)
+        m_releaseTimer.stop();
+    else
+        m_releaseTimer.start(std::chrono::seconds(8));
     m_scene->setActive(blocked);
     tick();
 }
