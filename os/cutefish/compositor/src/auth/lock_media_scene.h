@@ -41,6 +41,8 @@ public:
     // What shows while locked (L12): lyrics, the queue, the controls.
     void setPrivacy(bool lyrics, bool queue, bool controls);
     void setMotion(bool kenBurns) { m_kenBurns = kenBurns; }
+    // L03 on or off ([Lock] Depth).
+    void setDepthEnabled(bool on) { m_depthEnabled = on; }
     // Frames only run while the lock shows.
     void setActive(bool active);
     // Whether the art scene is drawn (media layout with a track), rather than only the Pomodoro.
@@ -57,7 +59,7 @@ public:
     // Where the Pomodoro capsule goes when the clock is centred (under it).
     void setPomodoroY(double y) { m_pomodoroY = y; }
     // The cutout of the subject for depth (L03), drawn over the clock by DepthLayer.
-    const std::string &depthCutout() const { return m_depthCutout; }
+    const std::string &depthCutout() const { static const std::string none; return m_depthEnabled ? m_depthCutout : none; }
 
     std::function<void(const std::string &layout)> onLayoutPicked;
     std::function<void()> onBackgroundPressed;
@@ -92,6 +94,7 @@ private:
     LockMedia m_media;
     bool m_showLyrics = true, m_showQueue = true, m_showControls = true;
     bool m_kenBurns = false;
+    bool m_depthEnabled = true;
     bool m_active = false;
     bool m_podRevealed = false;
     double m_podTop = 0;

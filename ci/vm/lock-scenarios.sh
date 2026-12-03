@@ -27,8 +27,8 @@ L07-lock-playing-next() { run "$(conf Lock MediaLayout playing-next); $(track 2)
 L08-lock-pill() { # the layout pill picks Lyrics while locked (a click at the pill's left segment)
   run "$(conf Lock MediaLayout full-art); $(track 1); playerctl -p mpv position 30; sleep 2; $(lock); sleep 4"
   sudo python3 "$HERE/qmp.py" $S click 1745 1026 >/dev/null 2>&1; sleep 3; shot L08-lock-pill-to-lyrics; unlock; }
-L12-lock-privacy() { run "$(conf Lock MediaLayout lyrics); $(conf Lock ShowLyrics false); $(conf Lock ShowControls false); $(track 1); sleep 2; $(lock); sleep 4"; shot L12-lock-privacy-hidden; unlock
-  run "$(conf Lock ShowLyrics true); $(conf Lock ShowControls true)"; }
+L12-lock-privacy() { run "$(conf Lock MediaLayout lyrics); $(conf Lock ShowLyricsLocked false); $(conf Lock ShowControlsLocked false); $(track 1); sleep 2; $(lock); sleep 4"; shot L12-lock-privacy-hidden; unlock
+  run "$(conf Lock ShowLyricsLocked true); $(conf Lock ShowControlsLocked true)"; }
 L14-lock-pomodoro() { run "$(music_stop); $(conf Lock Layout classic); $(isl pomodoro s start); sleep 2; $(lock); sleep 4"; shot L14-lock-pomodoro; unlock; run "$(isl pomodoro s stop)"; }
 L14-lock-pomodoro-music() { run "$(conf Lock MediaLayout full-art); $(track 3); $(isl pomodoro s start); sleep 2; $(lock); sleep 4"; shot L14-lock-pomodoro-full-art; unlock; run "$(isl pomodoro s stop)"; }
 L03-depth() { run "$(conf Lock MediaLayout full-art); $(track 1); sleep 2; $(lock); sleep 25"; shot L03-depth-occlusion; unlock; }

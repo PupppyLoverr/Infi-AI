@@ -1370,7 +1370,7 @@ std::string nexiloopLockMediaLayout()
     const std::string media = nexiloopLockOption("MediaLayout", "full-art");
     if (media == "off" || media == "lyrics" || media == "playing-next")
         return media;
-    return "full-art";
+    return "full-art"; // also "depth", the plan's name for Full Art
 }
 
 bool nexiloopLockFlag(const std::string &key, bool fallback)
@@ -1873,11 +1873,12 @@ void AuthScreen::tick()
     m_time->setOpacity(1);
     m_date->setOpacity(1);
     if (m_layout == "full-art") {
-        // One line under the notch: time 700, date 400 at 70%.
+        // One line under the notch: time 700, date 400 at 70% (ClockStyle=large: twice the size).
+        const double clock = nexiloopLockOption("ClockStyle", "line") == "large" ? 88 : 44;
         m_date->setVisible(true);
-        m_time->setFontSize(44);
+        m_time->setFontSize(clock);
         m_time->setWeight(700);
-        m_date->setFontSize(44);
+        m_date->setFontSize(clock);
         m_date->setWeight(400);
         m_date->setOpacity(0.7);
         m_time->setText(time);
@@ -2020,8 +2021,10 @@ void AuthScreen::updateMedia()
         if (!media.lyrics.empty())
             media.lyricsSource = "file";
     }
-    m_scene->setPrivacy(nexiloopLockFlag("ShowLyrics", true), nexiloopLockFlag("ShowQueue", true),
-                        nexiloopLockFlag("ShowControls", true));
+    m_scene->setPrivacy(nexiloopLockFlag("ShowLyricsLocked", nexiloopLockFlag("ShowLyrics", true)),
+                        nexiloopLockFlag("ShowQueueLocked", nexiloopLockFlag("ShowQueue", true)),
+                        nexiloopLockFlag("ShowControlsLocked", nexiloopLockFlag("ShowControls", true)));
+    m_scene->setDepthEnabled(nexiloopLockFlag("Depth", true));
     m_scene->setMotion(nexiloopLockFlag("MotionArt", false));
     m_scene->setLayout(mediaLayout() ? m_layout : "full-art");
     if (!mediaLayout())
