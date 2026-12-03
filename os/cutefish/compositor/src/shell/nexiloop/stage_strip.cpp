@@ -117,11 +117,10 @@ void StageStrip::rebuild()
         }
     }
     if (shown == 0) {
-        auto *empty = m_root->addChild<ui::Label>("Stage");
-        empty->setFontSize(13);
-        empty->setColor(ui::Color {255, 255, 255, 230});
-        empty->setGeometry({16, 16, kWidth - 32, 24});
-        shown = 1;
+        if (m_window->isShown())
+            m_window->hide();
+        m_updating = false;
+        return;
     }
     const int height = std::max(80, 12 + shown * (kCardH + kGap));
     m_window->setSize({kWidth, height});

@@ -574,6 +574,8 @@ void DockModel::load()
 {
     if (m_loaded || !m_tasks.isReady() || !m_savedPins)
         return;
+    if (m_applications.isLoading())
+        return;
 
     m_loaded = true;
     loadPins(*m_savedPins);
@@ -651,7 +653,11 @@ void DockModel::savePins()
 
 void DockModel::onApplicationsChanged()
 {
-    if (!m_loaded || m_applications.isLoading())
+    if (!m_loaded) {
+        load();
+        return;
+    }
+    if (m_applications.isLoading())
         return;
 
     for (const auto &item : m_items) {

@@ -1188,7 +1188,6 @@ void CompositorShell::dumpHeadlessScene()
 
     m_compositor.frameStarted(0);
     m_compositor.frameStarted(5000);
-    toolkit::setGpuRenderingAllowed(false);
 
     render::OutputRenderContext context;
     context.outputId = "headless";
@@ -1198,13 +1197,15 @@ void CompositorShell::dumpHeadlessScene()
     context.nativeContentRect = context.logicalViewport;
     context.scale = 1;
     m_headlessRenderer->setOutputContext(context);
-    m_headlessRenderer->frameTime = 20000;
     m_headlessRenderer->framePeriod = 16;
-    m_headlessRenderer->capturing = true;
+    // The dock and the menu bar are the Cutefish ones. Their body is glass
+    // sampled from the wallpaper, which only happens once their open animation
+    // has settled and this is not a capture pass.
+    m_headlessRenderer->capturing = false;
     ui::Bitmap wallpaper = ui::Bitmap::decodeFile("/usr/share/backgrounds/nexiloop/sea-sunset.png");
     if (wallpaper.isNull())
         wallpaper = ui::Bitmap::decodeFile("/usr/share/backgrounds/nexiloop/boat-sunset.jpg");
-    const ui::Bitmap image = m_headlessRenderer->renderToImage(size, [this, &wallpaper, size] {
+    const auto paintScene = [this, &wallpaper, size] {
         if (!wallpaper.isNull()) {
             const std::function<void(scene::Node *)> paintWallpaper = [&](scene::Node *node) {
                 if (!node)
@@ -1224,7 +1225,15 @@ void CompositorShell::dumpHeadlessScene()
         m_scene.render(*m_headlessRenderer);
         glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(framebuffer));
         glViewport(0, 0, size.width(), size.height());
-    });
+    };
+    m_headlessRenderer->frameTime = 20000;
+    m_headlessRenderer->renderToImage(size, paintScene);
+    m_compositor.frameStarted(30000);
+    m_headlessRenderer->frameTime = 30000;
+    m_headlessRenderer->renderToImage(size, paintScene);
+    m_compositor.frameStarted(31000);
+    m_headlessRenderer->frameTime = 31000;
+    const ui::Bitmap image = m_headlessRenderer->renderToImage(size, paintScene);
     m_headlessRenderer->capturing = false;
     if (image.isNull()) {
         std::fprintf(stderr, "nexiloop-dump: empty frame for %s\n", phase.c_str());
