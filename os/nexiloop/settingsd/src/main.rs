@@ -12,6 +12,7 @@
 //! `nexiloop-settingsd --map` prints the mapping table.
 
 mod conf;
+mod displays;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -198,6 +199,20 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("MenuBar", "AutoHide", v.to_string()));
             }
         }
+        "keyboard.conf" => {
+            // Cupertino keeps whole milliseconds; a delay of 0 is its "Off" position.
+            let k = |m: &'static str, a: Arg| Action::Call { dest: "org.cutefish.Keyboard1", path: "/org/cutefish/Keyboard1", iface: "org.cutefish.Keyboard1", method: m, arg: a };
+            let ms = |key: &str| get(key).and_then(|v| v.parse::<i32>().ok()).filter(|v| (0..=5000).contains(v));
+            if let Some(delay) = ms("repeat_delay") {
+                out.push(k("setRepeatEnabled", Arg::B(delay > 0)));
+                if delay > 0 {
+                    out.push(k("setRepeatDelay", Arg::I(delay)));
+                }
+            }
+            if let Some(interval) = ms("repeat_interval").filter(|v| *v > 0) {
+                out.push(k("setRepeatInterval", Arg::I(interval)));
+            }
+        }
         "power.conf" => {
             let p = |m: &'static str, a: Arg| Action::Call { dest: SERVICES, path: "/org/cutefish/Services/Power", iface: "org.cutefish.Services.Power", method: m, arg: a };
             // Cupertino stores minutes ("never" = 0); Cutefish seconds with -1 = never.
@@ -241,7 +256,7 @@ fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
 
-pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf", "compositor.json", "power.conf", "control-panel.conf", "agents.conf"];
+pub const WATCHED: &[&str] = &["appearance.conf", "dock.conf", "menubar.conf", "accessibility.conf", "lock.conf", "notifications.conf", "island.conf", "compositor.json", "power.conf", "control-panel.conf", "agents.conf", "keyboard.conf"];
 
 /// compositor.json's scalar members as flat strings ("true"/"false", numbers, strings).
 fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
@@ -426,9 +441,11 @@ fn main() {
         .and_then(|b| b.serve_at("/org/cupertino/Session1", Session { bus: shared.clone() }))
         .and_then(|b| b.name("org.cupertino.NotificationCenter1"))
         .and_then(|b| b.serve_at("/org/cupertino/NotificationCenter1", Centre { bus: shared.clone() }))
+        .and_then(|b| b.name("org.cupertino.Displays1"))
+        .and_then(|b| b.serve_at("/org/cupertino/Displays1", displays::Displays))
         .and_then(|b| b.build());
     match &_server {
-        Ok(_) => eprintln!("settingsd: serving org.cupertino.Session1 and org.cupertino.NotificationCenter1"),
+        Ok(_) => eprintln!("settingsd: serving org.cupertino.Session1, NotificationCenter1 and Displays1"),
         Err(e) => eprintln!("settingsd: could not own the Cupertino names: {e}"),
     }
     let mut seen = mtimes();
@@ -497,6 +514,15 @@ mod tests {
         let a = translate("power.conf", &map(&[("display_sleep_ac", "10"), ("display_sleep_battery", "never")]));
         assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setACScreenOff", arg: Arg::I(600), .. })));
         assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setBatteryScreenOff", arg: Arg::I(-1), .. })));
+    }
+
+    #[test]
+    fn keyboard_repeat_drives_cutefish_keyboard() {
+        let k = |m: &str, a: Arg| Action::Call { dest: "org.cutefish.Keyboard1", path: "/org/cutefish/Keyboard1", iface: "org.cutefish.Keyboard1", method: Box::leak(m.to_string().into_boxed_str()), arg: a };
+        let a = translate("keyboard.conf", &map(&[("repeat_delay", "250"), ("repeat_interval", "30")]));
+        assert_eq!(a, vec![k("setRepeatEnabled", Arg::B(true)), k("setRepeatDelay", Arg::I(250)), k("setRepeatInterval", Arg::I(30))]);
+        let off = translate("keyboard.conf", &map(&[("repeat_delay", "0"), ("repeat_interval", "83")]));
+        assert_eq!(off, vec![k("setRepeatEnabled", Arg::B(false)), k("setRepeatInterval", Arg::I(83))]);
     }
 
     #[test]

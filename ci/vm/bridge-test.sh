@@ -36,12 +36,24 @@ printf '{ "wallpaper": "%s", "material_density": 0.5, "edge_tiling": true, "wall
 if wait_for 'prop $APP wallpaper | grep -q sunset-street'; then row wallpaper PASS "wallpaper -> org.cutefish wallpaper=$W"; else row wallpaper FAIL "$(prop $APP wallpaper)"; fi
 if wait_for '[ "$(ini $N Appearance GlassLevel)" = 0.50 ]'; then row appearance PASS "Transparency (material_density 0.5) -> shell.conf GlassLevel=0.50 (glass target 0.5±0.05)"; else row appearance FAIL "GlassLevel=$(ini $N Appearance GlassLevel)"; fi
 
-# 6 Displays: Cupertino asks org.cupertino.Displays1 (its own display server); Cutefish has no such service
-if gdbus introspect --session --dest org.cupertino.Displays1 --object-path / >/dev/null 2>&1; then row displays PASS "Displays1 answers"; else row displays GAP "no org.cupertino.Displays1 on Cutefish: pane is read-only (Cutefish Settings remains the fallback)"; fi
+# 6 Displays: Cupertino asks org.cupertino.Displays1; nexiloop-settingsd serves it over the compositor's
+# org.cutefish.DisplayConfig1. Round trip: the last display's scale to 1.5 and back.
+DSP="gdbus call --session --dest org.cupertino.Displays1 --object-path /org/cupertino/Displays1 --method org.cupertino.Displays1"
+wait_for 'list=$($DSP.ListDisplays 2>/dev/null); [ -n "$list" ]'
+conns=$(echo "$list" | grep -o "('[A-Za-z]*-[0-9]*'" | tr -d "('" | tr '\n' ' ')
+last=${conns##* }; [ -z "$last" ] && last=$(echo $conns | awk '{print $NF}')
+if [ -z "$conns" ]; then row displays FAIL "Displays1.ListDisplays: ${list:-no answer}"
+else
+  scale_of() { $DSP.ListDisplays | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r\"'$1', '[^']*', \w+, -?\d+, -?\d+, \d+, \d+, (?:uint32 )?\d+, ([\d.]+)\", s); print(m.group(1) if m else '')"; }
+  before=$(scale_of $last); $DSP.SetScale "$last" 1.5 >/dev/null
+  if wait_for '[ "$(scale_of $last)" = 1.5 ]'; then row displays PASS "Displays1 lists [$conns]; SetScale $last 1.5 -> compositor scale 1.5 (was $before)"; else row displays FAIL "SetScale $last 1.5 -> $(scale_of $last)"; fi
+  $DSP.SetScale "$last" "${before:-1.0}" >/dev/null
+fi
 
 # 7-10 Wi-Fi, Bluetooth, Sound, Battery: Cupertino falls back to the same system services Cutefish uses
 if nmcli -t general status >/dev/null 2>&1; then row wifi DIRECT "NetworkManager answers ($(nmcli -t -f STATE general))"; else row wifi FAIL "NetworkManager not reachable"; fi
-if busctl --system status org.bluez >/dev/null 2>&1; then row bluetooth DIRECT "BlueZ answers"; else row bluetooth GAP "BlueZ not running in the VM (no adapter)"; fi
+ad=$(bluetoothctl list 2>/dev/null | head -3 | tr '\n' ';')
+if [ -n "$ad" ]; then row bluetooth DIRECT "BlueZ adapters: $ad"; elif busctl --system status org.bluez >/dev/null 2>&1; then row bluetooth GAP "BlueZ answers but no adapter (in the VM: modprobe hci_vhci; btvirt -l2)"; else row bluetooth GAP "BlueZ not running"; fi
 if wpctl status >/dev/null 2>&1 || pactl info >/dev/null 2>&1; then row sound DIRECT "PipeWire answers"; else row sound GAP "no PipeWire session in the VM"; fi
 echo "display_sleep_ac = 15" > $C/power.conf
 if wait_for 'grep -qs "ACScreenOff=900" $CF/services.conf'; then row battery PASS "display_sleep_ac 15 min -> services.conf Power/ACScreenOff=900"; else row battery FAIL "$(grep -h ScreenOff $CF/services.conf 2>/dev/null)"; fi
@@ -63,6 +75,9 @@ if wait_for 'prop org.cutefish.Notification /Notification org.cutefish.Notificat
 gdbus call --session --dest org.cupertino.NotificationCenter1 --object-path /org/cupertino/NotificationCenter1 --method org.cupertino.NotificationCenter1.SetDoNotDisturb false >/dev/null
 
 # 15 Keyboard / 16 General
-row keyboard GAP "keyboard.conf (repeat, layouts) not yet mapped to Cutefish's input settings"
+KB="org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1"
+printf 'repeat_delay = 250\nrepeat_interval = 30\n' > $C/keyboard.conf
+if wait_for 'prop $KB repeatDelay | grep -q "<250>" && prop $KB repeatInterval | grep -q "<30>"'; then row keyboard PASS "keyboard.conf repeat 250/30 ms -> org.cutefish.Keyboard1 repeatDelay=250 repeatInterval=30 (layouts: GAP)"; else row keyboard FAIL "repeatDelay=$(prop $KB repeatDelay) repeatInterval=$(prop $KB repeatInterval)"; fi
+printf 'repeat_delay = 500\nrepeat_interval = 83\n' > $C/keyboard.conf
 if gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.freedesktop.DBus.Properties.Get org.cupertino.Session1 Appearance >/dev/null; then row general PASS "General/About read through Session1 (Appearance=$(gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.freedesktop.DBus.Properties.Get org.cupertino.Session1 Appearance))"; else row general FAIL "Session1 not answering"; fi
 exit $fail
