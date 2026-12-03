@@ -94,6 +94,8 @@ std::string favouritesPath()
 LockMediaScene::LockMediaScene()
 {
     setName("lock-media-scene");
+    // The cover, its blur and palette decode off the loop (the lock's own picture pool).
+    m_picturesLoaded = isl::picturesLoaded().connect([this] { requestPaint(); });
     m_frame.setInterval(std::chrono::milliseconds(66));
     m_frame.onTimeout = [this] { frame(); };
 }
@@ -164,6 +166,8 @@ void LockMediaScene::setPodRevealed(bool revealed)
 LockMediaScene::~LockMediaScene()
 {
     *m_alive = false;
+    // G2: the full-screen cover and depth layer go with the lock.
+    isl::releasePictures(isl::PicturePool::Lock);
 }
 
 double LockMediaScene::artZoom() const
@@ -373,8 +377,8 @@ void LockMediaScene::paintBackdrop(ui::Painter &p, const RectF &all)
     const double zoom = artZoom();
     const ui::PointF pan = artPan();
     p.fillRect(all, kBlack);
-    const ui::RasterImage *blurred = m_media.art.empty() ? nullptr : isl::blurredPicture(m_media.art, 96);
-    const ui::RasterImage *art = m_media.art.empty() ? nullptr : isl::picture(m_media.art, 1600);
+    const ui::RasterImage *blurred = m_media.art.empty() ? nullptr : isl::blurredPicture(m_media.art, 96, isl::PicturePool::Lock);
+    const ui::RasterImage *art = m_media.art.empty() ? nullptr : isl::picture(m_media.art, 1600, isl::PicturePool::Lock);
     const isl::Palette pal = m_media.art.empty() ? isl::Palette {} : isl::palette(m_media.art);
     // The blurred 1.3x fill under everything (and the whole backdrop with no art).
     if (blurred)
@@ -619,7 +623,7 @@ void LockMediaScene::paintQueue(ui::Painter &p, const RectF &col)
     for (const LockMedia::Row *r : rows) {
         if (y + rowH >= list.y && y <= list.bottom()) {
             const RectF art {list.x, y + 6 * u, 40 * u, 40 * u};
-            const ui::RasterImage *img = r->art.empty() ? nullptr : isl::picture(r->art, 128);
+            const ui::RasterImage *img = r->art.empty() ? nullptr : isl::picture(r->art, 128, isl::PicturePool::Lock);
             if (img) {
                 p.save();
                 p.clip(art);
@@ -788,11 +792,17 @@ bool LockMediaScene::scroll(const ui::ScrollEvent &event)
 
 // ---- Depth -------------------------------------------------------------------
 
+LockDepthLayer::LockDepthLayer(const LockMediaScene *scene)
+    : m_scene(scene)
+{
+    m_picturesLoaded = isl::picturesLoaded().connect([this] { requestPaint(); });
+}
+
 void LockDepthLayer::paint(ui::Painter &p)
 {
     if (!m_scene || !m_scene->showsArt() || m_scene->layout() != "full-art" || m_scene->depthCutout().empty())
         return;
-    const ui::RasterImage *cut = isl::picture(m_scene->depthCutout(), 1600);
+    const ui::RasterImage *cut = isl::picture(m_scene->depthCutout(), 1600, isl::PicturePool::Lock);
     if (!cut)
         return;
     // The cutout is the cover's size, so it lands on the subject when drawn as the cover is.

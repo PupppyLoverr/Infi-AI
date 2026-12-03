@@ -68,6 +68,10 @@ struct Services {
     // The player's queue when it shares one (MPRIS TrackList), otherwise the folder the track
     // plays from, in the order a folder playlist runs; empty with nothing playing.
     QueueList queue();
+    QueueList loadQueue();
+    std::string queueKey;
+    std::chrono::steady_clock::time_point queueAt;
+    QueueList queueCache;
     std::string lyricsTrack;             // the key the lyrics are for
     bool lyricsFetching = false;
     std::vector<LyricLine> lyricLines;
@@ -78,7 +82,9 @@ struct Services {
     std::vector<CalendarEvent> events(time_t from, time_t to);
     std::string defaultCalendarDir();
     bool addEvent(const std::string &title, time_t start, time_t end);
-    long long calendarStamp = -1;
+    long long calendarStamp = -1, calendarSeen = -1;
+    std::chrono::steady_clock::time_point calendarScanAt;
+    std::vector<std::pair<std::string, std::string>> calendarFiles; // calendar, .ics path
     std::vector<CalendarEvent> calendarCache;
     time_t calendarFrom = 0, calendarTo = 0;
     std::map<std::string, std::pair<std::string, uint32_t>> calendarInfo;
@@ -86,6 +92,7 @@ struct Services {
     // Weather.
     Weather weather();
     long long weatherStamp = -1;
+    std::chrono::steady_clock::time_point weatherAt;
     Weather weatherCache;
 
     // Pomodoro.

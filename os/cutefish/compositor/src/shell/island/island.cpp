@@ -9,6 +9,8 @@
 
 #include "shell/island/island.h"
 
+#include <malloc.h>
+
 #include <algorithm>
 #include <cmath>
 #include <ctime>
@@ -156,6 +158,12 @@ public:
 
     bool acceptsPointer() const override { return true; }
     bool acceptsFocus() const override { return true; }
+    // The page is going away (Island::trim).
+    void forgetPage(island::Page *page)
+    {
+        if (m_pressPage == page)
+            m_pressPage = nullptr;
+    }
 
     void pointerEnter() override { m_island->hoverChanged(true); }
     void pointerLeave() override { m_island->hoverChanged(false); }
@@ -375,14 +383,16 @@ public:
     {
         // G3: NEXILOOP_ISLAND_TIMING=1 logs each paint's CPU time (the morph frames included).
         // (or the file ~/.cache/nexiloop/island-timing at start, for a session started by the display manager).
-        static const bool timing = getenv("NEXILOOP_ISLAND_TIMING") != nullptr ||
-                std::filesystem::exists(std::string(getenv("HOME") ? getenv("HOME") : "/") + "/.cache/nexiloop/island-timing");
+        const bool timing = island::timingEnabled();
         const auto started = std::chrono::steady_clock::now();
         paintIsland(p);
-        if (timing)
-            fprintf(stderr, "island-timing state=%s anim=%.3f paint_ms=%.3f\n", m_island->stateName().c_str(),
+        if (timing) {
+            const std::string notes = island::takeTimingNotes();
+            fprintf(stderr, "island-timing state=%s anim=%.3f paint_ms=%.3f%s\n", m_island->stateName().c_str(),
                     m_island->m_anim,
-                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count(),
+                    notes.c_str());
+        }
     }
 
     void paintIsland(ui::Painter &p)
@@ -396,7 +406,10 @@ public:
         const RectF b = is.m_body;
         if (b.width <= 0)
             return;
-        paintBody(p, b);
+        {
+            island::TimingScope t("body");
+            paintBody(p, b);
+        }
         const double progress = is.m_anim;
         // Content fades in over the second half of the morph.
         const double fade = std::clamp((progress - 0.45) / 0.55, 0.0, 1.0);
@@ -422,6 +435,7 @@ public:
             break;
         case Island::State::Expanded:
             if (Page *page = is.page(is.m_view)) {
+                island::TimingScope t("page");
                 p.save();
                 p.clipRoundedRect(b, cornerRadius());
                 page->paint(p, b, is);
@@ -430,8 +444,10 @@ public:
             break;
         }
         p.restore();
-        if (is.m_state == Island::State::Expanded && progress > 0.3)
+        if (is.m_state == Island::State::Expanded && progress > 0.3) {
+            island::TimingScope t("pill");
             paintPill(p, b, std::clamp((progress - 0.3) / 0.7, 0.0, 1.0));
+        }
         if (is.toastVisible())
             paintToast(p);
     }
@@ -803,6 +819,7 @@ Island::Island(Shell *shell, IslandSources sources)
     , m_tick(core::mainLoop())
     , m_frame(core::mainLoop())
     , m_hoverTimer(core::mainLoop())
+    , m_trimTimer(core::mainLoop())
 {
     m_services = std::make_unique<Services>(this);
     m_window = std::make_unique<ShellWindow>(shell, wm::WindowRole::Osd);
@@ -841,6 +858,17 @@ Island::Island(Shell *shell, IslandSources sources)
                 collapse();
         }
     };
+    // Ten seconds after the island closes, give back what the open pages held (G2).
+    m_trimTimer.setSingleShot(true);
+    m_trimTimer.onTimeout = [this] {
+        if (m_state != State::Expanded && m_state != State::Reply && m_state != State::Approval)
+            trim(true);
+    };
+    // A picture decoded off the loop landed: draw it (not while idle, which shows none).
+    m_subscriptions.push_back(island::picturesLoaded().connect([this] {
+        if (m_state != State::Idle)
+            refresh();
+    }));
     m_frame.setInterval(std::chrono::milliseconds(16));
     m_frame.onTimeout = [this] { frame(); };
     m_tick.setInterval(std::chrono::seconds(1));
@@ -855,6 +883,7 @@ Island::Island(Shell *shell, IslandSources sources)
 Island::~Island()
 {
     m_subscriptions.clear();
+    m_trimTimer.stop();
     m_frame.stop();
     m_tick.stop();
     if (m_service && m_shell->bus())
@@ -1015,6 +1044,7 @@ std::string Island::stateName() const
 
 Page *Island::page(const std::string &name)
 {
+    m_pageSeen[name] = std::chrono::steady_clock::now();
     auto it = m_pages.find(name);
     if (it != m_pages.end())
         return it->second.get();
@@ -1435,6 +1465,8 @@ void Island::tick()
         clearActivity("charging");
     if (m_ticks % 5 == 0)
         sv.scanTracked();
+    if (m_ticks % 15 == 0 && m_state == State::Expanded && m_pages.size() > 1)
+        trim(false);
     if (m_state == State::Idle && !ranked().empty()) {
         m_state = State::Compact;
         apply();
@@ -1511,6 +1543,37 @@ void Island::collapse()
     m_state = ranked().empty() ? State::Idle : State::Compact;
     releaseKeyboard();
     apply();
+    m_trimTimer.stop();
+    m_trimTimer.setInterval(std::chrono::seconds(10));
+    m_trimTimer.start();
+}
+
+void Island::trim(bool all)
+{
+    const auto now = std::chrono::steady_clock::now();
+    int dropped = 0;
+    for (auto it = m_pages.begin(); it != m_pages.end();) {
+        const bool shown = m_state == State::Expanded && it->first == m_view;
+        const auto seen = m_pageSeen.find(it->first);
+        const bool stale = all || seen == m_pageSeen.end() || now - seen->second > std::chrono::seconds(60);
+        // A page holding a draft (the keyboard's) stays.
+        if (!shown && stale && !it->second->wantsKeyboard(*this)) {
+            if (m_view_)
+                m_view_->forgetPage(it->second.get());
+            m_pageSeen.erase(it->first);
+            it = m_pages.erase(it);
+            ++dropped;
+        } else {
+            ++it;
+        }
+    }
+    if (all) {
+        island::releasePictures(island::PicturePool::Notch);
+        island::releaseText();
+    }
+    if (all || dropped > 0)
+        malloc_trim(0);
+    CF_DEBUG(cfIsland) << "Trimmed " << dropped << " island views" << (all ? " and the caches" : "");
 }
 
 void Island::setEditing(bool editing)

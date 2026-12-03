@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "base/signal.h"
 #include "ui/geometry.h"
 #include "ui/painter.h"
 #include "ui/path.h"
@@ -59,6 +60,8 @@ enum class Align { Left, Center, Right };
 double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, int weight, ui::Color color,
             Align align = Align::Left, bool tabular = false);
 double textWidth(const std::string &s, double size, int weight, bool tabular = false);
+// Drops the laid-out text (the island collapsed).
+void releaseText();
 // The text broken into lines at most width wide (at word breaks), at most maxLines of them.
 std::vector<std::string> wrap(const std::string &text, double width, double size, int weight, size_t maxLines);
 
@@ -78,20 +81,43 @@ void dashedRoundedRect(ui::Painter &p, const ui::RectF &r, double radius, ui::Co
 // A spinner of 8 dots at the phase (0..1).
 void spinner(ui::Painter &p, ui::PointF centre, double radius, double phase, ui::Color color);
 
-// Pictures from files, scaled to at most maxSide px, cached by path with an
-// 32 MB cap (oldest out first). Null when unreadable.
-const ui::RasterImage *picture(const std::string &path, int maxSide = 512);
-// The three dominant colours of a picture (k-means on 24x24), dark first.
+// Pictures from files, scaled to at most maxSide px, cached by path in a bounded pool (the
+// notch's 8 MB, the lock's 24 MB; oldest out first). Decoded on the thread pool: null until the
+// picture lands (picturesLoaded() then fires on the loop) or when unreadable.
+enum class PicturePool { Notch, Lock };
+const ui::RasterImage *picture(const std::string &path, int maxSide = 512, PicturePool pool = PicturePool::Notch);
+// The three dominant colours of a picture (k-means on 24x24), dark first; not valid until computed.
 struct Palette {
     ui::Color a, b, c;
     bool valid = false;
 };
 Palette palette(const std::string &path);
 // A blurred, darkened copy of the picture for an ambient backdrop.
-const ui::RasterImage *blurredPicture(const std::string &path, int side = 96);
+const ui::RasterImage *blurredPicture(const std::string &path, int side = 96,
+                                      PicturePool pool = PicturePool::Notch);
+// Fires on the loop each time a picture or palette decoded off the loop lands.
+base::Signal<> &picturesLoaded();
+// Frees a pool (the island collapsed, the lock went away); decodes in flight are dropped.
+void releasePictures(PicturePool pool);
+size_t pictureBytes(PicturePool pool);
 // Draws the image covering the rect (centre-cropped), optionally zoomed.
 void drawCover(ui::Painter &p, const ui::RasterImage &image, const ui::RectF &rect, double zoom = 1,
                ui::PointF pan = {});
+
+// G3 profiling (NEXILOOP_ISLAND_TIMING or ~/.cache/nexiloop/island-timing): a scope's time is
+// noted as name=ms and the notes go out with the frame's island-timing line.
+bool timingEnabled();
+class TimingScope
+{
+public:
+    explicit TimingScope(const char *name);
+    ~TimingScope();
+
+private:
+    const char *m_name;
+    std::chrono::steady_clock::time_point m_at;
+};
+std::string takeTimingNotes();
 
 // A damped spring (response s, damping ratio) from 0 to 1 at time t seconds.
 double spring(double t, double response, double damping);

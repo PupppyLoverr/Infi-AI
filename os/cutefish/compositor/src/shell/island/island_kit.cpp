@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <list>
+#include <tuple>
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -17,6 +18,7 @@
 #include <functional>
 
 #include "shell/nexiloop/nexiloop_config.h"
+#include "base/thread_pool.h"
 #include "ui/image.h"
 #include "ui/label.h"
 
@@ -30,15 +32,15 @@ class TextLabel : public ui::Label
 {
 public:
     using ui::Label::Label;
-    using ui::Label::paint;
+    using ui::Label::paintText;
 };
+// Keyed without the colour (painted with it), so a fade or a tint change reuses the layout.
 struct TextKey {
     std::string text;
     int size100;
     int weight;
     bool tabular;
     int align;
-    uint32_t color;
     int width100, height100;
     bool operator==(const TextKey &) const = default;
 };
@@ -46,13 +48,23 @@ struct TextKeyHash {
     size_t operator()(const TextKey &k) const
     {
         size_t h = std::hash<std::string>()(k.text);
-        for (int v : {k.size100, k.weight, int(k.tabular), k.align, int(k.color), k.width100, k.height100})
+        for (int v : {k.size100, k.weight, int(k.tabular), k.align, k.width100, k.height100})
             h = h * 1000003u ^ size_t(v);
         return h;
     }
 };
+// G2/G3: at most kLabels laid-out paragraphs, least recently drawn out first; widths are kept
+// as numbers only (a measured prefix keeps no paragraph).
+constexpr size_t kLabels = 256, kWidths = 4096;
 struct TextCache {
-    std::unordered_map<TextKey, std::unique_ptr<TextLabel>, TextKeyHash> labels;
+    using Order = std::list<TextKey>;
+    struct Slot {
+        std::unique_ptr<TextLabel> label;
+        Order::iterator at;
+    };
+    std::unordered_map<TextKey, Slot, TextKeyHash> labels;
+    Order order; // most recent first
+    std::unordered_map<TextKey, double, TextKeyHash> widths;
 };
 TextCache &textCache()
 {
@@ -63,23 +75,16 @@ std::string fontFamily()
 {
     return nexiloop::Config::instance().value("Appearance/Font", "Inter");
 }
-TextLabel *label(const std::string &s, double size, int weight, bool tabular, Align align, ui::Color color,
-                 double width, double height)
+std::unique_ptr<TextLabel> makeLabel(const std::string &s, double size, int weight, bool tabular, Align align,
+                                     double width, double height)
 {
-    TextCache &cache = textCache();
-    TextKey key {s, int(size * 100), weight, tabular, int(align), color.argb(), int(width * 100), int(height * 100)};
-    auto it = cache.labels.find(key);
-    if (it != cache.labels.end())
-        return it->second.get();
-    if (cache.labels.size() > 600)
-        cache.labels.clear();
     auto l = std::make_unique<TextLabel>(s);
     l->setFontFamily(fontFamily());
     l->setFontSize(size);
     l->setWeight(weight);
     if (tabular)
         l->setFontFeatures({{"tnum", 1}});
-    l->setColor(color);
+    l->setColor(tok::white);
     l->setElide(ui::Label::Elide::Right);
     l->setVerticallyCentered(true);
     l->setSubpixelAntialiasing(false);
@@ -87,16 +92,52 @@ TextLabel *label(const std::string &s, double size, int weight, bool tabular, Al
                         : align == Align::Center ? ui::Label::TextAlignment::Center
                                                  : ui::Label::TextAlignment::Right);
     l->setGeometry({0, 0, width, height});
-    return cache.labels.emplace(std::move(key), std::move(l)).first->second.get();
+    return l;
+}
+TextLabel *label(const std::string &s, double size, int weight, bool tabular, Align align, double width, double height)
+{
+    TextCache &cache = textCache();
+    TextKey key {s, int(size * 100), weight, tabular, int(align), int(width * 100), int(height * 100)};
+    auto it = cache.labels.find(key);
+    if (it != cache.labels.end()) {
+        cache.order.splice(cache.order.begin(), cache.order, it->second.at);
+        return it->second.label.get();
+    }
+    while (cache.labels.size() >= kLabels && !cache.order.empty()) {
+        cache.labels.erase(cache.order.back());
+        cache.order.pop_back();
+    }
+    cache.order.push_front(key);
+    auto &slot = cache.labels[std::move(key)];
+    slot.label = makeLabel(s, size, weight, tabular, align, width, height);
+    slot.at = cache.order.begin();
+    return slot.label.get();
 }
 } // namespace
+
+void releaseText()
+{
+    TextCache &cache = textCache();
+    cache.labels.clear();
+    cache.order.clear();
+    cache.widths.clear();
+    cache.widths.rehash(0);
+    cache.labels.rehash(0);
+}
 
 double textWidth(const std::string &s, double size, int weight, bool tabular)
 {
     if (s.empty())
         return 0;
-    TextLabel *l = label(s, size, weight, tabular, Align::Left, tok::white, 4000, size * 2);
-    return l->sizeHint().width;
+    TextCache &cache = textCache();
+    TextKey key {s, int(size * 100), weight, tabular, 0, 0, 0};
+    if (auto it = cache.widths.find(key); it != cache.widths.end())
+        return it->second;
+    if (cache.widths.size() >= kWidths)
+        cache.widths.clear();
+    const double w = makeLabel(s, size, weight, tabular, Align::Left, 4000, size * 2)->sizeHint().width;
+    cache.widths.emplace(std::move(key), w);
+    return w;
 }
 
 double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, int weight, ui::Color color,
@@ -104,10 +145,10 @@ double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double s
 {
     if (s.empty() || box.width <= 0 || box.height <= 0 || color.a == 0)
         return 0;
-    TextLabel *l = label(s, size, weight, tabular, align, color, box.width, box.height);
+    TextLabel *l = label(s, size, weight, tabular, align, box.width, box.height);
     p.save();
     p.translate({box.x, box.y});
-    l->paint(p);
+    l->paintText(p, {}, color);
     p.restore();
     return std::min(box.width, l->sizeHint().width);
 }
@@ -231,21 +272,33 @@ void spinner(ui::Painter &p, ui::PointF c, double radius, double phase, ui::Colo
 }
 
 // ---- Pictures --------------------------------------------------------------
+//
+// Two bounded pools (G2): the notch's (8 MB, freed when the island collapses) and the lock's
+// (24 MB, its full-screen cover and depth layer, freed at unlock). Files decode, scale, blur and
+// get their palette on the thread pool; a miss draws nothing (callers have a placeholder) and
+// picturesLoaded() fires on the loop when the picture lands.
 
 namespace {
 struct PictureEntry {
     std::string key;
-    ui::RasterImage image;
+    ui::RasterImage image; // null for an unreadable file (remembered, so it is not retried)
     long long mtime = 0;
+};
+struct PendingDecode {
+    long long mtime = 0;
+    base::Job job;
 };
 struct PictureCache {
     std::list<PictureEntry> entries; // newest first
+    std::map<std::string, PendingDecode> pending;
     size_t bytes = 0;
+    size_t cap = 0;
 };
-PictureCache &pictures()
+PictureCache &pictures(PicturePool pool)
 {
-    static PictureCache cache;
-    return cache;
+    static PictureCache notch {{}, {}, 0, 8u * 1024 * 1024};
+    static PictureCache lock {{}, {}, 0, 24u * 1024 * 1024};
+    return pool == PicturePool::Lock ? lock : notch;
 }
 long long mtimeOf(const std::string &path)
 {
@@ -279,10 +332,27 @@ std::vector<uint32_t> downscale(const ui::Image &img, int w, int h)
     }
     return out;
 }
-const ui::RasterImage *cached(const std::string &key, const std::string &path,
-                              const std::function<ui::RasterImage(const ui::Image &)> &make)
+// What a worker hands back: plain pixels (the RasterImage is made on the loop).
+struct Pixels {
+    int width = 0, height = 0;
+    std::vector<uint32_t> px;
+};
+base::Signal<> &loadedSignal()
 {
-    PictureCache &cache = pictures();
+    static base::Signal<> signal;
+    return signal;
+}
+void evict(PictureCache &cache)
+{
+    while (cache.bytes > cache.cap && cache.entries.size() > 1) {
+        cache.bytes -= cache.entries.back().image.isNull() ? 0 : cache.entries.back().image.sizeInBytes();
+        cache.entries.pop_back();
+    }
+}
+const ui::RasterImage *cached(PicturePool pool, const std::string &key, const std::string &path,
+                              std::function<Pixels(const ui::Image &)> make)
+{
+    PictureCache &cache = pictures(pool);
     const long long mtime = mtimeOf(path);
     if (mtime < 0)
         return nullptr;
@@ -292,36 +362,71 @@ const ui::RasterImage *cached(const std::string &key, const std::string &path,
             return cache.entries.front().image.isNull() ? nullptr : &cache.entries.front().image;
         }
     }
-    const ui::Image img = ui::Image::fromFile(path);
-    PictureEntry e {key, img.isNull() ? ui::RasterImage() : make(img), mtime};
-    cache.bytes += e.image.isNull() ? 0 : e.image.sizeInBytes();
-    cache.entries.push_front(std::move(e));
-    // Room for the lock's full-screen cover and depth layer (4 MB each) beside the notch's pictures.
-    constexpr size_t kCap = 32 * 1024 * 1024;
-    while (cache.bytes > kCap && cache.entries.size() > 1) {
-        cache.bytes -= cache.entries.back().image.isNull() ? 0 : cache.entries.back().image.sizeInBytes();
-        cache.entries.pop_back();
-    }
-    return cache.entries.front().image.isNull() ? nullptr : &cache.entries.front().image;
+    if (auto it = cache.pending.find(key); it != cache.pending.end() && it->second.mtime == mtime)
+        return nullptr; // decoding
+    PendingDecode &pending = cache.pending[key];
+    pending.mtime = mtime;
+    pending.job = base::runInThread(
+            [path, make = std::move(make)] {
+                const ui::Image img = ui::Image::fromFile(path);
+                return img.isNull() ? Pixels {} : make(img);
+            },
+            [pool, key, mtime](Pixels out) {
+                PictureCache &c = pictures(pool);
+                c.pending.erase(key);
+                for (auto it = c.entries.begin(); it != c.entries.end(); ++it)
+                    if (it->key == key) {
+                        c.bytes -= it->image.isNull() ? 0 : it->image.sizeInBytes();
+                        c.entries.erase(it);
+                        break;
+                    }
+                PictureEntry e {key,
+                                out.px.empty() ? ui::RasterImage()
+                                               : ui::RasterImage(out.width, out.height, std::move(out.px), false),
+                                mtime};
+                c.bytes += e.image.isNull() ? 0 : e.image.sizeInBytes();
+                c.entries.push_front(std::move(e));
+                evict(c);
+                loadedSignal().emit();
+            });
+    return nullptr;
 }
 } // namespace
 
-const ui::RasterImage *picture(const std::string &path, int maxSide)
+base::Signal<> &picturesLoaded()
+{
+    return loadedSignal();
+}
+
+void releasePictures(PicturePool pool)
+{
+    PictureCache &cache = pictures(pool);
+    cache.entries.clear();
+    cache.pending.clear(); // cancels: results still decoding are dropped
+    cache.bytes = 0;
+}
+
+size_t pictureBytes(PicturePool pool)
+{
+    return pictures(pool).bytes;
+}
+
+const ui::RasterImage *picture(const std::string &path, int maxSide, PicturePool pool)
 {
     if (path.empty())
         return nullptr;
-    return cached(path + "#" + std::to_string(maxSide), path, [maxSide](const ui::Image &img) {
+    return cached(pool, path + "#" + std::to_string(maxSide), path, [maxSide](const ui::Image &img) {
         const double s = std::min(1.0, double(maxSide) / std::max(img.width(), img.height()));
         const int w = std::max(1, int(img.width() * s)), h = std::max(1, int(img.height() * s));
-        return ui::RasterImage(w, h, downscale(img, w, h), false);
+        return Pixels {w, h, downscale(img, w, h)};
     });
 }
 
-const ui::RasterImage *blurredPicture(const std::string &path, int side)
+const ui::RasterImage *blurredPicture(const std::string &path, int side, PicturePool pool)
 {
     if (path.empty())
         return nullptr;
-    return cached(path + "#blur" + std::to_string(side), path, [side](const ui::Image &img) {
+    return cached(pool, path + "#blur" + std::to_string(side), path, [side](const ui::Image &img) {
         const int w = side, h = std::max(1, side * img.height() / std::max(1, img.width()));
         std::vector<uint32_t> px = downscale(img, w, h);
         // Three box passes approximate a gaussian; then a 1.3x saturation lift and darkening.
@@ -355,62 +460,85 @@ const ui::RasterImage *blurredPicture(const std::string &path, int side)
             cb = std::clamp((l + (cb - l) * 1.3) * 0.78, 0.0, 255.0);
             v = 0xFF000000u | uint32_t(cr) << 16 | uint32_t(cg) << 8 | uint32_t(cb);
         }
-        return ui::RasterImage(w, h, std::move(px), false);
+        return Pixels {w, h, std::move(px)};
     });
 }
 
+namespace {
+// The three dominant colours (k-means on the 24x24 picture), dark first.
+Palette paletteOf(const std::vector<uint32_t> &px)
+{
+    double c[3][3] = {{40, 40, 60}, {140, 80, 90}, {220, 180, 160}};
+    for (int iter = 0; iter < 10; ++iter) {
+        double sum[3][3] = {}, n[3] = {};
+        for (size_t i = 0; i < px.size(); ++i) {
+            const double r = (px[i] >> 16) & 255, g = (px[i] >> 8) & 255, b = px[i] & 255;
+            int best = 0;
+            double bd = 1e18;
+            for (int k = 0; k < 3; ++k) {
+                const double d = (r - c[k][0]) * (r - c[k][0]) + (g - c[k][1]) * (g - c[k][1]) +
+                                 (b - c[k][2]) * (b - c[k][2]);
+                if (d < bd) {
+                    bd = d;
+                    best = k;
+                }
+            }
+            sum[best][0] += r;
+            sum[best][1] += g;
+            sum[best][2] += b;
+            n[best] += 1;
+        }
+        for (int k = 0; k < 3; ++k)
+            if (n[k] > 0)
+                for (int j = 0; j < 3; ++j)
+                    c[k][j] = sum[k][j] / n[k];
+    }
+    std::array<int, 3> order {0, 1, 2};
+    std::sort(order.begin(), order.end(), [&](int a, int b) {
+        return c[a][0] + c[a][1] + c[a][2] < c[b][0] + c[b][1] + c[b][2];
+    });
+    const auto col = [&](int k) {
+        return ui::Color {uint8_t(c[k][0]), uint8_t(c[k][1]), uint8_t(c[k][2]), 255};
+    };
+    return {col(order[0]), col(order[1]), col(order[2]), true};
+}
+} // namespace
+
 Palette palette(const std::string &path)
 {
-    static std::map<std::string, std::pair<long long, Palette>> known;
+    // Small (a few bytes a cover), so kept apart from the pools; computed on the thread pool.
+    struct Known {
+        long long mtime = 0;
+        Palette palette;
+        bool ready = false;
+        base::Job job;
+    };
+    static std::map<std::string, Known> known;
     const long long m = mtimeOf(path);
     if (m < 0)
         return {};
-    if (auto it = known.find(path); it != known.end() && it->second.first == m)
-        return it->second.second;
-    const ui::Image img = ui::Image::fromFile(path);
-    Palette pal;
-    if (!img.isNull()) {
-        const std::vector<uint32_t> px = downscale(img, 24, 24);
-        double c[3][3] = {{40, 40, 60}, {140, 80, 90}, {220, 180, 160}};
-        int lab[576] = {};
-        for (int iter = 0; iter < 10; ++iter) {
-            double sum[3][3] = {}, n[3] = {};
-            for (size_t i = 0; i < px.size(); ++i) {
-                const double r = (px[i] >> 16) & 255, g = (px[i] >> 8) & 255, b = px[i] & 255;
-                int best = 0;
-                double bd = 1e18;
-                for (int k = 0; k < 3; ++k) {
-                    const double d = (r - c[k][0]) * (r - c[k][0]) + (g - c[k][1]) * (g - c[k][1]) +
-                                     (b - c[k][2]) * (b - c[k][2]);
-                    if (d < bd) {
-                        bd = d;
-                        best = k;
-                    }
-                }
-                lab[i] = best;
-                sum[best][0] += r;
-                sum[best][1] += g;
-                sum[best][2] += b;
-                n[best] += 1;
-            }
-            for (int k = 0; k < 3; ++k)
-                if (n[k] > 0)
-                    for (int j = 0; j < 3; ++j)
-                        c[k][j] = sum[k][j] / n[k];
-        }
-        std::array<int, 3> order {0, 1, 2};
-        std::sort(order.begin(), order.end(), [&](int a, int b) {
-            return c[a][0] + c[a][1] + c[a][2] < c[b][0] + c[b][1] + c[b][2];
-        });
-        const auto col = [&](int k) {
-            return ui::Color {uint8_t(c[k][0]), uint8_t(c[k][1]), uint8_t(c[k][2]), 255};
-        };
-        pal = {col(order[0]), col(order[1]), col(order[2]), true};
-    }
-    known[path] = {m, pal};
-    return pal;
+    if (auto it = known.find(path); it != known.end() && it->second.mtime == m)
+        return it->second.ready ? it->second.palette : Palette {};
+    if (known.size() > 64)
+        known.clear();
+    Known &k = known[path];
+    k.mtime = m;
+    k.ready = false;
+    k.job = base::runInThread(
+            [path] {
+                const ui::Image img = ui::Image::fromFile(path);
+                return img.isNull() ? Palette {} : paletteOf(downscale(img, 24, 24));
+            },
+            [path, m](Palette pal) {
+                auto it = known.find(path);
+                if (it == known.end() || it->second.mtime != m)
+                    return;
+                it->second.palette = pal;
+                it->second.ready = true;
+                loadedSignal().emit();
+            });
+    return {};
 }
-
 void drawCover(ui::Painter &p, const ui::RasterImage &image, const ui::RectF &rect, double zoom, ui::PointF pan)
 {
     const double iw = image.width(), ih = image.height();
@@ -420,6 +548,50 @@ void drawCover(ui::Painter &p, const ui::RasterImage &image, const ui::RectF &re
     p.clip(rect);
     p.drawImage(image.skImage(), {rect.x + (rect.width - w) / 2 + pan.x, rect.y + (rect.height - h) / 2 + pan.y, w, h});
     p.restore();
+}
+
+// ---- Timing ----------------------------------------------------------------
+
+namespace {
+std::string &timingNotes()
+{
+    static std::string notes;
+    return notes;
+}
+} // namespace
+
+bool timingEnabled()
+{
+    static const bool on = getenv("NEXILOOP_ISLAND_TIMING") != nullptr || [] {
+        struct stat st {};
+        const char *h = getenv("HOME");
+        return stat((std::string(h ? h : "/") + "/.cache/nexiloop/island-timing").c_str(), &st) == 0;
+    }();
+    return on;
+}
+
+TimingScope::TimingScope(const char *name)
+    : m_name(name)
+    , m_at(timingEnabled() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point {})
+{
+}
+
+TimingScope::~TimingScope()
+{
+    if (!timingEnabled())
+        return;
+    char b[64];
+    snprintf(b, sizeof b, " %s=%.2f", m_name,
+             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_at).count());
+    if (timingNotes().size() < 600)
+        timingNotes() += b;
+}
+
+std::string takeTimingNotes()
+{
+    std::string out;
+    out.swap(timingNotes());
+    return out;
 }
 
 // ---- Motion ----------------------------------------------------------------
@@ -444,28 +616,46 @@ bool reduceMotion()
 
 std::vector<std::string> wrap(const std::string &textIn, double width, double size, int weight, size_t maxLines)
 {
+    // Memoised (lyrics and notes wrap the same lines every frame).
+    static std::map<std::tuple<std::string, int, int, int, size_t>, std::vector<std::string>> memo;
+    const auto key = std::make_tuple(textIn, int(width * 10), int(size * 100), weight, maxLines);
+    if (auto it = memo.find(key); it != memo.end())
+        return it->second;
+    if (memo.size() > 512)
+        memo.clear();
     std::vector<std::string> out;
     std::istringstream paragraphs(textIn);
     std::string para;
+    const double space = textWidth("a a", size, weight) - textWidth("aa", size, weight);
     while (std::getline(paragraphs, para) && out.size() < maxLines) {
         std::istringstream words(para);
         std::string word, line;
+        double lineWidth = 0;
         bool any = false;
+        bool full = false;
         while (words >> word) {
             any = true;
-            const std::string next = line.empty() ? word : line + " " + word;
-            if (!line.empty() && textWidth(next, size, weight) > width) {
+            const double ww = textWidth(word, size, weight);
+            const double next = line.empty() ? ww : lineWidth + space + ww;
+            if (!line.empty() && next > width) {
                 out.push_back(line);
-                if (out.size() >= maxLines)
-                    return out;
+                if (out.size() >= maxLines) {
+                    full = true;
+                    break;
+                }
                 line = word;
+                lineWidth = ww;
             } else {
-                line = next;
+                line = line.empty() ? word : line + " " + word;
+                lineWidth = next;
             }
         }
+        if (full)
+            break;
         if (!line.empty() || !any)
             out.push_back(line);
     }
+    memo.emplace(key, out);
     return out;
 }
 

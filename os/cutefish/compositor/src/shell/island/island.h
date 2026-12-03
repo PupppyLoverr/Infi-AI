@@ -164,6 +164,9 @@ private:
     void tick();
     void updateWindow();
     bool needsFrames() const;
+    // G2: drops the pages not shown for a minute (all hidden ones when `all`), and with `all` the
+    // notch's pictures and laid-out text; then returns freed heap to the system.
+    void trim(bool all);
 
     Shell *m_shell;
     IslandSources m_sources;
@@ -195,6 +198,8 @@ private:
     base::Timer m_tick;
     base::Timer m_frame;
     base::Timer m_hoverTimer;
+    base::Timer m_trimTimer;
+    std::map<std::string, std::chrono::steady_clock::time_point> m_pageSeen;
     bool m_hoverWanted = false;
     bool m_keyboard = false;
     bool m_shown = false;

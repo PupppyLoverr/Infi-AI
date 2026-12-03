@@ -291,7 +291,11 @@ protected:
             m_scrub = {};
             return;
         }
-        paintArt(p, {16, 16, 52, 52}, 12, island);
+        {
+            TimingScope t("m.art");
+            paintArt(p, {16, 16, 52, 52}, 12, island);
+        }
+        TimingScope tHead("m.rest");
         const std::string title = pl->title().empty() ? pl->identity() : pl->title();
         const auto &lyr = sv.lyrics();
         const bool hasLyrics = !lyr.empty();
@@ -335,6 +339,7 @@ protected:
         }
         if (m_drawer != Drawer::None)
             p.drawHorizontalLine(16, 158, s.width - 32, tok::white.withAlpha(0.08));
+        TimingScope tDrawer("m.drawer");
         switch (m_drawer) {
         case Drawer::Lyrics:
             drawLyrics(p, {16, 166, s.width - 32, s.height - 180}, island);
@@ -1989,7 +1994,11 @@ protected:
             m_columns.push_back(col);
             if (i > 0 && !editing)
                 p.drawVerticalLine(col.x - gap / 2, col.y + 12, col.height - 24, tok::white.withAlpha(0.08));
-            paintCard(m_ids[i], p, col, island);
+            {
+                static const char *names[] = {"card0", "card1", "card2"};
+                TimingScope t(names[std::min<size_t>(i, 2)]);
+                paintCard(m_ids[i], p, col, island);
+            }
             if (editing) {
                 dashedRoundedRect(p, col.adjusted(-3, -3, 3, 3), 16, tok::white.withAlpha(0.45));
                 const RectF minus {col.x - 9, col.y - 7, 20, 20};

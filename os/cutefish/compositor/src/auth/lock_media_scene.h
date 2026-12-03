@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/signal.h"
 #include "base/timer.h"
 #include "ui/view.h"
 
@@ -115,6 +116,7 @@ private:
     bool m_depthRunning = false;
     double m_pomodoroY = 0;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+    base::Subscription m_picturesLoaded;
     std::string m_outputToast;
     std::chrono::steady_clock::time_point m_outputAt;
 };
@@ -123,11 +125,12 @@ private:
 class LockDepthLayer final : public ui::View
 {
 public:
-    explicit LockDepthLayer(const LockMediaScene *scene) : m_scene(scene) {}
+    explicit LockDepthLayer(const LockMediaScene *scene);
     void paint(ui::Painter &p) override;
 
 private:
     const LockMediaScene *m_scene;
+    base::Subscription m_picturesLoaded;
 };
 
 // The shell's handler for the lock's media controls (setLockMediaControl).

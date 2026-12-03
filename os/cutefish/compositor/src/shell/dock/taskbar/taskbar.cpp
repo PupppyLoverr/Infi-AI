@@ -516,6 +516,11 @@ Taskbar::Taskbar(Shell *shell, Dock *dock, TaskbarSources sources)
     m_subscriptions.push_back(model.rowsRemoved.connect([sync](int, int) { sync(); }));
     m_subscriptions.push_back(model.dataChanged.connect([sync](int, int) { sync(); }));
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { place(); }));
+    // The now-playing art decodes off the loop.
+    m_subscriptions.push_back(isl::picturesLoaded().connect([this] {
+        if (m_active)
+            m_view->requestPaint();
+    }));
     m_tick.setInterval(std::chrono::seconds(2));
     m_tick.onTimeout = [this] { tick(); };
     m_tick.start();

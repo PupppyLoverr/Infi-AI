@@ -206,6 +206,23 @@ std::string Services::artPath()
 
 QueueList Services::queue()
 {
+    // G3: drawn every frame while the drawer is open; asked of the player (two D-Bus calls) or
+    // read from the folder no more than every 2 s, for the same track.
+    MprisPlayer *pl = island->player();
+    const std::string key = pl ? pl->url() + "\n" + pl->trackId() + "\n" + (pl->hasTrackList() ? "t" : "f") : "";
+    const auto now = std::chrono::steady_clock::now();
+    if (key == queueKey && now - queueAt < std::chrono::seconds(2)) {
+        // The current row follows the track at once.
+        return queueCache;
+    }
+    queueKey = key;
+    queueAt = now;
+    queueCache = loadQueue();
+    return queueCache;
+}
+
+QueueList Services::loadQueue()
+{
     QueueList list;
     MprisPlayer *pl = island->player();
     if (pl && pl->hasTrackList()) {
@@ -318,46 +335,64 @@ static std::string calendarRoot()
 
 std::vector<CalendarEvent> Services::events(time_t from, time_t to)
 {
-    long long stamp = 0;
-    std::error_code ec;
-    std::vector<std::pair<std::string, std::string>> files;
-    for (const auto &dir : fs::directory_iterator(calendarRoot(), ec)) {
-        if (!dir.is_directory(ec) || dir.path().filename().string().starts_with('.'))
-            continue;
-        stamp += mtimeOf(dir.path().string()) + mtimeOf(dir.path().string() + "/color");
-        for (const auto &f : fs::directory_iterator(dir.path(), ec)) {
-            if (f.path().extension() == ".ics") {
-                stamp += mtimeOf(f.path().string());
-                files.push_back({dir.path().filename().string(), f.path().string()});
+    // G3/G4: the island asks every second (the countdown) and every frame (the cards) for
+    // different ranges. The folders are looked at no more than every 2 s, and the files are
+    // parsed once for a window around today (or the range asked, when wider); each call then
+    // takes its range from that.
+    const auto now = std::chrono::steady_clock::now();
+    if (calendarStamp < 0 || now - calendarScanAt > std::chrono::seconds(2)) {
+        calendarScanAt = now;
+        long long stamp = 0;
+        std::error_code ec;
+        calendarFiles.clear();
+        for (const auto &dir : fs::directory_iterator(calendarRoot(), ec)) {
+            if (!dir.is_directory(ec) || dir.path().filename().string().starts_with('.'))
+                continue;
+            stamp += mtimeOf(dir.path().string()) + mtimeOf(dir.path().string() + "/color");
+            for (const auto &f : fs::directory_iterator(dir.path(), ec)) {
+                if (f.path().extension() == ".ics") {
+                    stamp += mtimeOf(f.path().string());
+                    calendarFiles.push_back({dir.path().filename().string(), f.path().string()});
+                }
             }
         }
-    }
-    if (stamp == calendarStamp && from == calendarFrom && to == calendarTo)
-        return calendarCache;
-    calendarStamp = stamp;
-    calendarFrom = from;
-    calendarTo = to;
-    calendarCache.clear();
-    calendarInfo.clear();
-    for (const auto &[cal, path] : files) {
-        if (!calendarInfo.count(cal)) {
-            const std::string dir = calendarRoot() + "/" + cal;
-            std::string name = readFile(dir + "/displayname", 256);
-            std::string color = readFile(dir + "/color", 16);
-            uint32_t rgb = 0x006FFA;
-            if (color.size() >= 7 && color[0] == '#')
-                rgb = uint32_t(strtoul(color.substr(1, 6).c_str(), nullptr, 16));
-            calendarInfo[cal] = {name.empty() ? cal : name, rgb};
-        }
-        for (CalendarEvent &e : parseIcs(readFile(path), from, to)) {
-            e.calendar = calendarInfo[cal].first;
-            e.color = calendarInfo[cal].second;
-            calendarCache.push_back(std::move(e));
+        if (stamp != calendarSeen) {
+            calendarSeen = stamp;
+            calendarStamp = -1; // reparse
         }
     }
-    std::sort(calendarCache.begin(), calendarCache.end(),
-              [](const CalendarEvent &a, const CalendarEvent &b) { return a.start < b.start; });
-    return calendarCache;
+    if (calendarStamp < 0 || from < calendarFrom || to > calendarTo) {
+        const time_t wall = time(nullptr);
+        calendarStamp = calendarSeen;
+        calendarFrom = std::min(from, wall - 2 * 86400);
+        calendarTo = std::max(to, wall + 40 * 86400);
+        calendarCache.clear();
+        calendarInfo.clear();
+        for (const auto &[cal, path] : calendarFiles) {
+            if (!calendarInfo.count(cal)) {
+                const std::string dir = calendarRoot() + "/" + cal;
+                std::string name = readFile(dir + "/displayname", 256);
+                std::string color = readFile(dir + "/color", 16);
+                uint32_t rgb = 0x006FFA;
+                if (color.size() >= 7 && color[0] == '#')
+                    rgb = uint32_t(strtoul(color.substr(1, 6).c_str(), nullptr, 16));
+                calendarInfo[cal] = {name.empty() ? cal : name, rgb};
+            }
+            for (CalendarEvent &e : parseIcs(readFile(path), calendarFrom, calendarTo)) {
+                e.calendar = calendarInfo[cal].first;
+                e.color = calendarInfo[cal].second;
+                calendarCache.push_back(std::move(e));
+            }
+        }
+        std::sort(calendarCache.begin(), calendarCache.end(),
+                  [](const CalendarEvent &a, const CalendarEvent &b) { return a.start < b.start; });
+    }
+    // As parseIcs picks occurrences: starting by `to` and ending after `from`.
+    std::vector<CalendarEvent> out;
+    for (const CalendarEvent &e : calendarCache)
+        if (e.start <= to && e.end > from)
+            out.push_back(e);
+    return out;
 }
 
 std::string Services::defaultCalendarDir()
@@ -392,6 +427,10 @@ bool Services::addEvent(const std::string &title, time_t start, time_t end)
 
 Weather Services::weather()
 {
+    const auto now = std::chrono::steady_clock::now();
+    if (weatherAt.time_since_epoch().count() != 0 && now - weatherAt < std::chrono::seconds(5))
+        return weatherCache;
+    weatherAt = now;
     const char *x = getenv("XDG_CACHE_HOME");
     const std::string path = (x && *x ? std::string(x) : home() + "/.cache") + "/nexiloop/weather.json";
     const long long m = mtimeOf(path);
