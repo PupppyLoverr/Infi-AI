@@ -56,5 +56,7 @@ elif op == "scroll":  # scroll X Y N: N wheel notches down (negative: up) at X,Y
         cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": True, "button": b}}])
         cmd(f, "input-send-event", events=[{"type": "btn", "data": {"down": False, "button": b}}])
         time.sleep(0.15)
+elif op == "reset":  # hard reset of the guest (a wedged session with no guest agent)
+    cmd(f, "system_reset")
 elif op == "quit":
     cmd(f, "quit")
