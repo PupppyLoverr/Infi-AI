@@ -9,15 +9,23 @@ cp "$HERE/conf.py" "$SH/conf.py" 2>/dev/null
 run() { timeout 150 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "$1" 130 >/dev/null 2>&1; }
 isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island $(printf '%q ' "$@")"; } # each argument quoted for the guest shell
 conf() { echo "sleep 1.05; python3 /mnt/share/conf.py --both '$1' '$2' '$3'"; } # 1 s apart: the shell reloads on mtime
-# The lock may blank the screen: a click on the background (nothing there) wakes it first.
-shot() { sudo python3 "$HERE/qmp.py" $S click 30 30 >/dev/null 2>&1; sleep 2; SETTLE=${SETTLE:-2} bash "$HERE/vmshot.sh" "$1"; }
+# Waits for the lock, then a click on the background (nothing there) wakes a blanked screen.
+shot() { wait_locked; sudo python3 "$HERE/qmp.py" $S click 30 30 >/dev/null 2>&1; sleep 3; SETTLE=${SETTLE:-2} bash "$HERE/vmshot.sh" "$1"; }
 track() { # track N: play the Nth demo track from the start
   echo "systemctl --user stop notch-mpv 2>/dev/null; systemctl --user reset-failed notch-mpv 2>/dev/null; systemd-run --user --unit=notch-mpv mpv --no-video --loop-playlist --playlist-start=$(( $1 - 1 )) \$HOME/Music/Demo/*.mp3; for i in 1 2 3 4 5 6 7 8 9 10; do playerctl -l 2>/dev/null | grep -q mpv && break; sleep 1; done; playerctl -p mpv play"; }
 music_stop() { echo "systemctl --user stop notch-mpv 2>/dev/null; systemctl --user reset-failed notch-mpv 2>/dev/null; true"; }
 lock() { echo "busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock"; }
-unlock() { sudo python3 "$HERE/qmp.py" $S click 30 30 >/dev/null 2>&1; sleep 1
-  sudo HOLD=10 GAP=0.3 python3 "$HERE/qmp.py" $S keys n e x i >/dev/null 2>&1; sleep 1; sudo HOLD=10 python3 "$HERE/qmp.py" $S keys ret >/dev/null 2>&1; sleep 2
-  sudo HOLD=10 python3 "$HERE/qmp.py" $S keys ret >/dev/null 2>&1; sleep 3; }
+ss_active() { timeout 40 python3 "$HERE/vmstep.py" "$SH" "ls-$$-$RANDOM" "busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive" 30 2>/dev/null | grep -q true; }
+# Waits (up to ~60 s on the slow VM) for the lock to finish fading in.
+wait_locked() { for i in $(seq 1 12); do ss_active && { sleep 8; return 0; }; sleep 4; done; return 1; }
+# Types the password until the session is unlocked (PAM is slow under TCG).
+unlock() { for attempt in 1 2 3; do
+    sudo python3 "$HERE/qmp.py" $S click 30 30 >/dev/null 2>&1; sleep 1
+    sudo HOLD=10 GAP=0.3 python3 "$HERE/qmp.py" $S keys ctrl-a backspace >/dev/null 2>&1; sleep 0.5
+    sudo HOLD=10 GAP=0.3 python3 "$HERE/qmp.py" $S keys n e x i >/dev/null 2>&1; sleep 1
+    sudo HOLD=10 python3 "$HERE/qmp.py" $S keys ret >/dev/null 2>&1
+    for i in $(seq 1 10); do sleep 3; ss_active || return 0; done
+  done; echo "unlock failed" >&2; }
 
 L10-lock-no-music() { run "$(music_stop); $(conf Lock Layout classic); $(conf Lock MediaLayout full-art); $(lock); sleep 4"; shot L10-lock-no-music-classic; unlock; }
 L01-lock-full-art() { run "$(conf Lock Layout classic); $(conf Lock MediaLayout full-art); $(track 1); sleep 3; $(lock); sleep 5"; shot L01-lock-full-art; unlock; }
