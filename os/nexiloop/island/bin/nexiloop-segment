@@ -8,9 +8,25 @@ nexiloop-segment --input photo.jpg --output cutout.png [--full] [--stats]
 gradient) has a low peak, and the lock then draws the clock with no depth.
 """
 import argparse
+import os
+import shutil
 import sys
 
 MODEL = "/usr/share/nexiloop/models/u2netp.onnx"
+
+
+def sandbox(output):
+    """Re-runs this script under bubblewrap: no network, the system read-only, and only the
+    output's folder writable. Without bwrap (never on the image) it runs as is."""
+    bwrap = shutil.which("bwrap")
+    if os.environ.get("NEXILOOP_SEGMENT_SANDBOXED") or not bwrap:
+        return
+    outdir = os.path.dirname(os.path.abspath(output)) or "."
+    os.makedirs(outdir, exist_ok=True)
+    os.execv(bwrap, [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+                     "--bind", outdir, outdir, "--unshare-all", "--die-with-parent", "--new-session",
+                     "--setenv", "NEXILOOP_SEGMENT_SANDBOXED", "1", "--",
+                     sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
 
 
 def main():
@@ -20,6 +36,7 @@ def main():
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--stats", action="store_true")
     a = ap.parse_args()
+    sandbox(a.output)
     import numpy as np
     import onnxruntime as ort
     from PIL import Image
