@@ -393,9 +393,9 @@ std::string writeIcs(const std::string &uid, const std::string &title, time_t st
 
 bool parseQuickAdd(const std::string &text, time_t day, std::string &title, time_t &start, time_t &end)
 {
-    // The last "H[:MM]-H[:MM]" in the text.
+    // The first valid "H[:MM]-H[:MM]" in the text; what precedes it is the title.
     int h1, m1 = 0, h2, m2 = 0;
-    for (size_t i = text.size(); i-- > 0;) {
+    for (size_t i = 0; i < text.size(); ++i) {
         if (!(text[i] >= '0' && text[i] <= '9') || (i > 0 && text[i - 1] >= '0' && text[i - 1] <= '9'))
             continue;
         const char *s = text.c_str() + i;
@@ -405,7 +405,7 @@ bool parseQuickAdd(const std::string &text, time_t day, std::string &title, time
             (m2 = 0, sscanf(s, "%d:%d-%d%n", &h1, &m1, &h2, &n) == 3) ||
             (m1 = 0, m2 = 0, sscanf(s, "%d-%d%n", &h1, &h2, &n) == 2)) {
             if (h1 > 23 || h2 > 24 || m1 > 59 || m2 > 59)
-                return false;
+                continue;
             title = trim(text.substr(0, i));
             if (title.empty())
                 title = "New event";

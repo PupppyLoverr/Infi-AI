@@ -213,5 +213,5 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/spotlight/spotlight.cpp
     src/shell/spotlight/spotlight.h
 )
-target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common z)
+target_link_libraries(cutefish-shell-nexiloop PUBLIC cutefish-shell cutefish-shell-common cutefish-shell-menubar z)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-nexiloop)
