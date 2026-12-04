@@ -364,7 +364,12 @@ void NotificationBanners::onRemoved(uint32_t id, NotificationServer::CloseReason
     const Notification &notification = m_notifications[size_t(row)];
     if (reason == NotificationServer::CloseReason::Expired) {
         Notification archived = notification;
+        // The sender's buttons do not follow it into the Centre, but its reply does: the
+        // Centre offers Reply on the card (NotificationCentre::Row) and requestReply needs it.
         archived.actions.clear();
+        for (const Notification::Action &action : notification.actionList())
+            if (action.key == "inline-reply")
+                archived.actions = {action.key, action.label};
         m_history.add(archived);
     } else {
         fileThread().post([directory = m_server.imageDirectory(), image = notification.image,
