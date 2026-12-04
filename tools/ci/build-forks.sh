@@ -61,7 +61,11 @@ run_tests() {
   else
     echo "- $1 ctest: **FAIL**" >> "$summary"; tail -80 "$B/ctest-$1.log" | sed 's/^/    /' >> "$summary"
     # The first failures in full (their own output), then the environment they ran in.
-    ( cd "$2" && dbus-run-session -- ctest --rerun-failed --output-on-failure -j1 2>&1 | head -400 ) || true
+    grep -E '\*\*\*(Failed|Timeout|Exception)|Not Run|tests passed' "$B/ctest-$1.log" || true
+    ( cd "$2" && dbus-run-session -- ctest --rerun-failed --output-on-failure -j1 > "$B/rerun-$1.log" 2>&1 ) || true
+    # Only the assertions that failed, with a little context, so the log is not cut short by noise.
+    grep -E -B3 -A12 '(: Failure|\[  FAILED  \]|\*\*\*(Failed|Timeout)|Segmentation|Aborted|terminate called)' "$B/rerun-$1.log" \
+      | grep -v 'XWM request error' | head -600 || true
     df -h / /tmp 2>&1 | head -5; ulimit -a 2>&1 | head -20; echo "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-unset}"
     exit 1
   fi
