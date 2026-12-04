@@ -50,7 +50,8 @@ jobs:
           restore-keys: ccache-forks-${{ matrix.arch }}-
       - name: Build and package the forks
         run: |
-          docker run --rm -v "$PWD:/work" -w /work debian:trixie bash -euo pipefail -c 'tools/ci/build-forks.sh out/debs' || status=$?
+          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 kernel.unprivileged_userns_clone=1 2>/dev/null || true  # isolate.py runs each test in namespaces of its own
+          docker run --rm --privileged -v "$PWD:/work" -w /work debian:trixie bash -euo pipefail -c 'tools/ci/build-forks.sh out/debs' || status=$?
           sudo chown -R "$(id -u):$(id -g)" out .ccache os/cutefish/toolkit/third_party 2>/dev/null || true
           [ -z "${status:-}" ] || exit "$status"
           ls -l out/debs | tee -a "$GITHUB_STEP_SUMMARY"
