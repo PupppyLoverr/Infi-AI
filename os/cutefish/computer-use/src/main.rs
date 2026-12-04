@@ -4,6 +4,7 @@
 // An MCP server over stdio that lets an agent see the Cutefish desktop and use
 // its pointer and keyboard, once the user allows it.
 
+mod agent;
 mod apps;
 mod desktop;
 mod image;
@@ -331,6 +332,7 @@ fn tools() -> Value {
             }
         }
     ]);
+    tools.as_array_mut().unwrap().extend(agent::tools());
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
         "name": "actions",
@@ -357,7 +359,8 @@ fn tools() -> Value {
     }));
     // Agent apps may ask the user before each tool; these only look.
     for tool in tools.as_array_mut().into_iter().flatten() {
-        if READ_ONLY_TOOLS.contains(&tool["name"].as_str().unwrap_or_default()) {
+        let name = tool["name"].as_str().unwrap_or_default();
+        if READ_ONLY_TOOLS.contains(&name) || agent::READ_ONLY.contains(&name) {
             tool["annotations"] = json!({ "readOnlyHint": true });
         }
     }
@@ -651,7 +654,7 @@ impl Server {
                     self.desktop()?.settle(SETTLE_TIMEOUT)?;
                 }
                 acted = false;
-            } else if !READ_ONLY_TOOLS.contains(&name) {
+            } else if !READ_ONLY_TOOLS.contains(&name) && !agent::READ_ONLY.contains(&name) {
                 acted = true;
             }
             match self.call(name, step_arguments) {
@@ -1010,7 +1013,7 @@ impl Server {
                 }))
             }
             "actions" => self.actions(arguments),
-            _ => Err(format!("Unknown tool \"{name}\".")),
+            _ => agent::call(name, arguments).unwrap_or_else(|| Err(format!("Unknown tool \"{name}\"."))),
         }
     }
 

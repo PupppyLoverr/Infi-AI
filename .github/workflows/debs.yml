@@ -131,17 +131,20 @@ jobs:
             .rustup-home
             .build/pkg/*/src/target
             .build/cargo-test
+            .build/computer-use-target
           key: rust-${{ matrix.arch }}-${{ github.run_id }}
           restore-keys: rust-${{ matrix.arch }}-
       - name: Build packages
-        run: tools/ci/build-rust-debs.sh out/rust-debs
+        run: |
+          tools/ci/build-rust-debs.sh out/rust-debs
+          PATH=$PWD/.cargo-home/bin:$PATH RUSTUP_HOME=$PWD/.rustup-home CARGO_HOME=$PWD/.cargo-home ci/pack-computer-use.sh out/rust-debs
       - name: Cargo tests (computer-use, terminal, Cupertino Settings)
         run: |
           export RUSTUP_HOME=$PWD/.rustup-home CARGO_HOME=$PWD/.cargo-home PATH=$PWD/.cargo-home/bin:$PATH
           export CARGO_TARGET_DIR=$PWD/.build/cargo-test
           set +e; rc=0
           for d in os/cutefish/computer-use apps/terminal third-party/cupertino; do
-            echo "::group::cargo test $d"; (cd $d && cargo test --release --locked 2>&1 | tail -60); r=${PIPESTATUS[0]}; echo "::endgroup::"
+            echo "::group::cargo test $d"; (cd $d && set -o pipefail && cargo test --release --locked 2>&1 | tail -60); r=$?; echo "::endgroup::"
             echo "$d: exit $r" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$r" = 0 ] || rc=1
           done
           exit $rc
@@ -154,6 +157,7 @@ jobs:
             .rustup-home
             .build/pkg/*/src/target
             .build/cargo-test
+            .build/computer-use-target
           key: rust-${{ matrix.arch }}-${{ github.run_id }}
       - name: Upload packages
         uses: actions/upload-artifact@v4

@@ -178,7 +178,7 @@ pub fn ini_set(path: &PathBuf, section: &str, key: &str, value: &str) -> Result<
 
 // ---- D-Bus through busctl: no D-Bus crate in this server, and busctl is always there ----
 
-fn busctl_call(target: (&str, &str, &str), method: &str, signature: &str, args: &[String]) -> Result<Value, String> {
+pub(crate) fn busctl_call(target: (&str, &str, &str), method: &str, signature: &str, args: &[String]) -> Result<Value, String> {
     let mut command = Command::new("busctl");
     command.args(["--user", "--json=short", "call", target.0, target.1, target.2, method]);
     if !signature.is_empty() {

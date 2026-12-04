@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "nexiloop-agent-desktop": {
+      "command": "/usr/bin/cutefish-computer-use",
+      "args": [],
+      "transport": "stdio",
+      "description": "nexiloopOS desktop control plus the isolated Agent Desktop (agent_desktop_* tools; files only inside ~/.local/share/nexiloop/agent-desktop/home) and notch live activities (island_post, island_clear)."
+    }
+  }
+}
