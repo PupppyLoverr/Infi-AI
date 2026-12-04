@@ -1,0 +1,16 @@
+Source: nexiloop-remote
+Section: net
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-remote
+Architecture: all
+Depends: ${misc:Depends}, python3
+Recommends: wayvnc
+Description: nexiloop Remote, this desktop in a phone or tablet browser (optional)
+ A small PWA and WebSocket bridge to a local VNC server. Off by default; binds
+ to localhost unless told to use the LAN, and every request needs the pairing
+ token from `nexiloop-remote-server --pair`.

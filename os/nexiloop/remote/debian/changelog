@@ -1,0 +1,5 @@
+nexiloop-remote (0.1.0) unstable; urgency=medium
+
+  * Optional browser companion with pairing token and LAN-only binding.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Fri, 04 Dec 2026 18:19:57 +1100

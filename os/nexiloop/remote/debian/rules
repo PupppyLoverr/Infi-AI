@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+override_dh_auto_test:
+	python3 -m unittest -v test_remote_server
+override_dh_auto_install:
+	install -Dm755 nexiloop-remote-server debian/nexiloop-remote/usr/bin/nexiloop-remote-server
+	install -Dm644 nexiloop-remote.service debian/nexiloop-remote/usr/lib/systemd/user/nexiloop-remote.service
+	for f in www/*; do install -Dm644 $$f debian/nexiloop-remote/usr/share/nexiloop/remote/$$f; done
+# The user unit stays disabled until the user turns it on.
+override_dh_installsystemduser:

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b0f17">
+  <link rel="manifest" href="manifest.json">
+  <title>nexiloopOS Remote — Universal Desktop</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --glass: rgba(24, 30, 42, 0.72);
+      --border: rgba(255, 255, 255, 0.22);
+      --accent: #3b82f6;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 20% 20%, #16233a, #0b0f17 65%);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    .shell {
+      display: flex; flex-direction: column; width: 100%; height: 100%;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px; gap: 10px;
+      background: var(--glass);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .dot.live { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .status-text { font-size: 12px; color: var(--muted); }
+    main {
+      position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; touch-action: none;
+    }
+    #screen {
+      max-width: 100%; max-height: 100%; background: #05070b;
+      border-radius: 12px; box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+      transform-origin: center center;
+    }
+    .toolbar {
+      display: flex; align-items: center; justify-content: center; flex-wrap: nowrap;
+      overflow-x: auto; gap: 8px; padding: 8px 12px;
+      background: var(--glass);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-top: 1px solid var(--border);
+    }
+    button {
+      appearance: none; border: 1px solid var(--border); border-radius: 999px;
+      background: rgba(255,255,255,0.08); color: var(--ink);
+      padding: 7px 13px; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+    }
+    button.active, button.primary { background: var(--accent); border-color: rgba(255,255,255,0.35); }
+    #kbdProxy { position: fixed; left: -9999px; top: 0; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <span id="dot" class="dot"></span>
+        <span>𝚗𝙻 nexiloopOS Remote</span>
+      </div>
+      <div id="status" class="status-text">Checking desktop session…</div>
+      <button id="btnConnect" class="primary">Connect</button>
+    </header>
+    <main id="viewport">
+      <canvas id="screen" width="1280" height="800"></canvas>
+      <input id="kbdProxy" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </main>
+    <div class="toolbar" role="toolbar" aria-label="Touch & Keyboard Controls">
+      <button id="btnMode" class="active">Trackpad</button>
+      <button id="btnKbd">Keyboard</button>
+      <button data-mod="Super">⌘</button>
+      <button data-mod="Control">Ctrl</button>
+      <button data-mod="Alt">Alt</button>
+      <button data-key="Escape">Esc</button>
+      <button data-key="Tab">Tab</button>
+      <button id="btnRightClick">Right-Click</button>
+      <button id="btnFit">Fit Screen</button>
+    </div>
+  </div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    const statusEl = document.getElementById('status');
+    const dotEl = document.getElementById('dot');
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    const kbdProxy = document.getElementById('kbdProxy');
+    let touchMode = 'trackpad';
+    let ws = null;
+    let zoom = 1.0;
+    const heldMods = new Set();
+
+    function drawPlaceholder(msg) {
+      ctx.fillStyle = '#0c1220';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 28px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('nexiloopOS — Universal Desktop Companion', canvas.width / 2, canvas.height / 2 - 20);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '16px Inter, system-ui, sans-serif';
+      ctx.fillText(msg, canvas.width / 2, canvas.height / 2 + 18);
+    }
+
+    // The pairing token comes in the link's fragment (never sent to the server as a path) and
+    // stays in this tab only.
+    const hashToken = new URLSearchParams(location.hash.slice(1)).get('token');
+    if (hashToken) { sessionStorage.setItem('nexiloop-remote-token', hashToken); history.replaceState(null, '', location.pathname); }
+    const token = sessionStorage.getItem('nexiloop-remote-token') || '';
+    const withToken = (path) => `${path}?token=${encodeURIComponent(token)}`;
+
+    async function pollStatus() {
+      try {
+        const res = await fetch(withToken('/api/status'), { cache: 'no-store' });
+        if (res.status === 401) { statusEl.textContent = 'Not paired: open the link from nexiloop-remote-server --pair'; return; }
+        const data = await res.json();
+        const host = data.backends?.hostname || 'nexiloop';
+        const arch = data.backends?.arch || 'linux';
+        statusEl.textContent = `${host} (${arch}) · Ready`;
+        dotEl.classList.add('live');
+        if (!ws) drawPlaceholder(`Tap Connect to stream ${host} (${arch}) over WebSocket RFB`);
+      } catch (e) {
+        statusEl.textContent = 'Offline — waiting for host';
+        dotEl.classList.remove('live');
+      }
+    }
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}${withToken('/websockify')}`, ['binary']);
+      ws.binaryType = 'arraybuffer';
+      statusEl.textContent = 'Connecting RFB…';
+      ws.onopen = () => {
+        dotEl.classList.add('live');
+        statusEl.textContent = 'Connected (RFB stream active)';
+      };
+      ws.onmessage = (ev) => {
+        const bytes = new Uint8Array(ev.data);
+        if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 3)) === 'RFB') {
+          ws.send(new TextEncoder().encode('RFB 003.008\n'));
+        }
+      };
+      ws.onclose = () => {
+        ws = null;
+        statusEl.textContent = 'Disconnected — tap Connect';
+        dotEl.classList.remove('live');
+      };
+    }
+
+    document.getElementById('btnConnect').addEventListener('click', connect);
+    document.getElementById('btnMode').addEventListener('click', (e) => {
+      touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad';
+      e.target.textContent = touchMode === 'trackpad' ? 'Trackpad' : 'Direct Touch';
+    });
+    document.getElementById('btnKbd').addEventListener('click', () => kbdProxy.focus());
+    document.getElementById('btnFit').addEventListener('click', () => {
+      zoom = 1.0;
+      canvas.style.transform = 'scale(1)';
+    });
+    document.querySelectorAll('button[data-mod]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mod = btn.dataset.mod;
+        if (heldMods.has(mod)) { heldMods.delete(mod); btn.classList.remove('active'); }
+        else { heldMods.add(mod); btn.classList.add('active'); }
+      });
+    });
+
+    pollStatus();
+    setInterval(pollStatus, 10000);
+  </script>
+</body>
+</html>

@@ -1,2 +1,3 @@
 # Our packages carried in the image but not installed (see build.sh); one name per line.
 nexiloop-notes
+nexiloop-remote
