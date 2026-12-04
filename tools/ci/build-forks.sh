@@ -17,7 +17,7 @@ cutefish_dev=$(for c in os/cutefish/packaging/debian/*/debian/control; do
   awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
 done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep '^cutefish' | sort -u)
 tools/ci/ci-apt.sh build-essential cmake ninja-build pkg-config clang lld ccache python3 dpkg-dev \
-  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth xwayland xterm sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core fonts-dejavu-extra libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
 # ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
 ci/install-build-deps.sh
 apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
