@@ -32,3 +32,14 @@ third-party/cupertino/debian/*.substvars
 third-party/cupertino/debian/files
 third-party/cupertino/debian/debhelper-build-stamp
 __pycache__/
+
+# Consolidation CI build trees and caches
+/.build/
+/out/
+/iso-work/
+/debs/
+/run/
+/pub/
+/.ccache/
+/.cargo-home/
+/.rustup-home/

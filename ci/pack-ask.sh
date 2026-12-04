@@ -4,6 +4,7 @@ set -Eeuo pipefail
 BUILD="${BUILD:-/workspace/infi-ai-build/ask}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/ask"
+ARCH="${ARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/nexiloop-ask" "$root/usr/bin/nexiloop-ask"
@@ -15,7 +16,7 @@ mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-ask
 Version: $VER
-Architecture: amd64
+Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-webkit, cutefish-toolkit, $(cd "$BUILD" && dpkg-shlibdeps -O -e nexiloop-ask 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
 Section: web
@@ -24,4 +25,4 @@ Description: nexiloop Ask, the browser on WPE WebKit
  One field takes an address or a question; built on cutefish-webkit and the Cutefish toolkit.
 CTL
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-ask_*.deb
-dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-ask_${VER}_amd64.deb"
+dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-ask_${VER}_${ARCH}.deb"

@@ -1,0 +1,12 @@
+[Unit]
+Description=nexiloopOS boot probe: measurements over the serial port (CI)
+ConditionKernelCommandLine=nexiloop.probe
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nexiloop-probe
+StandardOutput=journal
+
+[Install]
+WantedBy=graphical.target

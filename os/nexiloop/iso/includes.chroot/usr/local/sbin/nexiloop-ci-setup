@@ -1,0 +1,13 @@
+#!/bin/bash
+# CI only (kernel argument nexiloop.ci; does nothing otherwise): mounts the host's 9p scenario share
+# at /mnt/share, opens Cutefish's window-debug input gate (nxctl click/key), installs the host's
+# scenario helpers, and keeps the screen on, so the host can run ci/vm/*-scenarios.sh against the
+# live session exactly as against Grok's scenario disk.
+grep -qw nexiloop.ci /proc/cmdline || exit 0
+modprobe -a 9p 9pnet 9pnet_virtio 2>/dev/null || true
+mkdir -p /mnt/share
+mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 share /mnt/share || { echo "no 9p share" > /dev/ttyS0; exit 0; }
+chmod 1777 /mnt/share 2>/dev/null || true
+mkdir -p /etc/cutefish && touch /etc/cutefish/window-debug-input
+[ -f /mnt/share/bin/nxctl ] && install -m755 /mnt/share/bin/nxctl /usr/local/bin/nxctl
+echo "NXP ci-setup share-mounted" > /dev/ttyS0

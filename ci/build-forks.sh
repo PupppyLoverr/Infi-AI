@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Builds, tests and packages the nexiloop C++ forks from source, against the Cutefish packages of
+# download.cutefish.org (trixie-nightly): toolkit (repacked as cutefish-toolkit +nexiloopN),
+# compositor, Files, the installer with the Setup Assistant, and Ask. Used by debs.yml and by hand.
+#   ci/build-forks.sh [component ...]     components: toolkit compositor filemanager installer ask
+# Env: BUILD_ROOT (build trees, default .build), OUT (debs, default out/debs), VER, NO_TESTS=1.
+set -Eeuo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD_ROOT="${BUILD_ROOT:-$REPO/.build}"; OUT="${OUT:-$REPO/out/debs}"
+export ARCH="${ARCH:-$(dpkg --print-architecture)}" VER="${VER:-1.0~$(date -u +%Y%m%d%H%M)}" OUT
+JOBS="${JOBS:-$(nproc)}"
+mkdir -p "$BUILD_ROOT" "$OUT" "$REPO/out/test-logs"
+comps=("$@"); (( ${#comps[@]} )) || comps=(toolkit compositor filemanager installer ask)
+launcher=(); command -v ccache >/dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+cfg() { # name srcdir [cmake args]
+  local n=$1 s=$2; shift 2
+  cmake -S "$s" -B "$BUILD_ROOT/$n" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr "${launcher[@]}" "$@" >"$BUILD_ROOT/$n.cmake.log" 2>&1 \
+    || { tail -40 "$BUILD_ROOT/$n.cmake.log"; return 1; }
+}
+bld() { local n=$1; shift; echo "::group::build $n"; ninja -C "$BUILD_ROOT/$n" -j"$JOBS" "$@"; echo "::endgroup::"; }
+# ctest with an expected-fail list: any other failure fails the step; an expected failure that
+# passes is reported (so the list can shrink).
+tst() { # name [expected-fail regex]
+  local n=$1 xf=${2:-} log="$REPO/out/test-logs/$1-ctest.log"
+  [[ -n "${NO_TESTS:-}" ]] && return 0
+  echo "::group::test $n"
+  ( cd "$BUILD_ROOT/$n" && QT_QPA_PLATFORM=offscreen ctest -j"$JOBS" --output-on-failure --timeout 120 ) >"$log" 2>&1 || true
+  tail -5 "$log"; echo "::endgroup::"
+  local failed; failed=$(sed -n 's/^[[:space:]]*[0-9]* - \([^ ]*\) (.*/\1/p' "$log" | sort -u)
+  local bad=""; for t in $failed; do [[ -n "$xf" && "$t" =~ ^($xf)$ ]] || bad+="$t "; done
+  for t in ${xf//|/ }; do grep -q "^[[:space:]]*[0-9]* - $t " "$log" || echo "note: expected-fail $t passed or did not run"; done
+  grep -q 'tests passed' "$log" || { echo "ctest for $n did not run"; return 1; }
+  [[ -z "$bad" ]] || { echo "UNEXPECTED FAILURES in $n: $bad"; return 1; }
+  echo "$n tests OK (expected failures: ${failed:-none})"
+}
+for c in "${comps[@]}"; do case $c in
+  toolkit)
+    "$REPO/os/cutefish/toolkit/scripts/fetch-skia.sh"
+    cfg toolkit "$REPO/os/cutefish/toolkit"; bld toolkit cutefish-toolkit
+    BUILD="$BUILD_ROOT/toolkit" "$REPO/ci/pack-toolkit.sh" ;;
+  compositor)
+    cfg compositor "$REPO/os/cutefish/compositor" -DBUILD_TESTING=ON; bld compositor
+    tst compositor "${COMPOSITOR_XFAIL-protocol_binding_test|notification_view_test}"
+    BUILD="$BUILD_ROOT/compositor" TOOLKIT_BUILD="$BUILD_ROOT/toolkit" "$REPO/ci/pack-compositor.sh" ;;
+  filemanager)
+    cfg filemanager "$REPO/os/cutefish/filemanager" -DBUILD_TESTING=ON; bld filemanager; tst filemanager
+    BUILD="$BUILD_ROOT/filemanager" "$REPO/ci/pack-filemanager.sh" ;;
+  installer)
+    cfg installer "$REPO/os/cutefish/installer" -DBUILD_TESTING=ON; bld installer; tst installer
+    BUILD="$BUILD_ROOT/installer" "$REPO/ci/pack-setup-assistant.sh" ;;
+  ask)
+    cfg ask "$REPO/os/nexiloop/ask" -DBUILD_TESTING=ON; bld ask; tst ask
+    BUILD="$BUILD_ROOT/ask" "$REPO/ci/pack-ask.sh" ;;
+  *) echo "unknown component $c" >&2; exit 1 ;;
+esac; done
+ls -l "$OUT"

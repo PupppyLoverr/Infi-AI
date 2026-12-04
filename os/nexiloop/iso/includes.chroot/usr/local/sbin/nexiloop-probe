@@ -1,0 +1,79 @@
+#!/bin/bash
+# nexiloopOS boot probe (kernel argument nexiloop.probe; ported from the nexiloop-debian-cutefish
+# branch and extended). Prints "NXP <stage> <value> <name>" lines to the first serial port, which
+# tools/ci/nxp-report.py turns into the measurements table:
+#   boot   - systemd-analyze, and whether the boot waited on zram (B3)
+#   seat   - seatd installed?, the session's seat / VT / libseat backend (J6)
+#   divert - dpkg-divert --list for our diverting packages
+#   size   - installed size (sum of Installed-Size) and the 40 largest packages
+#   idle   - PSS per process 30 s after the compositor starts, nothing opened
+#   apps   - after opening ten apps at once
+# With nexiloop.ci as well, the ten-app stage waits for the host's scenarios to finish
+# (/mnt/share/probe-apps) so it does not disturb them.
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+pss() {
+  local stage="$1"
+  for p in /proc/[0-9]*; do
+    k="$(awk '/^Pss:/ {print $2}' "$p/smaps_rollup" 2>/dev/null)" || continue
+    [[ -n "$k" ]] || continue
+    o="$(stat -c %u "$p" 2>/dev/null)" || continue
+    echo "$k $o $(tr ' ' _ < "$p/comm")"
+  done | awk -v u="$uid" '
+    { a[$3] += $1; t += $1; if ($2 == u) us += $1 }
+    END { for (c in a) printf "%d %s\n", a[c] / 1024, c; printf "%d USER\n%d TOTAL\n", us / 1024, t / 1024 }' \
+    | sort -rn | head -40 | while read -r mb name; do say "$stage $mb $name"; done
+  say "$stage $(free -m | awk '/^Mem:/ {print $3}') USED_FREE_M"
+}
+say start
+for _ in $(seq 300); do comp="$(pgrep -n -f 'cutefish-compositor')" && break; sleep 1; done
+if [[ -z "$comp" ]]; then say error 0 no-compositor; journalctl -b -p warning --no-pager -o cat | tail -40 | while read -r l; do say diag 0 "journal: $l"; done; say done; exit 0; fi
+LIVEUSER="$(stat -c %U /proc/"$comp")"; uid="$(id -u "$LIVEUSER" 2>/dev/null || echo 1000)"
+say compositor "$comp" "$LIVEUSER"
+sleep 30
+# boot
+say boot 0 "$(systemd-analyze 2>/dev/null | head -1)"
+systemd-analyze blame 2>/dev/null | head -8 | while read -r l; do say boot 0 "blame: $l"; done
+if journalctl -b --no-pager -o cat 2>/dev/null | grep -qiE 'zram.*(timed out|job .* (timed out|failed))|dev-zram0\.device.*time'; then say boot 1 ZRAM_WAIT; else say boot 0 ZRAM_WAIT; fi
+say render 0 "$(awk -F= '/^DRIVER=/{print $2}' /sys/class/drm/card0/device/uevent 2>/dev/null)"
+# seat (J6)
+say seat 0 "seatd: $(dpkg-query -W -f '${Status}' seatd 2>/dev/null || echo not-installed)"
+loginctl list-sessions --no-legend 2>/dev/null | while read -r sid _ user seat _; do
+  say seat 0 "session $sid user=$user seat=$seat vt=$(loginctl show-session "$sid" -p VTNr --value 2>/dev/null) type=$(loginctl show-session "$sid" -p Type --value 2>/dev/null)"
+done
+say seat 0 "LIBSEAT_BACKEND=$(tr '\0' '\n' < /proc/$comp/environ | sed -n 's/^LIBSEAT_BACKEND=//p')"
+# diversions
+dpkg-divert --list 2>/dev/null | grep -E 'nexiloop|cutefish' | while read -r l; do say divert 0 "$l"; done
+# size
+say size "$(dpkg-query -W -f '${Installed-Size}\n' 2>/dev/null | awk '{s+=$1} END {print int(s/1024)}')" INSTALLED_MB
+say size "$(df -BM --output=used / 2>/dev/null | tail -1 | tr -dc 0-9)" ROOT_USED_MB
+dpkg-query -W -f '${Installed-Size} ${Package}\n' 2>/dev/null | sort -rn | head -40 | while read -r k n; do say size "$((k / 1024))" "pkg:$n"; done
+dpkg-query -W -f '${Package} ${Version}\n' 'cutefish-*' 'nexiloop-*' 'cupertino-*' 2>/dev/null | while read -r l; do say pkg 0 "$l"; done
+# idle
+pss idle
+say shot probe-idle-desktop; sleep 3
+# ten apps
+if grep -qw nexiloop.ci /proc/cmdline; then
+  for _ in $(seq 3600); do [[ -e /mnt/share/probe-apps ]] && break; sleep 1; done
+fi
+envs=()
+while IFS= read -r -d '' kv; do
+  case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|HOME=*|USER=*|LANG=*|XDG_CURRENT_DESKTOP=*|XDG_SESSION_TYPE=*) envs+=("$kv");; esac
+done < /proc/"$comp"/environ
+[[ " ${envs[*]} " == *DBUS_SESSION_BUS_ADDRESS=* ]] || envs+=("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus")
+[[ " ${envs[*]} " == *XDG_RUNTIME_DIR=* ]] || envs+=("XDG_RUNTIME_DIR=/run/user/$uid")
+if [[ " ${envs[*]} " != *WAYLAND_DISPLAY=* ]]; then
+  s="$(ls -1 /run/user/$uid/ 2>/dev/null | grep -E '^(wayland|cutefish)-[0-9]+$' | head -1)"; [[ -n "$s" ]] && envs+=("WAYLAND_DISPLAY=$s")
+fi
+apps=(cutefish-text-editor cutefish-calculator cutefish-calendar cutefish-clock cutefish-disk-utility
+      cutefish-system-monitor cutefish-preview cutefish-filemanager nexiloop-terminal cupertino-settings)
+n=0
+for a in "${apps[@]}"; do
+  command -v "$a" >/dev/null || { say apps 0 "missing:$a"; continue; }
+  runuser -u "$LIVEUSER" -- env "${envs[@]}" "$a" >/dev/null 2>&1 & n=$((n + 1)); sleep 2
+done
+say apps "$n" OPENED
+sleep 40
+pss apps
+say shot probe-ten-apps; sleep 3
+say done

@@ -16,9 +16,11 @@ fi
 for d in "${dirs[@]}"; do
   name=$(basename "$d")
   echo "== $d"
-  rm -rf "$BUILD/$name"; mkdir -p "$BUILD/$name"
-  rsync -a --exclude target --exclude .git "$REPO/$d/" "$BUILD/$name/src/"
-  ( cd "$BUILD/$name/src" && dpkg-buildpackage -us -uc -b > "$BUILD/$name/build.log" 2>&1 ) || { echo "FAILED: $d (see $BUILD/$name/build.log)"; tail -20 "$BUILD/$name/build.log"; exit 1; }
+  # The copy keeps its target/ between runs (CI caches it), everything else is refreshed.
+  mkdir -p "$BUILD/$name"; rm -f "$BUILD/$name"/*.deb "$BUILD/$name"/*.changes "$BUILD/$name"/*.buildinfo
+  rsync -a --delete --exclude target --exclude .git "$REPO/$d/" "$BUILD/$name/src/"
+  # DPKG_BP_EXTRA=-d skips the Build-Depends check where Rust comes from rustup, not a package.
+  ( cd "$BUILD/$name/src" && dpkg-buildpackage -us -uc -b ${DPKG_BP_EXTRA:-} > "$BUILD/$name/build.log" 2>&1 ) || { echo "FAILED: $d (see $BUILD/$name/build.log)"; tail -20 "$BUILD/$name/build.log"; exit 1; }
   cp "$BUILD/$name"/*.deb "$OUT/"
 done
 ls -1 "$OUT"

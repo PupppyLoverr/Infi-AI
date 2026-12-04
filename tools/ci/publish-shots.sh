@@ -7,7 +7,7 @@ set -u
 src="$1"; dest="$2"; msg="$3"
 [ -d "$src" ] && [ -n "$(ls -A "$src")" ] || exit 0
 stage=$(mktemp -d); cp -r "$src"/. "$stage"/
-git config user.name "solyra-ci"; git config user.email "solyra-ci@users.noreply.github.com"
+git config user.name "nexiloop-ci"; git config user.email "nexiloop-ci@users.noreply.github.com"
 for i in 1 2 3 4 5; do
   git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
   rm -rf "$dest"; mkdir -p "$dest"; cp -r "$stage"/. "$dest"/

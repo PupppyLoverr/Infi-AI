@@ -1,20 +1,9 @@
-# nexiloopOS layer
-nexiloop-branding
-nexiloop-window-controls
-nexiloop-compositor
-nexiloop-filemanager
-nexiloop-settingsd
-cupertino-settings
-nexiloop-terminal
-nexiloop-macapps
-nexiloop-winapps
+# nexiloopOS layer: Debian packages it needs (our own packages are in ../ours/built.list)
 7zip
 cpio
 libnotify-bin
 plymouth
 plymouth-themes
-nexiloop-setup-assistant
-nexiloop-ask
 weston
 bubblewrap
 xdg-utils

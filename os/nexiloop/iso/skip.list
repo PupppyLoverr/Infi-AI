@@ -1,0 +1,5 @@
+# Our packages left to Cutefish's published build, for A/B tests. One per line:
+#   name          that package comes from download.cutefish.org instead of our build
+#   ALL           none of ours (stock Cutefish + the nexiloop package lists)
+#   ALL-BUT a b   only these of ours
+# (empty: every package we built goes in)

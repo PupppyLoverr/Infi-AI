@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=nexiloop CI scenario agent
+Comment=Runs only when the kernel command line has nexiloop.ci
+Exec=/usr/local/bin/nexiloop-guest-agent
+NoDisplay=true
+X-Cutefish-Autostart-Phase=Applications

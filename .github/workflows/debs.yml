@@ -1,0 +1,164 @@
+name: nexiloopOS packages
+
+# Builds every nexiloop package from source on Debian 13, amd64 and arm64 (plan P1.1):
+#   forks - the C++ forks (toolkit repack, compositor, Files, Setup Assistant, Ask) against the
+#           Cutefish packages of download.cutefish.org, with their unit tests (ci/build-forks.sh)
+#   rust  - the debian/-carrying packages (tools/ci/build-rust-debs.sh) and cargo tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [grok-consolidation-of-branches-rewrite]
+    paths:
+      - 'os/cutefish/toolkit/**'
+      - 'os/cutefish/compositor/**'
+      - 'os/cutefish/filemanager/**'
+      - 'os/cutefish/installer/**'
+      - 'os/cutefish/computer-use/**'
+      - 'os/nexiloop/**'
+      - '!os/nexiloop/iso/**'
+      - 'apps/terminal/**'
+      - 'apps/nexiloop-notes/**'
+      - 'third-party/cupertino/**'
+      - 'ci/build-forks.sh'
+      - 'ci/ci-deps.sh'
+      - 'ci/pack-*.sh'
+      - 'tools/ci/build-rust-debs.sh'
+      - '.github/workflows/debs.yml'
+
+# Queued, never cancelled: each finished build fills the caches the next one starts from.
+concurrency:
+  group: debs-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  forks:
+    name: Forks ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 3G
+      CCACHE_NOHASHDIR: '1'
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime,file_macro
+    steps:
+      - name: Git for checkout
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: git config --global --add safe.directory '*' && ci/ci-deps.sh
+      - name: Restore Skia (sources and objects)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            os/cutefish/toolkit/third_party/skia
+            .build/toolkit/skia
+          key: skia-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.arch }}-
+      - name: Build, test and package the forks
+        run: |
+          ccache -z || true
+          ci/build-forks.sh
+          ccache -s || true
+      - name: Save Skia
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            os/cutefish/toolkit/third_party/skia
+            .build/toolkit/skia
+          key: skia-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
+        continue-on-error: true
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.arch }}-${{ github.run_id }}
+      - name: Test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-test-logs-${{ matrix.arch }}
+          path: out/test-logs/
+          if-no-files-found: ignore
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-debs-${{ matrix.arch }}
+          path: out/debs/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  rust:
+    name: Rust packages ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - name: Git for checkout
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: git config --global --add safe.directory '*' && ci/ci-deps.sh
+      - name: Restore Rust caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            .build/pkg/*/src/target
+            .build/cargo-test
+          key: rust-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: rust-${{ matrix.arch }}-
+      - name: Build packages
+        run: tools/ci/build-rust-debs.sh out/rust-debs
+      - name: Cargo tests (computer-use, terminal, Cupertino Settings)
+        run: |
+          export RUSTUP_HOME=$PWD/.rustup-home CARGO_HOME=$PWD/.cargo-home PATH=$PWD/.cargo-home/bin:$PATH
+          export CARGO_TARGET_DIR=$PWD/.build/cargo-test
+          set +e; rc=0
+          for d in os/cutefish/computer-use apps/terminal third-party/cupertino; do
+            echo "::group::cargo test $d"; (cd $d && cargo test --release --locked 2>&1 | tail -60); r=${PIPESTATUS[0]}; echo "::endgroup::"
+            echo "$d: exit $r" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$r" = 0 ] || rc=1
+          done
+          exit $rc
+      - name: Save Rust caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            .build/pkg/*/src/target
+            .build/cargo-test
+          key: rust-${{ matrix.arch }}-${{ github.run_id }}
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-rust-debs-${{ matrix.arch }}
+          path: out/rust-debs/*.deb
+          if-no-files-found: error
+          retention-days: 14

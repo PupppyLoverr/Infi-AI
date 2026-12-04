@@ -1,0 +1,155 @@
+name: nexiloopOS ISO
+
+# Plan P1.2: the live ISO from A's os/nexiloop/iso/build.sh (with the A/B skip list, the local
+# package pin, built.list and lz4 dev builds), amd64 and arm64, from the newest package artifacts;
+# then the amd64 ISO booted under KVM, Grok's scenario harness run against it, the probe's
+# measurements in the summary and the screenshots published to docs/shots/consolidation/.
+on:
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: 'Scenario sets (grub boot fixtures notch notch-upg lock w traffic surfaces)'
+        required: false
+        default: 'grub boot fixtures notch notch-upg lock w traffic surfaces'
+      release:
+        description: 'Release compression (zstd) instead of lz4'
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: [nexiloopOS packages]
+    types: [completed]
+    branches: [grok-consolidation-of-branches-rewrite]
+  push:
+    branches: [grok-consolidation-of-branches-rewrite]
+    paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'ci/vm/**', 'tools/ci/vm-driver.py', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
+
+concurrency:
+  group: debian-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  iso:
+    name: ISO ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      NAME: nexiloopOS-debian13-${{ matrix.arch }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android; df -h /
+      - uses: actions/checkout@v4
+      - name: Package cache
+        uses: actions/cache@v4
+        with:
+          path: iso-work/cache
+          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/package-lists/**') }}-${{ github.run_id }}
+          restore-keys: lb-${{ matrix.arch }}-
+      - name: Our packages (newest build of each kind)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p debs
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 20 --json databaseId -q '.[].databaseId')
+          for kind in debs rust-debs; do
+            got=""
+            for id in $ids; do
+              if gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-$kind-${{ matrix.arch }}" -D debs 2>/dev/null; then
+                echo "$kind from run $id" | tee -a "$GITHUB_STEP_SUMMARY"; got=1; break
+              fi
+            done
+            [ -n "$got" ] || echo "$kind: no artifact yet (Cutefish's published packages only)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          ls debs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build ISO
+        run: |
+          rel=0; [ "${{ inputs.release }}" = true ] && rel=1
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e NEXILOOP_RELEASE=$rel -e NAME="$NAME" debian:trixie bash -euo pipefail -c '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build zstd lz4 xorriso curl >/dev/null
+            os/nexiloop/iso/build.sh /src/iso-work /src/debs "$NAME"
+          ' || status=$?
+          docker run --rm -v "$PWD:/src" debian:trixie chown -R "$(id -u):$(id -g)" /src/iso-work || true
+          [ -z "${status:-}" ] || exit "$status"
+      - name: Size and manifest
+        run: |
+          mkdir -p out; mv "iso-work/$NAME.iso" out/; [ -f "iso-work/$NAME.packages" ] && cp "iso-work/$NAME.packages" out/
+          cp iso-work/ours-used.txt out/ 2>/dev/null || true
+          bytes=$(stat -c %s "out/$NAME.iso")
+          {
+            echo "### ISO ${{ matrix.arch }}"
+            echo "- size: $bytes B ($(( bytes / 1048576 )) MiB); budget 2 GB: $([ $bytes -le 2000000000 ] && echo PASS || echo MISS)"
+            echo "- packages in manifest: $(wc -l < "out/$NAME.packages" 2>/dev/null || echo ?)"
+            echo "- seatd in manifest: $(grep -c '^seatd' "out/$NAME.packages" 2>/dev/null || echo 0)"
+            echo "- our packages: $(cat out/ours-used.txt 2>/dev/null | tr '\n' ' ')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          (cd out && sha256sum "$NAME.iso" > "$NAME.iso.sha256")
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/
+          retention-days: 7
+          compression-level: 0
+
+  boot:
+    name: Boot and scenarios (amd64, KVM, llvmpipe)
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexiloopOS-debian13-amd64
+          path: out
+      - name: QEMU and KVM
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils libarchive-tools python3-pil imagemagick >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      - name: Boot the live ISO and run the scenarios
+        run: ci/vm/ci-iso-run.sh out/nexiloopOS-debian13-amd64.iso run ${{ inputs.sets || 'grub boot fixtures notch notch-upg lock w traffic surfaces' }}
+      - name: Report
+        if: always()
+        run: |
+          cp run/nxp.txt nxp-llvmpipe.txt 2>/dev/null || true
+          python3 tools/ci/nxp-report.py nxp-llvmpipe.txt | tee -a "$GITHUB_STEP_SUMMARY" > run/measurements.md || true
+          cat run/boot-time.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          for f in run/scenario-*.log; do echo "#### $f"; tail -5 "$f"; done >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          # JPEG copies for the branch (PNG stays in the artifact).
+          mkdir -p pub
+          (cd run/shots && find . -name '*.png' -o -name '*.ppm') | while read -r f; do
+            case "$f" in ./boot-frames/*) continue ;; esac
+            d="pub/$(dirname "$f")"; mkdir -p "$d"; convert "run/shots/$f" -resize 1280x -quality 82 "$d/$(basename "${f%.*}").jpg"
+          done
+          # Boot frames: every third one.
+          mkdir -p pub/boot-frames; i=0; for f in run/shots/boot-frames/*.png; do [ -e "$f" ] || continue; i=$((i+1)); [ $((i % 3)) = 1 ] && convert "$f" -resize 960x -quality 75 "pub/boot-frames/$(basename "${f%.png}").jpg"; done
+          cp run/measurements.md pub/ 2>/dev/null; cp nxp-llvmpipe.txt pub/ 2>/dev/null
+          echo "published shots: $(find pub -name '*.jpg' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-scenarios-amd64
+          path: |
+            run/shots/
+            run/*.log
+            run/*.txt
+            run/*.md
+            run/vm/serial.log
+            run/vm/driver.log
+          if-no-files-found: ignore
+      - name: Publish screenshots to the branch
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          tools/ci/publish-shots.sh pub docs/shots/consolidation/ci-latest "consolidation: CI shots for ${GITHUB_SHA::7}"

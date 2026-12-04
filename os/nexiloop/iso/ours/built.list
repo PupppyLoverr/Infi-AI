@@ -1,0 +1,14 @@
+# Packages nexiloopOS builds itself (debs.yml / build-forks.sh / build-debs.sh). Each is added to
+# the image only when its .deb is present, so a failed build of one does not stop the ISO.
+cutefish-toolkit
+nexiloop-branding
+nexiloop-window-controls
+nexiloop-compositor
+nexiloop-filemanager
+nexiloop-settingsd
+cupertino-settings
+nexiloop-terminal
+nexiloop-macapps
+nexiloop-winapps
+nexiloop-setup-assistant
+nexiloop-ask

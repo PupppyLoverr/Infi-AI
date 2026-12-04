@@ -1,0 +1,14 @@
+[Unit]
+Description=nexiloopOS CI scenario share (only with nexiloop.ci on the kernel command line)
+ConditionKernelCommandLine=nexiloop.ci
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Before=display-manager.service cutefish-dm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nexiloop-ci-setup
+
+[Install]
+WantedBy=multi-user.target

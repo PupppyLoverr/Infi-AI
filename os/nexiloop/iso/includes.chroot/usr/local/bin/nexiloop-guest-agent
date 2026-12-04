@@ -1,0 +1,27 @@
+#!/bin/bash
+# CI only (kernel argument nexiloop.ci): the scenario agent of ci/vm/guest-agent.sh, run in the
+# live session. It runs the bash steps the host drops into /mnt/share/queue with the session's
+# environment and reports each exit code. Without nexiloop.ci it exits at once.
+grep -qw nexiloop.ci /proc/cmdline || exit 0
+SHARE=/mnt/share
+for _ in $(seq 60); do [ -d "$SHARE/queue" ] || mkdir -p "$SHARE/queue" 2>/dev/null; [ -w "$SHARE/queue" ] && break; sleep 1; done
+mkdir -p "$SHARE/queue" "$SHARE/done" "$SHARE/shots"
+# Keep the display on (a blanked scanout leaves screendumps stale).
+P=/org/cutefish/Services/Power; I=org.cutefish.Services.Power
+( sleep 5
+  gdbus call --session --dest org.cutefish.Services --object-path $P --method $I.setACScreenOff -- -1
+  gdbus call --session --dest org.cutefish.Services --object-path $P --method $I.setDimDisplayTimeout -- -1
+  gdbus call --session --dest org.cutefish.Services --object-path $P --method $I.setACPreventSleep true ) >/dev/null 2>&1 &
+env > "$SHARE/session-env.txt"
+date +%s > "$SHARE/agent-ready"
+echo "NXP ci-agent ready" | sudo -n tee /dev/ttyS0 >/dev/null 2>&1 || true
+while true; do
+  for step in "$SHARE"/queue/*.sh; do
+    [ -e "$step" ] || continue
+    name=$(basename "$step" .sh)
+    mv "$step" "$SHARE/done/$name.sh"
+    bash "$SHARE/done/$name.sh" > "$SHARE/done/$name.log" 2>&1
+    echo $? > "$SHARE/done/$name.rc"
+  done
+  sleep 0.5
+done
