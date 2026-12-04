@@ -44,7 +44,10 @@ for c in "${comps[@]}"; do case $c in
     BUILD="$BUILD_ROOT/toolkit" STAGE="$BUILD_ROOT/toolkit-stage" "$REPO/ci/pack-toolkit.sh" ;;
   compositor)
     cfg compositor "$REPO/os/cutefish/compositor" -DBUILD_TESTING=ON; bld compositor
-    tst compositor "${COMPOSITOR_XFAIL-}"
+    # The compositor's own CI runs its tests as a user; as root, a file the test writes is root's own, so
+    # the window-debug input gate it expects closed is open.
+    gskip=""; [[ $(id -u) == 0 ]] && gskip="WindowDebugServiceTest.OnARealSessionTakesInputOnlyWithRootsFile"
+    tst compositor "${COMPOSITOR_XFAIL-}" "$gskip"
     BUILD="$BUILD_ROOT/compositor" TOOLKIT_BUILD="$BUILD_ROOT/toolkit" "$REPO/ci/pack-compositor.sh" ;;
   filemanager)
     cfg filemanager "$REPO/os/cutefish/filemanager" -DBUILD_TESTING=ON; bld filemanager
