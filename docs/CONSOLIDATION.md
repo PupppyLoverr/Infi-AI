@@ -59,7 +59,7 @@ Status values:
 | H5 | H | Licence audit | pending | |
 | H6 | H | Compatibility and bridge tests | pending | |
 | C1 | J | Rounded screen corners (from J's `desktop_extras`), default off | done | `shell/desktopwidgets/screen_corners.{h,cpp}`: four click-through 14 px panels per output above windows, `[Appearance] ScreenCorners` / `ScreenCornerRadius` in nexiloop shell.conf; Cupertino Desktop & Dock switch → dock.conf `ScreenCorners` → settingsd. Mask test in `nexiloop_look_test`. |
-| H7 | H | Forest scene | pending | |
+| H7 | H | Forest scene | done | H's forest is a QML skin, not this format: an original `os/nexiloop/scenes/forest/` (procedural pine ridge, pines, fern; firefly sparkles, drifting needles) in Grok's scene JSON. Added to `scenes_test` BuiltInScenesAreValid and the probe (`51-scene-forest`, plus `52-screen-corners`). |
 | B1 | B | Crash fix: nested configure scopes (`e979a85c`) | adapted | `shell_surface.{h,cpp}` + test `AStateChangeEnteredFromAnotherCoalescesIntoOneConfigure` |
 | B2 | B | Debian 13 security suite (`69337eac`) | adapted | hook `0105-debian-security` |
 | B3 | B | No zram wait (`7c4e620b`) | conditional (measured) | the probe reports zram units in `systemd-analyze blame`; decided from the first CI boot |

@@ -67,7 +67,7 @@ const KEYS: &[Key] = &[
     Key { name: "lock.layout", description: "Lock screen layout", schema: || enumeration(LOCK_LAYOUTS) },
     Key {
         name: "appearance.scene",
-        description: "Decoration scene on the desktop (a scene folder name: winter, autumn, night, ocean, or your own in ~/.local/share/nexiloop/scenes; \"none\" for none). Scenes are declarative JSON + SVG + particles.",
+        description: "Decoration scene on the desktop (a scene folder name: winter, autumn, night, ocean, forest, or your own in ~/.local/share/nexiloop/scenes; \"none\" for none). Scenes are declarative JSON + SVG + particles.",
         schema: || json!({ "type": "string" }),
     },
 ];

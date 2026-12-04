@@ -180,8 +180,12 @@ for m in glass acrylic normal; do conf Appearance Material "$m"; shot "50-materi
 conf Appearance Material glass
 
 # Scenes
-for s in winter night; do conf Appearance Scene "$s"; shot "51-scene-$s" 4; done
+for s in winter night forest; do conf Appearance Scene "$s"; shot "51-scene-$s" 4; done
 conf Appearance Scene none
+
+# Rounded screen corners (off by default)
+conf Appearance ScreenCorners true; shot 52-screen-corners 4
+conf Appearance ScreenCorners false
 
 # Ten apps at once
 close_apps
