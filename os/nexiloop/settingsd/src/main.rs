@@ -54,6 +54,8 @@ pub enum Arg {
     I(i32),
     D(f64),
     S(String),
+    // A string array (D-Bus "as").
+    L(Vec<String>),
 }
 
 const SERVICES: &str = "org.cutefish.Services";
@@ -311,6 +313,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(dnd) = on("do_not_disturb") {
                 out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(dnd) });
             }
+            // Focus: the applications (desktop ids or lower-case names) whose banners still show
+            // while Do Not Disturb is on.
+            if let Some(list) = get("focus_allowed") {
+                let keys: Vec<String> = list.split(',').map(str::trim).filter(|k| !k.is_empty()).map(String::from).collect();
+                out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setFocusAllowed", arg: Arg::L(keys) });
+            }
         }
         "compositor.json" => {
             if let Some(d) = get("material_density").and_then(|v| v.parse::<f64>().ok()) {
@@ -526,6 +534,7 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
                 Arg::I(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::D(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::S(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v.as_str(),)),
+                Arg::L(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v,)),
             };
             r.map(|_| ()).map_err(|e| format!("{dest} {method}: {e}"))
         }
@@ -754,6 +763,12 @@ mod tests {
         assert_eq!(first_xkb_layout("us, de"), Some("us".into()));
         assert_eq!(first_xkb_layout("fr(, de"), Some("de".into()));
         assert_eq!(first_xkb_layout("a b"), None);
+    }
+
+    #[test]
+    fn focus_allowed_apps_reach_the_notification_server() {
+        let a = translate("notifications.conf", &map(&[("do_not_disturb", "on"), ("focus_allowed", "org.example.Chat, mail ,")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setFocusAllowed", arg: Arg::L(v), .. } if v == &vec!["org.example.Chat".to_string(), "mail".to_string()])), "{a:?}");
     }
 
     // J12/B7 (adapted from the nexiloop-debian-cutefish branch's four Cutefish-backend tests).

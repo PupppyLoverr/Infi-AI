@@ -43,6 +43,12 @@ public:
     bool doNotDisturb() const { return m_doNotDisturb; }
     void setDoNotDisturb(bool enabled);
 
+    // nexiloop Focus: applications whose banners still show while Do Not Disturb is on
+    // ([Notifications] FocusAllowed, comma separated application keys).
+    bool allowedInFocus(const std::string &key) const;
+    const std::vector<std::string> &focusAllowed() const { return m_focusAllowed; }
+    void setFocusAllowed(std::vector<std::string> keys);
+
     // An unknown key shows banners.
     ApplicationMode applicationMode(const std::string &key) const;
     void setApplicationMode(const std::string &key, int mode);
@@ -57,6 +63,7 @@ public:
 private:
     struct Stored {
         bool doNotDisturb = false;
+        std::vector<std::string> focusAllowed;
         std::map<std::string, Application> applications;
     };
 
@@ -68,6 +75,8 @@ private:
     std::string m_path;
     bool m_ready = false;
     bool m_doNotDisturb = false;
+    std::vector<std::string> m_focusAllowed;
+    bool m_focusAllowedSet = false;
     std::map<std::string, Application> m_entries;
     base::Job m_load;
     base::Subscription m_applicationsChanged;

@@ -632,3 +632,56 @@ TEST_F(NotificationViewTest, ClosingCommitsPendingRemovalsAndFoldsGroups)
     EXPECT_FALSE(centre().rows()[0]->isDetailed());
     EXPECT_TRUE(centre().groupHeaders().empty());
 }
+
+// nexiloop: an "inline-reply" action becomes a reply field on the Notification Centre card.
+TEST_F(NotificationViewTest, TheCentreTakesAnInlineReply)
+{
+    const uint32_t id = notify("Lunch?", "Are you coming", {"inline-reply", "Reply", "ok", "OK"});
+    centre().open(menuBar.get(), base::Point(1440 - 120, kMenuBar));
+    frames();
+    ASSERT_EQ(1u, centre().rows().size());
+    shell::NotificationCard *card = centre().rows()[0]->card();
+    const auto rects = card->actionRects();
+    ASSERT_EQ(1u, rects.size()); // only the reply is offered in the centre
+    const double before = card->implicitHeight(NotificationCentre::kCardWidth);
+    const ui::PointF at = card->mapToWindow({rects[0].x + 10, rects[0].y + 10});
+    const base::Point origin = centre().geometry().topLeft();
+    click(origin.x() + at.x, origin.y() + at.y);
+    ASSERT_TRUE(card->isReplyOpen());
+    EXPECT_GT(card->implicitHeight(NotificationCentre::kCardWidth), before);
+    ASSERT_NE(nullptr, card->replyField());
+    EXPECT_TRUE(card->replyField()->isVisible());
+
+    client.signalsSeen.clear();
+    card->replyField()->setText("On my way");
+    card->replyField()->onAccepted();
+    EXPECT_TRUE(test::runUntil([&] {
+        for (const dbus::Message &message : client.signalsSeen) {
+            uint32_t got = 0;
+            std::string text;
+            if (message.member() == "NotificationReplied" && message.read(got, text) && got == id && text == "On my way")
+                return true;
+        }
+        return false;
+    }));
+    EXPECT_FALSE(card->isReplyOpen());
+}
+
+// nexiloop Focus: under Do Not Disturb only the allowed applications show banners.
+TEST_F(NotificationViewTest, FocusLetsAllowedApplicationsThrough)
+{
+    notifications->settings().setDoNotDisturb(true);
+    notify("Muted");
+    EXPECT_TRUE(popups().banners().empty());
+    const dbus::Reply set = client.call("org.cutefish.Notification", "/Notification", "org.cutefish.Notification",
+                                        "setFocusAllowed", std::vector<std::string> {"chat"});
+    ASSERT_FALSE(set.isError()) << set.error().message;
+    test::runFor(std::chrono::milliseconds(20));
+    EXPECT_TRUE(notifications->settings().allowedInFocus("chat"));
+    notify("Allowed");
+    EXPECT_EQ(1u, popups().banners().size());
+    notifications->settings().setFocusAllowed({});
+    notify("Muted again");
+    EXPECT_EQ(1u, popups().banners().size());
+    notifications->settings().setDoNotDisturb(false);
+}

@@ -221,7 +221,11 @@ protected:
             return;
         m_pressed = false;
         requestPaint();
-        if (localRect().contains(event.position) && m_card->onActionClicked)
+        if (!localRect().contains(event.position))
+            return;
+        if (m_key == "inline-reply" && m_card->onReplied)
+            m_card->openReply();
+        else if (m_card->onActionClicked)
             m_card->onActionClicked(m_key);
     }
 
@@ -356,6 +360,41 @@ void NotificationCard::setNotification(const Notification &notification)
     heightMayHaveChanged();
 }
 
+void NotificationCard::openReply()
+{
+    if (!m_replyField) {
+        m_replyField = addChild<ui::TextField>();
+        m_replyField->setPlaceholder("Reply");
+        m_replyField->onAccepted = [this] {
+            const std::string text = m_replyField->text();
+            if (text.empty())
+                return;
+            closeReply();
+            if (onReplied)
+                onReplied(text);
+        };
+    }
+    if (m_replyOpen)
+        return;
+    m_replyOpen = true;
+    m_replyField->setText({});
+    m_replyField->setVisible(true);
+    m_replyField->setFocus();
+    requestLayout();
+    heightMayHaveChanged();
+}
+
+void NotificationCard::closeReply()
+{
+    if (!m_replyOpen)
+        return;
+    m_replyOpen = false;
+    if (m_replyField)
+        m_replyField->setVisible(false);
+    requestLayout();
+    heightMayHaveChanged();
+}
+
 void NotificationCard::setTimeText(const std::string &text)
 {
     if (text == m_timeText)
@@ -483,6 +522,10 @@ NotificationCard::Geometry NotificationCard::computeGeometry(double width) const
     if (!m_actions.empty())
         g.actionsY = g.contentBottom + 10.0;
     g.height = g.contentBottom + (m_actions.empty() ? 0.0 : 10.0 + kActionHeight) + kPaddingV;
+    if (m_replyOpen) {
+        g.replyY = g.height - kPaddingV + 8.0;
+        g.height += 8.0 + kActionHeight;
+    }
     return g;
 }
 
@@ -611,6 +654,11 @@ void NotificationCard::layout()
             m_actions[i]->setGeometry({kPaddingH + double(i) * (buttonWidth + kActionSpacing), g.actionsY,
                                        buttonWidth, kActionHeight});
         }
+    }
+    if (m_replyField) {
+        m_replyField->setVisible(m_replyOpen);
+        if (m_replyOpen)
+            m_replyField->setGeometry({kPaddingH, g.replyY, width - kPaddingH * 2, kActionHeight});
     }
 
     if (g.height != m_lastHeight) {

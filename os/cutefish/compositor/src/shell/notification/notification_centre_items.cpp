@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "shell/notification/notification_centre.h"
+#include "shell/notification/notification_models.h"
 
 #include <algorithm>
 #include <cmath>
@@ -156,6 +157,7 @@ NotificationCentre::Row::Row(NotificationCentre *centre, ui::Window *window)
             m_centre->dismissRows([this](const Row &row) { return &row == this; });
     };
     m_card->onHoveredChanged = [this] { m_content->requestPaint(); };
+    m_card->onReplied = [this](const std::string &text) { m_centre->m_banners.reply(m_notification.id, text); };
     // Deferred: the layout pass writes what the target height reads.
     m_card->onImplicitHeightChanged = [this] { m_centre->scheduleLayout(); };
 
@@ -174,7 +176,14 @@ void NotificationCentre::Row::setNotification(const Notification &notification, 
     m_notification = notification;
     m_groupKey = notification.groupKey();
     Notification shown = notification;
+    // nexiloop: of the actions only a reply is offered here, typed on the card.
     shown.actions.clear();
+    for (const Notification::Action &action : notification.actionList()) {
+        if (action.key == "inline-reply") {
+            shown.actions = {action.key, action.label.empty() ? std::string("Reply") : action.label};
+            break;
+        }
+    }
     shown.value = -1;
     m_card->setNotification(shown);
     m_card->setTimeText(timeText);

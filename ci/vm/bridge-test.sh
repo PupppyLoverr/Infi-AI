@@ -71,8 +71,10 @@ if wait_for '[ "$(ini $N Lock Layout)" = depth ]'; then row lock-screen PASS "la
 
 # 13/14 Notifications + Focus: NotificationCenter1.SetDoNotDisturb -> org.cutefish.Notification doNotDisturb
 gdbus call --session --dest org.cupertino.NotificationCenter1 --object-path /org/cupertino/NotificationCenter1 --method org.cupertino.NotificationCenter1.SetDoNotDisturb true >/dev/null
-if wait_for 'prop org.cutefish.Notification /Notification org.cutefish.Notification doNotDisturb | grep -q true'; then row notifications PASS "SetDoNotDisturb true -> org.cutefish.Notification doNotDisturb=true"; row focus PASS "Focus (DND) shares the same path"; else row notifications FAIL "$(prop org.cutefish.Notification /Notification org.cutefish.Notification doNotDisturb)"; row focus FAIL "-"; fi
+if wait_for 'prop org.cutefish.Notification /Notification org.cutefish.Notification doNotDisturb | grep -q true'; then row notifications PASS "SetDoNotDisturb true -> org.cutefish.Notification doNotDisturb=true"; else row notifications FAIL "$(prop org.cutefish.Notification /Notification org.cutefish.Notification doNotDisturb)"; fi
 gdbus call --session --dest org.cupertino.NotificationCenter1 --object-path /org/cupertino/NotificationCenter1 --method org.cupertino.NotificationCenter1.SetDoNotDisturb false >/dev/null
+echo "focus_allowed = org.example.Chat" >> $C/notifications.conf
+if wait_for 'prop org.cutefish.Notification /Notification org.cutefish.Notification focusAllowed | grep -q org.example.Chat'; then row focus PASS "notifications.conf focus_allowed -> org.cutefish.Notification focusAllowed"; else row focus FAIL "$(prop org.cutefish.Notification /Notification org.cutefish.Notification focusAllowed)"; fi
 
 # 15 Keyboard / 16 General
 KB="org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1"

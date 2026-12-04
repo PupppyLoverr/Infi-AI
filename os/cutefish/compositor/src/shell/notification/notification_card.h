@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/text_field.h"
 #include "shell/notification/notification.h"
 #include "ui/label.h"
 #include "ui/view.h"
@@ -65,6 +66,13 @@ public:
     std::function<void()> onClicked;
     std::function<void()> onCloseClicked;
     std::function<void(const std::string &key)> onActionClicked;
+    // nexiloop: set where a reply can be typed (the Notification Centre). Its "inline-reply"
+    // action then opens a field on the card instead of invoking the action.
+    std::function<void(const std::string &text)> onReplied;
+    void openReply();
+    void closeReply();
+    bool isReplyOpen() const { return m_replyOpen; }
+    ui::TextField *replyField() const { return m_replyField; }
     std::function<void()> onHoveredChanged;
     std::function<void()> onImplicitHeightChanged;
 
@@ -98,6 +106,7 @@ private:
         double thumbnailX = 0;
         double thumbnailY = 0;
         double actionsY = -1;
+        double replyY = -1;
         double height = 0;
     };
 
@@ -127,6 +136,8 @@ private:
     ui::Label *m_more = nullptr;
     ui::ImageView *m_thumbnail = nullptr;
     std::vector<ActionButton *> m_actions;
+    ui::TextField *m_replyField = nullptr;
+    bool m_replyOpen = false;
     std::unique_ptr<Tween> m_progress;
     double m_lastHeight = -1;
     std::string m_bodyText;
