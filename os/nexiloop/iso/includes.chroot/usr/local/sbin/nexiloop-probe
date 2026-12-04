@@ -204,13 +204,16 @@ if [[ -n "$compat_url" ]]; then
         t0=$(cut -d' ' -f1 /proc/uptime)
         open_like_files "$home/Downloads/HexFiend.dmg"
         waitfor 180 'reef|darling|Hex Fiend' || true
+        # The live system writes to RAM: the downloaded Wine packages would stay there otherwise.
+        apt-get clean 2>/dev/null || true
+        say diag 0 "before-reef: $(df -h / | tail -1)"
         if ! dpkg-query -W -f '${Status}' cutefish-reef 2>/dev/null | grep -q 'ok installed'; then
             say compat-reef-ondemand 0 "not-started-by-user (pkexec); installing as root"
             DEBIAN_FRONTEND=noninteractive timeout 900 apt-get install -y -q --no-install-recommends cutefish-reef \
                 > /var/log/nexiloop-compat-reef.log 2>&1 || {
                 say compat-reef-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-reef.log)"
-                grep -E '^(E:|dpkg|Unpacking|Setting up|Errors|  )|error|trying to overwrite|divert' /var/log/nexiloop-compat-reef.log \
-                    | tail -25 | while read -r l; do say diag 0 "reef-install: $l"; done
+                grep -A2 'error processing' /var/log/nexiloop-compat-reef.log | tail -12 | while read -r l; do say diag 0 "reef-install: $l"; done
+                say diag 0 "reef-install: $(df -h / | tail -1)"
             }
         fi
         say compat-reef-version 0 "$(dpkg-query -W -f '${Version}' cutefish-reef 2>/dev/null || echo absent)"
