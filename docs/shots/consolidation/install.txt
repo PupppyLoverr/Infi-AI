@@ -3,8 +3,8 @@ NXP install-stage 0.70 configure
 NXP install-stage 0.04 copy
 NXP install-stage 0.92 finish
 NXP install-stage 0.00 prepare
-NXP install-done 38 ok
-NXP installed-size 1985560576 bytes_root
+NXP install-done 27 ok
+NXP installed-size 1985433600 bytes_root
 NXP installed-pkg 127011 cutefish-webkit
 NXP installed-pkg 126696 libllvm19
 NXP installed-pkg 114123 firmware-iwlwifi
@@ -31,8 +31,8 @@ NXP installed-pkg 16788 libx265-215
 NXP installed-pkg 16613 libavcodec61
 NXP installed-pkg 16506 libcodec2-1.2
 NXP done
-NXP installed-boot 5.42 uptime_s
-NXP installed-login 5.45 uptime_s
-NXP installed-size 1996947456 bytes_booted
+NXP installed-boot 4.49 uptime_s
+NXP installed-login 4.51 uptime_s
+NXP installed-size 1996820480 bytes_booted
 NXP shot 60-installed-login
 NXP done

@@ -2,17 +2,17 @@
 
 ### llvmpipe
 
-**idle**: session 422 MB PSS (live user's processes, less the live-only installer's 97 MB) (budget 200 MB: MISS); all userspace 593 MB; `free` used 807 MB
+**idle**: session 424 MB PSS (live user's processes, less the live-only installer's 96 MB) (budget 200 MB: MISS); all userspace 595 MB; `free` used 794 MB
 
 | MB | process |
 |---:|---|
-| 243 | cutefish-compos |
-| 97 | cutefish-instal |
-| 61 | cutefish-filema |
-| 37 | cutefish-servic |
+| 246 | cutefish-compos |
+| 96 | cutefish-instal |
+| 60 | cutefish-filema |
+| 36 | cutefish-servic |
 | 34 | cutefish-polkit |
+| 11 | systemd |
 | 11 | packagekitd |
-| 10 | systemd |
 | 9 | NetworkManager |
 | 7 | wireplumber |
 | 6 | udisksd |
@@ -45,24 +45,24 @@
 | 0 | rtkit-daemon |
 | 0 | mpris-proxy |
 
-**apps**: session 1250 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1312 MB; `free` used 1540 MB
+**apps**: session 1268 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1331 MB; `free` used 1533 MB
 
 | MB | process |
 |---:|---|
-| 413 | cutefish-compos |
+| 415 | cutefish-compos |
 | 97 | nexiloop-termin |
-| 97 | cutefish-clock |
-| 70 | cutefish-system |
+| 96 | cutefish-clock |
+| 78 | cutefish-filema |
+| 71 | cutefish-system |
 | 69 | cutefish-calend |
-| 60 | cutefish-text-e |
 | 60 | cutefish-disk-u |
-| 59 | cutefish-filema |
+| 56 | cutefish-text-e |
+| 56 | cutefish-termin |
 | 56 | cupertino-setti |
-| 55 | cutefish-termin |
 | 49 | cutefish-servic |
-| 47 | cutefish-calcul |
 | 46 | cutefish-polkit |
-| 12 | cutefish-mountd |
+| 46 | cutefish-calcul |
+| 13 | cutefish-mountd |
 | 11 | systemd |
 | 8 | NetworkManager |
 | 7 | xdg-desktop-por |
@@ -70,8 +70,8 @@
 | 6 | udisksd |
 | 6 | pipewire |
 | 6 | ModemManager |
-| 5 | systemd-journal |
 | 4 | systemd-udevd |
+| 4 | systemd-journal |
 | 4 | dbus-daemon |
 | 4 | bash |
 | 3 | wpa_supplicant |
@@ -81,16 +81,16 @@
 | 2 | upowerd |
 | 2 | systemd-logind |
 | 2 | (sd-pam) |
-| 2 | pipewire-pulse |
 | 2 | cutefish-sessio |
 | 2 | cutefish-dm-hel |
 | 2 | cutefish-apprun |
 | 1 | xdg-document-po |
 | 1 | systemd-timesyn |
+| 1 | power-profiles- |
 
-Desktop reached 7.45 s after the kernel started.
+Desktop reached 6.56 s after the kernel started.
 
-Root file system used: 76,124,160 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
+Root file system used: 76,025,856 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 
 <details><summary>40 largest installed packages</summary>
 
@@ -141,43 +141,39 @@ Root file system used: 76,124,160 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 <details><summary>Session diagnostics</summary>
 
 ```
-session: 1 1000 nexi seat0 1075 user tty2 no -
-session: 2 1000 nexi - 1079 manager - no -
+session: 1 1000 nexi seat0 1067 user tty2 no -
+session: 2 1000 nexi - 1071 manager - no -
 user: State=active
 user: Sessions=2 1
 libseat: seatd=unknown ok not-installed
-zram-wait: 59ms dev-zram0.swap; 43ms systemd-zram-setup@zram0.service;
-ps: avahi 1006 avahi-daemon: running [nexiloop.local]
-ps: root 1070 /usr/bin/cutefish-dm
-ps: root 1075 /usr/libexec/cutefish-dm-helper
-ps: nexi 1124 /usr/bin/cutefish-session
-ps: nexi 1142 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-ae0lS1/ready.json
-ps: root 1155 /bin/bash /usr/local/sbin/nexiloop-probe
-ps: nexi 1188 cutefish-appruntime
-ps: nexi 1189 cutefish-services
-ps: nexi 1225 cutefish-filemanager --daemon --desktop-socket 3
-ps: nexi 1226 cutefish-polkit-agent
-ps: nexi 1255 cutefish-calendar-reminders
-ps: nexi 1257 cutefish-clock-alarms
-ps: nexi 1259 cutefish-installer --autostart
-ps: nexi 1263 /usr/bin/nexiloop-settingsd
-ps: root 1355 /bin/bash /usr/local/sbin/nexiloop-probe
-journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
-journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
-journal: Please enable it if your BIOS has the CPPC option.
-journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+zram-wait: 88ms systemd-zram-setup@zram0.service; 27ms dev-zram0.swap;
+ps: avahi 998 avahi-daemon: running [nexiloop.local]
+ps: root 1063 /usr/bin/cutefish-dm
+ps: root 1067 /usr/libexec/cutefish-dm-helper
+ps: nexi 1115 /usr/bin/cutefish-session
+ps: nexi 1134 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-4LoWU6/ready.json
+ps: root 1147 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: nexi 1181 cutefish-appruntime
+ps: nexi 1182 cutefish-services
+ps: nexi 1218 cutefish-filemanager --daemon --desktop-socket 3
+ps: nexi 1219 cutefish-polkit-agent
+ps: nexi 1235 cutefish-calendar-reminders
+ps: nexi 1239 cutefish-clock-alarms
+ps: nexi 1242 cutefish-installer --autostart
+ps: nexi 1257 /usr/bin/nexiloop-settingsd
+ps: root 1368 /bin/bash /usr/local/sbin/nexiloop-probe
+journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/dbus (owned by root) during canonicalization of var/lib/dbus.
 journal: Detected unsafe path transition /etc (owned by 1001) → /etc/polkit-1 (owned by root) during canonicalization of etc/polkit-1.
 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
-journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3e3882a4163443eea78e58225520a56d.
-journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3e3882a4163443eea78e58225520a56d.
-journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3e3882a4163443eea78e58225520a56d.
-journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3e3882a4163443eea78e58225520a56d/system.journal.
-journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3e3882a4163443eea78e58225520a56d/system.journal.
+journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/b1b95971222c41cd967a347acb9cb235.
+journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/b1b95971222c41cd967a347acb9cb235.
+journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/b1b95971222c41cd967a347acb9cb235.
+journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/b1b95971222c41cd967a347acb9cb235/system.journal.
+journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/b1b95971222c41cd967a347acb9cb235/system.journal.
 journal: The group `powerdev' does not exist.
 journal: The group `scanner' does not exist.
 journal: The group `debian-tor' does not exist.
@@ -217,45 +213,48 @@ pkg: cutefish-toolkit 1.0~git20261202041822.8c0cd54-1+ci20261202145712+nexiloop1
 pkg: cutefish-video-player 1.0~git20261129143701.b31015e-1+ci20261202145712
 pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261202145712
 pkg: cutefish-webkit 2.54.2~git20261128121802.64dc904-1+ci20261128143603
-pkg: nexiloop-ask 1.0~202612041456
+pkg: nexiloop-ask 1.0~202612042203
 pkg: nexiloop-branding 1.0~20261203
-pkg: nexiloop-compositor 1.0~202612041456
-pkg: nexiloop-filemanager 1.0~202612041456
+pkg: nexiloop-compositor 1.0~202612042203
+pkg: nexiloop-filemanager 1.0~202612042203
 pkg: nexiloop-macapps 1.0~20261203.2
 pkg: nexiloop-settingsd 1.0~20261203.2
-pkg: nexiloop-setup-assistant 1.0~202612041456
+pkg: nexiloop-setup-assistant 1.0~202612042203
 pkg: nexiloop-terminal 1.0~20261203
 pkg: nexiloop-winapps 1.0~20261203.2
 lock: Mounted run-lock.mount - Legacy Locks Directory /run/lock.
 lock: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input4
 lock: ACPI: button: Power Button [PWRF]
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
-lock: Started fstrim.timer - Discard unused filesystem blocks once a week.
 lock: The group `powerdev' does not exist.
+lock: Started fstrim.timer - Discard unused filesystem blocks once a week.
 lock: Starting polkit.service - Authorization Manager...
-lock: dbus[1008]: Unknown group "power" in message bus configuration file
+lock: dbus[1000]: Unknown group "power" in message bus configuration file
 lock: Watching system buttons on /dev/input/event3 (Power Button)
 lock: Started polkit.service - Authorization Manager.
 lock: gkr-pam: couldn't unlock the login keyring.
-lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-nz2bQ8/Xauthority
+lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-3fp4E3/Xauthority
 lock: Starting power-profiles-daemon.service - Power Profiles daemon...
 lock: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
 lock: Started power-profiles-daemon.service - Power Profiles daemon.
-lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1142 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
+lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1134 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
 lock: Starting upower.service - Daemon for power management...
 lock: [system] Successfully activated service 'org.freedesktop.UPower'
 lock: Started upower.service - Daemon for power management.
 lock: cutefish.drm: Virtual-1 has no vblank; pacing at 60 Hz instead of the mode's 74.99384952585436
 lock: Registered Authentication Agent for unix-session:1 (system bus name :1.36 [cutefish-polkit-agent], object path /org/cutefish/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
-lock: Initial clock synchronization to Fri 2026-12-04 22:06:10.908461 UTC.
+lock: Initial clock synchronization to Fri 2026-12-04 22:57:36.581513 UTC.
 lock: uid 1000 is trying to obtain org.freedesktop.packagekit.system-sources-refresh auth (only_trusted:0)
 lock: uid 1000 obtained auth for org.freedesktop.packagekit.system-sources-refresh
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
-lock: Started run-p4487-i4787.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
-lock: Started run-p4955-i5255.service - [systemd-run] /usr/bin/cutefish-clock.
-lock: Started run-p5381-i5681.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p4481-i4781.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
+lock: Started run-p4944-i5244.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p5370-i5670.service - [systemd-run] /usr/bin/cutefish-clock.
 lock: cutefish.compositor: Session state Locking
 lock: cutefish.compositor: Session state Locked
 ```
 </details>
+
+**nL Intelligence**: off: None processes (MISS); on and idle: None MB PSS (budget 30 MB: MISS); after use: ? MB; turned off again: None processes (MISS); package 0 MB installed
+
 
