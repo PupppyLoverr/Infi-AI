@@ -115,6 +115,102 @@ app_shot() { # app_shot NAME WAIT CMD...
     close_apps; app "$@"; sleep "$wait"; say shot "$name"; sleep 1
 }
 
+# Compatibility run (H4/J15): "nexiloop.compat=URL" on the command line. The host serves a Win32 .exe
+# built from winapps/samples/win32-demo and a real Mac disk image (Hex Fiend) at URL. Each is
+# downloaded into ~/Downloads and opened the way Files opens it: through its MIME default
+# (gio open), so the .desktop files, the on-demand runtime install and the app layer all run.
+compat_url="$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^nexiloop\.compat=//p')"
+if [[ -n "$compat_url" ]]; then
+    home="$(getent passwd "$LIVEUSER" | cut -d: -f6)"
+    fetch() { # fetch NAME: URL/NAME -> ~/Downloads/NAME
+        as_user python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
+            "$compat_url/$1" "$home/Downloads/$1" 2>/dev/null
+    }
+    open_like_files() { # how Files opens a double-clicked file: the MIME default handler
+        local f="$1" mime handler
+        mime="$(as_user xdg-mime query filetype "$f" 2>/dev/null)"
+        handler="$(as_user xdg-mime query default "$mime" 2>/dev/null)"
+        say compat-mime 0 "$(basename "$f") $mime -> ${handler:-none}"
+        if command -v gio >/dev/null; then as_user gio open "$f" >/dev/null 2>&1 &
+        else as_user xdg-open "$f" >/dev/null 2>&1 & fi
+    }
+    waitfor() { # waitfor SECONDS PATTERN: until a process matches
+        local t=0
+        while (( t < $1 )); do pgrep -u "$LIVEUSER" -f "$2" >/dev/null 2>&1 && return 0; sleep 3; t=$((t + 3)); done
+        return 1
+    }
+    as_user mkdir -p "$home/Downloads"
+    isl collapse; close_apps
+
+    # Windows: Wine is installed on first use (pkexec + apt-get). The live user has no password for
+    # pkexec here, so when the on-demand install cannot run it is done as root, and that is reported.
+    if fetch NexiloopWin32Demo.exe; then
+        say compat-fetch 0 exe
+        t0=$(cut -d' ' -f1 /proc/uptime)
+        open_like_files "$home/Downloads/NexiloopWin32Demo.exe"
+        if ! waitfor 240 'NexiloopWin32Demo'; then
+            say compat-wine-ondemand 0 "not-started-by-user (pkexec); installing as root"
+            pkill -u "$LIVEUSER" -f 'nexiloop-winapps|pkexec' 2>/dev/null || true
+            DEBIAN_FRONTEND=noninteractive timeout 900 bash -c \
+                '{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && apt-get install -y -q --no-install-recommends wine wine64 winetricks mesa-vulkan-drivers icoutils' \
+                > /var/log/nexiloop-compat-wine.log 2>&1 || say compat-wine-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-wine.log)"
+            open_like_files "$home/Downloads/NexiloopWin32Demo.exe"
+            waitfor 300 'NexiloopWin32Demo' || true
+        fi
+        say compat-wine-version 0 "$(as_user wine --version 2>/dev/null || dpkg-query -W -f '${Version}' wine 2>/dev/null || echo absent)"
+        if pgrep -u "$LIVEUSER" -f 'NexiloopWin32Demo' >/dev/null 2>&1; then
+            sleep 20; shot 70-wine-win32 1
+            say compat-wine ok "$(awk -v a="$t0" '{printf "%d", $1 - a}' /proc/uptime)s"
+        else
+            shot 70-wine-win32-failed 1
+            say compat-wine fail "no process"
+            journalctl -b --no-pager -o cat 2>/dev/null | grep -iE 'wine|winapps' | tail -20 | while read -r l; do say diag 0 "wine: $l"; done
+        fi
+        as_user nexiloop-winapps list 2>/dev/null | head -c 600 | tr '\n' ' ' | while read -r l; do say compat-winapps-list 0 "$l"; done
+        pkill -u "$LIVEUSER" -f 'NexiloopWin32Demo|wineserver|winedevice|explorer.exe' 2>/dev/null || true
+    else
+        say compat-fetch fail exe
+    fi
+    close_apps
+
+    # Mac: Reef is installed on demand from the cutefish-reef APT suite. Hex Fiend is a real
+    # Mach-O AppKit app in a real .dmg.
+    if fetch HexFiend.dmg; then
+        say compat-fetch 0 dmg
+        t0=$(cut -d' ' -f1 /proc/uptime)
+        open_like_files "$home/Downloads/HexFiend.dmg"
+        waitfor 180 'reef|darling|Hex Fiend' || true
+        if ! dpkg-query -W -f '${Status}' cutefish-reef 2>/dev/null | grep -q installed; then
+            say compat-reef-ondemand 0 "not-started-by-user (pkexec); installing as root"
+            DEBIAN_FRONTEND=noninteractive timeout 900 apt-get install -y -q --no-install-recommends cutefish-reef \
+                > /var/log/nexiloop-compat-reef.log 2>&1 || say compat-reef-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-reef.log)"
+        fi
+        say compat-reef-version 0 "$(dpkg-query -W -f '${Version}' cutefish-reef 2>/dev/null || echo absent)"
+        say compat-macapps-backends 0 "$(as_user nexiloop-macapps backends 2>/dev/null | tr -d '\n ' | head -c 300)"
+        app_path="$(as_user nexiloop-macapps install "$home/Downloads/HexFiend.dmg" 2>/dev/null | head -1 | cut -f2)"
+        say compat-dmg-install 0 "${app_path:-none}"
+        if [[ -n "$app_path" ]]; then
+            say compat-macho 0 "$(as_user nexiloop-macapps inspect "$app_path" 2>/dev/null | tr -d '\n ' | head -c 400)"
+            as_user nexiloop-macapps run "$app_path" >/dev/null 2>&1 &
+            sleep 30
+            if pgrep -u "$LIVEUSER" -f 'Hex Fiend|reef|darling' >/dev/null 2>&1; then
+                shot 71-reef-hexfiend 1
+                say compat-reef ok "$(awk -v a="$t0" '{printf "%d", $1 - a}' /proc/uptime)s"
+            else
+                shot 71-reef-hexfiend-failed 1
+                say compat-reef fail "no process"
+            fi
+        else
+            shot 71-reef-hexfiend-failed 1
+            say compat-reef fail "not installed from the disk image"
+        fi
+        pkill -u "$LIVEUSER" -f 'Hex Fiend|reef|darling' 2>/dev/null || true
+    else
+        say compat-fetch fail dmg
+    fi
+    say done; exit 0
+fi
+
 # The live installer greets the live session; record it, then close it so the desktop is clear.
 if pgrep -u "$LIVEUSER" -f 'cutefish-installer|nexiloop-setup-assistant' >/dev/null 2>&1; then
     shot 00-live-installer 1

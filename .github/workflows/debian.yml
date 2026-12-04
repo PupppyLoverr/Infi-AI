@@ -16,7 +16,7 @@ on:
     branches: [nexiloop-consolidation]
   push:
     branches: [nexiloop-consolidation]
-    paths: ['os/nexiloop/iso/**', 'os/nexiloop/utm/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', 'tools/ci/vm-driver.py',
+    paths: ['os/nexiloop/iso/**', 'os/nexiloop/utm/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', 'tools/ci/vm-driver.py', 'os/nexiloop/winapps/samples/**',
             'tools/ci/boot-time.py', 'tools/ci/measure_shot.py', '.github/workflows/debian.yml']
 
 concurrency:
@@ -159,6 +159,48 @@ jobs:
           fi
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt $( [ -s nxp-virgl.txt ] && echo nxp-virgl.txt ) | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
           grep -q 'NXP desktop' nxp-llvmpipe.txt || { echo "the desktop was not reached"; exit 1; }
+
+      # H4/J15: a Win32 .exe and a real Mac disk image, opened on the live desktop the way Files opens
+      # them (MIME default -> nexiloop-winapps / nexiloop-macapps), with Wine and Reef installed on demand.
+      - name: Windows and Mac apps on the live system
+        if: matrix.arch == 'amd64'
+        timeout-minutes: 50
+        run: |
+          sudo apt-get -qq install -y gcc-mingw-w64-x86-64 >/dev/null
+          mkdir -p fixtures shots/compat
+          os/nexiloop/winapps/samples/win32-demo/build.sh "$PWD/fixtures/NexiloopWin32Demo.exe"
+          file fixtures/NexiloopWin32Demo.exe
+          # Hex Fiend (BSD-2), a real AppKit app; fetched at run time, never committed.
+          curl -fsSL --retry 3 -o fixtures/HexFiend.dmg \
+            https://github.com/HexFiend/HexFiend/releases/download/v2.18.1/Hex_Fiend_2.18.1.dmg \
+            || echo "- Hex Fiend 2.18.1 could not be downloaded; the Mac check is skipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum fixtures/* | tee shots/compat/fixtures.sha256
+          (cd fixtures && python3 -m http.server 8765 --bind 0.0.0.0 > ../http.log 2>&1) &
+          http=$!
+          APPEND="boot=live components quiet splash loglevel=3 username=nexi hostname=nexiloop nexiloop.probe nexiloop.compat=http://10.0.2.2:8765"
+          rm -f serial-compat.log
+          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none \
+            -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" -cdrom "out/$NAME.iso" \
+            -serial file:serial-compat.log -device virtio-tablet-pci -qmp unix:qmp-compat.sock,server,nowait \
+            -nic user,model=virtio-net-pci &
+          pid=$!
+          python3 tools/ci/vm-driver.py serial-compat.log qmp-compat.sock /tmp/surfaces-compat > driver-compat.log 2>&1 &
+          t=0; while kill -0 $pid 2>/dev/null && [ $t -lt 2400 ]; do grep -q 'NXP done' serial-compat.log 2>/dev/null && break; sleep 15; t=$((t+15)); done
+          sleep 3; kill $pid $http 2>/dev/null || true; wait $pid 2>/dev/null || true
+          for f in /tmp/surfaces-compat/*.ppm; do [ -s "$f" ] && convert "$f" -quality 88 "shots/compat/$(basename "${f%.ppm}").jpg"; done
+          grep -a '^NXP' serial-compat.log | tee shots/compat/nxp-compat.txt
+          {
+            echo "### Windows and Mac apps"
+            grep -a 'NXP compat-' shots/compat/nxp-compat.txt | sed 's/^NXP /- /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Gate: Wine comes from Debian, so the Win32 app must open. Reef comes from the cutefish-reef
+          # suite; when that suite is unreachable the result is reported, not failed.
+          grep -q 'NXP compat-wine ok' shots/compat/nxp-compat.txt || { echo "the Win32 app did not open"; exit 1; }
+          if grep -q 'NXP compat-reef-version 0 absent' shots/compat/nxp-compat.txt; then
+            echo "- Reef could not be installed (cutefish-reef suite unreachable): the Mac app is reported, not gated" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ -s fixtures/HexFiend.dmg ]; then
+            grep -q 'NXP compat-reef ok' shots/compat/nxp-compat.txt || { echo "Reef is installed but Hex Fiend did not open"; exit 1; }
+          fi
 
       # H3: the real installer (org.cutefish.Installer's Install, as the installer app calls it) puts the
       # live system on a blank disk under UEFI (OVMF), then that disk boots on its own to the login.
