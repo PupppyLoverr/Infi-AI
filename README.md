@@ -25,7 +25,7 @@ tools/ci/         CI helpers (VM driver, probe report, Rust .deb builder)
 .github/workflows debs.yml (packages), debian.yml (ISO, boot, install), compat.yml, notch-freeze.yml
 ```
 
-Not yet decided by the owner and left in place: `xnulinux-x86/`, `web/`, `agent/`, `references/`.
+`references/` holds reference material kept by the owner's decision.
 
 ## Building
 

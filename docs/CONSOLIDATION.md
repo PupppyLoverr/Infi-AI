@@ -54,7 +54,7 @@ Times are Melbourne (AEDT, UTC+11).
   - Installer fast mode [`bc3ce274`](https://github.com/PupppyLoverr/Infi-AI/commit/bc3ce2748): optional `live/rootfs.img.zst` (`NEXILOOP_FAST_IMAGE=1`); off by default because it adds about the squashfs's size to the ISO.
   - Cupertino tests [`cfc8c44a`](https://github.com/PupppyLoverr/Infi-AI/commit/cfc8c44af): its diagnostic-events tests need a process per test (they set the environment and install one emitter per process), so CI runs Cupertino under nextest as upstream does; the Chromium launcher cache now also compares file size, since a rewrite within the file system's time granularity was missed.
 - **P6** (4 Dec 2026, [`a4f30454`](https://github.com/PupppyLoverr/Infi-AI/commit/a4f304545)): the Arch/Fedora-era tree is gone: `comp/`, `shell/`, `base/`, `iso/`, `pkg/`, `demo/`, `crates/`, the Solyra apps (`apps/solyra-*`, `apps/Cargo.toml`, `apps/Cargo.lock`), the workflows `ci.yml`, `disk.yml`, `iso.yml`, `measure.yml`, `vm.yml`, and the scripts only they used (`scripts/`, `tools/measure`, `tools/vm`, `tools/live-shot.sh`, `tools/qmlcheck.sh`, `tests/drive/`, `ci/compare-old-new.py`). Nothing kept referenced them. README rewritten for the Debian + Cutefish tree.
-  - **Awaiting the owner's decision, left in place:** `xnulinux-x86/`, `web/`, `agent/`, `references/`.
+  - **Owner's decision on the ask-first folders (4 Dec 2026):** `xnulinux-x86/`, `web/` and `agent/` removed ([`P6b`](#) below); `references/` kept. Nothing in CI, packaging or the ISO referenced them (the `web/` paths in `os/cutefish/packaging/.github/` are that subtree's own `web/`, not the root one).
 
 ## Source branches, frozen (plan §1)
 
