@@ -137,3 +137,4 @@
 - 03:10 AEDT NOTCH: W08 light audit done (59bc2c1d); debs compositor 202612040305, filemanager 202612040302
 - 03:40 AEDT NOTCH: lock pool freed after unlock, VM-verified (bac836af); deb compositor 202612040330
 - 03:55 AEDT NOTCH: r0530 ISO built (squashfs check ok), G2 r0530b +17.1 MB / r0530c +10.9 MB; report updated
+- 2026-12-04 14:45 AEDT NOTCH UX round: Up Next calendar, hover states, System memory fix, peek weather, cover tint, fit labels, filled buttons, edit-draft fix, HUD glide, fewer ambient frames (62366b70, 6ddffd2e, 7eb6862c); deb compositor 202612041422 (VM only, ISO not rebuilt)

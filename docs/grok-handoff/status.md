@@ -1,4 +1,5 @@
 ## Summary
+- **2026-12-04 notch UX round**: 10 notch upgrades, see notch-lock.md "notch UX round" and `docs/shots/notch-upg/`. Compositor deb 1.0~202612041422 is VM-verified; the ISO was not rebuilt.
 - Branch: **grok-master-rewrite** (based on antigravity/macos27-droppy-liquid-glass, which is untouched). The push was not retried after the 00:49 credential failure; to publish, run `git push origin grok-master-rewrite`. final.bundle and the patches carry every commit.
 - Done and verified in a VM:
   - Cutefish-based session.
