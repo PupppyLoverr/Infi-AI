@@ -9,13 +9,6 @@ on:
     workflows: [nexiloopOS packages]
     types: [completed]
     branches: [consolidation/nexiloop-debian-cutefish, main]
-  push:
-    branches: [consolidation/nexiloop-debian-cutefish, main]
-    paths:
-      - 'os/nexiloop/iso/**'
-      - 'os/cutefish/packaging/iso/**'
-      - 'tools/ci/**'
-      - '.github/workflows/debian.yml'
 
 concurrency:
   group: debian-${{ github.ref }}

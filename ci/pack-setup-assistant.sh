@@ -6,6 +6,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="${BUILD:-/workspace/infi-ai-build/installer}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
+ARCH="${ARCH:-$(dpkg --print-architecture)}"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 S="$REPO/os/cutefish/installer/setup"
 install -Dm755 "$BUILD/setup/nexiloop-setup-assistant" "$root/usr/bin/nexiloop-setup-assistant"
@@ -19,7 +20,7 @@ deps=$(cd "$BUILD" && mkdir -p debian && touch debian/control && dpkg-shlibdeps 
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-setup-assistant
 Version: $VER
-Architecture: amd64
+Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: nexiloop-branding, pkexec, curl, $deps
 Section: x11
@@ -28,4 +29,4 @@ Description: nexiloopOS Setup Assistant (16 first-run pages)
  Built from the Cutefish installer fork; runs once after installation.
 CTL
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-setup-assistant_*.deb
-dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-setup-assistant_${VER}_amd64.deb"
+dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-setup-assistant_${VER}_${ARCH}.deb"

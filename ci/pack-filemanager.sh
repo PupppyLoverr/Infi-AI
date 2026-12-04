@@ -6,13 +6,14 @@ set -Eeuo pipefail
 BUILD="${BUILD:-/workspace/infi-ai-build/filemanager}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
+ARCH="${ARCH:-$(dpkg --print-architecture)}"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/cutefish-filemanager" "$root/usr/bin/cutefish-filemanager"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-filemanager
 Version: $VER
-Architecture: amd64
+Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-filemanager, $(cd "$BUILD" && dpkg-shlibdeps -O -e cutefish-filemanager 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
 Section: utils
@@ -34,4 +35,4 @@ fi
 S
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postrm"
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-filemanager_*.deb
-dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-filemanager_${VER}_amd64.deb"
+dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-filemanager_${VER}_${ARCH}.deb"

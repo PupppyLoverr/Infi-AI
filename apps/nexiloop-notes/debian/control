@@ -2,7 +2,7 @@ Source: nexiloop-notes
 Section: editors
 Priority: optional
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libfontconfig1-dev, libxkbcommon-dev, libwayland-dev, libxcb1-dev, libxcb-xkb-dev, libvulkan-dev
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libfontconfig1-dev, libxkbcommon-dev, libxkbcommon-x11-dev, libwayland-dev, libxcb1-dev, libxcb-xkb-dev, libvulkan-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
