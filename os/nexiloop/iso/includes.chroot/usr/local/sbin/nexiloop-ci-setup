@@ -6,7 +6,20 @@
 grep -qw nexiloop.ci /proc/cmdline || exit 0
 modprobe -a 9p 9pnet 9pnet_virtio 2>/dev/null || true
 mkdir -p /mnt/share
-mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 share /mnt/share || { echo "no 9p share" > /dev/ttyS0; exit 0; }
+# The virtio device can show up after this unit starts, and some hosts refuse a large msize: retry, then
+# fall back to smaller ones, and say why on the serial port if it still fails.
+mounted=0
+for i in $(seq 1 20); do
+  for o in msize=1048576 msize=262144 ""; do
+    if err=$(mount -t 9p -o "trans=virtio,version=9p2000.L${o:+,$o}" share /mnt/share 2>&1); then mounted=1; break 2; fi
+  done
+  sleep 1
+done
+if [ "$mounted" != 1 ]; then
+  { echo "no 9p share: $err"; ls /sys/bus/virtio/drivers/9pnet_virtio/ 2>&1 | tr '\n' ' '; echo
+    dmesg | grep -iE '9p|virtio' | tail -5; } > /dev/ttyS0
+  exit 0
+fi
 chmod 1777 /mnt/share 2>/dev/null || true
 mkdir -p /etc/cutefish && touch /etc/cutefish/window-debug-input
 [ -f /mnt/share/bin/nxctl ] && install -m755 /mnt/share/bin/nxctl /usr/local/bin/nxctl
