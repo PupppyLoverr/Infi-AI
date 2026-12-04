@@ -91,6 +91,8 @@ sed -i 's/^fonts-noto-cjk$/fonts-droid-fallback/; /^git$/d; /^grub-efi-arm64-bin
 sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
 cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
+# Installer fast mode image (live/rootfs.img.zst): off by default, it roughly doubles the ISO.
+[[ "${NEXILOOP_FAST_IMAGE:-0}" == 1 ]] && cp "$HERE"/hooks-optional/9000-nexiloop-fast-image.hook.binary config/hooks/normal/
 lb config \
   --mode debian --distribution trixie --architecture "$ARCH" \
   --binary-image "$IMAGE" "${BOOTOPTS[@]}" \

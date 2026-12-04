@@ -1,0 +1,17 @@
+#!/bin/sh
+# Installer fast mode (os/cutefish/installer/daemon/plan.h): the installed system as an ext4 image,
+# zstd-compressed, beside the squashfs. Only copied in when NEXILOOP_FAST_IMAGE=1 (it adds roughly
+# the squashfs's size again to the ISO). Without it the installer unpacks the squashfs instead.
+set -e
+CHROOT=../chroot
+[ -d "$CHROOT/usr" ] || CHROOT=chroot
+[ -d "$CHROOT/usr" ] || { echo "fast-image: no chroot"; exit 0; }
+size=$(du -sx --block-size=1M "$CHROOT" | cut -f1)
+img=/tmp/nexiloop-rootfs.img
+rm -f "$img"; truncate -s "$((size * 13 / 10 + 512))M" "$img"
+mkfs.ext4 -q -F -L nexiloop -d "$CHROOT" "$img"
+e2fsck -fy "$img" >/dev/null 2>&1 || true
+resize2fs -M "$img" >/dev/null 2>&1 || true
+zstd -q -T0 -6 --sparse "$img" -o live/rootfs.img.zst -f
+rm -f "$img"
+echo "fast-image: live/rootfs.img.zst $(du -h live/rootfs.img.zst | cut -f1)"

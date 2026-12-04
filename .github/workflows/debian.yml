@@ -15,6 +15,10 @@ on:
         description: 'Release compression (zstd) instead of lz4'
         type: boolean
         default: false
+      fast_image:
+        description: 'Add the installer fast-mode image (live/rootfs.img.zst; about doubles the ISO)'
+        type: boolean
+        default: false
   workflow_run:
     workflows: [nexiloopOS packages]
     types: [completed]
@@ -75,9 +79,10 @@ jobs:
       - name: Build ISO
         run: |
           rel=0; [ "${{ inputs.release }}" = true ] && rel=1
-          docker run --rm --privileged -v "$PWD:/src" -w /src -e NEXILOOP_RELEASE=$rel -e NAME="$NAME" debian:trixie bash -euo pipefail -c '
+          fast=0; [ "${{ inputs.fast_image }}" = true ] && fast=1
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e NEXILOOP_RELEASE=$rel -e NEXILOOP_FAST_IMAGE=$fast -e NAME="$NAME" debian:trixie bash -euo pipefail -c '
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build zstd lz4 xorriso curl >/dev/null
+            apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build zstd lz4 xorriso curl e2fsprogs >/dev/null
             os/nexiloop/iso/build.sh /src/iso-work /src/debs "$NAME"
           ' || status=$?
           docker run --rm -v "$PWD:/src" debian:trixie chown -R "$(id -u):$(id -g)" /src/iso-work || true
