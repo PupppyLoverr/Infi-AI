@@ -1,0 +1,56 @@
+name: nexiloopOS compatibility
+
+# Plan P4 (H4 + J15): Windows apps through Wine on Xvfb with the Win32 fixture, and Mac apps
+# through nexiloop-macapps with Reef from download.cutefish.org/reef plus a real .dmg.
+on:
+  workflow_dispatch:
+  push:
+    branches: [grok-consolidation-of-branches-rewrite]
+    paths:
+      - 'os/nexiloop/winapps/**'
+      - 'os/nexiloop/macapps/**'
+      - 'os/nexiloop/compat-core/**'
+      - 'ci/compat/**'
+      - '.github/workflows/compat.yml'
+
+concurrency:
+  group: compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compat:
+    name: ${{ matrix.mode }} apps
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wine, mac]
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates gh >/dev/null
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            .build/compat-target
+          key: compat-${{ hashFiles('os/nexiloop/Cargo.lock') }}
+      - name: Run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/compat/run-compat.sh ${{ matrix.mode }} out
+      - name: Summary
+        if: always()
+        run: cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-${{ matrix.mode }}
+          path: |
+            out/*.md
+            out/*.png
+            out/*.json
+            out/*.txt
+          if-no-files-found: ignore
