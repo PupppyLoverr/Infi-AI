@@ -222,6 +222,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(Action::Cutefish { section: "MenuBar", key: cutefish, value: v.to_string() });
                 }
             }
+            // The nL menu's mark or the user's picture (J8: [MenuBar] Logo).
+            if let Some(v) = on("logo.avatar") {
+                out.push(shell("MenuBar", "Logo", if v { "avatar" } else { "nexiloop" }));
+            }
             if let Some(v) = on("clock.show_seconds") {
                 out.push(shell("MenuBar", "ClockSeconds", v.to_string()));
             }
@@ -299,6 +303,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 let level = d.clamp(0.0, 1.0);
                 out.push(shell("Appearance", "GlassLevel", format!("{level:.2}")));
                 out.push(dock("setGlassTint", Arg::D(level)));
+            }
+            // nexiloop Liquid Glass dials (J8): Settings > Appearance > Materials.
+            for (key, name) in [("glass_rim", "Rim"), ("glass_vibrancy", "Vibrancy"), ("glass_specular", "Specular")] {
+                if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
+                    out.push(shell("Appearance", name, format!("{:.2}", v.clamp(0.0, 1.0))));
+                }
             }
             if let Some(v) = on("edge_tiling") {
                 out.push(shell("WM", "DragToSnap", v.to_string()));
@@ -608,6 +618,18 @@ mod tests {
 
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn glass_dials_and_menu_logo_land_in_shell_conf() {
+        let a = translate("compositor.json", &map(&[("glass_rim", "0.25"), ("glass_vibrancy", "1"), ("glass_specular", "3")]));
+        assert!(a.contains(&shell("Appearance", "Rim", "0.25")));
+        assert!(a.contains(&shell("Appearance", "Vibrancy", "1.00")));
+        assert!(a.contains(&shell("Appearance", "Specular", "1.00")));
+        let a = translate("menubar.conf", &map(&[("logo.avatar", "on")]));
+        assert!(a.contains(&shell("MenuBar", "Logo", "avatar")));
+        let a = translate("menubar.conf", &map(&[("logo.avatar", "off")]));
+        assert!(a.contains(&shell("MenuBar", "Logo", "nexiloop")));
     }
 
     #[test]

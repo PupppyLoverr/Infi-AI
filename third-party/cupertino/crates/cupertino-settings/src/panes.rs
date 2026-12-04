@@ -72,6 +72,14 @@ pub enum ControlId {
     ShowBluetooth,
     ShowBattery,
     ShowFocus,
+    /// nexiloop: the menu bar's Sound item.
+    ShowSound,
+    /// nexiloop: the menu bar's first item shows the user's picture instead of the nL mark.
+    AvatarLogo,
+    /// nexiloop Liquid Glass dials (compositor.json glass_rim / glass_vibrancy / glass_specular).
+    GlassRim,
+    GlassVibrancy,
+    GlassSpecular,
     RecentDocuments,
     RecentApps,
     /// A status icon of `pane_extras::tray_list`, by index: whether it shows in the bar.
@@ -2703,6 +2711,26 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
         ControlId::ShowFocus => {
             settings.menubar.shown.focus = bool_of(value);
             store(File::MenuBar)
+        }
+        ControlId::ShowSound => {
+            settings.menubar.shown.sound = bool_of(value);
+            store(File::MenuBar)
+        }
+        ControlId::AvatarLogo => {
+            settings.menubar.avatar_logo = bool_of(value);
+            store(File::MenuBar)
+        }
+        ControlId::GlassRim => {
+            settings.compositor.glass_rim = Some((fraction_of(value) * 20.0).round() / 20.0);
+            store(File::Compositor)
+        }
+        ControlId::GlassVibrancy => {
+            settings.compositor.glass_vibrancy = Some((fraction_of(value) * 20.0).round() / 20.0);
+            store(File::Compositor)
+        }
+        ControlId::GlassSpecular => {
+            settings.compositor.glass_specular = Some((fraction_of(value) * 20.0).round() / 20.0);
+            store(File::Compositor)
         }
         ControlId::RecentDocuments => {
             settings.menubar.recent_documents =

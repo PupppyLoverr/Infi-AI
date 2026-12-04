@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/signal.h"
+#include "base/timer.h"
 #include "shell/menubar/app_menus_model.h"
 #include "shell/menubar/menu_bar_app_menus.h"
 #include "ui/geometry.h"
@@ -64,6 +65,10 @@ private:
     std::unique_ptr<accounts::UserAccount> m_account;
     std::vector<Entry *> m_entries;
     std::string m_userIcon;
+    // The account picture, kept so [MenuBar] Logo=avatar can switch to it live.
+    std::string m_accountIcon;
+    bool m_showsAvatar = false;
+    base::Timer m_logoConfig;
     ui::Color m_userColor;
     int m_currentIndex = -1;
     ui::Menu *m_openMenu = nullptr;

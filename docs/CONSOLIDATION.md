@@ -43,7 +43,7 @@ Status values:
 | J5 | J | ISO: skip.list A/B testing, package pin, built.list, lz4 for dev builds | adapted | `os/nexiloop/iso/build.sh`: `skip.list`, `built.list`, per-arch image and bootloader, lz4 unless `NEXILOOP_RELEASE=1` |
 | J6 | J | Login fix (seatd/logind) | adapted (conditional at build time) | hook `0510`: logind backend + seatd masked only if seatd is installed |
 | J7 | J | ext-background-effect-v1 | adapted | `protocols/ext-background-effect-v1.xml`, `src/wayland/protocols/background_effect.{h,cpp}`, registered next to the KWin blur global |
-| J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | pending | |
+| J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | adapted \| shell.conf `[Appearance] Rim/Vibrancy/Specular` (0..1; defaults reproduce GlassTokens) in `liquid_glass`, `[MenuBar] Logo=nexiloop\|avatar` read live by the menu bar; Cupertino Settings sliders (compositor.json `glass_*`) and switches (menubar.conf `logo.avatar`, `show.sound`); settingsd mapping + test; computer-use keys `appearance.glass_*`, `menubar.logo` |
 | J9 | J | nexiloop Notes (GPUI) as an optional component | pending | |
 | J10 | J | Terminal Agent Mode | pending | |
 | J11 | J | Agent tools: island_post/clear, agent_desktop_* | pending | |
@@ -51,7 +51,7 @@ Status values:
 | J13 | J | Installer name taken from os-release | adapted | the installer hardcoded "Cutefish": `os/cutefish/installer/src/brand.h`, 10 strings named after os-release |
 | J14 | J | Masterplan, handoff, report, UPSTREAM.md | migrated (docs) | P0 commit |
 | J15 | J | Compatibility test fixtures | pending | |
-| J16 | J | Look test (the island test is not ported: notch freeze) | pending | |
+| J16 | J | Look test (the island test is not ported: notch freeze) | adapted \| `tests/nexiloop_look_test.cpp` (5 tests on the dials and logo key); the island test is not ported (notch freeze) |
 | H1 | H | UTM bundle | pending | |
 | H2 | H | nexiloop Remote PWA | pending | |
 | H3 | H | UEFI install-to-disk CI | pending | |

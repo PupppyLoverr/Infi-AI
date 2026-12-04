@@ -11,7 +11,8 @@
 //! | `clock.hour_cycle` | `12`, `24` | `12` |
 //! | `show.background` | `on`, `off`: the bar has a backdrop of its own over the wallpaper | `off` |
 //! | `tone.per_item` | `on`, `off`: each status item's text and symbol follow the wallpaper under it, not under the whole bar | `on` |
-//! | `show.clock`, `show.wifi`, `show.battery`, `show.bluetooth`, `show.focus` | `on`, `off`: whether the item shows | `on` |
+//! | `show.clock`, `show.wifi`, `show.battery`, `show.bluetooth`, `show.focus`, `show.sound` | `on`, `off`: whether the item shows | `on` |
+//! | `logo.avatar` | `on`, `off` (nexiloop): the first item shows the user's picture instead of the nL mark | `off` |
 //! | `recent.documents`, `recent.apps` | how many recent items the system menu lists, 0 to 50 | `10` |
 //! | `tray.hidden` | comma-separated ids of tray items that may not show in the bar | none |
 
@@ -78,6 +79,7 @@ pub struct ShownItems {
     pub battery: bool,
     pub bluetooth: bool,
     pub focus: bool,
+    pub sound: bool,
 }
 
 /// Everything in `menubar.conf`.
@@ -94,6 +96,8 @@ pub struct MenuBarSettings {
     pub recent_apps: u32,
     /// Ids of the tray items that may not show in the bar.
     pub hidden_tray: Vec<String>,
+    /// nexiloop: the first item shows the user's picture instead of the nL mark.
+    pub avatar_logo: bool,
 }
 
 impl Default for MenuBarSettings {
@@ -226,6 +230,18 @@ const KEYS: &[Key<MenuBarSettings>] = &[
         keep: |s, g| s.shown.focus = g.shown.focus,
     },
     Key {
+        name: "show.sound",
+        read: |s, v| parse_switch(v).map(|on| s.shown.sound = on),
+        write: |s| Some(switch_text(s.shown.sound)),
+        keep: |s, g| s.shown.sound = g.shown.sound,
+    },
+    Key {
+        name: "logo.avatar",
+        read: |s, v| parse_switch(v).map(|on| s.avatar_logo = on),
+        write: |s| Some(switch_text(s.avatar_logo)),
+        keep: |s, g| s.avatar_logo = g.avatar_logo,
+    },
+    Key {
         name: "recent.documents",
         read: |s, v| parse_count(v).map(|n| s.recent_documents = n),
         write: |s| Some(s.recent_documents.to_string()),
@@ -257,12 +273,14 @@ impl MenuBarSettings {
             battery: true,
             bluetooth: true,
             focus: true,
+            sound: true,
         },
         background: false,
         item_tone: true,
         recent_documents: 10,
         recent_apps: 10,
         hidden_tray: Vec::new(),
+        avatar_logo: false,
     };
 
     /// Where the file is: `$CUPERTINO_MENUBAR_CONFIG`, else `menubar.conf` in the settings directory.

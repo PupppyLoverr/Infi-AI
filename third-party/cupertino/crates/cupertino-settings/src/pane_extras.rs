@@ -188,6 +188,39 @@ pub fn appearance_sections(settings: &Settings, dark: bool) -> Vec<Section> {
                     Backend::Key(File::Compositor, "material_density"),
                 ),
                 row(
+                    ControlId::GlassRim,
+                    "Glass edge",
+                    Control::Slider {
+                        value: settings.compositor.glass_rim.unwrap_or(1.0),
+                        stops: None,
+                        marks: &[],
+                        labels: ("None", "Bright"),
+                    },
+                    Backend::Key(File::Compositor, "glass_rim"),
+                ),
+                row(
+                    ControlId::GlassVibrancy,
+                    "Vibrancy",
+                    Control::Slider {
+                        value: settings.compositor.glass_vibrancy.unwrap_or(0.5),
+                        stops: None,
+                        marks: &[],
+                        labels: ("Muted", "Vivid"),
+                    },
+                    Backend::Key(File::Compositor, "glass_vibrancy"),
+                ),
+                row(
+                    ControlId::GlassSpecular,
+                    "Highlight",
+                    Control::Slider {
+                        value: settings.compositor.glass_specular.unwrap_or(0.5),
+                        stops: None,
+                        marks: &[],
+                        labels: ("Matte", "Shiny"),
+                    },
+                    Backend::Key(File::Compositor, "glass_specular"),
+                ),
+                row(
                     ControlId::TintWindows,
                     "Tint window background with wallpaper colour",
                     Control::Switch { on: a.tint_windows },
@@ -686,6 +719,13 @@ pub fn control_panel_sections(settings: &Settings) -> Vec<Section> {
             ),
             sw(ControlId::ShowBattery, "Battery", s.battery, "show.battery"),
             sw(ControlId::ShowFocus, "Focus", s.focus, "show.focus"),
+            sw(ControlId::ShowSound, "Sound", s.sound, "show.sound"),
+            sw(
+                ControlId::AvatarLogo,
+                "Show my picture instead of the nL menu logo",
+                settings.menubar.avatar_logo,
+                "logo.avatar",
+            ),
         ],
         None,
     )]

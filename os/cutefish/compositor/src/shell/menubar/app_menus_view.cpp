@@ -12,6 +12,7 @@
 #include "core/main_loop.h"
 #include "cutefish/accounts/account_picture.h"
 #include "cutefish/accounts/user_account.h"
+#include "shell/nexiloop/liquid_glass.h"
 #include "shell/shell.h"
 #include "shell/menubar/bar_item.h"
 #include "shell/menubar/menu_bar.h"
@@ -118,6 +119,7 @@ private:
 
 AppMenusView::AppMenusView(Shell *shell, MenuBarAppMenusHost host)
     : m_host(std::move(host))
+    , m_logoConfig(core::mainLoop())
 {
     setName("app-menus-view");
     MenuBar *menuBar = m_host.menuBar;
@@ -136,6 +138,13 @@ AppMenusView::AppMenusView(Shell *shell, MenuBarAppMenusHost host)
     if (const passwd *entry = getpwuid(getuid()))
         m_userColor = ui::Color::rgb(accounts::pictureColor(entry->pw_name));
     setUserIcon({});
+    // Settings writes [MenuBar] Logo through settingsd; a check a second is a stat.
+    m_logoConfig.setInterval(std::chrono::seconds(1));
+    m_logoConfig.onTimeout = [this] {
+        if (nexiloop::menuBarShowsAvatar() != m_showsAvatar)
+            setUserIcon(m_accountIcon);
+    };
+    m_logoConfig.start();
     if (shell->bus()) {
         if (base::dbus::Connection *system = base::dbus::Connection::system(core::mainLoop())) {
             m_account = std::make_unique<accounts::UserAccount>(system);
@@ -163,9 +172,12 @@ BarItem *AppMenusView::entry(size_t index) const
 
 void AppMenusView::setUserIcon(const std::string &file)
 {
-    // nexiloop: the first entry is the nL menu, shown with the nL logo rather than the avatar.
+    // nexiloop: the first entry is the nL menu, shown with the nL logo rather than the avatar,
+    // unless shell.conf [MenuBar] Logo=avatar asks for the user's picture.
     static const char *const nlLogo = "/usr/share/nexiloop/logo/nl-logo-32.png";
-    m_userIcon = access(nlLogo, R_OK) == 0 ? std::string(nlLogo) : file;
+    m_accountIcon = file;
+    m_showsAvatar = nexiloop::menuBarShowsAvatar();
+    m_userIcon = !m_showsAvatar && access(nlLogo, R_OK) == 0 ? std::string(nlLogo) : file;
     if (!m_entries.empty())
         m_entries.front()->setAvatar(m_userIcon, m_userColor);
 }

@@ -370,3 +370,16 @@ fn a_store_refuses_to_overwrite_a_file_that_is_not_json() {
         "hand written, not json"
     );
 }
+
+#[test]
+fn the_glass_dials_are_fractions() {
+    let (s, p) = parse(r#"{"glass_rim": 0.25, "glass_vibrancy": 1, "glass_specular": 0}"#);
+    assert!(p.is_empty(), "{p:?}");
+    assert_eq!(s.glass_rim, Some(0.25));
+    assert_eq!(s.glass_vibrancy, Some(1.0));
+    assert_eq!(s.glass_specular, Some(0.0));
+    let (s, p) = parse(r#"{"glass_rim": 2}"#);
+    assert_eq!(p.len(), 1);
+    assert_eq!(p[0].key, "glass_rim");
+    assert_eq!(s.glass_rim, None);
+}

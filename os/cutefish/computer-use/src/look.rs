@@ -25,6 +25,10 @@ const MATERIALS: &[&str] = &["normal", "acrylic", "glass"];
 const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyrics", "playing-next"];
 const DOCK_POSITIONS: &[&str] = &["left", "bottom", "right"];
 const DOCK_STYLES: &[&str] = &["floating", "docked"];
+const MENU_LOGOS: &[&str] = &["nexiloop", "avatar"];
+/// The Liquid Glass dials: look key, shell.conf [Appearance] key, default.
+const GLASS_DIALS: &[(&str, &str, f64)] =
+    &[("appearance.glass_rim", "Rim", 1.0), ("appearance.glass_vibrancy", "Vibrancy", 0.5), ("appearance.glass_specular", "Specular", 0.5)];
 
 /// Elements the agent may never hide: what the user needs to see what an agent does, to stop it,
 /// or to get back into the computer.
@@ -53,6 +57,10 @@ const KEYS: &[Key] = &[
     Key { name: "appearance.wallpaper", description: "Wallpaper, an absolute image path", schema: || json!({ "type": "string" }) },
     Key { name: "appearance.material", description: "Shell material: Normal, Acrylic or Liquid Glass", schema: || enumeration(MATERIALS) },
     Key { name: "appearance.glass_level", description: "Glass tint, 0 to 1 (audited target 0.5)", schema: || json!({ "type": "number", "minimum": 0, "maximum": 1 }) },
+    Key { name: "appearance.glass_rim", description: "Liquid Glass lit edge, 0 to 1 (default 1)", schema: || json!({ "type": "number", "minimum": 0, "maximum": 1 }) },
+    Key { name: "appearance.glass_vibrancy", description: "Liquid Glass vibrancy (saturation of what shows through), 0 to 1 (default 0.5)", schema: || json!({ "type": "number", "minimum": 0, "maximum": 1 }) },
+    Key { name: "appearance.glass_specular", description: "Liquid Glass highlight on the lens lip, 0 to 1 (default 0.5)", schema: || json!({ "type": "number", "minimum": 0, "maximum": 1 }) },
+    Key { name: "menubar.logo", description: "The menu bar's first item: the nL mark or the user's picture", schema: || enumeration(MENU_LOGOS) },
     Key { name: "dock.icon_size", description: "Dock icon size in pixels", schema: || json!({ "type": "integer", "minimum": 24, "maximum": 128 }) },
     Key { name: "dock.position", description: "Where the Dock sits", schema: || enumeration(DOCK_POSITIONS) },
     Key { name: "dock.style", description: "Floating capsule or docked bar", schema: || enumeration(DOCK_STYLES) },
@@ -220,6 +228,11 @@ pub fn get(key: &str) -> Result<Value, String> {
         "appearance.wallpaper" => busctl_property(APPEARANCE, "wallpaper").unwrap_or(Value::Null),
         "appearance.material" => json!(ini_get(&n, "Appearance", "Material").unwrap_or_else(|| "glass".into())),
         "appearance.glass_level" => json!(ini_get(&n, "Appearance", "GlassLevel").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.5)),
+        k if GLASS_DIALS.iter().any(|(name, ..)| *name == k) => {
+            let (_, conf_key, default) = GLASS_DIALS.iter().find(|(name, ..)| *name == k).unwrap();
+            json!(ini_get(&n, "Appearance", conf_key).and_then(|v| v.parse::<f64>().ok()).unwrap_or(*default))
+        }
+        "menubar.logo" => json!(ini_get(&n, "MenuBar", "Logo").filter(|v| MENU_LOGOS.contains(&v.as_str())).unwrap_or_else(|| "nexiloop".into())),
         "dock.icon_size" => ini_get(&c, "Dock", "IconSize").and_then(|v| v.parse::<i64>().ok()).map(|v| json!(v)).unwrap_or(Value::Null),
         "dock.position" => ini_get(&c, "Dock", "Direction")
             .and_then(|v| v.parse::<usize>().ok())
@@ -262,6 +275,12 @@ pub fn set_raw(key: &str, value: &Value) -> Result<(), String> {
             ini_set(&n, "Appearance", "GlassLevel", &format!("{level:.2}"))?;
             let _ = busctl_call(DOCK, "setGlassTint", "d", &[format!("{level:.2}")]);
         }
+        k if GLASS_DIALS.iter().any(|(name, ..)| *name == k) => {
+            let (_, conf_key, _) = GLASS_DIALS.iter().find(|(name, ..)| *name == k).unwrap();
+            let v = value.as_f64().ok_or_else(|| format!("{k} takes a number from 0 to 1"))?.clamp(0.0, 1.0);
+            ini_set(&n, "Appearance", conf_key, &format!("{v:.2}"))?;
+        }
+        "menubar.logo" => ini_set(&n, "MenuBar", "Logo", want_str(value, MENU_LOGOS, key)?)?,
         "dock.icon_size" => {
             let size = value.as_i64().ok_or("dock.icon_size takes a whole number")?.clamp(24, 128);
             busctl_call(DOCK, "setIconSize", "i", &[size.to_string()])?;

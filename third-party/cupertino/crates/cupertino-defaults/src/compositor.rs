@@ -15,6 +15,7 @@
 //! | `menu_bar_auto_hide`, `edge_tiling`, `tile_margins` | boolean: the menu bar hides until the pointer reaches the top edge; dragging a window to a screen edge tiles it; tiled windows keep a margin around and between them |
 //! | `wallpaper_color` | `#rrggbb`: a solid colour in place of any picture |
 //! | `material_density` | number 0 to 1: how much denser (less see-through) every material is made, 0 leaving the recipes as they are |
+//! | `glass_rim`, `glass_vibrancy`, `glass_specular` | number 0 to 1 (nexiloop): Liquid Glass's lit edge, the saturation of what shows through and the lit lip of the lens; absent, 1, 0.5 and 0.5 |
 //! | `output_depth` | `8` or `10`: bits a channel of the displays' primary planes, 10 by default, falling back to 8 where a display has no 10-bit format; 8 keeps 8; read when the session starts |
 //! | `fractional_scale_mode` | `supersample` (the default) or `direct`: how a display at a fractional scale is drawn, at the next whole scale and shrunk to its pixels, or straight at its scale; or an object of display names (the connector, such as `DP-1`, or the display's identity) to those, `*` for the others |
 //! | `prepare_toolkit_programs` | boolean, `true` by default: the compositor makes the toolkit's GPU programs into the per-user program cache on a thread of its own when the session starts, so no application process compiles them; read when the session starts |
@@ -265,6 +266,12 @@ pub struct CompositorSettings {
     pub wallpaper_color: Option<[u8; 4]>,
     /// How much denser every material is made, 0 to 1.
     pub material_density: Option<f64>,
+    /// nexiloop Liquid Glass: the lit edge, 0 to 1.
+    pub glass_rim: Option<f64>,
+    /// nexiloop Liquid Glass: the saturation of what shows through, 0 to 1.
+    pub glass_vibrancy: Option<f64>,
+    /// nexiloop Liquid Glass: the lit lip of the lens, 0 to 1.
+    pub glass_specular: Option<f64>,
     /// Bits a channel of the primary planes: 8 or 10; absent, 10.
     pub output_depth: Option<u8>,
     /// How displays at a fractional scale are drawn.
@@ -603,6 +610,33 @@ const KEYS: &[JsonKey] = &[
             Ok(n)
         } else {
             Err(format!("material density {n} is not between 0 and 1"))
+        }),
+        number_value
+    ),
+    json_key!(
+        glass_rim,
+        |v: &Value| number(v).and_then(|n| if (0.0..=1.0).contains(&n) {
+            Ok(n)
+        } else {
+            Err(format!("the glass rim {n} is not between 0 and 1"))
+        }),
+        number_value
+    ),
+    json_key!(
+        glass_vibrancy,
+        |v: &Value| number(v).and_then(|n| if (0.0..=1.0).contains(&n) {
+            Ok(n)
+        } else {
+            Err(format!("the glass vibrancy {n} is not between 0 and 1"))
+        }),
+        number_value
+    ),
+    json_key!(
+        glass_specular,
+        |v: &Value| number(v).and_then(|n| if (0.0..=1.0).contains(&n) {
+            Ok(n)
+        } else {
+            Err(format!("the glass highlight {n} is not between 0 and 1"))
         }),
         number_value
     ),

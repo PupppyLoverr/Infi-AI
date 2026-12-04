@@ -53,6 +53,21 @@ double glassLevel()
     return std::clamp(Config::instance().number("Appearance/GlassLevel", GlassTokens::kDefaultLevel), 0.0, 1.0);
 }
 
+GlassDials glassDials()
+{
+    Config &config = Config::instance();
+    GlassDials dials;
+    dials.rim = std::clamp(config.number("Appearance/Rim", dials.rim), 0.0, 1.0);
+    dials.vibrancy = std::clamp(config.number("Appearance/Vibrancy", dials.vibrancy), 0.0, 1.0);
+    dials.specular = std::clamp(config.number("Appearance/Specular", dials.specular), 0.0, 1.0);
+    return dials;
+}
+
+bool menuBarShowsAvatar()
+{
+    return Config::instance().value("MenuBar/Logo", "nexiloop") == "avatar";
+}
+
 double glassBodyAlpha(double requestedAlpha, double level)
 {
     // Level 0.5 leaves a requested 0.72 body at 0.50: half the backdrop shows
@@ -75,7 +90,8 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
         glass.chroma = 0;
         glass.blurSigma = glassFixed(18.0);
         glass.plainSigma = glassFixed(40.0);
-        glass.saturation = glassFixed(1.25);
+        // Vibrancy 0.5 -> 1.25, the frosted default.
+        glass.saturation = glassFixed(1.0 + glassDials().vibrancy * 0.5);
         glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12, 0.0, 0.92));
         glass.rim = 0;
         return glass;
@@ -90,9 +106,10 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
     glass.tintGreen = glassFixed(glass.tintGreen + (1 - glass.tintGreen) * lift);
     glass.tintBlue = glassFixed(glass.tintBlue + (1 - glass.tintBlue) * lift);
     glass.tintAlpha = glassFixed(glassBodyAlpha(glass.tintAlpha, level));
-    glass.rim = glassFixed(GlassTokens::kRimWidth);
-    glass.saturation = glassFixed(GlassTokens::kVibrancy);
-    glass.specularIntensity = glassFixed(GlassTokens::kSpecular);
+    const GlassDials dials = glassDials();
+    glass.rim = glassFixed(GlassTokens::kRimWidth * dials.rim);
+    glass.saturation = glassFixed(1.0 + (GlassTokens::kVibrancy - 1.0) * dials.vibrancy * 2.0);
+    glass.specularIntensity = glassFixed(GlassTokens::kSpecular * dials.specular * 2.0);
     glass.sheen = glassFixed(GlassTokens::kSheen);
     glass.bevel = glassFixed(std::max<double>(glass.bevel, 16));
     glass.ior = glassFixed(1.6);

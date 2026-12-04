@@ -39,6 +39,19 @@ std::string materialName(Material material);
 // 0 (opaque body) to 1 (clear); Appearance/GlassLevel, default 0.5.
 double glassLevel();
 
+// The Liquid Glass dials (Settings > Appearance), each 0..1 in shell.conf [Appearance]. The defaults
+// reproduce GlassTokens exactly: Rim=1 -> 1.4 px lit edge, Vibrancy=0.5 -> 1.45 saturation,
+// Specular=0.5 -> 0.32 lip intensity.
+struct GlassDials {
+    double rim = 1.0;
+    double vibrancy = 0.5;
+    double specular = 0.5;
+};
+GlassDials glassDials();
+// The menu bar's first item: the nL mark ("nexiloop", default) or the user's picture ("avatar"),
+// shell.conf [MenuBar] Logo.
+bool menuBarShowsAvatar();
+
 // Applies the selected material to Cutefish glass parameters. `tintAlpha` is
 // what the surface asked for; Glass lightens it by the level so the body
 // stays light whatever the surface's own tint.
