@@ -7,7 +7,8 @@
 set -Eeuo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"
-B="${FORKS_BUILD:-/tmp/forks-build}"
+# Not under /tmp: the compositor tests run in a sandbox (tests/isolate.py) whose /tmp is empty.
+B="${FORKS_BUILD:-$REPO/.forks-build}"
 cd "$REPO"
 
 # Build dependencies: everything the fork packages declare, including their Cutefish -dev packages,

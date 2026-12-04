@@ -32,3 +32,4 @@ third-party/cupertino/debian/*.substvars
 third-party/cupertino/debian/files
 third-party/cupertino/debian/debhelper-build-stamp
 __pycache__/
+.forks-build/
