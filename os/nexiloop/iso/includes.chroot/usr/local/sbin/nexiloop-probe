@@ -68,6 +68,16 @@ if ! printf '%s\n' "${envs[@]}" | grep -q '^WAYLAND_DISPLAY='; then
     sock="$(ls -1 "$runtime_dir"/cutefish-* "$runtime_dir"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
     [[ -n "$sock" ]] && envs+=("WAYLAND_DISPLAY=$(basename "$sock")")
 fi
+# The session sets DISPLAY once Xwayland is ready, after the compositor started, so the compositor's
+# environment never has it: take the X variables from Files, which opens double-clicked files.
+if ! printf '%s\n' "${envs[@]}" | grep -q '^DISPLAY='; then
+    for _ in $(seq 30); do fm="$(pgrep -u "$LIVEUSER" -x cutefish-filema | head -1)"; [[ -n "$fm" ]] && break; sleep 2; done
+    if [[ -n "$fm" ]]; then
+        while IFS= read -r -d '' kv; do
+            case "$kv" in DISPLAY=*|XAUTHORITY=*) envs+=("$kv");; esac
+        done < /proc/"$fm"/environ
+    fi
+fi
 envs+=("HOME=$(getent passwd "$LIVEUSER" | cut -d: -f6)" "USER=$LIVEUSER" "XDG_SESSION_TYPE=wayland")
 as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
 sh_user() { as_user bash -c "$1" >/dev/null 2>&1 || true; }
@@ -137,7 +147,10 @@ if [[ -n "$compat_url" ]]; then
     }
     open_like_files() { # how Files opens a double-clicked file: the MIME default handler
         local f="$1" mime handler
-        mime="$(as_user xdg-mime query filetype "$f" 2>/dev/null)"
+        # gio and Files match the file name first; xdg-mime outside GNOME/KDE falls back to file(1),
+        # which sniffs content (a .dmg reads as bzip2), so it is only the fallback here.
+        mime="$(as_user gio info -a standard::content-type "$f" 2>/dev/null | sed -n 's/^ *standard::content-type: //p')"
+        [[ -n "$mime" ]] || mime="$(as_user xdg-mime query filetype "$f" 2>/dev/null)"
         handler="$(as_user xdg-mime query default "$mime" 2>/dev/null)"
         say compat-mime 0 "$(basename "$f") $mime -> ${handler:-none}"
         if command -v gio >/dev/null; then as_user gio open "$f" >/dev/null 2>&1 &
@@ -163,7 +176,8 @@ if [[ -n "$compat_url" ]]; then
             DEBIAN_FRONTEND=noninteractive timeout 900 bash -c \
                 '{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && apt-get install -y -q --no-install-recommends wine wine64 winetricks mesa-vulkan-drivers icoutils' \
                 > /var/log/nexiloop-compat-wine.log 2>&1 || say compat-wine-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-wine.log)"
-            open_like_files "$home/Downloads/NexiloopWin32Demo.exe"
+            # The second try runs what Files runs, keeping its output for the report.
+            as_user nexiloop-winapps run "$home/Downloads/NexiloopWin32Demo.exe" > /tmp/nexiloop-winapps-run.log 2>&1 &
             waitfor 300 'NexiloopWin32Demo' || true
         fi
         say compat-wine-version 0 "$(as_user wine --version 2>/dev/null || dpkg-query -W -f '${Version}' wine 2>/dev/null || echo absent)"
@@ -174,6 +188,7 @@ if [[ -n "$compat_url" ]]; then
             shot 70-wine-win32-failed 1
             say compat-wine fail "no process"
             journalctl -b --no-pager -o cat 2>/dev/null | grep -iE 'wine|winapps' | tail -20 | while read -r l; do say diag 0 "wine: $l"; done
+            tail -20 /tmp/nexiloop-winapps-run.log 2>/dev/null | while read -r l; do say diag 0 "winapps-run: $l"; done
         fi
         as_user nexiloop-winapps list 2>/dev/null | head -c 600 | tr '\n' ' ' | while read -r l; do say compat-winapps-list 0 "$l"; done
         pkill -u "$LIVEUSER" -f 'NexiloopWin32Demo|wineserver|winedevice|explorer.exe' 2>/dev/null || true
@@ -189,7 +204,7 @@ if [[ -n "$compat_url" ]]; then
         t0=$(cut -d' ' -f1 /proc/uptime)
         open_like_files "$home/Downloads/HexFiend.dmg"
         waitfor 180 'reef|darling|Hex Fiend' || true
-        if ! dpkg-query -W -f '${Status}' cutefish-reef 2>/dev/null | grep -q installed; then
+        if ! dpkg-query -W -f '${Status}' cutefish-reef 2>/dev/null | grep -q 'ok installed'; then
             say compat-reef-ondemand 0 "not-started-by-user (pkexec); installing as root"
             DEBIAN_FRONTEND=noninteractive timeout 900 apt-get install -y -q --no-install-recommends cutefish-reef \
                 > /var/log/nexiloop-compat-reef.log 2>&1 || say compat-reef-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-reef.log)"
