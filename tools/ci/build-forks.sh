@@ -54,10 +54,15 @@ rm -rf "$tk"
 
 # ctest NAME DIR: run a build's unit tests, record the result, stop the build on a failure.
 run_tests() {
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -u)}"; mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
   if ( cd "$2" && dbus-run-session -- ctest --output-on-failure -j"$(nproc)" > "$B/ctest-$1.log" 2>&1 ); then
     echo "- $1 ctest: **pass** ($(grep -o '[0-9]* tests passed.*' "$B/ctest-$1.log" || true))" >> "$summary"
   else
-    echo "- $1 ctest: **FAIL**" >> "$summary"; tail -80 "$B/ctest-$1.log"; tail -80 "$B/ctest-$1.log" | sed 's/^/    /' >> "$summary"; exit 1
+    echo "- $1 ctest: **FAIL**" >> "$summary"; tail -80 "$B/ctest-$1.log" | sed 's/^/    /' >> "$summary"
+    # The first failures in full (their own output), then the environment they ran in.
+    ( cd "$2" && dbus-run-session -- ctest --rerun-failed --output-on-failure -j1 2>&1 | head -400 ) || true
+    df -h / /tmp 2>&1 | head -5; ulimit -a 2>&1 | head -20; echo "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-unset}"
+    exit 1
   fi
 }
 
