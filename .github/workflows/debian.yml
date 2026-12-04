@@ -57,9 +57,14 @@ jobs:
       - name: Package cache
         uses: actions/cache@v4
         with:
-          path: iso-work/cache
-          key: lb-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/package-lists/**') }}-${{ github.run_id }}
-          restore-keys: lb-${{ matrix.arch }}-
+          # Only the downloaded .debs: a cached bootstrap tree cannot be restored without root (device
+          # nodes, ownership) and a half-restored one breaks apt inside the chroot.
+          path: |
+            iso-work/cache/packages.bootstrap
+            iso-work/cache/packages.chroot
+            iso-work/cache/packages.binary
+          key: lb2-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/package-lists/**') }}-${{ github.run_id }}
+          restore-keys: lb2-${{ matrix.arch }}-
       - name: Our packages (newest build of each kind)
         env:
           GH_TOKEN: ${{ github.token }}
