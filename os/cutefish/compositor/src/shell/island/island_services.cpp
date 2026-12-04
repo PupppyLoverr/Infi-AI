@@ -924,7 +924,7 @@ void Services::sampleStats()
             swapFree = value;
     }
     stats.memTotal = memTotal * 1024;
-    stats.mem = memTotal > 0 ? 1 - memAvail / memTotal : 0;
+    stats.mem = memTotal > memAvail ? (memTotal - memAvail) * 1024 : 0; // bytes in use, as the pages read it
     stats.swap = swapTotal > 0 ? 1 - swapFree / swapTotal : 0;
     stats.temp = -1;
     std::error_code ec;

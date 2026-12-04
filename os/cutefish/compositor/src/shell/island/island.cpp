@@ -648,9 +648,11 @@ private:
             }
             return;
         }
-        const std::string glyph = kind == "brightness" ? "sun-bold" : kind == "microphone" ? "microphone-2-bold"
-                                  : is.m_hudLevel <= 0                                       ? "volume-cross-linear"
-                                                                                             : "volume-loud-bold";
+        const std::string glyph = kind == "brightness"   ? "sun-bold"
+                                  : kind == "keyboard"   ? "keyboard-linear"
+                                  : kind == "microphone" ? "microphone-2-bold"
+                                  : is.m_hudLevel <= 0   ? "volume-cross-linear"
+                                                         : "volume-loud-bold";
         icon(p, glyph, {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
         const RectF track {b.x + 38, b.y + b.height / 2 - 3, b.width - 92, 6};
         p.fillRoundedRect(track, 3, tok::white.withAlpha(0.2));

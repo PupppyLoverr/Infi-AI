@@ -316,7 +316,7 @@ isl setActivity sssu agent 'Claude' 'Refactoring' 16739166; shot 12-notch-activi
 isl clearActivity s agent
 isl hud sd volume 0.62; shot 13-notch-hud-volume 0.6
 isl requestApproval sss 'Agent' 'Run rm -rf build/' 'in ~/Projects/demo'; shot 14-notch-approval 2
-isl approvalAnswer u 1; isl collapse
+click 535 105; sleep 1; isl collapse  # only a click answers an approval (Deny)
 close_apps
 
 # Spotlight: from the D-Bus API, then from a real key press. The default shortcut convention is

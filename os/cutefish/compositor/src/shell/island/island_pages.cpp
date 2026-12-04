@@ -374,8 +374,14 @@ protected:
         MprisPlayer *pl = playerOf(island);
         const auto &lines = sv.lyrics();
         if (lines.empty()) {
-            text(p, sv.lyricsFetching ? "Looking for lyrics…" : "No lyrics for this song", {r.x, r.y + 50, r.width, 20},
-                 13, 600, sec(0.6), Align::Center);
+            const double cy = r.y + r.height / 2;
+            icon(p, "microphone-2-linear", {r.x + r.width / 2 - 11, cy - 34, 22, 22}, sec(0.5));
+            text(p, sv.lyricsFetching ? "Looking for lyrics…" : "No lyrics for this song", {r.x, cy - 6, r.width, 20}, 13,
+                 700, sec(0.75), Align::Center);
+            // Which song: without it the empty card reads as broken.
+            if (pl && !pl->title().empty())
+                text(p, pl->artist().empty() ? pl->title() : pl->title() + " · " + pl->artist(),
+                     {r.x + 16, cy + 16, r.width - 32, 16}, 11.5, 500, sec(0.45), Align::Center, true);
             return;
         }
         const int64_t posMs = pl ? pl->positionUs() / 1000 : 0, lenMs = pl ? pl->lengthUs() / 1000 : 0;
@@ -1602,9 +1608,12 @@ protected:
             const Color col = providerColor(pr.id);
             const bool live = pr.state == "signed-in" && pr.primaryUsed >= 0;
             const double left = live ? std::clamp(1 - pr.primaryUsed / 100, 0.0, 1.0) : 0;
-            ringArc(p, c, 28, 5, left, col, (live ? col : tok::white).withAlpha(live ? 0.22 : 0.12));
-            std::string mono = pr.name.empty() ? "?" : pr.name.substr(0, 1);
-            text(p, mono, {c.x - 20, c.y - 11, 40, 22}, 18, 800, live || pr.state == "signed-in" ? col : sec(0.45), Align::Center);
+            // Each provider keeps its colour on the track even when signed out, so the five rings stay apart.
+            ringArc(p, c, 28, 5, left, col, col.withAlpha(live ? 0.22 : 0.14));
+            // Two letters: Claude, Codex and Cursor would all be "C" (Cl, Co, Cu; Ge, Gr).
+            std::string mono = pr.name.empty() ? "?" : pr.name.substr(0, std::min<size_t>(2, pr.name.size()));
+            text(p, mono, {c.x - 22, c.y - 10, 44, 20}, 15, 800, pr.state == "signed-in" ? col : col.withAlpha(0.55),
+                 Align::Center);
             text(p, pr.name, {c.x - cw / 2, 130, cw, 16}, 12, 700, tok::text, Align::Center);
             std::string sub;
             Color subColor = sec(0.55);
@@ -1614,8 +1623,16 @@ protected:
                 sub = b;
                 if (left < 0.1)
                     subColor = tok::red;
+            } else if (pr.state == "signed-in") {
+                sub = "No limits";
             } else {
-                sub = aiStateText(pr);
+                // Short words that fit under a ring; the list view (top right) has the full sentence.
+                sub = pr.state == "expired"       ? "Sign in again"
+                      : pr.state == "offline"     ? "Offline"
+                      : pr.state == "api-key"     ? "API key"
+                      : pr.state == "unsupported" ? "Unsupported"
+                      : pr.state == "unavailable" ? "Update needed"
+                                                  : "Sign in";
             }
             text(p, sub, {c.x - cw / 2 + 2, 148, cw - 4, 14}, 10.5, 600, subColor, Align::Center, true);
         }
