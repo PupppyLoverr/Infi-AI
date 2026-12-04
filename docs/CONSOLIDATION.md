@@ -30,7 +30,7 @@ Status values:
 
 ## Notch freeze
 
-`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from the approved baseline. The paths are listed in plan §2.1. The baseline was `f8e74b32` until 5 Dec 2026, when the owner asked for the notch fixes below; it is now `6d60dfd0`.
+`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from the approved baseline. The paths are listed in plan §2.1. The baseline was `f8e74b32` until 5 Dec 2026, when the owner asked for the notch fixes below; it moved to `6d60dfd0`, then to `dba95f42` when the additive nL Intelligence page landed.
 
 ## Ledger
 
@@ -255,6 +255,12 @@ refined. Commit `6d60dfd0`, after which the freeze baseline moved to it:
   use reach it; no divider through the empty message.
 - **Probe:** the approval is answered by a click, as only a click can answer one. Before, it stayed
   pending and every later `expand` was refused, which is why the light-mode notch shot was the idle pill.
+
+### nL Intelligence page (asked for by the owner, 4 Dec 2026)
+
+The nL Intelligence plan adds one notch page, `island_intelligence.cpp`, plus its registration. The page
+exists only when `~/.config/nexiloop/intelligence.conf` has `enabled=true`, so with Intelligence off
+(the default) the notch is unchanged. Commit `dba95f42`; the freeze baseline moved to it.
 
 ### Remaining gaps, stated plainly
 

@@ -4,7 +4,7 @@
 # Fails when any notch path differs from that baseline, except in commits whose subject starts with
 # "notch-freeze-exception:" (build-only changes, no behaviour). A new approved change moves BASE.
 set -Eeuo pipefail
-BASE=6d60dfd07176dfc565571f9487eb0fd3231d1919
+BASE=dba95f42e1cf1b7f1d4a0822e0aaa2c863950168
 cd "$(git rev-parse --show-toplevel)"
 PATHS=(
   os/cutefish/compositor/src/shell/island
