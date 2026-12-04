@@ -2,19 +2,19 @@
 
 ### llvmpipe
 
-**idle**: session 422 MB PSS (live user's processes, less the live-only installer's 95 MB) (budget 200 MB: MISS); all userspace 591 MB; `free` used 797 MB
+**idle**: session 427 MB PSS (live user's processes, less the live-only installer's 96 MB) (budget 200 MB: MISS); all userspace 598 MB; `free` used 816 MB
 
 | MB | process |
 |---:|---|
-| 246 | cutefish-compos |
-| 95 | cutefish-instal |
+| 248 | cutefish-compos |
+| 96 | cutefish-instal |
 | 58 | cutefish-filema |
-| 36 | cutefish-servic |
-| 34 | cutefish-polkit |
+| 37 | cutefish-servic |
+| 35 | cutefish-polkit |
 | 11 | systemd |
 | 11 | packagekitd |
 | 9 | NetworkManager |
-| 6 | wireplumber |
+| 7 | wireplumber |
 | 6 | udisksd |
 | 6 | pipewire |
 | 6 | ModemManager |
@@ -45,23 +45,23 @@
 | 0 | rtkit-daemon |
 | 0 | mpris-proxy |
 
-**apps**: session 1256 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1318 MB; `free` used 1534 MB
+**apps**: session 1253 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1315 MB; `free` used 1543 MB
 
 | MB | process |
 |---:|---|
-| 415 | cutefish-compos |
-| 97 | nexiloop-termin |
-| 95 | cutefish-clock |
+| 419 | cutefish-compos |
+| 98 | nexiloop-termin |
+| 96 | cutefish-clock |
 | 70 | cutefish-system |
-| 69 | cutefish-calend |
-| 65 | cutefish-filema |
+| 68 | cutefish-calend |
+| 61 | cutefish-filema |
 | 60 | cutefish-disk-u |
-| 57 | cutefish-termin |
 | 56 | cutefish-text-e |
-| 55 | cupertino-setti |
-| 49 | cutefish-servic |
-| 46 | cutefish-polkit |
-| 46 | cutefish-calcul |
+| 55 | cutefish-termin |
+| 54 | cupertino-setti |
+| 50 | cutefish-servic |
+| 47 | cutefish-polkit |
+| 47 | cutefish-calcul |
 | 12 | cutefish-mountd |
 | 11 | systemd |
 | 8 | NetworkManager |
@@ -70,27 +70,27 @@
 | 6 | udisksd |
 | 6 | pipewire |
 | 6 | ModemManager |
+| 5 | systemd-journal |
 | 4 | systemd-udevd |
-| 4 | systemd-journal |
 | 4 | dbus-daemon |
 | 4 | bash |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
 | 3 | nexiloop-settin |
 | 3 | gnome-keyring-d |
-| 3 | cutefish-sessio |
 | 2 | upowerd |
 | 2 | systemd-logind |
 | 2 | (sd-pam) |
+| 2 | pipewire-pulse |
+| 2 | cutefish-sessio |
 | 2 | cutefish-dm-hel |
 | 2 | cutefish-apprun |
-| 1 | xdg-permission- |
 | 1 | xdg-document-po |
 | 1 | systemd-timesyn |
 
-Desktop reached 6.60 s after the kernel started.
+Desktop reached 8.48 s after the kernel started.
 
-Root file system used: 76,124,160 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
+Root file system used: 76,427,264 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 
 <details><summary>40 largest installed packages</summary>
 
@@ -141,31 +141,29 @@ Root file system used: 76,124,160 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 <details><summary>Session diagnostics</summary>
 
 ```
-session: 1 1000 nexi seat0 1073 user tty2 no -
-session: 2 1000 nexi - 1077 manager - no -
+session: 1 1000 nexi seat0 1051 user tty2 no -
+session: 2 1000 nexi - 1055 manager - no -
 user: State=active
 user: Sessions=2 1
 libseat: seatd=unknown ok not-installed
-zram-wait: 58ms dev-zram0.swap; 39ms systemd-zram-setup@zram0.service;
-ps: avahi 1004 avahi-daemon: running [nexiloop.local]
-ps: root 1069 /usr/bin/cutefish-dm
-ps: root 1073 /usr/libexec/cutefish-dm-helper
-ps: nexi 1116 /usr/bin/cutefish-session
-ps: nexi 1140 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-kojvz3/ready.json
-ps: root 1152 /bin/bash /usr/local/sbin/nexiloop-probe
-ps: nexi 1185 cutefish-appruntime
-ps: nexi 1186 cutefish-services
-ps: nexi 1223 cutefish-filemanager --daemon --desktop-socket 3
-ps: nexi 1224 cutefish-polkit-agent
-ps: nexi 1240 cutefish-calendar-reminders
-ps: nexi 1241 cutefish-clock-alarms
-ps: nexi 1242 cutefish-installer --autostart
-ps: nexi 1252 /usr/bin/nexiloop-settingsd
-ps: root 1353 /bin/bash /usr/local/sbin/nexiloop-probe
+zram-wait: 67ms systemd-zram-setup@zram0.service; 45ms dev-zram0.swap;
+ps: avahi 975 avahi-daemon: running [nexiloop.local]
+ps: root 1047 /usr/bin/cutefish-dm
+ps: root 1051 /usr/libexec/cutefish-dm-helper
+ps: nexi 1094 /usr/bin/cutefish-session
+ps: nexi 1118 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-iqpOLQ/ready.json
+ps: root 1130 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: nexi 1163 cutefish-appruntime
+ps: nexi 1164 cutefish-services
+ps: nexi 1204 cutefish-filemanager --daemon --desktop-socket 3
+ps: nexi 1205 cutefish-polkit-agent
+ps: nexi 1216 cutefish-calendar-reminders
+ps: nexi 1222 cutefish-clock-alarms
+ps: nexi 1224 cutefish-installer --autostart
+ps: nexi 1233 /usr/bin/nexiloop-settingsd
+ps: root 1334 /bin/bash /usr/local/sbin/nexiloop-probe
 journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
 journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
-journal: Please enable it if your BIOS has the CPPC option.
 journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
 journal: The group `powerdev' does not exist.
 journal: The group `scanner' does not exist.
@@ -216,33 +214,33 @@ pkg: nexiloop-setup-assistant 1.0~202612041456
 pkg: nexiloop-terminal 1.0~20261203
 pkg: nexiloop-winapps 1.0~20261203.2
 lock: Mounted run-lock.mount - Legacy Locks Directory /run/lock.
-lock: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input4
+lock: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input5
 lock: ACPI: button: Power Button [PWRF]
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
 lock: Started fstrim.timer - Discard unused filesystem blocks once a week.
 lock: The group `powerdev' does not exist.
 lock: Starting polkit.service - Authorization Manager...
-lock: dbus[1007]: Unknown group "power" in message bus configuration file
-lock: Watching system buttons on /dev/input/event3 (Power Button)
+lock: dbus[977]: Unknown group "power" in message bus configuration file
+lock: Watching system buttons on /dev/input/event4 (Power Button)
 lock: Started polkit.service - Authorization Manager.
 lock: gkr-pam: couldn't unlock the login keyring.
-lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-7Yegi7/Xauthority
+lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-6kSt4J/Xauthority
 lock: Starting power-profiles-daemon.service - Power Profiles daemon...
 lock: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
 lock: Started power-profiles-daemon.service - Power Profiles daemon.
-lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1140 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
+lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1118 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
 lock: Starting upower.service - Daemon for power management...
 lock: [system] Successfully activated service 'org.freedesktop.UPower'
 lock: Started upower.service - Daemon for power management.
 lock: cutefish.drm: Virtual-1 has no vblank; pacing at 60 Hz instead of the mode's 74.99384952585436
 lock: Registered Authentication Agent for unix-session:1 (system bus name :1.36 [cutefish-polkit-agent], object path /org/cutefish/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
-lock: Initial clock synchronization to Fri 2026-12-04 18:51:02.312104 UTC.
+lock: Initial clock synchronization to Fri 2026-12-04 19:40:13.477509 UTC.
 lock: uid 1000 is trying to obtain org.freedesktop.packagekit.system-sources-refresh auth (only_trusted:0)
 lock: uid 1000 obtained auth for org.freedesktop.packagekit.system-sources-refresh
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
-lock: Started run-p4492-i4792.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
-lock: Started run-p4955-i5255.service - [systemd-run] /usr/bin/cutefish-clock.
-lock: Started run-p5382-i5682.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p4471-i4771.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
+lock: Started run-p4937-i5237.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p5361-i5661.service - [systemd-run] /usr/bin/cutefish-clock.
 lock: cutefish.compositor: Session state Locking
 lock: cutefish.compositor: Session state Locked
 ```
