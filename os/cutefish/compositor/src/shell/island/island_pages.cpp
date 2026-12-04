@@ -2120,7 +2120,13 @@ const std::vector<CatalogEntry> &catalog()
             {"ai", "AI Usage", "chart-2-linear", "ai", 0x797BF9},
             {"capture", "Text Capture", "text-selection-linear", "capture", 0x0091FF},
     };
-    return entries;
+    // nL Intelligence joins the catalogue only while it is turned on: off, the notch is as before.
+    static const std::vector<CatalogEntry> withIntelligence = [] {
+        auto all = entries;
+        all.push_back({"intelligence", "nL Intelligence", "magic-stick-3-linear", "intelligence", 0xB48CFF});
+        return all;
+    }();
+    return intelligenceEnabled() ? withIntelligence : entries;
 }
 
 void paintEqualiser(ui::Painter &p, const RectF &r, bool playing, Color color)
@@ -2397,6 +2403,8 @@ std::unique_ptr<Page> makePage(const std::string &name)
         return std::make_unique<ToolsPage>();
     if (name == "widgets")
         return std::make_unique<WidgetsPage>();
+    if (name == "intelligence")
+        return makeIntelligencePage();
     return nullptr;
 }
 

@@ -221,6 +221,9 @@ public:
 };
 
 std::unique_ptr<Page> makePage(const std::string &name);
+// nL Intelligence (island_intelligence.cpp): whether it is turned on, and its page.
+bool intelligenceEnabled();
+std::unique_ptr<Page> makeIntelligencePage();
 // The widgets a dashboard column can hold and the catalogue (ref-06's 11 + ours).
 struct CatalogEntry {
     std::string id, name, icon, page;

@@ -19,6 +19,7 @@
 
 namespace cutefish::base::dbus {
 class Object;
+class Connection;
 }
 
 namespace cutefish::shell {
@@ -114,6 +115,8 @@ public:
     const Approval *pendingApproval() const;
     IslandSources &sources() { return m_sources; }
     island::Services &services() { return *m_services; }
+    // The session bus the shell is on (null without one).
+    base::dbus::Connection *bus() const;
     MprisPlayer *player() const;
     island::Page *page(const std::string &name);
     int createdPages() const { return int(m_pages.size()); }

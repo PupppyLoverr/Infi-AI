@@ -798,7 +798,8 @@ const std::vector<std::string> &Island::viewNames()
 {
     static const std::vector<std::string> names = {"home",    "media",   "calendar", "weather", "pomodoro", "shelf",
                                                    "clipboard", "notes", "lyrics",   "system",  "storage",  "audio",
-                                                   "ai",      "capture", "remover",  "face",    "tools",    "widgets"};
+                                                   "ai",      "capture", "remover",  "face",    "tools",    "widgets",
+                                                   "intelligence"};
     return names;
 }
 
@@ -1392,6 +1393,11 @@ void Island::layout()
         startMorph();
     else if (needsFrames() && !m_frame.isActive())
         m_frame.start();
+}
+
+base::dbus::Connection *Island::bus() const
+{
+    return m_shell ? m_shell->bus() : nullptr;
 }
 
 void Island::refresh()
