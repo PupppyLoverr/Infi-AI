@@ -8,7 +8,7 @@ fn every_key_is_read() {
     let (s, problems) = AppearanceSettings::parse(
         "auto = on\nauto_dark_from = 21:30\nauto_light_from = 06:05\naccent = green\n\
          highlight = pink\nsidebar_icons = large\nscroll_click = jump-to-spot\n\
-         tint_windows = off\ntitlebar_double_click = minimize\n",
+         tint_windows = off\ntitlebar_double_click = minimize\ncolored_window_controls = off\n",
         None,
     );
     assert!(problems.is_empty(), "{problems:?}");
@@ -24,6 +24,7 @@ fn every_key_is_read() {
             scroll_click: ScrollClick::JumpToSpot,
             tint_windows: false,
             titlebar_double_click: TitlebarAction::Minimize,
+            colored_window_controls: false,
         }
     );
     for accent in Accent::ALL {
@@ -45,6 +46,7 @@ fn rejected_values_name_the_expected_choices() {
         ("auto_dark_from = 24:00", "HH:MM"),
         ("auto_light_from = 7", "HH:MM"),
         ("auto = maybe", "on or off"),
+        ("colored_window_controls = sometimes", "on or off"),
     ] {
         let (s, problems) = AppearanceSettings::parse(&format!("{line}\n"), None);
         assert_eq!(problems.len(), 1, "{line}");
@@ -115,8 +117,19 @@ fn a_store_writes_every_changed_key_and_reads_back() {
         scroll_click: ScrollClick::JumpToSpot,
         tint_windows: false,
         titlebar_double_click: TitlebarAction::None,
+        colored_window_controls: false,
         ..AppearanceSettings::UNSET
     };
     assert!(s.store(&path).unwrap().is_empty());
     assert_eq!(AppearanceSettings::load(&path, None).unwrap(), (s, vec![]));
+}
+
+#[test]
+fn window_lights_are_on_unless_the_file_turns_them_off() {
+    assert!(AppearanceSettings::UNSET.colored_window_controls);
+    let (s, problems) = AppearanceSettings::parse("accent = blue\n", None);
+    assert!(problems.is_empty());
+    assert!(s.colored_window_controls);
+    let (s, _) = AppearanceSettings::parse("colored_window_controls = off\n", None);
+    assert!(!s.colored_window_controls);
 }
