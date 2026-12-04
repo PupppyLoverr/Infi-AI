@@ -371,7 +371,7 @@ fn ensure_runtime(bundle: &Bundle) {
             "sh",
             "-c",
             "{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && \
-             apt-get install -y --no-install-recommends cutefish-reef",
+             apt-get install -y --no-install-recommends cutefish-reef && apt-get clean",
         ])
         .env("DEBIAN_FRONTEND", "noninteractive")
         .status()
