@@ -1,0 +1,5 @@
+nexiloop-notes (0.1.0-1) trixie; urgency=medium
+
+  * Required GPUI Markdown notes package consolidated from nexiloop-debian-cutefish.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Fri, 04 Dec 2026 12:00:00 +1100

@@ -1,0 +1,15 @@
+Source: nexiloop-notes
+Section: editors
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libfontconfig1-dev, libxkbcommon-dev, libwayland-dev, libxcb1-dev, libxcb-xkb-dev, libvulkan-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-notes
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: fonts-inter
+Description: nexiloop Notes (Rust + GPUI)
+ Native Rust + GPUI Markdown notepad: write source, read rendered preview,
+ and view local images. One window, no network.

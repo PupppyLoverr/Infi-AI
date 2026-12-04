@@ -7,7 +7,8 @@ set -Eeuo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
 WORK="${1:-/workspace/infi-ai-iso/work}"; DEBS="${2:-/workspace/infi-ai-debs}"
-ARCH=amd64
+ARCH="${ARCH:-amd64}"
+SOURCE_SHA="${SOURCE_SHA:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)}"
 mkdir -p "$WORK"; cd "$WORK"
 if [[ -n "${PURGE:-}" ]]; then lb clean --purge; else lb clean; fi >/dev/null 2>&1 || true
 rm -rf config auto
@@ -40,8 +41,13 @@ sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
 # Noto CJK (cjk-fonts, 89 MB; Droid Sans Fallback, 4 MB, keeps CJK text readable meanwhile), git
 # (dev-tools, 48 MB). Reef with libclang-cpp19 (136 MB) is installed by nexiloop-macapps on the first
 # Mac app, or by mac-apps. The arm64 GRUB packages have no use on this amd64 image.
-sed -i '/^firmware-misc-nonfree$/d; /^firmware-atheros$/d; /^firmware-brcm80211$/d; /^firmware-mediatek$/d; /^firmware-nvidia-graphics$/d' config/package-lists/firmware.list.chroot
-sed -i 's/^fonts-noto-cjk$/fonts-droid-fallback/; /^git$/d; /^grub-efi-arm64-bin$/d; /^grub-efi-arm64-signed$/d' config/package-lists/*.list.chroot
+sed -i '/^firmware-misc-nonfree$/d; /^firmware-atheros$/d; /^firmware-brcm80211$/d; /^firmware-b43-installer$/d; /^firmware-mediatek$/d; /^firmware-nvidia-graphics$/d' config/package-lists/firmware.list.chroot
+sed -i 's/^fonts-noto-cjk$/fonts-droid-fallback/; /^git$/d; /^firmware-b43-installer$/d' config/package-lists/*.list.chroot
+if [[ "$ARCH" == "amd64" ]]; then
+  sed -i '/^grub-efi-arm64-bin$/d; /^grub-efi-arm64-signed$/d' config/package-lists/*.list.chroot
+elif [[ "$ARCH" == "arm64" ]]; then
+  sed -i '/^grub-pc$/d; /^grub-pc-bin$/d; /^grub-efi-amd64-bin$/d; /^grub-efi-amd64-signed$/d' config/package-lists/*.list.chroot
+fi
 # The input-method frontends without GTK 4 or Qt 5 (no GTK 4 or Qt 5 app on the desktop; libgtk-4 is
 # ~30 MB, the Qt 5 stack the qt5 frontend pulls ~35 MB).
 sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
@@ -67,9 +73,32 @@ find binary chroot -maxdepth 3 -name '*.box-store-snap-*' -print -delete 2>/dev/
 lb build
 ISO="live-image-$ARCH.hybrid.iso"
 [[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
-NAME="nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)"
+NAME="${ISO_NAME:-nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)}"
 if xorriso -indev "$ISO" -find / -name '*.box-store-snap-*' 2>/dev/null | grep -q .; then
   echo "ISO holds a box-store snapshot copy; remove binary/live/*.box-store-snap-* and rerun" >&2; exit 1
 fi
 mv "$ISO" "$NAME.iso"; [[ -f "live-image-$ARCH.packages" ]] && mv "live-image-$ARCH.packages" "$NAME.packages"
+python3 - "$NAME.iso" "$SOURCE_SHA" "$ARCH" "$DEBS" "$NAME.manifest.json" <<'PY'
+import glob, hashlib, json, os, sys
+iso, sha, arch, debs_dir, out = sys.argv[1:6]
+def h256(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+debs = []
+for p in sorted(glob.glob(os.path.join(debs_dir, "*.deb"))):
+    debs.append({"file": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": h256(p)})
+manifest = {
+    "source_sha": sha,
+    "arch": arch,
+    "iso_file": os.path.basename(iso),
+    "iso_bytes": os.path.getsize(iso),
+    "iso_sha256": h256(iso),
+    "local_debs": debs,
+}
+with open(out, "w") as f:
+    json.dump(manifest, f, indent=2)
+PY
 echo "built $NAME.iso $(du -h "$NAME.iso" | cut -f1) in $(( $(date +%s) - start )) s"

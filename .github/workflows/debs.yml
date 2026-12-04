@@ -1,0 +1,151 @@
+name: nexiloopOS packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [consolidation/nexiloop-debian-cutefish, main]
+    paths:
+      - 'os/cutefish/**'
+      - '!os/cutefish/packaging/iso/**'
+      - 'os/nexiloop/**'
+      - '!os/nexiloop/iso/**'
+      - 'apps/terminal/**'
+      - 'apps/nexiloop-notes/**'
+      - 'third-party/cupertino/**'
+      - 'ci/**'
+      - '.github/workflows/debs.yml'
+
+concurrency:
+  group: debs-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rust-tests:
+    name: Rust & script checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            pkg-config libdbus-1-dev libfontconfig1-dev libxkbcommon-dev \
+            libwayland-dev libxcb1-dev libxcb-xkb-dev libvulkan-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev shellcheck
+      - name: Shellcheck
+        run: |
+          shellcheck -S warning \
+            os/nexiloop/build-debs.sh \
+            os/nexiloop/iso/build.sh \
+            os/nexiloop/iso/install-to-disk.sh \
+            os/nexiloop/iso/hooks/0500-nexiloop.hook.chroot \
+            os/nexiloop/iso/hooks/0600-nexiloop-slim.hook.chroot
+      - name: Cargo test (os/nexiloop workspace)
+        run: cd os/nexiloop && cargo test --locked --workspace
+      - name: Cargo test (GPUI Notes — required)
+        run: cd apps/nexiloop-notes && cargo test --locked
+
+  build:
+    name: Debian 13 packages (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore ccache & Cargo caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .ccache
+            .cargo-home
+            .rustup-home
+          key: debs-${{ matrix.arch }}-${{ github.sha }}
+          restore-keys: debs-${{ matrix.arch }}-
+
+      - name: Build all Cutefish & nexiloop .debs (required GPUI Notes)
+        run: |
+          mkdir -p out/debs
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e SOURCE_SHA="${{ github.sha }}" \
+            -e ARCH="${{ matrix.arch }}" \
+            -e CARGO_HOME=/work/.cargo-home \
+            -e RUSTUP_HOME=/work/.rustup-home \
+            debian:trixie bash -euo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                build-essential ca-certificates ccache cmake curl debhelper \
+                devscripts equivs git libdbus-1-dev libfontconfig1-dev \
+                libgtk-3-dev libvulkan-dev libwayland-dev libwebkit2gtk-4.1-dev \
+                libxcb1-dev libxcb-xkb-dev libxkbcommon-dev minisign ninja-build \
+                pkg-config python3 rsync xz-utils >/dev/null
+              if ! command -v cargo >/dev/null 2>&1; then
+                curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+              fi
+              export PATH="/work/.cargo-home/bin:/usr/lib/ccache:$PATH"
+              export CCACHE_DIR=/work/.ccache CCACHE_BASEDIR=/work CCACHE_COMPILERCHECK=content CCACHE_MAXSIZE=4G CCACHE_NOHASHDIR=1
+              git config --global --add safe.directory "*"
+              # Build all nexiloop + Rust app .debs (including REQUIRED nexiloop-notes)
+              BUILD=/tmp/pkg-build OUT=/work/out/debs os/nexiloop/build-debs.sh
+              # Verify nexiloop-notes .deb was produced (never silently skip)
+              ls /work/out/debs/nexiloop-notes_*.deb >/dev/null
+              # Emit exact-SHA package manifest
+              python3 - /work/out/debs "${SOURCE_SHA}" "${ARCH}" << "PY"
+import glob, hashlib, json, os, subprocess, sys
+d, sha, arch = sys.argv[1:4]
+pkgs = []
+for p in sorted(glob.glob(os.path.join(d, "*.deb"))):
+    h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+    meta = subprocess.check_output(["dpkg-deb", "-f", p, "Package", "Version", "Architecture"], text=True)
+    fields = dict(line.split(": ", 1) for line in meta.strip().splitlines() if ": " in line)
+    pkgs.append({
+        "file": os.path.basename(p),
+        "package": fields.get("Package", ""),
+        "version": fields.get("Version", ""),
+        "arch": fields.get("Architecture", arch),
+        "bytes": os.path.getsize(p),
+        "sha256": h,
+    })
+with open(os.path.join(d, f"manifest-{arch}.json"), "w") as f:
+    json.dump({"source_sha": sha, "arch": arch, "packages": pkgs}, f, indent=2)
+PY
+            ' || status=$?
+          sudo chown -R "$(id -u):$(id -g)" out .ccache .cargo-home .rustup-home 2>/dev/null || true
+          [ -z "${status:-}" ] || exit "$status"
+
+      - name: Save caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .ccache
+            .cargo-home
+            .rustup-home
+          key: debs-${{ matrix.arch }}-${{ github.sha }}
+
+      - name: Upload single-SHA packages & manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-debs-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            out/debs/*.deb
+            out/debs/manifest-${{ matrix.arch }}.json
+            !out/debs/*-dbgsym_*
+          if-no-files-found: error
+          retention-days: 14

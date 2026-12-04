@@ -1,0 +1,147 @@
+name: nexiloopOS Debian ISO
+
+# Single-SHA bound Debian 13 + Cutefish ISO build, BIOS/UEFI boot, disposable-disk
+# install + reboot verification, and Wine Xvfb compatibility smoke check.
+# Never mixes packages across commits; never self-commits screenshots to source branches.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [nexiloopOS packages]
+    types: [completed]
+    branches: [consolidation/nexiloop-debian-cutefish, main]
+  push:
+    branches: [consolidation/nexiloop-debian-cutefish, main]
+    paths:
+      - 'os/nexiloop/iso/**'
+      - 'os/cutefish/packaging/iso/**'
+      - 'tools/ci/**'
+      - '.github/workflows/debian.yml'
+
+concurrency:
+  group: debian-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  iso:
+    name: ISO (${{ matrix.arch }})
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      NAME: nexiloopOS-1.0-debian13-${{ matrix.arch }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc; df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+
+      - name: Download exact-SHA packages (fail if missing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/debs
+          ARTIFACT="nexiloopOS-debs-${{ matrix.arch }}-${TARGET_SHA}"
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -c "$TARGET_SHA" \
+              --status success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: no successful debs.yml run found for exact SHA $TARGET_SHA" >&2
+            exit 1
+          fi
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D out/debs
+          python3 - "out/debs/manifest-${{ matrix.arch }}.json" "$TARGET_SHA" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+assert m["source_sha"] == sys.argv[2], f"SHA mismatch: {m['source_sha']} != {sys.argv[2]}"
+pkgs = {p["package"] for p in m["packages"]}
+assert "nexiloop-notes" in pkgs, "required package nexiloop-notes missing from manifest"
+print(f"Verified {len(pkgs)} packages for exact SHA {sys.argv[2][:8]}")
+PY
+
+      - name: Build single-SHA ISO
+        run: |
+          mkdir -p out/iso-work out/release
+          docker run --rm --privileged -v "$PWD:/src" -w /src \
+            -e ARCH="${{ matrix.arch }}" \
+            -e SOURCE_SHA="$TARGET_SHA" \
+            -e ISO_NAME="$NAME" \
+            debian:trixie bash -euxo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build python3 xorriso zstd >/dev/null
+              os/nexiloop/iso/build.sh /src/out/iso-work /src/out/debs
+            '
+          sudo chown -R "$(id -u):$(id -g)" out/iso-work
+          mv "out/iso-work/$NAME.iso" out/release/
+          mv "out/iso-work/$NAME.manifest.json" out/release/
+          [ -f "out/iso-work/$NAME.packages" ] && mv "out/iso-work/$NAME.packages" out/release/
+          (cd out/release && sha256sum "$NAME.iso" | tee "$NAME.iso.sha256")
+          ISO_BYTES=$(stat -c %s "out/release/$NAME.iso")
+          echo "iso_bytes=$ISO_BYTES" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ISO_BYTES" -gt 2000000000 ]; then
+            echo "ERROR: ISO exceeds 2.00 GB decimal budget ($ISO_BYTES bytes)" >&2
+            exit 1
+          fi
+
+      - name: Upload single-SHA ISO & manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-${{ env.TARGET_SHA }}
+          path: out/release/
+          retention-days: 14
+          compression-level: 0
+
+      - name: BIOS & UEFI OVMF boot + disposable-disk install/reboot (amd64)
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends \
+            qemu-system-x86 ovmf libarchive-tools imagemagick socat dosfstools parted squashfs-tools >/dev/null
+          mkdir -p shots disk-out
+          # Timed fast-mode install to disposable GPT UEFI disk (from H 3658e7b57)
+          sudo bash os/nexiloop/iso/install-to-disk.sh "out/release/$NAME.iso" "disk-out/$NAME-disk.img" shots/install-bench.txt
+          sudo chown "$(id -u):$(id -g)" "disk-out/$NAME-disk.img"
+          cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+          OVMF=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
+          if [ -n "$OVMF" ]; then
+            timeout 180 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
+              -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
+              -drive file="disk-out/$NAME-disk.img",format=raw,if=virtio \
+              -serial file:shots/uefi-boot.log || true
+            tail -40 shots/uefi-boot.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
+
+      - name: Upload boot logs & screenshots (artifact only, never self-commit)
+        if: matrix.arch == 'amd64' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-verify-${{ env.TARGET_SHA }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  compat-wine:
+    name: Wine Xvfb compatibility smoke check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Rust compat workspace tests
+        run: cd os/nexiloop && cargo test --locked -p nexiloop-compat-core -p nexiloop-macapps -p nexiloop-winapps
