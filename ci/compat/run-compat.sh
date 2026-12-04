@@ -47,6 +47,9 @@ mac)
   "$bin/nexiloop-macapps" inspect "$fx" > "$out/macapps-inspect.json" 2>&1 && row "nexiloop-macapps inspect (.app fixture)" PASS "$(tr -d '\n' < "$out/macapps-inspect.json" | cut -c1-120)" || row "nexiloop-macapps inspect" FAIL "$(head -c 200 "$out/macapps-inspect.json")"
   install -Dm644 ci/apt/cutefish-reef.asc /usr/share/keyrings/cutefish-reef.asc
   cp ci/apt/cutefish-reef.sources /etc/apt/sources.list.d/
+  # Reef depends on cutefish-toolkit, which lives in the main Cutefish suite.
+  install -Dm644 ci/apt/cutefish.asc /usr/share/keyrings/cutefish.asc
+  printf 'Types: deb\nURIs: https://download.cutefish.org/debian\nSuites: trixie-nightly\nComponents: main\nSigned-By: /usr/share/keyrings/cutefish.asc\n' > /etc/apt/sources.list.d/cutefish.sources
   if apt-get update -qq && apt-get install -y -qq cutefish-reef >/dev/null; then
     row "Reef from download.cutefish.org/reef" PASS "$(dpkg-query -W -f '${Version}' cutefish-reef)"
   else
