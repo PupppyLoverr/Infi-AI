@@ -3,6 +3,8 @@
 # The crates come from Debian's librust-*-dev packages, through the
 # project's .cargo/config.toml.
 export CARGO_HOME = $(CURDIR)/debian/cargo-home
+# CI builds in a cached target directory of its own (tools/ci/build-rust-debs.sh).
+export CARGO_TARGET_DIR ?= $(CURDIR)/target
 
 %:
 	dh $@
@@ -15,7 +17,7 @@ override_dh_auto_test:
 
 # The compositor only trusts the server at this path.
 override_dh_auto_install:
-	install -D -m 755 target/release/cutefish-computer-use \
+	install -D -m 755 $(CARGO_TARGET_DIR)/release/cutefish-computer-use \
 		debian/cutefish-computer-use/usr/bin/cutefish-computer-use
 	install -D -m 644 nexiloop-computer-use.mcp.json \
 		debian/cutefish-computer-use/usr/share/nexiloop/mcp/cutefish-computer-use.json
