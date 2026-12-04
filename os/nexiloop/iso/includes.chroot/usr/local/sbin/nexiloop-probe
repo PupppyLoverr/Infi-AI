@@ -207,7 +207,11 @@ if [[ -n "$compat_url" ]]; then
         if ! dpkg-query -W -f '${Status}' cutefish-reef 2>/dev/null | grep -q 'ok installed'; then
             say compat-reef-ondemand 0 "not-started-by-user (pkexec); installing as root"
             DEBIAN_FRONTEND=noninteractive timeout 900 apt-get install -y -q --no-install-recommends cutefish-reef \
-                > /var/log/nexiloop-compat-reef.log 2>&1 || say compat-reef-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-reef.log)"
+                > /var/log/nexiloop-compat-reef.log 2>&1 || {
+                say compat-reef-install 0 "failed: $(tail -1 /var/log/nexiloop-compat-reef.log)"
+                grep -E '^(E:|dpkg|Unpacking|Setting up|Errors|  )|error|trying to overwrite|divert' /var/log/nexiloop-compat-reef.log \
+                    | tail -25 | while read -r l; do say diag 0 "reef-install: $l"; done
+            }
         fi
         say compat-reef-version 0 "$(dpkg-query -W -f '${Version}' cutefish-reef 2>/dev/null || echo absent)"
         say compat-macapps-backends 0 "$(as_user nexiloop-macapps backends 2>/dev/null | tr -d '\n ' | head -c 300)"
