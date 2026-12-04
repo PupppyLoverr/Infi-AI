@@ -285,7 +285,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(shell("Island", key, v));
                 }
             }
-            for (key, target) in ISLAND_SWITCHES {
+            // The Control Center writes the lower-case keys; this arm used to be a second,
+            // unreachable `island.conf` match, so those switches never reached the notch.
+            for (key, target) in ISLAND_SWITCHES.iter().copied().chain([("enabled", "Enabled"), ("hud", "HUD")]) {
                 if let Some(v) = on(key) {
                     out.push(shell("Island", target, v.to_string()));
                 }
@@ -373,13 +375,6 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             for (key, ini) in [("computer_use", "ComputerUse"), ("show_activity", "ShowActivity")] {
                 if let Some(v) = on(key) {
                     out.push(shell("Agents", ini, v.to_string()));
-                }
-            }
-        }
-        "island.conf" => {
-            for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
-                if let Some(v) = on(key) {
-                    out.push(shell("Island", ini, v.to_string()));
                 }
             }
         }
@@ -699,6 +694,35 @@ mod tests {
 
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    // H6 (adapted from the antigravity branch's pane_bridge_tests): every pane settingsd watches
+    // turns a typical Cupertino conf into at least one Cutefish action.
+    #[test]
+    fn every_watched_pane_reaches_cutefish() {
+        let fixtures: &[(&str, &[(&str, &str)])] = &[
+            ("appearance.conf", &[("mode", "dark"), ("accent", "green"), ("material", "glass")]),
+            ("dock.conf", &[("tile_size", "52"), ("position", "bottom"), ("autohide", "off")]),
+            ("menubar.conf", &[("show.battery_percentage", "on"), ("logo", "avatar")]),
+            ("accessibility.conf", &[("reduce_transparency", "on")]),
+            ("lock.conf", &[("ClockStyle", "large")]),
+            ("notifications.conf", &[("do_not_disturb", "on")]),
+            ("island.conf", &[("enabled", "off"), ("hud", "on")]),
+            ("compositor.json", &[("edge_tiling", "on"), ("cursor_size", "24")]),
+            ("power.conf", &[("display_sleep_ac", "10")]),
+            ("control-panel.conf", &[("controls", "wifi, bluetooth")]),
+            ("agents.conf", &[("computer_use", "on")]),
+            ("keyboard.conf", &[("repeat_delay", "300"), ("repeat_interval", "30")]),
+        ];
+        assert_eq!(fixtures.len(), WATCHED.len());
+        for (file, pairs) in fixtures {
+            assert!(WATCHED.contains(file), "{file} not watched");
+            let a = translate(file, &map(pairs));
+            assert!(!a.is_empty(), "{file} produced no action");
+        }
+        let island = translate("island.conf", &map(&[("enabled", "off"), ("hud", "on")]));
+        assert!(island.contains(&shell("Island", "Enabled", "false")), "{island:?}");
+        assert!(island.contains(&shell("Island", "HUD", "true")), "{island:?}");
     }
 
     // J12/B7 (adapted from the nexiloop-debian-cutefish branch's four Cutefish-backend tests).
