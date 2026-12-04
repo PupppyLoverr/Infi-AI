@@ -10,7 +10,7 @@ OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"; shift
 cd "$REPO"
 tools/ci/ci-apt.sh build-essential debhelper dpkg-dev fakeroot pkg-config clang python3 python3-pil \
   libdbus-1-dev libxkbcommon-dev libwayland-dev libudev-dev libfontconfig-dev libfreetype-dev \
-  libwebkit2gtk-4.1-dev libgtk-3-dev libvulkan-dev gcc-mingw-w64-x86-64 file
+  libwebkit2gtk-4.1-dev libgtk-3-dev libvulkan-dev libxkbcommon-x11-dev libxcb1-dev gcc-mingw-w64-x86-64 file
 
 export CARGO_HOME="$REPO/.cargo-home" RUSTUP_HOME="$REPO/.rustup-home"
 mkdir -p "$CARGO_HOME"; ln -sfn "$CARGO_HOME" "$HOME/.cargo"
@@ -26,6 +26,8 @@ if (( $# == 0 )); then
 else
   dirs=("$@")
 fi
+OPTIONAL="nexiloop-notes"
+OPTOUT="$(dirname "$OUT")/optional-debs"; mkdir -p "$OPTOUT"
 summary="$REPO/out/rust-test-summary.md"; mkdir -p "$(dirname "$summary")"
 echo "### Rust packages ($(dpkg --print-architecture))" > "$summary"
 B="$REPO/.rust-build"
@@ -40,7 +42,15 @@ for d in "${dirs[@]}"; do
   else
     echo "- $d: **FAIL**" >> "$summary"; tail -80 "$B/src-$name/build.log"; exit 1
   fi
-  cp "$B/src-$name"/*.deb "$OUT/"
+  # Optional components (offered after setup, not on the image) go to a folder of their own,
+  # under a fixed name, for the nexiloop-optional release.
+  if [[ " $OPTIONAL " == *" $(basename "$d") "* ]]; then
+    for deb in "$B/src-$name"/*.deb; do
+      cp "$deb" "$OPTOUT/$(dpkg-deb -f "$deb" Package)_$(dpkg-deb -f "$deb" Architecture).deb"
+    done
+  else
+    cp "$B/src-$name"/*.deb "$OUT/"
+  fi
 done
 
 # cutefish-computer-use (the agents' desktop tools, island and Agent Desktop included): its

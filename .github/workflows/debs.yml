@@ -74,6 +74,8 @@ jobs:
   rust:
     name: Rust packages ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -123,3 +125,23 @@ jobs:
           path: out/rust-debs/*.deb
           if-no-files-found: error
           retention-days: 14
+      - name: Upload optional components
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-optional-${{ matrix.arch }}
+          path: out/optional-debs/*.deb
+          if-no-files-found: error
+          retention-days: 14
+      # The Setup Assistant and Launchpad install optional components (nexiloop Notes) from this
+      # rolling release; they are never part of the image.
+      - name: Publish optional components
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view nexiloop-optional >/dev/null 2>&1 || \
+            gh release create nexiloop-optional --prerelease --title "nexiloopOS optional components" \
+              --notes "Packages the Setup Assistant offers after setup (not part of the image). Built by debs.yml." \
+              --target "${{ github.sha }}"
+          gh release upload nexiloop-optional out/optional-debs/*.deb --clobber

@@ -5,6 +5,7 @@
 set -u
 log() { echo "[$(date '+%F %T')] $*"; }
 fetch() { curl -fsSL --retry 2 "$@"; }
+NOTES_URL="${NEXILOOP_OPTIONAL_URL:-https://github.com/PupppyLoverr/Infi-AI/releases/download/nexiloop-optional}"
 # The live image ships without APT package lists; fetch them once before the first install.
 lists() { compgen -G '/var/lib/apt/lists/*_Packages*' >/dev/null || { log "apt-get update"; apt-get update -q; }; }
 install_system() {
@@ -24,6 +25,12 @@ install_system() {
     cjk-fonts) apt-get install -y fonts-noto-cjk ;;
     mac-apps)  apt-get install -y --no-install-recommends cutefish-reef ;;
     dev-tools) apt-get install -y git ;;
+    # nexiloop Notes draws through Vulkan, so it comes with the drivers the image leaves out. CI
+    # publishes its package (not part of the image) as a release asset of the nexiloopOS repository.
+    notes)     arch=$(dpkg --print-architecture); tmp=$(mktemp -d)
+               fetch -o "$tmp/nexiloop-notes.deb" "$NOTES_URL/nexiloop-notes_$arch.deb" &&
+               apt-get install -y "$tmp/nexiloop-notes.deb" && rm -f /usr/libexec/nexiloop/offer-notes
+               st=$?; rm -rf "$tmp"; return $st ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }

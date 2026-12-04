@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=nexiloop Notes
+Comment=Markdown notes · installs on first open (about 95 MB)
+TryExec=/usr/libexec/nexiloop/offer-notes
+Exec=/usr/libexec/nexiloop/offer-notes %f
+Icon=accessories-text-editor
+Categories=Utility;TextEditor;

@@ -1,0 +1,6 @@
+nexiloop-notes (0.1.0-1) unstable; urgency=medium
+
+  * nexiloop Notes, ported as an optional component: offered by the Setup
+    Assistant and Launchpad, installed with the Vulkan drivers it needs.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Fri, 04 Dec 2026 10:00:00 +1100

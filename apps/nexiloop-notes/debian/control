@@ -1,0 +1,16 @@
+Source: nexiloop-notes
+Section: editors
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libxkbcommon-dev, libxkbcommon-x11-dev, libwayland-dev, libxcb1-dev, libfreetype-dev, libfontconfig-dev, libvulkan-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-notes
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libvulkan1, mesa-vulkan-drivers
+Description: nexiloop Notes, a small Markdown notepad (optional component)
+ Opens Markdown as a rendered preview with the source one keystroke away,
+ edits plain text and shows the images a note points at. Drawn with GPUI,
+ which renders through Vulkan, so it is offered after setup rather than
+ shipped on the install disk.

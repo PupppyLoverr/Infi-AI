@@ -1,0 +1,15 @@
+#!/bin/sh
+# Launchpad's "nexiloop Notes" before it is installed: installs the optional component (the
+# password prompt is the confirmation), then opens it. The Setup Assistant's helper deletes this
+# script once Notes is installed, which hides the Launchpad item (its TryExec).
+set -u
+if [ -x /usr/bin/nexiloop-notes ]; then exec /usr/bin/nexiloop-notes "$@"; fi
+notify-send -a "nexiloop Notes" -i accessories-text-editor "Installing nexiloop Notes" \
+  "About 95 MB with the Vulkan drivers it needs." 2>/dev/null || true
+log="${XDG_STATE_HOME:-$HOME/.local/state}/nexiloop/notes-install.log"; mkdir -p "$(dirname "$log")"
+if pkexec /usr/libexec/nexiloop-setup-helper --install notes >"$log" 2>&1 && [ -x /usr/bin/nexiloop-notes ]; then
+  exec /usr/bin/nexiloop-notes "$@"
+fi
+notify-send -a "nexiloop Notes" -u critical -i dialog-error "nexiloop Notes was not installed" \
+  "Details are in $log." 2>/dev/null || true
+exit 1
