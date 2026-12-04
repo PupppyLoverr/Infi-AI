@@ -1,0 +1,6 @@
+nexiloop-window-controls (1.0~20261204.1) trixie; urgency=medium
+
+  * First release: GTK 3 / GTK 4 / libadwaita window lights from the shared
+    spec, GTK and GSettings button layout, and the lights on for new users.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Fri, 04 Dec 2026 15:10:00 +1100

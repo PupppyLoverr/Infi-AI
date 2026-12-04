@@ -1,0 +1,21 @@
+Source: nexiloop-window-controls
+Section: x11
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-window-controls
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: nexiloop-settingsd
+Enhances: libgtk-3-0t64, libgtk-4-1, libadwaita-1-0
+Description: nexiloopOS window lights for GTK, libadwaita and new users
+ The close, minimize and zoom lights every nexiloopOS window shares, for the
+ toolkits the desktop does not draw itself: stylesheets for GTK 3 and GTK 4 /
+ libadwaita header bars (imported from the user's gtk.css by
+ nexiloop-settingsd and /etc/skel), their glyphs, the left-hand button layout
+ for GTK (settings.ini) and GSettings, and the lights turned on for new users.
+ Every value comes from one spec (spec.json) that also feeds the toolkit, the
+ compositor's server-side frames and nexiloop Terminal.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "ui/window_controls.h"
+#include "ui/window_controls_spec.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,9 +23,7 @@
 
 namespace cutefish::ui::window_controls {
 
-static constexpr double kColoredPlate = 14;
 static constexpr double kArtwork = 14;
-static constexpr double kRim = 0.5;
 
 // The shadow, the glyph and the coloured dot keep their proportions to a
 // control's side.
@@ -284,36 +283,72 @@ static void paintPlate(Painter& painter, const RectF& bounds, const State& state
     painter.restore();
 }
 
+static Color lightColor(uint32_t rgb, double factor = 1.0)
+{
+    const Color c = Color::rgb(rgb);
+    return {uint8_t(std::lround(c.r * factor)), uint8_t(std::lround(c.g * factor)), uint8_t(std::lround(c.b * factor)),
+            255};
+}
+
+static const spec::Glyph* glyphFor(const std::string& artwork)
+{
+    if (artwork == "close" || artwork == "dialog-close")
+        return &spec::kCloseGlyph;
+    if (artwork == "minimize")
+        return &spec::kMinimizeGlyph;
+    if (artwork == "maximize")
+        return &spec::kMaximizeGlyph;
+    if (artwork == "restore")
+        return &spec::kRestoreGlyph;
+    return nullptr;
+}
+
+static const spec::Light& lightFor(const std::string& artwork)
+{
+    if (artwork == "close" || artwork == "dialog-close")
+        return spec::kClose;
+    if (artwork == "minimize")
+        return spec::kMinimize;
+    return spec::kZoom;
+}
+
+// nexiloop's window lights (window_controls_spec.h, generated from
+// os/nexiloop/window-controls/spec.json): a disc of one diameter in every
+// window, its rim a shade darker, grey while the window is inactive until the
+// pointer is on the row, and its glyph, stroked here, only under the pointer.
 static void paintColored(Painter& painter, const RectF& bounds, const State& state)
 {
-    const Color tint = ColorProvider::forMode(state.dark).get(ColorId::HeaderButtonTint);
-    const auto centred = [&](double side) {
-        return painter.snappedRect({bounds.x + std::round((bounds.width - side) / 2),
-                                    bounds.y + std::round((bounds.height - side) / 2), side, side});
-    };
-    const double side = sideOf(bounds);
-    const Rect plate = centred(scaled(kColoredPlate, side));
-    // Coloured while the window is active or the pointer is on the row, grey
-    // otherwise.
-    Color fill = tint.withAlpha((state.dark ? 0.30 : 0.20) + (state.pressed ? 0.12 : 0));
-    Color ink = tint;
-    if ((state.active || state.hovered || state.pressed) && state.enabled) {
-        const Color base = state.artwork == "close" ? Color::rgb(0xEE5A6A)
-                : state.artwork == "minimize" ? Color::rgb(0xF4B63F)
-                                              : Color::rgb(0x3CC68A);
-        fill = state.pressed ? Color{uint8_t(base.r * 0.8), uint8_t(base.g * 0.8), uint8_t(base.b * 0.8), 255}
-                             : base;
-        ink = Color::rgb(0x000000).withAlpha(0.6);
-    }
+    const double d = std::min(spec::kDiameter, sideOf(bounds));
+    const RectF disc{bounds.x + std::round((bounds.width - d) / 2), bounds.y + std::round((bounds.height - d) / 2), d,
+                     d};
+    const bool lit = (state.active || state.hovered || state.pressed) && state.enabled;
+    const spec::Light& light = lightFor(state.artwork);
+    const spec::Light& grey = state.dark ? spec::kInactiveDark : spec::kInactiveLight;
+    const double factor = state.pressed ? spec::kPressedFactor : 1.0;
+    const Color fill = lit ? lightColor(light.fill, factor) : lightColor(grey.fill, factor);
+    const Color rim = lit ? lightColor(light.rim, factor) : lightColor(grey.rim, factor);
     painter.save();
-    painter.multiplyOpacity(state.enabled ? 1.0 : 0.35);
-    painter.fillDeviceRoundedRect(plate, plate.width / 2.0, fill);
-    painter.strokeDeviceRoundedRect(plate, plate.width / 2.0, Color::rgb(0x000000).withAlpha(0.12),
-                                    kRim * painter.scale());
-    if (state.enabled && !state.artwork.empty() && (state.hovered || state.pressed)) {
-        const Rect icon = centred(scaled(kArtwork, side));
-        sk_sp<SkImage> image = IconLoader::instance().glyph("window-control-" + state.artwork, icon.width, ink);
-        painter.drawImage(image.get(), icon.x, icon.y);
+    painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
+    painter.fillEllipse(disc, rim);
+    const double inset = spec::kRimWidth;
+    painter.fillEllipse({disc.x + inset, disc.y + inset, disc.width - 2 * inset, disc.height - 2 * inset}, fill);
+    const spec::Glyph* glyph = glyphFor(state.artwork);
+    if (glyph && state.enabled && (state.hovered || state.pressed)) {
+        const double unit = d / spec::kDiameter;
+        const PointF centre{disc.x + disc.width / 2, disc.y + disc.height / 2};
+        const Color ink = lightColor(light.ink).withAlpha(spec::kInkAlpha);
+        for (int i = 0; i < glyph->lines; ++i) {
+            Path path;
+            const int points = glyph->points;
+            for (int j = 0; j < points; ++j) {
+                const PointF at{centre.x + glyph->line[i][j].x * unit, centre.y + glyph->line[i][j].y * unit};
+                if (j == 0)
+                    path.moveTo(at);
+                else
+                    path.lineTo(at);
+            }
+            painter.strokePath(path, ink, glyph->stroke * unit, LineCap::Round);
+        }
     }
     painter.restore();
 }
@@ -322,7 +357,7 @@ static void paintColored(Painter& painter, const RectF& bounds, const State& sta
 // takes an opaque backdrop under it.
 static void paintControl(Painter& painter, const RectF& bounds, const State& state, bool added)
 {
-    if (state.colored && state.artwork != "dialog-close")
+    if (state.colored)
         paintColored(painter, bounds, state);
     else
         paintPlate(painter, bounds, state, added);
@@ -345,7 +380,7 @@ void paintGroupPlate(Painter& painter, const RectF& bounds, bool dark)
 
 RectF visualRect(const RectF& bounds, const State& state)
 {
-    if (state.colored && state.artwork != "dialog-close")
+    if (state.colored)
         return bounds;
     // A sigma and a half, past which the shadow is under a level; it stays
     // inside the gap to the next control.

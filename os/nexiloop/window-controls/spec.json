@@ -1,0 +1,31 @@
+{
+  "_comment": "nexiloopOS window controls: the one source of every window's close/minimize/zoom lights. Original artwork: our own sizes, colours and glyph strokes, drawn procedurally. Edit here, then run gen.py (gen.py --check in CI).",
+  "geometry": {
+    "diameter": 13,
+    "cell": 22,
+    "gap": 9,
+    "leading_inset": 12,
+    "rim_width": 0.75
+  },
+  "colors": {
+    "close":    {"fill": "#F4574E", "rim": "#D2443C", "ink": "#7A1712"},
+    "minimize": {"fill": "#F7B731", "rim": "#D69A22", "ink": "#8A5300"},
+    "zoom":     {"fill": "#33C24D", "rim": "#229A3A", "ink": "#0D5A1B"},
+    "inactive_light": {"fill": "#D5D5D8", "rim": "#C2C2C6"},
+    "inactive_dark":  {"fill": "#4B4B50", "rim": "#3D3D42"},
+    "ink_alpha": 0.85,
+    "pressed_factor": 0.82,
+    "disabled_alpha": 0.35
+  },
+  "glyphs": {
+    "_comment": "In the light's own units, its centre at (0,0); round caps and joins.",
+    "close":    {"arm": 2.6, "stroke": 1.25},
+    "minimize": {"width": 6.4, "stroke": 1.35},
+    "zoom":     {"corner": 2.8, "arm": 2.8, "stroke": 1.2},
+    "restore":  {"corner": 0.7, "arm": 2.4, "stroke": 1.2}
+  },
+  "behaviour": {
+    "long_press_ms": 500,
+    "button_layout": "close,minimize,maximize:"
+  }
+}

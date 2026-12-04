@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 gen.py --check || { echo "window-controls: generated files are stale, run gen.py"; exit 1; }
+
+D = debian/nexiloop-window-controls
+override_dh_auto_install:
+	install -d $(D)/usr/share/nexiloop/window-controls/glyphs
+	install -m644 share/gtk-3.0.css share/gtk-4.0.css spec.json $(D)/usr/share/nexiloop/window-controls/
+	install -m644 share/glyphs/*.svg $(D)/usr/share/nexiloop/window-controls/glyphs/
+	install -Dm644 share/settings.ini $(D)/etc/xdg/gtk-3.0/settings.ini
+	install -Dm644 share/settings.ini $(D)/etc/xdg/gtk-4.0/settings.ini
+	install -Dm644 share/90_nexiloop-window-controls.gschema.override $(D)/usr/share/glib-2.0/schemas/90_nexiloop-window-controls.gschema.override
+	install -Dm644 skel/gtk-3.0.css $(D)/etc/skel/.config/gtk-3.0/gtk.css
+	install -Dm644 skel/gtk-4.0.css $(D)/etc/skel/.config/gtk-4.0/gtk.css
+	install -Dm644 skel/services.conf $(D)/etc/skel/.config/cutefish/services.conf

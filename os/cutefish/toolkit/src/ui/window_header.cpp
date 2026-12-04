@@ -4,6 +4,7 @@
 #include "ui/window_header.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 
@@ -50,12 +51,37 @@ public:
     {
     }
 
+    // Whether the click that runs onClicked asked for full screen: Alt held
+    // at its press, or held past spec::kLongPressMs.
+    bool wantsFullScreen() const { return m_fullScreenClick; }
+
 protected:
     std::string currentArtwork() const override
     {
         const Window* window = this->window();
         return window && window->states().maximized ? "restore" : "maximize";
     }
+
+    void pointerPress(const PointerEvent& event) override
+    {
+        m_altPress = event.modifiers & AltModifier;
+        m_pressedAt = std::chrono::steady_clock::now();
+        HeaderButton::pointerPress(event);
+    }
+
+    void pointerRelease(const PointerEvent& event) override
+    {
+        m_fullScreenClick = m_altPress
+                || std::chrono::steady_clock::now() - m_pressedAt
+                        >= std::chrono::milliseconds(window_controls::spec::kLongPressMs);
+        HeaderButton::pointerRelease(event);
+        m_fullScreenClick = false;
+    }
+
+private:
+    bool m_altPress = false;
+    bool m_fullScreenClick = false;
+    std::chrono::steady_clock::time_point m_pressedAt;
 };
 
 } // namespace
@@ -77,8 +103,14 @@ WindowHeader::WindowHeader(double height)
         if (Window* window = this->window())
             window->minimize();
     };
+    // Zoom: maximize; Alt-click or a long press goes full screen instead.
     m_maximize->onClicked = [this] {
-        if (Window* window = this->window())
+        Window* window = this->window();
+        if (!window)
+            return;
+        if (static_cast<MaximizeButton*>(m_maximize)->wantsFullScreen())
+            window->setFullScreen(!window->states().fullScreen);
+        else
             window->setMaximized(!window->states().maximized);
     };
     m_close->onClicked = [this] {

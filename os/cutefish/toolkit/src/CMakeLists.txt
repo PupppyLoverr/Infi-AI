@@ -143,6 +143,7 @@ set(CUTEFISH_TOOLKIT_PUBLIC_HEADERS
     ui/view_underlay.h
     ui/window.h
     ui/window_controls.h
+    ui/window_controls_spec.h
     ui/window_header.h
     ui/window_tab_bar.h
     ui/zoomable_image_view.h
