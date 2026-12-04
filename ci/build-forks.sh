@@ -44,7 +44,7 @@ for c in "${comps[@]}"; do case $c in
     BUILD="$BUILD_ROOT/toolkit" STAGE="$BUILD_ROOT/toolkit-stage" "$REPO/ci/pack-toolkit.sh" ;;
   compositor)
     cfg compositor "$REPO/os/cutefish/compositor" -DBUILD_TESTING=ON; bld compositor
-    tst compositor "${COMPOSITOR_XFAIL-protocol_binding_test|notification_view_test}"
+    tst compositor "${COMPOSITOR_XFAIL-}"
     BUILD="$BUILD_ROOT/compositor" TOOLKIT_BUILD="$BUILD_ROOT/toolkit" "$REPO/ci/pack-compositor.sh" ;;
   filemanager)
     cfg filemanager "$REPO/os/cutefish/filemanager" -DBUILD_TESTING=ON; bld filemanager
