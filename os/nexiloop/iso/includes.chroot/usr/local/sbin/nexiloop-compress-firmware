@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+# nexiloopOS: keep /usr/lib/firmware xz-compressed, as the kernel loads it (CONFIG_FW_LOADER_COMPRESS_XZ).
+# Runs at image build (hooks/0600-nexiloop-slim) and after every dpkg run (APT DPkg::Post-Invoke), so a
+# firmware upgrade, which unpacks plain files, is compressed again. Does nothing when no installed kernel
+# was built with xz firmware support. Symlinks to compressed files are renamed to match (foo.xz -> bar.xz).
+import glob, lzma, os, sys
+
+FW = os.environ.get("NEXILOOP_FIRMWARE_DIR", "/usr/lib/firmware")  # the override is for tests
+quiet = "--quiet" in sys.argv
+
+
+def kernel_loads_xz():
+    if os.environ.get("NEXILOOP_FIRMWARE_DIR"):
+        return True
+    for cfg in glob.glob("/boot/config-*"):
+        with open(cfg, errors="replace") as f:
+            if "CONFIG_FW_LOADER_COMPRESS_XZ=y" in f.read():
+                return True
+    return False
+
+
+def main():
+    if not os.path.isdir(FW):
+        return 0
+    if not kernel_loads_xz():
+        print("nexiloop-compress-firmware: no kernel with xz firmware support; left as is")
+        return 0
+    before = after = count = 0
+    for root, _, files in os.walk(FW):
+        for name in files:
+            p = os.path.join(root, name)
+            if os.path.islink(p) or not os.path.isfile(p) or name.endswith((".xz", ".zst")):
+                continue
+            with open(p, "rb") as f:
+                data = f.read()
+            out = lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32, preset=6)
+            tmp = p + ".xz.tmp"
+            with open(tmp, "wb") as f:
+                f.write(out)
+            os.chmod(tmp, os.stat(p).st_mode & 0o777)
+            os.replace(tmp, p + ".xz")
+            os.remove(p)
+            before += len(data)
+            after += len(out)
+            count += 1
+    # The kernel asks for the plain name and tries name.xz; a link must therefore be name.xz -> target.xz.
+    links, changed = 0, True
+    while changed:  # a link to a link is renamed once the link it points to is
+        changed = False
+        for root, _, files in os.walk(FW):
+            for name in files:
+                p = os.path.join(root, name)
+                if not os.path.islink(p) or name.endswith((".xz", ".zst")):
+                    continue
+                target = os.readlink(p)
+                real = os.path.normpath(os.path.join(os.path.dirname(p), target))
+                if os.path.lexists(real) or not os.path.lexists(real + ".xz"):
+                    continue
+                if os.path.lexists(p + ".xz"):
+                    os.remove(p + ".xz")
+                os.symlink(target + ".xz", p + ".xz")
+                os.remove(p)
+                links += 1
+                changed = True
+    if count or links or not quiet:
+        print(f"nexiloop-compress-firmware: {count} files, {before >> 20} MiB -> {after >> 20} MiB; {links} links renamed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

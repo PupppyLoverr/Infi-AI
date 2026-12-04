@@ -93,3 +93,11 @@ path-exclude=/usr/share/locale/*
 path-include=/usr/share/locale/en*
 path-include=/usr/share/locale/locale.alias
 CONF
+
+# Firmware: the kernel loads xz-compressed files (CONFIG_FW_LOADER_COMPRESS_XZ), so /usr/lib/firmware is
+# stored compressed, and again after every dpkg run, since a firmware upgrade unpacks plain files.
+/usr/local/sbin/nexiloop-compress-firmware
+cat > /etc/apt/apt.conf.d/80nexiloop-firmware <<'CONF'
+// nexiloopOS: keep firmware xz-compressed after upgrades (os/nexiloop/iso/hooks/0600-nexiloop-slim.hook.chroot)
+DPkg::Post-Invoke { "if [ -x /usr/local/sbin/nexiloop-compress-firmware ]; then /usr/local/sbin/nexiloop-compress-firmware --quiet || true; fi"; };
+CONF
