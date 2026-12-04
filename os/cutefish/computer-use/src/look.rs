@@ -395,6 +395,45 @@ pub fn ask_island(agent: &str, action: &str, detail: &str, timeout: Duration) ->
     Ok(None)
 }
 
+/// An agent's activity is namespaced by the agent, so two agents never clear each other's.
+pub fn island_activity_id(agent: &str, id: &str) -> String {
+    let clean = |s: &str| s.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')).collect::<String>();
+    format!("agent:{}:{}", clean(agent), clean(id))
+}
+
+/// "#rrggbb" or "rrggbb" to the island's 0xRRGGBB; the island's own accent when absent.
+pub fn island_color(color: Option<&str>) -> Result<u32, String> {
+    let Some(color) = color else { return Ok(0) };
+    let hex = color.trim().trim_start_matches('#');
+    if hex.len() != 6 {
+        return Err(format!("\"{color}\" is not a #rrggbb colour."));
+    }
+    u32::from_str_radix(hex, 16).map_err(|_| format!("\"{color}\" is not a #rrggbb colour."))
+}
+
+/// Shows (or updates) a live activity on the Dynamic Island: Grok's setActivity/setProgress.
+pub fn island_post(agent: &str, id: &str, label: &str, detail: &str, color: Option<&str>, progress: Option<f64>) -> Result<String, String> {
+    let key = island_activity_id(agent, id);
+    let color = island_color(color)?;
+    busctl_call(ISLAND, "setActivity", "sssu", &[key.clone(), label.to_string(), detail.to_string(), color.to_string()])?;
+    if let Some(progress) = progress {
+        busctl_call(ISLAND, "setProgress", "sd", &[key.clone(), progress.clamp(0.0, 1.0).to_string()])?;
+    }
+    Ok(format!("The island shows \"{label}\" ({key})."))
+}
+
+/// Removes an activity this agent posted, or shows a short toast instead.
+pub fn island_clear(agent: &str, id: &str) -> Result<String, String> {
+    let key = island_activity_id(agent, id);
+    busctl_call(ISLAND, "clearActivity", "s", &[key.clone()])?;
+    Ok(format!("Cleared {key} from the island."))
+}
+
+pub fn island_toast(title: &str, detail: &str) -> Result<String, String> {
+    busctl_call(ISLAND, "toast", "ss", &[title.to_string(), detail.to_string()])?;
+    Ok("The island showed the toast.".into())
+}
+
 fn apply_element(element: &str, visible: bool) -> Result<(), String> {
     match element {
         "dock" => {
@@ -432,6 +471,17 @@ pub fn set_element(agent: &str, element: &str, visible: bool) -> Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn island_activities_are_namespaced_and_coloured() {
+        assert_eq!(island_activity_id("Claude Code", "build/1"), "agent:ClaudeCode:build1");
+        assert_ne!(island_activity_id("a", "x"), island_activity_id("b", "x"));
+        assert_eq!(island_color(None).unwrap(), 0);
+        assert_eq!(island_color(Some("#ff8800")).unwrap(), 0xff8800);
+        assert_eq!(island_color(Some("0a0B0c")).unwrap(), 0x0a0b0c);
+        assert!(island_color(Some("red")).is_err());
+        assert!(island_color(Some("#12345")).is_err());
+    }
 
     #[test]
     fn ini_set_replaces_adds_and_creates_sections() {

@@ -46,7 +46,7 @@ Status values:
 | J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | adapted \| shell.conf `[Appearance] Rim/Vibrancy/Specular` (0..1; defaults reproduce GlassTokens) in `liquid_glass`, `[MenuBar] Logo=nexiloop\|avatar` read live by the menu bar; Cupertino Settings sliders (compositor.json `glass_*`) and switches (menubar.conf `logo.avatar`, `show.sound`); settingsd mapping + test; computer-use keys `appearance.glass_*`, `menubar.logo` |
 | J9 | J | nexiloop Notes (GPUI) as an optional component | pending | |
 | J10 | J | Terminal Agent Mode | adapted | J's terminal changes applied three-way on Grok's (83f60f74 single-instance lock kept): `agent_cli.rs` (installed claude/codex CLI, cancellable), `agent_mode.luau`, titlebar Agent button, `clear` drops scrollback (test); `appearance.rs` rewritten to follow `shell.conf [Appearance] Material`; model choices are family aliases; Grok's glass tokens and 10 px radius kept; probe shot `40b` |
-| J11 | J | Agent tools: island_post/clear, agent_desktop_* | pending | |
+| J11 | J | Agent tools: island_post/clear, agent_desktop_* | done | computer-use `island_post`/`island_clear` (Grok's `setActivity`/`setProgress`/`clearActivity`/`toast`, ids namespaced per agent; island code untouched); `agent_desktop_start/status/stop/run/read_file/write_file/remove_path` over `nexiloop-agent-desktop`. computer-use is now built in CI (`build-rust-debs.sh`, `1.0-1+nexiloop1`); 28 tests. |
 | J12 | J | Settings bridge keys written to Cutefish's own files | adapted | settingsd writes ShowWiFi/ShowBattery/ShowSound/ShowBluetooth to `~/.config/cutefish/shell.conf` (the file the menu bar reads); dock, dark mode, accent and Reduce Transparency were already driven through Cutefish's D-Bus services. Test `menu_bar_items_land_in_cutefish_shell_conf` |
 | J13 | J | Installer name taken from os-release | adapted | the installer hardcoded "Cutefish": `os/cutefish/installer/src/brand.h`, 10 strings named after os-release |
 | J14 | J | Masterplan, handoff, report, UPSTREAM.md | migrated (docs) | P0 commit |
@@ -69,7 +69,7 @@ Status values:
 | B8 | B | Live boot with systemd and local packages | conditional | |
 | B9 | B | Greetings in splash images | excluded (reference) | Grok's `f21d058d` fixes greetings differently |
 | D1 | D | Dock tooltip crash (`44d5e218`) | excluded | `44d5e218` fixes the old Rust `shell/panel` dock; Grok's dock is C++ and has no such tooltip code |
-| D2 | D | MCP manifest and path confinement | pending | |
+| D2 | D | MCP manifest and path confinement | done | `nexiloop-computer-use.mcp.json` installed in `/usr/share/nexiloop/mcp/`, `cutefish-computer-use --print-mcp`; Cursor's `confine()` ported for the Agent Desktop file tools, hardened against symlinks out. The separate headless `nexiloop-cua-isolated` compositor is not ported: Grok's Agent Desktop already is the isolated machine. |
 | D3 | D | llvmpipe readback | conditional | |
 | I1 | I | DROPPY-NOTCH.md | migrated | P0 commit, `docs/reference/` |
 | C | C | (nothing: already in A, H or J) | excluded | |

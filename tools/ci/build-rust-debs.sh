@@ -42,4 +42,21 @@ for d in "${dirs[@]}"; do
   fi
   cp "$B/src-$name"/*.deb "$OUT/"
 done
+
+# cutefish-computer-use (the agents' desktop tools, island and Agent Desktop included): its
+# debian/ lives in os/cutefish/packaging and it builds offline against Debian's librust-*-dev.
+if (( $# == 0 )); then
+  ctl=os/cutefish/packaging/debian/cutefish-computer-use/debian/control
+  mapfile -t rustdeps < <(sed -n '/^Build-Depends:/,/^[A-Z]/p' "$ctl" | grep -o 'librust-[a-z0-9-]*-dev' | sort -u)
+  tools/ci/ci-apt.sh "${rustdeps[@]}"
+  S="$B/src-cutefish-computer-use/src"; rm -rf "$S"; mkdir -p "$S"
+  rsync -a --exclude target --exclude Cargo.lock os/cutefish/computer-use/ "$S/"
+  cp -a "$(dirname "$ctl")" "$S/debian"
+  if ( cd "$S" && CARGO_TARGET_DIR="$B/target-computer-use" dpkg-buildpackage -d -us -uc -b > "$S/../build.log" 2>&1 ); then
+    echo "- os/cutefish/computer-use: **pass** ($(grep -ho 'test result: ok. [0-9]* passed' "$S/../build.log" | awk '{s+=$4} END {print s+0}') tests)" >> "$summary"
+  else
+    echo "- os/cutefish/computer-use: **FAIL**" >> "$summary"; tail -80 "$S/../build.log"; exit 1
+  fi
+  cp "$B/src-cutefish-computer-use"/*.deb "$OUT/"
+fi
 ls -l "$OUT"

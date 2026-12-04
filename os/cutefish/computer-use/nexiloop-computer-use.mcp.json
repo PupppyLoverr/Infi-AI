@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cutefish-computer-use": {
+      "command": "/usr/bin/cutefish-computer-use",
+      "args": [],
+      "transport": "stdio"
+    }
+  }
+}

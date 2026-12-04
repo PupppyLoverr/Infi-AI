@@ -4,6 +4,7 @@
 // An MCP server over stdio that lets an agent see the Cutefish desktop and use
 // its pointer and keyboard, once the user allows it.
 
+mod agent_desktop;
 mod apps;
 mod desktop;
 mod image;
@@ -317,6 +318,30 @@ fn tools() -> Value {
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
+            "name": "island_post",
+            "description": "nexiloop: shows or updates a live activity on the Dynamic Island (what you are doing, with optional progress 0..1), so the user can follow along without a window. Use the same id to update it and island_clear when done.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "Your name for this activity." },
+                    "label": { "type": "string", "description": "A few words." },
+                    "detail": { "type": "string" },
+                    "color": { "type": "string", "description": "#rrggbb; the island's accent when left out." },
+                    "progress": { "type": "number", "minimum": 0, "maximum": 1 }
+                },
+                "required": ["id", "label"]
+            }
+        },
+        {
+            "name": "island_clear",
+            "description": "nexiloop: removes an activity you posted with island_post. Give a toast title to show a short notice instead (e.g. that the task is done).",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "id": { "type": "string" }, "toast": { "type": "string" }, "toast_detail": { "type": "string" } },
+                "required": ["id"]
+            }
+        },
+        {
             "name": "ask_user",
             "description": "nexiloop: asks the user a yes/no question on the Dynamic Island and waits up to two minutes for the answer.",
             "inputSchema": { "type": "object", "properties": { "question": { "type": "string" }, "detail": { "type": "string" } }, "required": ["question"] }
@@ -331,6 +356,7 @@ fn tools() -> Value {
             }
         }
     ]);
+    tools.as_array_mut().unwrap().extend(agent_desktop::schemas());
     let names: Vec<Value> = tools.as_array().into_iter().flatten().map(|tool| tool["name"].clone()).collect();
     tools.as_array_mut().unwrap().push(json!({
         "name": "actions",
@@ -357,7 +383,8 @@ fn tools() -> Value {
     }));
     // Agent apps may ask the user before each tool; these only look.
     for tool in tools.as_array_mut().into_iter().flatten() {
-        if READ_ONLY_TOOLS.contains(&tool["name"].as_str().unwrap_or_default()) {
+        let name = tool["name"].as_str().unwrap_or_default();
+        if READ_ONLY_TOOLS.contains(&name) || agent_desktop::READ_ONLY.contains(&name) {
             tool["annotations"] = json!({ "readOnlyHint": true });
         }
     }
@@ -684,6 +711,9 @@ impl Server {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
+        if let Some(result) = agent_desktop::call(name, arguments) {
+            return result;
+        }
         match name {
             "screenshot" => {
                 let delay = match arguments.get("delay") {
@@ -1009,6 +1039,20 @@ impl Server {
                     None => "The user did not answer.",
                 }))
             }
+            "island_post" => {
+                let progress = arguments.get("progress").and_then(Value::as_f64);
+                let color = arguments.get("color").and_then(Value::as_str);
+                let detail = arguments.get("detail").and_then(Value::as_str).unwrap_or("");
+                Ok(text(look::island_post(&self.agent_name(), string(arguments, "id")?, string(arguments, "label")?, detail, color, progress)?))
+            }
+            "island_clear" => {
+                let mut said = look::island_clear(&self.agent_name(), string(arguments, "id")?)?;
+                if let Some(title) = arguments.get("toast").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+                    let detail = arguments.get("toast_detail").and_then(Value::as_str).unwrap_or("");
+                    said = format!("{said} {}", look::island_toast(title, detail)?);
+                }
+                Ok(text(&said))
+            }
             "actions" => self.actions(arguments),
             _ => Err(format!("Unknown tool \"{name}\".")),
         }
@@ -1062,7 +1106,14 @@ impl Server {
     }
 }
 
+/// The record an agent harness adds to its MCP servers; also in /usr/share/nexiloop/mcp.
+const MCP_RECORD: &str = include_str!("../nexiloop-computer-use.mcp.json");
+
 fn main() {
+    if std::env::args().skip(1).any(|arg| arg == "--print-mcp") {
+        print!("{MCP_RECORD}");
+        return;
+    }
     let desktop = Desktop::connect();
     // Only now: the compositor has identified this process by /proc, which a
     // non-dumpable process hides. From here, same-user processes cannot ptrace
@@ -1122,6 +1173,20 @@ mod tests {
         assert!(open_target("--help").is_err());
         assert!(open_target("relative/path").is_err());
         assert!(open_target("/nonexistent/file").is_err());
+    }
+
+    #[test]
+    fn the_mcp_record_names_the_trusted_binary_and_every_tool_is_unique() {
+        let record: Value = serde_json::from_str(MCP_RECORD).unwrap();
+        assert_eq!(record["mcpServers"]["cutefish-computer-use"]["command"], "/usr/bin/cutefish-computer-use");
+        let names: Vec<_> = tools().as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+        let mut unique = names.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len());
+        for wanted in ["island_post", "island_clear", "agent_desktop_start", "agent_desktop_read_file"] {
+            assert!(names.iter().any(|n| n == wanted), "{wanted}");
+        }
     }
 
     #[test]

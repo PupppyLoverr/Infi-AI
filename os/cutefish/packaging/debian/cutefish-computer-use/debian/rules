@@ -17,6 +17,8 @@ override_dh_auto_test:
 override_dh_auto_install:
 	install -D -m 755 target/release/cutefish-computer-use \
 		debian/cutefish-computer-use/usr/bin/cutefish-computer-use
+	install -D -m 644 nexiloop-computer-use.mcp.json \
+		debian/cutefish-computer-use/usr/share/nexiloop/mcp/cutefish-computer-use.json
 
 override_dh_auto_clean:
 	rm -rf target debian/cargo-home

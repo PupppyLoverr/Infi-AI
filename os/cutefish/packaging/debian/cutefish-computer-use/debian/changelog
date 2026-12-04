@@ -1,3 +1,11 @@
+cutefish-computer-use (1.0-1+nexiloop1) unstable; urgency=medium
+
+  * nexiloop: Dynamic Island activities (island_post, island_clear), the
+    isolated Agent Desktop tools with paths confined to its home folder,
+    and an MCP server record (--print-mcp, /usr/share/nexiloop/mcp).
+
+ -- nexiloop <packages@nexiloop.invalid>  Fri, 04 Dec 2026 10:00:00 +1100
+
 cutefish-computer-use (1.0-1) UNRELEASED; urgency=medium
 
   * Initial release.
