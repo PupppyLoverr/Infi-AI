@@ -53,4 +53,5 @@ jobs:
             out/*.png
             out/*.json
             out/*.txt
+            out/*.log
           if-no-files-found: ignore

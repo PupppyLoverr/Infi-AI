@@ -11,7 +11,7 @@ mode="${1:?wine|mac}"; out="$(realpath -m "${2:?outdir}")"; mkdir -p "$out"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$repo"
 export DEBIAN_FRONTEND=noninteractive
 sum="$out/summary.md"; fail=0
-row() { echo "| $1 | $2 | $3 |" >> "$sum"; [[ "$2" == PASS ]] || fail=1; }
+row() { echo "| $1 | $2 | $3 |" >> "$sum"; [[ "$2" == PASS || "$2" == NOTE ]] || fail=1; }
 echo "### Compatibility: $mode" > "$sum"; echo "| check | result | detail |" >> "$sum"; echo "|---|---|---|" >> "$sum"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl git build-essential pkg-config libssl-dev \
@@ -66,6 +66,22 @@ mac)
       && row "Hex Fiend .dmg through nexiloop-macapps install" PASS "$(tr '\t\n' '  ' < "$out/hexfiend-install.txt" | cut -c1-160)" \
       || row "Hex Fiend .dmg through nexiloop-macapps install" FAIL "$(tr '\n' ' ' < "$out/hexfiend-install.txt" | cut -c1-200)"
     ls "$HOME/Applications" > "$out/applications.txt" 2>/dev/null
+    # Launch it through /usr/bin/reef inside a headless Weston and picture it. Reported as NOTE,
+    # not a failure, when it does not stay up: the install check above is the gate.
+    app="$HOME/Applications/Hex Fiend.app"
+    if [[ -x /usr/bin/reef && -d "$app" ]]; then
+      apt-get install -y -qq --no-install-recommends weston >/dev/null 2>&1
+      export XDG_RUNTIME_DIR="$out/run"; mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
+      weston --backend=headless --renderer=pixman --width=1280 --height=800 --debug --socket=wl-ci >"$out/weston.log" 2>&1 & wp=$!
+      sleep 3
+      WAYLAND_DISPLAY=wl-ci QT_QPA_PLATFORM=wayland timeout 60 /usr/bin/reef "$app" >"$out/reef-run.txt" 2>&1 & rp=$!
+      sleep 20
+      if kill -0 $rp 2>/dev/null; then alive=yes; else alive=no; fi
+      (cd "$out" && WAYLAND_DISPLAY=wl-ci timeout 20 weston-screenshooter >/dev/null 2>&1; f=$(ls -t wayland-screenshot-*.png 2>/dev/null | head -1); [[ -n "$f" ]] && mv "$f" reef-hexfiend.png)
+      kill $rp $wp 2>/dev/null
+      [[ $alive == yes ]] && row "Hex Fiend launched through /usr/bin/reef" PASS "still running after 20 s$( [[ -f $out/reef-hexfiend.png ]] && echo '; reef-hexfiend.png')" \
+        || row "Hex Fiend launched through /usr/bin/reef" NOTE "exited early: $(tail -3 "$out/reef-run.txt" | tr '\n' ' ' | cut -c1-200)"
+    fi
   else
     row "Hex Fiend .dmg download" FAIL "github.com unreachable"
   fi ;;
