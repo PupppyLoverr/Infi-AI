@@ -1,15 +1,15 @@
 NXP start
-NXP compositor 1018 nexi
+NXP compositor 1219 nexi
 NXP boot 0 
-NXP boot 0 blame: 2.713s live-config.service
-NXP boot 0 blame: 1.040s ldconfig.service
-NXP boot 0 blame: 622ms plymouth-quit-wait.service
-NXP boot 0 blame: 416ms dev-sr0.device
-NXP boot 0 blame: 248ms dev-loop0.device
-NXP boot 0 blame: 188ms NetworkManager.service
-NXP boot 0 blame: 156ms accounts-daemon.service
-NXP boot 0 blame: 137ms systemd-udev-trigger.service
-NXP boot 1 ZRAM_WAIT
+NXP boot 0 blame: 20.358s nexiloop-ci-setup.service
+NXP boot 0 blame: 17.923s plymouth-quit-wait.service
+NXP boot 0 blame: 2.706s live-config.service
+NXP boot 0 blame: 978ms ldconfig.service
+NXP boot 0 blame: 487ms dev-sr0.device
+NXP boot 0 blame: 276ms dev-loop0.device
+NXP boot 0 blame: 196ms NetworkManager.service
+NXP boot 0 blame: 160ms accounts-daemon.service
+NXP boot 0 ZRAM_WAIT
 NXP render 0 virtio-pci
 NXP seat 0 seatd: unknown ok not-installed
 NXP seat 0 session 1 user=nexi seat=seat0 vt=2 type=wayland
@@ -104,11 +104,11 @@ NXP pkg 0 nexiloop-setup-assistant 1.0~202612040845
 NXP pkg 0 nexiloop-terminal 1.0~20261204.1
 NXP pkg 0 nexiloop-winapps 1.0~20261204.2
 NXP pkg 0 nexiloop-window-controls 1.0~20261204.1
-NXP idle 640 TOTAL
-NXP idle 566 USER
-NXP idle 280 cutefish-compos
-NXP idle 97 cutefish-instal
-NXP idle 72 cutefish-filema
+NXP idle 631 TOTAL
+NXP idle 557 USER
+NXP idle 260 cutefish-compos
+NXP idle 101 cutefish-instal
+NXP idle 78 cutefish-filema
 NXP idle 36 cutefish-servic
 NXP idle 34 cutefish-polkit
 NXP idle 11 systemd
@@ -118,12 +118,12 @@ NXP idle 7 wireplumber
 NXP idle 6 udisksd
 NXP idle 6 ModemManager
 NXP idle 5 systemd-journal
-NXP idle 4 systemd-udevd
 NXP idle 4 pipewire
-NXP idle 4 dbus-daemon
 NXP idle 3 wpa_supplicant
+NXP idle 3 systemd-udevd
 NXP idle 3 polkitd
 NXP idle 3 gnome-keyring-d
+NXP idle 3 dbus-daemon
 NXP idle 3 cutefish-sessio
 NXP idle 3 cutefish-clock-
 NXP idle 3 cutefish-calend
@@ -144,6 +144,6 @@ NXP idle 0 sort
 NXP idle 0 sleep
 NXP idle 0 rtkit-daemon
 NXP idle 0 nexiloop-probe
-NXP idle 870 USED_FREE_M
+NXP idle 857 USED_FREE_M
 NXP shot probe-idle-desktop
 NXP ci-agent ready

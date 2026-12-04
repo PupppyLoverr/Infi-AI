@@ -2,13 +2,13 @@
 
 ### llvmpipe
 
-**idle**: session 469 MB PSS (live user's processes, less the live-only installer's 97 MB) (budget 200 MB: MISS); all userspace 640 MB; `free` used 870 MB
+**idle**: session 456 MB PSS (live user's processes, less the live-only installer's 101 MB) (budget 200 MB: MISS); all userspace 631 MB; `free` used 857 MB
 
 | MB | process |
 |---:|---|
-| 280 | cutefish-compos |
-| 97 | cutefish-instal |
-| 72 | cutefish-filema |
+| 260 | cutefish-compos |
+| 101 | cutefish-instal |
+| 78 | cutefish-filema |
 | 36 | cutefish-servic |
 | 34 | cutefish-polkit |
 | 11 | systemd |
@@ -18,12 +18,12 @@
 | 6 | udisksd |
 | 6 | ModemManager |
 | 5 | systemd-journal |
-| 4 | systemd-udevd |
 | 4 | pipewire |
-| 4 | dbus-daemon |
 | 3 | wpa_supplicant |
+| 3 | systemd-udevd |
 | 3 | polkitd |
 | 3 | gnome-keyring-d |
+| 3 | dbus-daemon |
 | 3 | cutefish-sessio |
 | 3 | cutefish-clock- |
 | 3 | cutefish-calend |
@@ -91,7 +91,7 @@
 - 9 libmagic-mgc
 </details>
 
-**boot**: blame: 2.713s live-config.service; blame: 1.040s ldconfig.service; blame: 622ms plymouth-quit-wait.service; blame: 416ms dev-sr0.device; blame: 248ms dev-loop0.device; blame: 188ms NetworkManager.service; blame: 156ms accounts-daemon.service; blame: 137ms systemd-udev-trigger.service (zram wait: yes)
+**boot**: blame: 20.358s nexiloop-ci-setup.service; blame: 17.923s plymouth-quit-wait.service; blame: 2.706s live-config.service; blame: 978ms ldconfig.service; blame: 487ms dev-sr0.device; blame: 276ms dev-loop0.device; blame: 196ms NetworkManager.service; blame: 160ms accounts-daemon.service (zram wait: no)
 
 **seat**: seatd: unknown ok not-installed; session 1 user=nexi seat=seat0 vt=2 type=wayland; session 2 user=nexi seat=- vt=0 type=unspecified; LIBSEAT_BACKEND=
 
