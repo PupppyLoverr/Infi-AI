@@ -9,7 +9,7 @@ BUILD="${BUILD:-/workspace/infi-ai-build/pkg}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 mkdir -p "$BUILD" "$OUT"
 if (( $# == 0 )); then
-  mapfile -t dirs < <(cd "$REPO" && find os/nexiloop apps third-party -maxdepth 3 -name control -path '*/debian/control' -print0 2>/dev/null | xargs -0 -n1 dirname | xargs -n1 dirname | sort)
+  mapfile -t dirs < <(cd "$REPO" && find os/nexiloop os/cutefish/computer-use apps third-party -maxdepth 3 -name control -path '*/debian/control' -print0 2>/dev/null | xargs -0 -n1 dirname | xargs -n1 dirname | sort)
 else
   dirs=("$@")
 fi

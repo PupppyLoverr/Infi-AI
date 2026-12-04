@@ -1,0 +1,14 @@
+Source: cutefish-computer-use
+Section: utils
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libwayland-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: cutefish-computer-use
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Cutefish + nexiloop computer-use MCP tool
+ Opt-in desktop automation and nexiloop look/scene/approval MCP bridge.
+ Critical shell elements are refused and approvals require user click on the Island.

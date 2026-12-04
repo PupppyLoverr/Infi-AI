@@ -192,12 +192,18 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         for (const files::Volume& volume : m_volumes->volumes())
             deviceAdded(volume.id);
     }
-    // nexiloop: a row per colour tag; it lists every file under Home carrying it.
+    // nexiloop: a row per colour tag + named default tags; lists every file under Home carrying it.
     if (volumes) {
         for (const tags::TagColor& color : tags::colors()) {
             Place place;
             place.name = tr(color.name);
             place.url = tags::urlOfTag(color.name);
+            insertLocation(std::move(place), kTags);
+        }
+        for (const char* named : {"Work", "Important", "Project", "Design", "Family", "Trips"}) {
+            Place place;
+            place.name = tr(named);
+            place.url = tags::urlOfTag(named);
             insertLocation(std::move(place), kTags);
         }
     }

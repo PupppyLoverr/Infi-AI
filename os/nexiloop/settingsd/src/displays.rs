@@ -97,7 +97,7 @@ pub fn unchanged(state: &State) -> (Vec<Request>, String) {
 
 /// Where `moved` sits against `parent` once its top-left corner is at (x, y): the edge it touches and the
 /// offset along it.
-pub fn placement(moved: &str, parent: &Logical, x: i32, y: i32, width: i32, height: i32) -> Placement {
+pub fn placement(moved: &str, parent: &Logical, x: i32, y: i32, width: i32, _height: i32) -> Placement {
     let (px, py, pw, ph) = (parent.3, parent.4, parent.5, parent.6);
     let (edge, offset) = if x >= px + pw {
         (1, y - py)

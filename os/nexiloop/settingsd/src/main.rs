@@ -262,6 +262,11 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(shell("Island", target, v.to_string()));
                 }
             }
+            for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
+                if let Some(v) = on(key) {
+                    out.push(shell("Island", ini, v.to_string()));
+                }
+            }
             for (key, target, lo, hi) in ISLAND_NUMBERS {
                 if let Some(n) = get(key).and_then(|v| v.parse::<f64>().ok()).filter(|n| (*lo..=*hi).contains(n)) {
                     out.push(shell("Island", target, format!("{n}")));
@@ -320,6 +325,17 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(interval) = ms("repeat_interval").filter(|v| *v > 0) {
                 out.push(k("setRepeatInterval", Arg::I(interval)));
             }
+            if let Some(raw) = get("layouts").or_else(|| get("layout")) {
+                let cleaned: String = raw
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'(' | b')' | b'+')))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                if !cleaned.is_empty() {
+                    out.push(k("setLayouts", Arg::S(cleaned)));
+                }
+            }
         }
         "power.conf" => {
             let p = |m: &'static str, a: Arg| Action::Call { dest: SERVICES, path: "/org/cutefish/Services/Power", iface: "org.cutefish.Services.Power", method: m, arg: a };
@@ -345,13 +361,6 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             for (key, ini) in [("computer_use", "ComputerUse"), ("show_activity", "ShowActivity")] {
                 if let Some(v) = on(key) {
                     out.push(shell("Agents", ini, v.to_string()));
-                }
-            }
-        }
-        "island.conf" => {
-            for (key, ini) in [("enabled", "Enabled"), ("hud", "HUD")] {
-                if let Some(v) = on(key) {
-                    out.push(shell("Island", ini, v.to_string()));
                 }
             }
         }
@@ -647,6 +656,9 @@ mod tests {
         assert_eq!(a, vec![k("setRepeatEnabled", Arg::B(true)), k("setRepeatDelay", Arg::I(250)), k("setRepeatInterval", Arg::I(30))]);
         let off = translate("keyboard.conf", &map(&[("repeat_delay", "0"), ("repeat_interval", "83")]));
         assert_eq!(off, vec![k("setRepeatEnabled", Arg::B(false)), k("setRepeatInterval", Arg::I(83))]);
+        let lay = translate("keyboard.conf", &map(&[("layouts", "us, gb, de(nodeadkeys)")]));
+        assert_eq!(lay, vec![k("setLayouts", Arg::S("us,gb,de(nodeadkeys)".into()))]);
+        assert!(translate("keyboard.conf", &map(&[("layouts", ";rm -rf /")])).is_empty());
     }
 
     #[test]
