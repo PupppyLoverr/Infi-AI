@@ -18,9 +18,10 @@
 | Debian 13 live ISO (`amd64`) | `Debian 13 ISO & UEFI verify (amd64)` | **PASS** (`929,038,336` bytes / `929 MB`, ≤ 2.00 GB) |
 | Debian 13 live ISO (`arm64`) | `Debian 13 ISO & UEFI verify (arm64)` | **PASS** (`875,991,897` bytes / `876 MB`, ≤ 2.00 GB) |
 | `amd64` OVMF UEFI disposable-disk install & reboot | `os/nexiloop/iso/install-to-disk.sh` | **PASS** (`fast_install_copy_s=1.54` ≤ 20 s; `installed_rootfs_mb=1973` ≤ 2,000 MB; reached `cutefish-dm.service` & `ttyS0` login) |
-| Live KVM-booted 1920x1080 desktop & client apps | Booted `nexiloopOS-1.0-debian13-amd64.iso` (`bdccd2971`) under KVM + OVMF | **PASS** (verified Grok's exact expanded notch, live Open-Meteo weather, frosted-glass `nexiloop Terminal` with all 11 packages installed, Cutefish Files with named Tags, and Cupertino Settings) |
+| Live KVM-booted 1920x1080 desktop & all 29 surfaces | Booted `nexiloopOS-1.0-debian13-amd64.iso` (`bdccd2971`) under KVM + OVMF | **PASS** (29 individual 1920x1080 screenshots verified: clean desktop, Grok notch Home/Shelf/Widgets/HUD/Approval, Control Center, Notification Center, Spotlight, Launchpad, Winter scene, Setup Assistant, Lock Screen, Cupertino Settings Account/Notch/Appearance, Cutefish Settings, both Terminals, Files with named Tags, WPE Ask Browser, Isolated Agent Desktop, and all 7 stock Cutefish apps) |
+| Phase 4 legacy Arch/Solyra retirement | `git rm -rf base comp shell iso .github/workflows/{ci,disk,iso,measure,vm}.yml` | **PASS** (`5,877` obsolete Arch/Niri/Quickshell/Solyra files retired; zero active Debian references) |
 
-## Remaining Environment-Dependent Checks
+## Remaining Environment-Dependent Notes
 
 - **GPU-backed §9 memory budgets** (150–200 MB idle PSS at 60 s, <1 GB 10-app PSS): requires a GPU-attached host (current VM has no GPU; software rendering is not counted as GPU budget evidence).
-- **Phase 4 legacy Arch directory retirement** (`base/`, `comp/`, `shell/`, `iso/`): ready to retire once user reviews screenshots and approves PR creation.
+- **GPUI Notes on GPU-less VMs:** `nexiloop-notes` (GPUI) requires a Vulkan ICD (`lavapipe`/GPU) at runtime; on this GPU-less KVM VM (`virtio-vga` without `mesa-vulkan-drivers`), GPUI exits with `Unable to init GPU context: NoSupportedDeviceFound`.
