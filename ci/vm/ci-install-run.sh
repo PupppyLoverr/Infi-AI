@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ci-install-run.sh ISO OUTDIR: hosted-CI install test (plan P4, H3). Boots the live ISO under UEFI
-# (OVMF, KVM if present) with a blank 20 GB disk (the only virtio disk, so /dev/vda) and the kernel argument nexiloop.install=/dev/vda:
+# (OVMF, KVM if present) with a blank 20 GB disk and the kernel argument nexiloop.install=/dev/vdb (the ISO is the first virtio disk:
+# under OVMF live-boot found no medium on the emulated CD drive):
 # the image's nexiloop-ci-install drives the real installer service onto that disk, reports on the
 # serial port and powers off. Then the installed disk boots alone under the same firmware (its
 # NVRAM entry kept) and is pictured every 15 s; the installed size is read from the disk after.
@@ -18,14 +19,14 @@ cp "$vars" "$OUT/vm/vars.fd"
 FW=(-drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format=raw,file="$OUT/vm/vars.fd")
 DISK="$OUT/vm/disk.qcow2"; rm -f "$DISK"; qemu-img create -q -f qcow2 "$DISK" 20G
 mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" live/vmlinuz live/initrd.img)
-APPEND="boot=live components quiet loglevel=3 username=nexi hostname=nexiloop nexiloop.install=/dev/vda"
+APPEND="boot=live components quiet loglevel=3 username=nexi hostname=nexiloop nexiloop.install=/dev/vdb"
 COMMON=(-smp 4 -m "${VM_MEM:-6144}" -device virtio-vga,xres=1920,yres=1080 -display none
   -device virtio-keyboard-pci -device virtio-tablet-pci -nic user,model=virtio-net-pci)
 log "live boot, installing"
 start=$(date +%s)
 qemu-system-x86_64 "${ACCEL[@]}" "${FW[@]}" "${COMMON[@]}" \
   -kernel "$OUT/k/live/vmlinuz" -initrd "$OUT/k/live/initrd.img" -append "$APPEND" \
-  -cdrom "$ISO" -drive file="$DISK",if=virtio,format=qcow2 \
+  -drive file="$ISO",if=virtio,format=raw,readonly=on -drive file="$DISK",if=virtio,format=qcow2 \
   -qmp unix:"$OUT/vm/inst.sock",server,nowait -serial file:"$OUT/vm/install-serial.log" > "$OUT/vm/qemu-install.log" 2>&1 & Q=$!
 n=0
 while kill -0 $Q 2>/dev/null; do
