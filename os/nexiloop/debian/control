@@ -36,3 +36,16 @@ Description: nexiloop settings bridge: Cupertino Settings on Cutefish
  Serves org.cupertino.Session1 and org.cupertino.NotificationCenter1 on the
  session bus and watches ~/.config/cupertino, translating every pane's
  settings into Cutefish's D-Bus services and ~/.config/cutefish files.
+
+Package: nexiloop-intelligence
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, curl
+Recommends: wireplumber, git
+Suggests: llama.cpp-tools, whisper.cpp, espeak-ng, poppler-utils
+Description: nL Intelligence: a local-first assistant in the nexiloopOS notch
+ nl-intelligenced serves org.nexiloop.Intelligence on the session bus. It
+ answers with a local model (Ollama, llama.cpp, LM Studio or a downloaded
+ GGUF file) or an installed agent CLI, shows answers as checked nl.canvas.v1
+ canvases, and changes settings only through a capability broker: read-only,
+ reversible with undo, or confirmed by a click in the notch. Off by default;
+ while off the service exits at once and uses no memory.

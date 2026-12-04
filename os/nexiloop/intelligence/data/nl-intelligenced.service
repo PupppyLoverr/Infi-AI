@@ -1,0 +1,17 @@
+[Unit]
+Description=nL Intelligence (local-first assistant for nexiloopOS)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Leaves at once (exit 0, no restart) while nL Intelligence is off: it costs nothing then.
+ExecStart=/usr/bin/nl-intelligenced serve
+Restart=on-failure
+RestartSec=2
+Nice=5
+# No file-system lockdown here: installing the local runtime goes through pkexec and apt, which
+# must see the real system. The daemon itself only writes under ~/.local/share/nexiloop and
+# ~/.config/nexiloop (and the Trash and Documents when the user asks).
+
+[Install]
+WantedBy=graphical-session.target

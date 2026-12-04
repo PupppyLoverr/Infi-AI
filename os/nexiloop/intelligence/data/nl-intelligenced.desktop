@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=nL Intelligence
+# The service leaves at once while nL Intelligence is off (Settings › nL Intelligence).
+Exec=systemctl --user start nl-intelligenced.service
+NoDisplay=true
+X-Cutefish-Autostart-Phase=Services

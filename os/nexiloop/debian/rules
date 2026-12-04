@@ -11,6 +11,7 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 	cargo test --release --workspace
+	$(CARGO_TARGET_DIR)/release/nl-intelligenced selftest
 	NEXILOOP_COMPAT_BIN=$(CARGO_TARGET_DIR)/release python3 -m unittest discover -v -s tests -p 'test_nexiloop_compat.py'
 
 override_dh_auto_install:
@@ -29,6 +30,10 @@ override_dh_auto_install:
 	install -Dm644 settingsd/data/nexiloop-settingsd.service debian/nexiloop-settingsd/usr/lib/systemd/user/nexiloop-settingsd.service
 	install -Dm644 settingsd/data/org.cupertino.Session1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.Session1.service
 	install -Dm644 settingsd/data/org.cupertino.NotificationCenter1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.NotificationCenter1.service
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nl-intelligenced debian/nexiloop-intelligence/usr/bin/nl-intelligenced
+	install -Dm644 intelligence/data/nl-intelligenced.service debian/nexiloop-intelligence/usr/lib/systemd/user/nl-intelligenced.service
+	install -Dm644 intelligence/data/nl-intelligenced.desktop debian/nexiloop-intelligence/etc/xdg/autostart/nl-intelligenced.desktop
+	install -Dm644 intelligence/data/nexiloop-intelligence.svg debian/nexiloop-intelligence/usr/share/icons/hicolor/scalable/apps/nexiloop-intelligence.svg
 	install -Dm644 settingsd/data/org.cupertino.Displays1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.Displays1.service
 
 override_dh_dwz:
