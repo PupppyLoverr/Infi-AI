@@ -2,14 +2,14 @@
 
 ### llvmpipe
 
-**idle**: session 418 MB PSS (live user's processes, less the live-only installer's 96 MB) (budget 200 MB: MISS); all userspace 588 MB; `free` used 799 MB
+**idle**: session 422 MB PSS (live user's processes, less the live-only installer's 97 MB) (budget 200 MB: MISS); all userspace 593 MB; `free` used 798 MB
 
 | MB | process |
 |---:|---|
-| 241 | cutefish-compos |
-| 96 | cutefish-instal |
-| 58 | cutefish-filema |
-| 36 | cutefish-servic |
+| 244 | cutefish-compos |
+| 97 | cutefish-instal |
+| 60 | cutefish-filema |
+| 37 | cutefish-servic |
 | 34 | cutefish-polkit |
 | 11 | systemd |
 | 11 | packagekitd |
@@ -45,34 +45,34 @@
 | 0 | rtkit-daemon |
 | 0 | mpris-proxy |
 
-**apps**: session 1241 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1305 MB; `free` used 1512 MB
+**apps**: session 1238 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1300 MB; `free` used 1508 MB
 
 | MB | process |
 |---:|---|
-| 405 | cutefish-compos |
-| 99 | nexiloop-termin |
+| 409 | cutefish-compos |
+| 98 | nexiloop-termin |
 | 96 | cutefish-clock |
-| 70 | cutefish-system |
-| 70 | cutefish-calend |
+| 71 | cutefish-system |
+| 69 | cutefish-calend |
 | 61 | cutefish-disk-u |
 | 60 | cutefish-filema |
-| 56 | cutefish-termin |
-| 56 | cupertino-setti |
-| 53 | cutefish-text-e |
-| 49 | cutefish-servic |
-| 47 | cutefish-polkit |
-| 47 | cutefish-calcul |
-| 12 | cutefish-mountd |
+| 55 | cutefish-termin |
+| 54 | cupertino-setti |
+| 52 | cutefish-text-e |
+| 48 | cutefish-servic |
+| 46 | cutefish-polkit |
+| 46 | cutefish-calcul |
+| 13 | cutefish-mountd |
 | 11 | systemd |
 | 8 | NetworkManager |
 | 7 | xdg-desktop-por |
-| 7 | wireplumber |
+| 7 | pipewire |
+| 6 | wireplumber |
 | 6 | udisksd |
-| 6 | pipewire |
 | 6 | ModemManager |
-| 5 | dbus-daemon |
+| 5 | systemd-journal |
 | 4 | systemd-udevd |
-| 4 | systemd-journal |
+| 4 | dbus-daemon |
 | 4 | bash |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
@@ -88,9 +88,9 @@
 | 1 | xdg-document-po |
 | 1 | systemd-timesyn |
 
-Desktop reached 6.39 s after the kernel started.
+Desktop reached 7.26 s after the kernel started.
 
-Root file system used: 75,440,128 B = 0.075 GB (decimal; budget 2.000 GB: PASS)
+Root file system used: 76,079,104 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 
 <details><summary>40 largest installed packages</summary>
 
@@ -141,28 +141,32 @@ Root file system used: 75,440,128 B = 0.075 GB (decimal; budget 2.000 GB: PASS)
 <details><summary>Session diagnostics</summary>
 
 ```
-session: 1 1000 nexi seat0 1077 user tty2 no -
-session: 2 1000 nexi - 1081 manager - no -
+session: 1 1000 nexi seat0 1069 user tty2 no -
+session: 2 1000 nexi - 1073 manager - no -
 user: State=active
 user: Sessions=2 1
 libseat: seatd=unknown ok not-installed
-zram-wait: 56ms dev-zram0.swap; 41ms systemd-zram-setup@zram0.service;
-ps: avahi 1008 avahi-daemon: running [nexiloop.local]
-ps: root 1073 /usr/bin/cutefish-dm
-ps: root 1077 /usr/libexec/cutefish-dm-helper
-ps: nexi 1121 /usr/bin/cutefish-session
-ps: nexi 1144 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-GyCq1I/ready.json
-ps: root 1156 /bin/bash /usr/local/sbin/nexiloop-probe
-ps: nexi 1189 cutefish-appruntime
-ps: nexi 1190 cutefish-services
-ps: nexi 1230 cutefish-filemanager --daemon --desktop-socket 3
-ps: nexi 1232 cutefish-polkit-agent
-ps: nexi 1247 cutefish-calendar-reminders
-ps: nexi 1248 cutefish-clock-alarms
-ps: nexi 1254 cutefish-installer --autostart
-ps: nexi 1259 /usr/bin/nexiloop-settingsd
-ps: root 1349 /bin/bash /usr/local/sbin/nexiloop-probe
-journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+zram-wait: 65ms dev-zram0.swap; 64ms systemd-zram-setup@zram0.service;
+ps: avahi 1001 avahi-daemon: running [nexiloop.local]
+ps: root 1065 /usr/bin/cutefish-dm
+ps: root 1069 /usr/libexec/cutefish-dm-helper
+ps: nexi 1114 /usr/bin/cutefish-session
+ps: nexi 1136 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-mUYeoI/ready.json
+ps: root 1149 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: nexi 1182 cutefish-appruntime
+ps: nexi 1183 cutefish-services
+ps: nexi 1221 cutefish-filemanager --daemon --desktop-socket 3
+ps: nexi 1222 cutefish-polkit-agent
+ps: nexi 1238 cutefish-calendar-reminders
+ps: nexi 1242 cutefish-clock-alarms
+ps: nexi 1244 cutefish-installer --autostart
+ps: nexi 1250 /usr/bin/nexiloop-settingsd
+ps: root 1360 /bin/bash /usr/local/sbin/nexiloop-probe
+journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
+journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
+journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+journal: Please enable it if your BIOS has the CPPC option.
+journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
 journal: The group `powerdev' does not exist.
 journal: The group `scanner' does not exist.
 journal: The group `debian-tor' does not exist.
@@ -202,15 +206,45 @@ pkg: cutefish-toolkit 1.0~git20261202041822.8c0cd54-1+ci20261202145712+nexiloop1
 pkg: cutefish-video-player 1.0~git20261129143701.b31015e-1+ci20261202145712
 pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261202145712
 pkg: cutefish-webkit 2.54.2~git20261128121802.64dc904-1+ci20261128143603
-pkg: nexiloop-ask 1.0~202612040901
+pkg: nexiloop-ask 1.0~202612041047
 pkg: nexiloop-branding 1.0~20261203
-pkg: nexiloop-compositor 1.0~202612040901
-pkg: nexiloop-filemanager 1.0~202612040901
+pkg: nexiloop-compositor 1.0~202612041047
+pkg: nexiloop-filemanager 1.0~202612041047
 pkg: nexiloop-macapps 1.0~20261203.2
 pkg: nexiloop-settingsd 1.0~20261203.2
-pkg: nexiloop-setup-assistant 1.0~202612040901
+pkg: nexiloop-setup-assistant 1.0~202612041047
 pkg: nexiloop-terminal 1.0~20261203
 pkg: nexiloop-winapps 1.0~20261203.2
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: Started run-p5383-i5683.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: cutefish.compositor: Session state Locking
+lock: cutefish.compositor: Session state Locked
+lock: pam_unix(runuser:session): session closed for user nexi
+lock: pam_unix(runuser:session): session opened for user nexi(uid=1000) by (uid=0)
+lock: pam_unix(runuser:session): session closed for user nexi
 ```
 </details>
 
