@@ -150,6 +150,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
                 out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
             }
+            // Rounded screen corners (off by default).
+            if let Some(v) = on("screen_corners") {
+                out.push(shell("Appearance", "ScreenCorners", v.to_string()));
+            }
             // The glass knobs (J8): rim, vibrancy and highlight, each 0..1.
             for (key, target) in [("glass_rim", "Rim"), ("glass_vibrancy", "Vibrancy"), ("glass_specular", "Specular")] {
                 if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
@@ -786,6 +790,7 @@ mod tests {
         assert!(g.contains(&shell("Appearance", "Rim", "0.40")));
         assert!(g.contains(&shell("Appearance", "Vibrancy", "1.00")));
         assert!(!g.iter().any(|a| *a == shell("Appearance", "Specular", "x")));
+        assert!(translate("appearance.conf", &map(&[("screen_corners", "on")])).contains(&shell("Appearance", "ScreenCorners", "true")));
         let l = translate("menubar.conf", &map(&[("logo", "avatar")]));
         assert!(l.contains(&shell("MenuBar", "Logo", "avatar")));
         assert!(translate("menubar.conf", &map(&[("logo", "picture")])).is_empty());

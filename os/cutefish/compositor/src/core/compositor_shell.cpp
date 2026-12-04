@@ -23,6 +23,7 @@
 #include "accelerators/menu_shortcut.h"
 #include "auth/auth_view.h"
 #include "shell/desktopwidgets/desktop_widgets.h"
+#include "shell/desktopwidgets/screen_corners.h"
 #include "shell/scenes/scenes.h"
 #include "shell/stagemanager/stage_manager.h"
 #include "shell/snaplayouts/snap_layouts_popover.h"
@@ -979,6 +980,9 @@ void CompositorShell::initShell()
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
     if (shell::nexiloop::Config::instance().flag("Appearance/DesktopWidgets", true))
         m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
+    // nexiloop: rounded screen corners, off unless Appearance/ScreenCorners=true.
+    if (shell::ScreenCorners::enabled())
+        m_shell->addComponent(std::make_unique<shell::ScreenCorners>(m_shell.get()));
     // nexiloop (W09): the desktop big clock, off until [Desktop] BigClock=true.
     m_shell->addComponent(std::make_unique<shell::DesktopClock>(m_shell.get()));
     // nexiloop: Stage Manager (off until turned on: Control Center tile or dock.conf stage_manager).
