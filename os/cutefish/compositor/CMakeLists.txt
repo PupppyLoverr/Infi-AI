@@ -10,6 +10,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Geometry and the blur must round the same on every architecture: arm64 compilers otherwise fuse
+# a*b+c into one instruction, which rounds once instead of twice and moves points by an ulp.
+add_compile_options(-ffp-contract=off)
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()

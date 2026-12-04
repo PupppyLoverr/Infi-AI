@@ -17,7 +17,7 @@ cutefish_dev=$(for c in os/cutefish/packaging/debian/*/debian/control; do
   awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
 done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep '^cutefish' | sort -u)
 tools/ci/ci-apt.sh build-essential cmake ninja-build pkg-config clang lld ccache python3 dpkg-dev \
-  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth xwayland xterm sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core fonts-dejavu-extra libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth xwayland xterm xfonts-base sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core fonts-dejavu-extra libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
 # ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
 ci/install-build-deps.sh
 apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
@@ -54,15 +54,29 @@ dpkg-deb --root-owner-group -Zzstd -b "$tk/root" "$OUT/cutefish-toolkit_${v}+nex
 rm -rf "$tk"
 
 # ctest NAME DIR: run a build's unit tests, record the result, stop the build on a failure.
+# The tests expect an ordinary account, as on a desktop: as root, files they make count as root's
+# (window_debug_service_test) and xterm tries to chown its pty. So they run as the checkout's owner.
+tester=$(stat -c %u "$REPO")
+[ "$tester" = 0 ] && tester=1001
+# dbus and the sandbox look the account up, so it needs a passwd entry.
+[ "$(id -u)" = 0 ] && { getent passwd "$tester" >/dev/null || useradd -M -d "$B/home" -u "$tester" cftest; }
+as_tester() {
+  if [ "$(id -u)" = 0 ]; then
+    setpriv --reuid="$tester" --regid="$tester" --clear-groups env HOME="$B/home" XDG_RUNTIME_DIR="$B/run" "$@"
+  else
+    env XDG_RUNTIME_DIR="$B/run" "$@"
+  fi
+}
 run_tests() {
-  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -u)}"; mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
-  if ( cd "$2" && dbus-run-session -- ctest --output-on-failure -j"$(nproc)" > "$B/ctest-$1.log" 2>&1 ); then
+  mkdir -p "$B/home" "$B/run"; chmod 0700 "$B/run"
+  [ "$(id -u)" = 0 ] && chown -R "$tester:$tester" "$B"
+  if ( cd "$2" && as_tester dbus-run-session -- ctest --output-on-failure -j"$(nproc)" > "$B/ctest-$1.log" 2>&1 ); then
     echo "- $1 ctest: **pass** ($(grep -o '[0-9]* tests passed.*' "$B/ctest-$1.log" || true))" >> "$summary"
   else
     echo "- $1 ctest: **FAIL**" >> "$summary"; tail -80 "$B/ctest-$1.log" | sed 's/^/    /' >> "$summary"
     # The first failures in full (their own output), then the environment they ran in.
     grep -E '\*\*\*(Failed|Timeout|Exception)|Not Run|tests passed' "$B/ctest-$1.log" || true
-    ( cd "$2" && dbus-run-session -- ctest --rerun-failed --output-on-failure -j1 > "$B/rerun-$1.log" 2>&1 ) || true
+    ( cd "$2" && as_tester dbus-run-session -- ctest --rerun-failed --output-on-failure -j1 > "$B/rerun-$1.log" 2>&1 ) || true
     # Only the assertions that failed, with a little context, so the log is not cut short by noise.
     grep -E -B3 -A12 '(: Failure|\[  FAILED  \]|\*\*\*(Failed|Timeout)|Segmentation|Aborted|terminate called)' "$B/rerun-$1.log" \
       | grep -v 'XWM request error' | head -600 || true
@@ -70,6 +84,11 @@ run_tests() {
     exit 1
   fi
 }
+
+# The Cutefish icon theme, which the compositor's own CI installs: the switcher and dock tests draw
+# application icons from it.
+cmake -S os/cutefish/icons -B "$B/icons" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build "$B/icons" && cmake --install "$B/icons" >/dev/null
 
 # 2. Compositor, with its unit tests (all of them: the two that failed before were fixed in P5).
 cmake -S os/cutefish/compositor -B "$B/compositor" "${CM[@]}" -DBUILD_TESTING=ON

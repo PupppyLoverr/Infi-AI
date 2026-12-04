@@ -55,6 +55,9 @@ protected:
     int m_tick = 0;
 };
 
+// GlassParams travel as wl_fixed (24.8), so each value is within half a step, 1/512, of the token.
+constexpr double kFixedStep = 1.0 / 256.0;
+
 } // namespace
 
 TEST_F(LookTest, DefaultsReproduceTheGlassTokens)
@@ -64,18 +67,18 @@ TEST_F(LookTest, DefaultsReproduceTheGlassTokens)
     EXPECT_DOUBLE_EQ(dials.vibrancy, 0.5);
     EXPECT_DOUBLE_EQ(dials.specular, 0.5);
     const render::GlassParams g = glass();
-    EXPECT_NEAR(g.rim, GlassTokens::kRimWidth, 1e-3);
-    EXPECT_NEAR(g.saturation, GlassTokens::kVibrancy, 1e-3);
-    EXPECT_NEAR(g.specularIntensity, GlassTokens::kSpecular, 1e-3);
+    EXPECT_NEAR(g.rim, GlassTokens::kRimWidth, kFixedStep / 2);
+    EXPECT_NEAR(g.saturation, GlassTokens::kVibrancy, kFixedStep / 2);
+    EXPECT_NEAR(g.specularIntensity, GlassTokens::kSpecular, kFixedStep / 2);
 }
 
 TEST_F(LookTest, DialsScaleTheGlass)
 {
     write("[Appearance]\nMaterial=glass\nRim=0.5\nVibrancy=1\nSpecular=0\n");
     const render::GlassParams g = glass();
-    EXPECT_NEAR(g.rim, GlassTokens::kRimWidth * 0.5, 1e-3);
-    EXPECT_NEAR(g.saturation, 1.0 + (GlassTokens::kVibrancy - 1.0) * 2.0, 1e-3);
-    EXPECT_NEAR(g.specularIntensity, 0.0, 1e-3);
+    EXPECT_NEAR(g.rim, GlassTokens::kRimWidth * 0.5, kFixedStep / 2);
+    EXPECT_NEAR(g.saturation, 1.0 + (GlassTokens::kVibrancy - 1.0) * 2.0, kFixedStep / 2);
+    EXPECT_NEAR(g.specularIntensity, 0.0, kFixedStep / 2);
 }
 
 TEST_F(LookTest, DialsAreClampedAndBadValuesFallBack)
