@@ -12,7 +12,7 @@ else
     say error 0 installed-no-compositor
     journalctl -b --no-pager -o cat -p warning | tail -30 | while read -r l; do say diag 0 "journal: $l"; done
 fi
-say installed-size "$(df -m --output=used / | tail -n1 | tr -d ' ')" root_booted
+say installed-size "$(df -B1 --output=used / | tail -n1 | tr -d ' ')" bytes_booted
 sleep 20; say shot 60-installed-login; sleep 3
 systemctl disable nexiloop-installed-check.service >/dev/null 2>&1
 rm -f /etc/systemd/system/nexiloop-installed-check.service /usr/local/sbin/nexiloop-installed-check

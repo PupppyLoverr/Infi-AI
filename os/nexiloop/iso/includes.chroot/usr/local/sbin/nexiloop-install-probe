@@ -5,7 +5,7 @@
 # installer app makes), reports the result and the installed size over the serial port, leaves a
 # one-shot check that reports the installed system's first boot, and powers off.
 #   NXP install-start DISK | install-stage FRACTION NAME | install-done SECONDS ok|fail [error]
-#   NXP installed-size MB root | NXP done
+#   NXP installed-size BYTES bytes_root (decimal budget: 2,000,000,000), NXP installed-pkg KB NAME | NXP done
 out=/dev/ttyS0
 say() { echo "NXP $*" > "$out"; }
 disk="$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^nexiloop\.install=//p' | head -n1)"
@@ -57,7 +57,8 @@ say install-done "$secs" ok
 # The installed root: its size, and the check its first boot runs.
 udevadm settle; root="$(blkid -L Cutefish 2>/dev/null || true)"
 if [[ -n "$root" ]] && mkdir -p /mnt/installed && mount "$root" /mnt/installed; then
-    say installed-size "$(df -m --output=used /mnt/installed | tail -n1 | tr -d ' ')" root
+    say installed-size "$(df -B1 --output=used /mnt/installed | tail -n1 | tr -d ' ')" bytes_root
+    chroot /mnt/installed dpkg-query -W -f '${Installed-Size} ${Package}\n' 2>/dev/null | sort -rn | head -25 | while read -r kb p; do say installed-pkg "$kb" "$p"; done
     install -m755 /usr/local/sbin/nexiloop-installed-check /mnt/installed/usr/local/sbin/nexiloop-installed-check
     install -m644 /usr/local/lib/nexiloop/nexiloop-installed-check.service \
         /mnt/installed/etc/systemd/system/nexiloop-installed-check.service

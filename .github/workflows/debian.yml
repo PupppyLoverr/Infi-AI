@@ -87,7 +87,8 @@ jobs:
           mkdir -p out; mv "work/$NAME.iso" out/
           [ -f "work/$NAME.packages" ] && mv "work/$NAME.packages" out/
           cd out; sha256sum "$NAME.iso" | tee "$NAME.iso.sha256"
-          echo "iso_mb=$(( $(stat -c %s "$NAME.iso") / 1048576 ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "iso_bytes=$(stat -c %s "$NAME.iso") (budget 2,000,000,000)" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(stat -c %s "$NAME.iso")" -le 2000000000 ] || { echo "the ISO is over 2.0 GB"; exit 1; }
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
@@ -241,6 +242,16 @@ jobs:
           grep -a 'NXP installed-\(boot\|login\|size\)' nxp-installed.txt | sed 's/^NXP /- /' | tee -a "$GITHUB_STEP_SUMMARY"
           cat nxp-install.txt nxp-installed.txt > shots/install.txt
           grep -q 'NXP installed-login' nxp-installed.txt || { echo "the installed system did not reach the login"; exit 1; }
+          # Budget: the installed system fits in 2.0 GB decimal (df used, right after install).
+          size=$(awk '$2 == "installed-size" && $4 == "bytes_root" {print $3}' nxp-install.txt | tail -n1)
+          {
+            echo "### Installed size"
+            echo "- ${size:-unknown} bytes used (budget 2,000,000,000)"
+            echo "- largest packages (KB):"
+            grep -a 'NXP installed-pkg' nxp-install.txt | awk '{printf "  - %s %s\n", $4, $3}'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -n "$size" ] && [ "$size" -gt 0 ] || { echo "the installed size was not measured"; exit 1; }
+          [ "$size" -le 2000000000 ] || { echo "installed size $size is over the 2.0 GB budget"; exit 1; }
 
       - name: Upload screenshots and logs
         if: matrix.arch == 'amd64' && always()

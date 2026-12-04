@@ -2,7 +2,7 @@ Source: nexiloop-tools
 Section: misc
 Priority: optional
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libdbus-1-dev, gcc-mingw-w64-x86-64
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libdbus-1-dev, gcc-mingw-w64-x86-64, python3
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
