@@ -88,6 +88,9 @@ start=$(date +%s)
 # A warm tree can hold a box-store snapshot copy of the squashfs (filesystem.squashfs.box-store-snap-*):
 # live-build packs everything in binary/live (and lists it in sha256sum.txt), +~650 MB. Drop it first.
 find binary chroot -maxdepth 3 -name '*.box-store-snap-*' -print -delete 2>/dev/null || true
+# A bootstrap restored from the CI cache can come back without /tmp's sticky, world-writable
+# mode, and apt (as _apt) then cannot verify the archive signatures.
+for d in chroot/tmp chroot/var/tmp; do if [[ -d "$d" ]]; then chmod 1777 "$d"; fi; done
 lb build
 [[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
 NAME="${NAME:-nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)}"

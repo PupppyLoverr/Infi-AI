@@ -6,6 +6,8 @@
 #   tools/ci/build-forks.sh OUTDIR
 set -Eeuo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+# The checkout (and its vendored Skia) belongs to the runner user, not to root in this container.
+git config --global --add safe.directory '*' 2>/dev/null || true
 OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"
 # Not under /tmp: the compositor tests run in a sandbox (tests/isolate.py) whose /tmp is empty.
 B="${FORKS_BUILD:-$REPO/.forks-build}"
