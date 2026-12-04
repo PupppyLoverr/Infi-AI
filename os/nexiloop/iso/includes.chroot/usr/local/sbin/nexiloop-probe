@@ -34,8 +34,10 @@ pss() { # pss STAGE: PSS per process name, the live user's total and all of user
     awk '/^[0-9a-f]+-[0-9a-f]+ / { name = (NF >= 6 ? $6 : "[anon]") } /^Pss:/ { a[name] += $2 }
          END { for (n in a) if (a[n] >= 1024) printf "%d %s\n", a[n] / 1024, n }' "/proc/$c/smaps" 2>/dev/null \
         | sort -rn | head -25 | while read -r mb name; do say "compmap-$stage $mb $name"; done
-    as_user busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 org.cutefish.WindowDebug1 \
-        MemoryStats 2>/dev/null | head -c 1500 | while read -r l; do say "compstats-$stage $l"; done
+    as_user busctl --user --json=short call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 \
+        org.cutefish.WindowDebug1 MemoryStats 2>/dev/null \
+        | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)["data"][0][:40]))' 2>/dev/null \
+        | while read -r l; do say "compstats-$stage $l"; done
 }
 
 say start
