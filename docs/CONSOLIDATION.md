@@ -77,10 +77,29 @@ Status values:
 | F | F | (nothing: a subset of D) | excluded | |
 | G | G | (nothing: already in J) | excluded | |
 
+## P5: masterplan gaps
+
+Each row is either done with a test and a probe shot, or written up with the reason. "CI pending" means
+the change is committed but no hosted run has executed it yet: the branch has not been pushed (see Gates).
+
+| Row | Gap | Status | Evidence / commit |
+|---|---|---|---|
+| P5-1 | Installed size ≤ 2.0 GB decimal, ISO ≤ 2 GB | gated (CI pending) | `55364121`: `debian.yml` fails when the ISO is over 2,000,000,000 bytes or the installed root (df used, right after the UEFI install) is over 2,000,000,000, or was not measured. The install probe lists the 40 largest packages in the step summary. Grok measured 2.07 GB; no package has been cut blind. The first run's list decides the cut, in this order: WPE/Ask to an optional component, Reef's `z3`/`clang` on demand only, firmware. Each cut gets its own row here. |
+| P5-2 | Keyboard layouts | done (CI pending) | `e6625344`: settingsd turns Cupertino's `input_sources` into `org.cutefish.Keyboard1.setLayout` (`fr(nodeadkeys)` → `fr-nodeadkeys`). settingsd test; the probe writes `de(nodeadkeys)` and reads the compositor's layout back, and CI fails on a mismatch. |
+| P5-3 | Notification reply and Focus | done (CI pending) | `04969bde`: Reply on banners and in the Notification Centre opens the island's existing inline reply (`replyRequested` → `startReply`; notch code untouched) and sends `NotificationReplied`. The Focus filter (critical during Focus, allowed apps) is in the notification server, D-Bus `setFocusFilter`, Cupertino's "Allow during Focus" row and settingsd. Tests: `FocusLetsThroughOnlyWhatItsFilterAllows`, `ReplyAsksForTheReplyFieldAndSendsNotificationReplied`, Cupertino `an_application_can_break_through_focus`, settingsd `notifications_conf_sets_the_focus_filter_and_application_modes`. Probe shots `26a–26c`, `27-focus-holds-banner`; CI gates on `notification-reply ok` and `focus-filter ok`. |
+| P5-4 | Spotlight from a real key press | done (CI pending) | `84142581`: QMP Super+Space, shot `22-spotlight-from-key`. Spotlight gains a read-only `isShown`, and CI fails unless it answers true. |
+| P5-5 | Settings wheel scrolling in the VM | done (CI pending) | `84142581`: `vm-driver.py` answers `NXP wheel` with virtio-tablet wheel buttons; the probe shoots Settings scrolled down and back. |
+| P5-6 | Ask downloads and bookmarks | done (CI pending) | `871b1028`: downloads go to the XDG download folder (`~/Downloads`, the Dock's stack) with safe, unique names and a log; the side panel has Bookmarks and Downloads; Ctrl+D/J/H. `bookmarks_downloads_test` (33 checks). Shot `42b-ask-bookmarks`; in the compat run Ask downloads the .exe itself (`72-ask-downloads`), and CI gates on `ask-download ok`. |
+| P5-7 | Files: named tags in the sidebar | done (CI pending) | `5a07f2ff`: the sidebar's Tags section lists the colours, then the named tags (`$XDG_DATA_HOME/nexiloop/files/tags`, defaults until it exists); "New Tag…" in the tag bar; a file tagged with a new name lists it. `tags_test` NamedTags (run here), `places_test` TagsSectionListsColoursThenNamedTags. Probe shot `30b-files-tags`. |
+| P5-8 | Memory budgets (idle 150–200 MB, ten apps < 1 GB) | measured; virgl is an owner item | The probe reports PSS per process at `idle` and `apps` (ten apps open); `nxp-report.py` marks each PASS or MISS against 200 MB and 1024 MB. The virgl boot runs only when the runner has `/dev/dri`. GitHub's hosted runners have none, so CI reports **llvmpipe** numbers (higher, as Mesa's software renderer is in the session). **Owner item:** run `debian.yml`'s boot on a self-hosted runner with a render node, or boot the ISO in UTM or virt-manager with virgl, to get the GPU numbers. If those are over, Grok's G2 path (unload hidden island pages after 60 s) needs a notch-config change, and only the notch's own allowed config may do it. No notch code changes. |
+| P5-9 | Two pre-existing failing tests | done (CI pending) | `308e61a8`: `protocol_binding_test` knows the globals the compositor now advertises; `notification_view_test` expects nexiloop's default glass (body 0.5, saturation 1.45). |
+
 ## Gates
 
 | Phase | Gate | Status |
 |---|---|---|
-| P0 | notch-freeze green | pending |
-| P1 | packages and ISO green on amd64 and arm64; amd64 boot reaches the desktop; unit tests | pending |
-| P2–P5 | see the plan | pending |
+| P0 | notch-freeze green | **pass** after every commit (`tools/ci/notch-freeze.sh` against `f8e74b32`) |
+| P1 | packages and ISO green on amd64 and arm64; amd64 boot reaches the desktop; unit tests | pending: the branch has not been pushed, so no hosted run exists |
+| P2–P4 | rows above, each with a test, probe shot or CI step | committed; CI pending |
+| P5 | every gap PASS with a test and a shot, or written up | rows P5-1…P5-9: seven done, size gated, virgl memory an owner item; CI pending |
+| P6 | CI green after the legacy tree is removed | not started: waits for the owner's answer on `xnulinux-x86/`, `web/`, `agent/`, `references/` |

@@ -269,6 +269,12 @@ shot 25-launchpad 2; key esc
 
 # Window management: Stage Manager, snap assist / Snap Layouts, split view
 app_shot 30-files 6 cutefish-filemanager
+# Files' sidebar Tags section (P5): colour tags, then the named tags, one of them the user's own.
+sh_user 'd="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/files"; mkdir -p "$d" ~/Documents
+printf "%s\n" Work Important Home Travel Clients >"$d/tags"; echo "Q4 invoice" >~/Documents/Invoice.txt
+setfattr -n user.xdg.tags -v "Clients,Red" ~/Documents/Invoice.txt 2>/dev/null ||
+python3 -c "import os,sys; os.setxattr(sys.argv[1], \"user.xdg.tags\", b\"Clients,Red\")" ~/Documents/Invoice.txt'
+app_shot 30b-files-tags 6 cutefish-filemanager "$(getent passwd "$LIVEUSER" | cut -d: -f6)/Documents"
 app cutefish-text-editor; sleep 5
 key meta_l+left; shot 31-snap-left 2
 conf WindowManager StageManager true; shot 32-stage-manager 3
