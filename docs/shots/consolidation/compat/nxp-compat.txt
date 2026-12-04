@@ -1,33 +1,30 @@
 NXP start
-NXP boot 7.12 uptime_s
+NXP boot 7.18 uptime_s
 NXP compositor 1133 nexi
-NXP desktop 7.16 uptime_s
+NXP desktop 7.21 uptime_s
 NXP diag 0 session: 1 1000 nexi seat0 1066 user    tty2 no -
 NXP diag 0 session: 2 1000 nexi -     1070 manager -    no -
 NXP diag 0 user: State=active
 NXP diag 0 user: Sessions=2 1
 NXP diag 0 libseat:  seatd=unknown ok not-installed
-NXP diag 0 zram-wait:  66ms systemd-zram-setup@zram0.service; 54ms dev-zram0.swap;
+NXP diag 0 zram-wait:  58ms dev-zram0.swap; 52ms systemd-zram-setup@zram0.service;
 NXP diag 0 ps: avahi            997 avahi-daemon: running [nexiloop.local]
 NXP diag 0 ps: root            1062 /usr/bin/cutefish-dm
 NXP diag 0 ps: root            1066 /usr/libexec/cutefish-dm-helper
-NXP diag 0 ps: nexi            1111 /usr/bin/cutefish-session
-NXP diag 0 ps: nexi            1133 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-A3Q29u/ready.json
+NXP diag 0 ps: nexi            1113 /usr/bin/cutefish-session
+NXP diag 0 ps: nexi            1133 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-pa4ZYU/ready.json
 NXP diag 0 ps: root            1145 /bin/bash /usr/local/sbin/nexiloop-probe
 NXP diag 0 ps: nexi            1178 cutefish-appruntime
 NXP diag 0 ps: nexi            1179 cutefish-services
-NXP diag 0 ps: nexi            1215 cutefish-filemanager --daemon --desktop-socket 3
-NXP diag 0 ps: nexi            1216 cutefish-polkit-agent
-NXP diag 0 ps: nexi            1238 cutefish-calendar-reminders
-NXP diag 0 ps: nexi            1244 cutefish-clock-alarms
-NXP diag 0 ps: nexi            1247 cutefish-installer --autostart
-NXP diag 0 ps: nexi            1253 /usr/bin/nexiloop-settingsd
-NXP diag 0 ps: root            1345 /bin/bash /usr/local/sbin/nexiloop-probe
-NXP diag 0 journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
-NXP diag 0 journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-NXP diag 0 journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
-NXP diag 0 journal: Please enable it if your BIOS has the CPPC option.
-NXP diag 0 journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+NXP diag 0 ps: nexi            1219 cutefish-filemanager --daemon --desktop-socket 3
+NXP diag 0 ps: nexi            1220 cutefish-polkit-agent
+NXP diag 0 ps: nexi            1236 cutefish-calendar-reminders
+NXP diag 0 ps: nexi            1242 cutefish-clock-alarms
+NXP diag 0 ps: nexi            1243 cutefish-installer --autostart
+NXP diag 0 ps: nexi            1248 /usr/bin/nexiloop-settingsd
+NXP diag 0 ps: root            1349 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 journal: RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible!
+NXP diag 0 journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
 NXP diag 0 journal: The group `powerdev' does not exist.
 NXP diag 0 journal: The group `scanner' does not exist.
 NXP diag 0 journal: The group `debian-tor' does not exist.
@@ -76,10 +73,10 @@ NXP diag 0 pkg: nexiloop-settingsd 1.0~20261203.2
 NXP diag 0 pkg: nexiloop-setup-assistant 1.0~202612041216
 NXP diag 0 pkg: nexiloop-terminal 1.0~20261203
 NXP diag 0 pkg: nexiloop-winapps 1.0~20261203.2
-NXP idle 592 TOTAL
-NXP idle 518 USER
-NXP idle 244 cutefish-compos
-NXP idle 96 cutefish-instal
+NXP idle 594 TOTAL
+NXP idle 520 USER
+NXP idle 245 cutefish-compos
+NXP idle 98 cutefish-instal
 NXP idle 59 cutefish-filema
 NXP idle 36 cutefish-servic
 NXP idle 34 cutefish-polkit
@@ -116,16 +113,16 @@ NXP idle 1 accounts-daemon
 NXP idle 0 sort
 NXP idle 0 rtkit-daemon
 NXP idle 0 mpris-proxy
-NXP idle 808 USED_FREE_M
-NXP compmap-idle 143 [heap]
-NXP compmap-idle 49 [anon]
-NXP compmap-idle 20 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
+NXP idle 805 USED_FREE_M
+NXP compmap-idle 138 [heap]
+NXP compmap-idle 55 [anon]
+NXP compmap-idle 21 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
 NXP compmap-idle 8 /usr/bin/cutefish-compositor
 NXP compmap-idle 4 /usr/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so
 NXP compmap-idle 3 /memfd:mesa-shared
 NXP compmap-idle 2 /usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0
-NXP compstats-idle heap: arena 155.2 MiB, in use 185.9 MiB, free 13.4 MiB, mmapped 44.2 MiB, releasable at the top 0.0 MiB
-NXP compstats-idle gl textures in texels: 30 owned 36.6 MiB, 0 imported 0.0 MiB
+NXP compstats-idle heap: arena 151.0 MiB, in use 185.8 MiB, free 15.1 MiB, mmapped 49.8 MiB, releasable at the top 0.0 MiB
+NXP compstats-idle gl textures in texels: 30 owned 36.7 MiB, 0 imported 0.0 MiB
 NXP compstats-idle gl owned under 64 KiB: 0, 0.0 MiB
 NXP compstats-idle gl owned under 256 KiB: 2, 0.3 MiB
 NXP compstats-idle gl owned under 1 MiB: 23, 18.0 MiB
@@ -138,7 +135,7 @@ NXP compstats-idle gl owned by wallpaper: 1, 3.9 MiB
 NXP compstats-idle gl owned by panel: 5, 2.0 MiB
 NXP compstats-idle gl owned by shadow: 2, 0.6 MiB
 NXP compstats-idle gl large: 1408x928 5.0 MiB window snapshot
-NXP compstats-idle skia: 24 resources, 4.3 MiB, purgeable 0.3 MiB
+NXP compstats-idle skia: 22 resources, 4.3 MiB, purgeable 0.2 MiB
 NXP compstats-idle wallpaper decodes: 1, 3.9 MiB
 NXP compat-fetch 0 exe
 NXP compat-mime 0 NexiloopWin32Demo.exe application/vnd.microsoft.portable-executable -> nexiloop-winapps.desktop
@@ -148,26 +145,14 @@ NXP shot 70-wine-win32
 NXP compat-wine ok 274s
 NXP compat-fetch 0 dmg
 NXP compat-mime 0 HexFiend.dmg application/x-apple-diskimage -> cutefish-filemanager.desktop
+NXP diag 0 before-reef: overlay         2.0G  1.8G  218M  89% /
 NXP compat-reef-ondemand 0 not-started-by-user (pkexec); installing as root
-NXP compat-reef-install 0 failed: E: Sub-process /usr/bin/dpkg returned an error code (1)
-NXP diag 0 reef-install: hyphen-en-us libclang-cpp19 libexttextcat-data libhyphen0
-NXP diag 0 reef-install: libreoffice-writer
-NXP diag 0 reef-install: cutefish-reef hyphen-en-us libclang-cpp19 libexttextcat-data libhyphen0
-NXP diag 0 reef-install: Unpacking libclang-cpp19 (1:19.1.7-3+b1) ...
-NXP diag 0 reef-install: dpkg: error processing archive /var/cache/apt/archives/libclang-cpp19_1%3a19.1.7-3+b1_amd64.deb (--unpack):
-NXP diag 0 reef-install: Unpacking libexttextcat-data (3.4.7-1) ...
-NXP diag 0 reef-install: Unpacking libhyphen0:amd64 (2.8.8-7+b2) ...
-NXP diag 0 reef-install: Unpacking hyphen-en-us (2.8.8-7) ...
-NXP diag 0 reef-install: Unpacking cutefish-reef (0.1~git20261128101843.fe9a2b0+ci20261202160040) ...
-NXP diag 0 reef-install: dpkg: error processing archive /var/cache/apt/archives/cutefish-reef_0.1~git20261128101843.fe9a2b0+ci20261202160040_amd64.deb (--unpack):
-NXP diag 0 reef-install: Errors were encountered while processing:
-NXP diag 0 reef-install: E: Sub-process /usr/bin/dpkg returned an error code (1)
-NXP compat-reef-version 0 
-NXP compat-macapps-backends 0 {"backends":[{"available":false,"cpus":["x86_64"],"name":"reef"},{"available":false,"cpus":["x86_64","i386"],"name":"darling"}],"preferred":"auto"}
+NXP compat-reef-version 0 0.1~git20261128101843.fe9a2b0+ci20261202160040
+NXP compat-macapps-backends 0 {"backends":[{"available":true,"cpus":["x86_64"],"name":"reef"},{"available":false,"cpus":["x86_64","i386"],"name":"darling"}],"preferred":"auto"}
 NXP compat-dmg-install 0 /home/nexi/Applications/Hex Fiend.app
-NXP compat-macho 0 {"bundle":{"architectures":["x86_64","arm64"],"executable":"/home/nexi/Applications/HexFiend.app/Contents/MacOS/HexFiend","icon":"/home/nexi/Applications/HexFiend.app/Contents/Resources/hex_icon.icns","id":"com.ridiculousfish.HexFiend","minimum_macos":"10.14.6","name":"HexFiend","path":"/home/nexi/Applications/HexFiend.app","version":"2.18.1"},"outcome":{"outcome":"unsupported","reason":"noMacappr
-NXP shot 71-reef-hexfiend-failed
-NXP compat-reef fail no process
+NXP compat-macho 0 {"bundle":{"architectures":["x86_64","arm64"],"executable":"/home/nexi/Applications/HexFiend.app/Contents/MacOS/HexFiend","icon":"/home/nexi/Applications/HexFiend.app/Contents/Resources/hex_icon.icns","id":"com.ridiculousfish.HexFiend","minimum_macos":"10.14.6","name":"HexFiend","path":"/home/nexi/Applications/HexFiend.app","version":"2.18.1"},"outcome":{"backend":"reef","outcome":"runs"}}
+NXP shot 71-reef-hexfiend
+NXP compat-reef ok 216s
 NXP shot 72-ask-downloads
 NXP ask-download ok NexiloopWin32Demo (1).exe 1 new
 NXP done
