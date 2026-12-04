@@ -84,7 +84,7 @@ jobs:
       - name: Build all 11 nexiloop & Cutefish-fork .debs (fast Cutefish APT + ccache)
         run: |
           mkdir -p out/debs
-          docker run --rm -v "$PWD:/work" -w /work \
+          docker run --rm --privileged -v "$PWD:/work" -w /work \
             -e DEBIAN_FRONTEND=noninteractive \
             -e SOURCE_SHA="${{ github.sha }}" \
             -e ARCH="${{ matrix.arch }}" \
