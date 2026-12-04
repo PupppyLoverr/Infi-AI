@@ -169,7 +169,7 @@ Screenshots are produced by the probe boot in `debian.yml` (artifact `shots/surf
 |---|---|---|
 | `notch-freeze.yml` | freeze check | green on every commit of this branch |
 | `debs.yml` | forks and Rust packages, amd64 and arm64 | Rust green on both; forks being brought to green (below) |
-| `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | not yet run |
+| `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | arm64 green; amd64 green through the probe boot and the compat run, the UEFI install being fixed |
 
 How the fork tests were brought up on the hosted builders (first time on arm64; Grok's CI was amd64 only):
 
@@ -226,6 +226,16 @@ static windows from being redrawn.
 - **Notification reply.** An expired banner was archived with every action removed, so the Centre's
   Reply had nothing to reply to. The archive now keeps the inline-reply action.
 - **The audio player's window** covered the notch shots; the probe minimises it after starting the track.
+- **Windows and Mac apps.** The probe had no `DISPLAY`, so Wine had no X server and exited; it now takes
+  `DISPLAY` and `XAUTHORITY` from Files, as a double-click in Files would. The Reef check read
+  `not-installed` as installed. Reef then failed to unpack: the live overlay lives in RAM (2.0 GB in a
+  4 GB VM) and was 89% full after Wine's download. The Windows and Mac installers now run `apt-get clean`
+  after installing. Run 47358372403: the Win32 demo opens under Wine in 274 s and Hex Fiend under Reef in
+  216 s, each including the install on first use; Ask downloads the `.exe` itself.
+- **UEFI install.** The install VM printed nothing for 45 minutes. Its probe unit was ordered
+  `After=multi-user.target`, the target that wants it, and now orders only after D-Bus and udev. With
+  the console captured, the next run showed live-boot under OVMF not finding the ISO on the emulated
+  IDE CD drive; the install VM now attaches the ISO as a read-only virtio disk.
 - **CI:** the forks container needs `safe.directory` for the vendored Skia checkout, set after git is
   installed; the cached live-build bootstrap needs `/tmp` reset to 1777, or apt cannot verify signatures.
 
