@@ -23,6 +23,7 @@
 #include "ui/theme.h"
 #include "ui/toast.h"
 #include "ui/window.h"
+#include "ui/window_controls.h"
 #include "ui/window_header.h"
 #include "ui/window_tab_bar.h"
 
@@ -194,7 +195,7 @@ TEST(WindowTest, HeaderButtonsStartOnAWholePixel)
         Theme theme = saved;
         theme.coloredWindowControls = colored;
         Theme::setCurrent(theme);
-        const double spacing = colored ? 1 : 6;
+        const double spacing = colored ? window_controls::kColoredSpacing : 6;
         const double row = 3 * 22 + 2 * spacing;
         Window window;
         auto column = std::make_unique<Column>();

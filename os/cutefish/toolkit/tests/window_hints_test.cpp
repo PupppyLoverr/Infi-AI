@@ -100,15 +100,26 @@ TEST(WindowHintsTest, HeaderDarkModeTintsTheButtonsWhateverTheTheme)
     window.setHeaderDarkMode(false);
     EXPECT_FALSE(window.headerDarkMode());
     const Color light = closeGlyphColor(window, 44);
-    // A lighter plate on the grey for a dark header, a darker one for a light one.
-    EXPECT_GT(dark.r, 0x90);
-    EXPECT_LT(light.r, 0x78);
+    // The inactive lights take the header's grey (window_controls_spec.h): a
+    // dark one in a dark header, a light one in a light header.
+    EXPECT_LT(dark.r, 0x60);
+    EXPECT_GT(light.r, 0xC0);
     window.setHeaderDarkMode(std::nullopt);
     EXPECT_EQ(window.headerDarkMode(), wasDark);
 }
 
 TEST(WindowHintsTest, CenteredHeaderButtons)
 {
+    // Cutefish's plates: nexiloop's lights are the default now.
+    const Theme saved = Theme::current();
+    Theme theme = saved;
+    theme.coloredWindowControls = false;
+    Theme::setCurrent(theme);
+    struct Restore
+    {
+        Theme theme;
+        ~Restore() { Theme::setCurrent(theme); }
+    } restore{saved};
     Window window;
     auto column = std::make_unique<Column>();
     WindowHeader* header = column->addChild<WindowHeader>(44);
@@ -129,6 +140,16 @@ TEST(WindowHintsTest, CenteredHeaderButtons)
 
 TEST(WindowHintsTest, WindowControlPlatesHoverOneAtATime)
 {
+    // Cutefish's plates: nexiloop's lights are the default now.
+    const Theme saved = Theme::current();
+    Theme theme = saved;
+    theme.coloredWindowControls = false;
+    Theme::setCurrent(theme);
+    struct Restore
+    {
+        Theme theme;
+        ~Restore() { Theme::setCurrent(theme); }
+    } restore{saved};
     Window window;
     auto column = std::make_unique<Column>();
     WindowHeader* header = column->addChild<WindowHeader>(44);
@@ -166,11 +187,10 @@ TEST(WindowHintsTest, ColoredWindowControlGlyphsShowAcrossTheWholeRow)
     window.resize({300, 200});
     window.setContentView(std::move(column));
     window.show();
-    // Where the close and minimize glyphs ink: the close plate's middle, and
-    // the minimize line, which sits a little above its plate's middle.
+    // Where the close and minimize glyphs ink: the middles of their lights.
     const auto centres = [&] {
         const Image image = window.grab();
-        return std::pair{int(image.pixel(20, 22).r), int(image.pixel(43, 21).r)};
+        return std::pair{int(image.pixel(20, 22).r), int(image.pixel(43, 22).r)};
     };
     const auto [closeRest, minimizeRest] = centres();
     // The gap between close and minimize, over minimize, and over maximize.
