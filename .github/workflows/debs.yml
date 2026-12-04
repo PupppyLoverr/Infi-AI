@@ -121,22 +121,25 @@ jobs:
               BUILD=/tmp/pkg-build OUT=/work/out/debs os/nexiloop/build-debs.sh
 
               # 2. Build & package all 4 Cutefish forks (compositor, filemanager, ask, setup-assistant)
-              cmake -S os/cutefish/compositor -B /tmp/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-              cmake --build /tmp/build-comp -j"$(nproc)"
-              ctest --test-dir /tmp/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test"
-              BUILD=/tmp/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh
+              # Build under /work/build-* (not /tmp) so Cutefish CTest isolate namespaces see the test binaries
+              cmake -S os/cutefish/compositor -B /work/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-comp -j"$(nproc)"
+              ctest --test-dir /work/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test"
+              BUILD=/work/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh
 
-              cmake -S os/cutefish/filemanager -B /tmp/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-              cmake --build /tmp/build-fm -j"$(nproc)"
-              BUILD=/tmp/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
+              cmake -S os/cutefish/filemanager -B /work/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-fm -j"$(nproc)"
+              BUILD=/work/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
 
-              cmake -S os/nexiloop/ask -B /tmp/build-ask -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-              cmake --build /tmp/build-ask -j"$(nproc)"
-              BUILD=/tmp/build-ask OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-ask.sh
+              cmake -S os/nexiloop/ask -B /work/build-ask -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-ask -j"$(nproc)"
+              BUILD=/work/build-ask OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-ask.sh
 
-              cmake -S os/cutefish/installer -B /tmp/build-inst -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-              cmake --build /tmp/build-inst -j"$(nproc)"
-              BUILD=/tmp/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-setup-assistant.sh
+              cmake -S os/cutefish/installer -B /work/build-inst -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-inst -j"$(nproc)"
+              BUILD=/work/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-setup-assistant.sh
+
+              rm -rf /work/build-comp /work/build-fm /work/build-ask /work/build-inst
 
               ccache -s
               # Emit & verify exact-SHA package manifest (fails if ANY of the 11 required .debs is missing)
