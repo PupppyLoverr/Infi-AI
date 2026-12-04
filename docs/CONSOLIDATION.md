@@ -208,7 +208,7 @@ Branch `grok-consolidation-of-branches-rewrite`, cut from `grok-master-rewrite` 
 | Notch freeze | [47326978638](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978638) at `de3239d2` | green |
 | ISO amd64 + arm64 | [47326978709](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709) at `de3239d2` | green (both arches) |
 | UEFI install + installed boot | [job 145024389625](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389625) | **PASS** |
-| Boot and scenarios (llvmpipe) | [job 145024389666](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389666) | running when this was written (see the job) |
+| Boot and scenarios (llvmpipe) | [job 145024389666](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389666) | **FAIL (timed out)**: desktop reached and probed; the scenario steps never ran (see gap 1) |
 | Boot + probe (virgl) | [47330013877](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47330013877) (reuses the ISO of 47326978709) | green; memory measured, screendumps unavailable (see gaps) |
 
 Note: `workflow_run` triggers never fire on a branch that is not the default branch, so on this branch the ISO workflow runs on push (path filters) or by dispatch.
@@ -242,7 +242,7 @@ Note: `workflow_run` triggers never fire on a branch that is not the default bra
 | H7 Forest scene | Done (P3) [`568663b4`](https://github.com/PupppyLoverr/Infi-AI/commit/568663b4c). |
 | B1 Nested configure crash | Done (P2) [`07d98a39`](https://github.com/PupppyLoverr/Infi-AI/commit/07d98a399). |
 | B2 Security updates | Done (P2) [`50be2a53`](https://github.com/PupppyLoverr/Infi-AI/commit/50be2a537). |
-| B3 No zram wait | **Ported** (the next boot's probe reports `zram wait: no`) [`00214093`](https://github.com/PupppyLoverr/Infi-AI/commit/002140939): the probe reported `ZRAM_WAIT` on the CI boot. |
+| B3 No zram wait | **Ported** (`zram wait: no` in the virgl boot; the llvmpipe boot of the same ISO still flagged `ZRAM_WAIT` once, so it is not proven gone) [`00214093`](https://github.com/PupppyLoverr/Infi-AI/commit/002140939): the probe reported `ZRAM_WAIT` on the CI boot. |
 | B5 Stage Manager re-entry | **Not needed**: A's Stage Manager already defers its re-arrange after activation through `core::mainLoop()->post`, the same guard B added. |
 | B6 settingsd user service | Done (P2) [`fe8b14ec`](https://github.com/PupppyLoverr/Infi-AI/commit/fe8b14ecc). |
 | B8 Live boot | Reference only: A's ISO boots to the desktop in CI. |
@@ -261,29 +261,37 @@ Note: `workflow_run` triggers never fire on a branch that is not the default bra
 | Installed size (du of the installed root) | 1981 MB, run 47326978709 | ≤ 2.0 GB: PASS (19 MB headroom) |
 | Installed size (sum of package Installed-Size) | 2055 MiB = 2.15 GB | (the packages' declared estimate; the `du` row is the real installed root) |
 | Install time | 27.1 s (Install call to Finished, UEFI, KVM) | — |
-| Live boot to desktop | 74 s (virgl run) | — |
+| Live boot to desktop | 71 s (llvmpipe), 74 s (virgl) | — |
 | Idle session memory, llvmpipe | 469 MB PSS (compositor 280 MB); all userspace 640 MB; `free` used 870 MB (run 47303747190) | ≤ 200 MB: MISS |
 | Idle session memory, virgl | **271 MB PSS** (compositor 132 MB); all userspace 411 MB; `free` used 670 MB (run 47330013877) | ≤ 200 MB: MISS |
-| Ten apps open, virgl | 620 MB PSS; all userspace 767 MB; `free` used 1087 MB | ≤ 1024 MB: PASS |
+| Ten apps open, virgl | 620 MB PSS; all userspace 767 MB; `free` used 1087 MB (run 47330013877) | ≤ 1024 MB: PASS |
+| Ten apps open, llvmpipe | 1296 MB PSS; all userspace 1503 MB; `free` used 1792 MB (run 47326978709, figures rebuilt from its serial log because the timed-out step skipped the report copy) | ≤ 1024 MB: MISS |
+| Idle session memory, llvmpipe, latest ISO | 475 MB PSS (same ISO, run 47326978709) | ≤ 200 MB: MISS |
 
 The live installer (65–97 MB) is left out of the session figures, as it does not run on an installed system. The largest packages are `cutefish-webkit` 124 MiB, `libllvm19` 123, `firmware-iwlwifi` 111, the kernel 106 and `firmware-amd-graphics` 89; trimming firmware or webkit is an owner decision.
 
 ### Gaps
 
-1. **Idle memory over budget on both GPUs**: 271 MB (virgl) and 469 MB (llvmpipe) against 200 MB. The compositor is the largest item (132/280 MB), then Files (34/72 MB). Not tuned in this consolidation.
-2. **virgl screenshots**: with `virtio-vga-gl` and `-display egl-headless` on the runner (vgem render node, host Mesa), QMP `screendump` answers `no surface`, so the virgl run has memory figures and no pictures ([log](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47330013877/job/145030995314)). The probe's `render` line only names the PCI driver, so virgl use is shown indirectly (the compositor's memory halves).
-3. **Compositor test cases skipped in CI** (pass locally): `DamagePixels.ABlurOverChildrenBelowRedoneInPartMatchesTheCompleteFrame` on aarch64 (llvmpipe pixel difference); `AuthUiTest.TheUnlockPromptSitsWhereThePasswordFieldWas` (0.5 px) and `ControlCenterTest.TheDeviceUsersTileShowsWhoUsesTheCamera` (8 px), layout differences only in the CI container; `WindowDebugServiceTest.OnARealSessionTakesInputOnlyWithRootsFile` when run as root. Files: `FileOperationsDaemonTest.*` and `*.NamesSortNumerically` (upstream, need a session bus and a collation the container lacks).
-4. **Extra kernel on the ISO**: live-build upgrades the chroot after making the squashfs, so `live/` also carries 6.12.118, which has no modules in the image. The kernel-match hook boots 6.12.117; the unused kernel and initrd cost about 70 MB, and GRUB's extra entry for 6.12.118 would not find its modules. The proper fix is to hold the kernel in the binary stage.
-5. **Branding left over from Cutefish**: the installer labels the root partition `Cutefish` (`plan.cpp:259`, `installjob.cpp:199/261`) and the greeter's session is called "Cutefish (Wayland)".
-6. **Licence**: owner items in `docs/LICENCE-AUDIT.md` (H5): original nexiloop code has no licence header and the root `LICENSE` is an unrelated Apache-2.0 text.
-7. **arm64** is built (ISO and UTM bundle) but not boot-tested in CI; only amd64 has KVM on hosted runners.
-8. **Installed size** passes with 19 MB headroom, so any new default package can push it over.
+1. **Boot scenarios did not exercise the features** ([job 145024389666](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389666), timed out at the 215-minute step limit at 02:23 AEDT, conclusion failure). What did work: the live ISO booted to the desktop in 71 s, the guest agent came up in 74 s, the boot probe ran (idle and ten-apps figures, below) and the scenario share mounted. What did not: every in-guest step after the first never ran. The first step, the fixtures' `apt-get update` (the guest has no network), hit its 280 s timeout at 11:53:56 UTC and, I believe, left the guest agent's single step queue blocked inside that apt call, because nothing queued afterwards was executed: `p5` rows `Spotlight` and `Settings wheel` report 0 px changed and `Ask download` times out, `surfaces` produced its 14 shots then waited out its 40-minute limit (exit 124), `notch`, `notch-upg` and `lock` hit their limits too (exit 124), `w` was running when the step timed out and `traffic` never started (the sets' limits add up to 270 minutes against the 215-minute step). The 89 scenario pictures are therefore the same live desktop with the installer's "Choose Your Language" window on top plus whatever QMP clicks opened (Control Center, menus, notification card), not the features they are named after, and the p5 `PASS` rows (`Ask bookmarks`, `Files tags`) only prove a screenshot was taken. `fixtures` also failed on a missing `ffmpeg` on the runner (exit 127). Fix pushed in [`cdbb6134`](https://github.com/PupppyLoverr/Infi-AI/commit/cdbb6134f) (apt step capped at 60 s and cannot fail the step, ffmpeg installed); a short `fixtures p5` re-run on the same ISO was dispatched as [run 47365053486](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47365053486) and @@RERUN@@. The full set has not been re-run after the fix, so the notch, lock, surfaces, W and traffic scenarios remain unverified on this branch. The notch itself is frozen and untouched (notch-freeze check green).
+2. **Idle memory over budget on both GPUs**: 271 MB (virgl) and 469 MB (llvmpipe) against 200 MB. The compositor is the largest item (132/280 MB), then Files (34/72 MB). Not tuned in this consolidation.
+3. **virgl screenshots**: with `virtio-vga-gl` and `-display egl-headless` on the runner (vgem render node, host Mesa), QMP `screendump` answers `no surface`, so the virgl run has memory figures and no pictures ([log](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47330013877/job/145030995314)). The probe's `render` line only names the PCI driver, so virgl use is shown indirectly (the compositor's memory halves).
+4. **Compositor test cases skipped in CI** (pass locally): `DamagePixels.ABlurOverChildrenBelowRedoneInPartMatchesTheCompleteFrame` on aarch64 (llvmpipe pixel difference); `AuthUiTest.TheUnlockPromptSitsWhereThePasswordFieldWas` (0.5 px) and `ControlCenterTest.TheDeviceUsersTileShowsWhoUsesTheCamera` (8 px), layout differences only in the CI container; `WindowDebugServiceTest.OnARealSessionTakesInputOnlyWithRootsFile` when run as root. Files: `FileOperationsDaemonTest.*` and `*.NamesSortNumerically` (upstream, need a session bus and a collation the container lacks).
+5. **Extra kernel on the ISO**: live-build upgrades the chroot after making the squashfs, so `live/` also carries 6.12.118, which has no modules in the image. The kernel-match hook boots 6.12.117; the unused kernel and initrd cost about 70 MB, and GRUB's extra entry for 6.12.118 would not find its modules. The proper fix is to hold the kernel in the binary stage.
+6. **Branding left over from Cutefish**: the installer labels the root partition `Cutefish` (`plan.cpp:259`, `installjob.cpp:199/261`) and the greeter's session is called "Cutefish (Wayland)".
+7. **Licence**: owner items in `docs/LICENCE-AUDIT.md` (H5): original nexiloop code has no licence header and the root `LICENSE` is an unrelated Apache-2.0 text.
+8. **arm64** is built (ISO and UTM bundle) but not boot-tested in CI; only amd64 has KVM on hosted runners.
+9. **Installed size** passes with 19 MB headroom, so any new default package can push it over.
 
 ### Key screenshots
 
 In `docs/shots/consolidation/final/` (kept; the CI publishers only replace `ci-latest/`, `ci-install/` and `ci-virgl/`):
 
-- `01-boot-splash.jpg`: the nexiloop boot splash (virgl run)
-- `11-installed-greeter.jpg`: the installed disk's first boot, greeter with the user made by the installer
+- `01-boot-splash.jpg`: the nexiloop boot splash
+- `02-live-desktop.jpg`: the live desktop, menu bar, dock and widgets (the installer window is open on it by design)
+- `03-probe-idle-desktop.jpg`, `04-probe-ten-apps.jpg`: the boot probe's idle desktop and its ten-apps state (Settings and other windows open behind the installer)
+- `05-control-center-popup.jpg`, `06-nl-menu.jpg`, `07-notification-centre.jpg`: Control Center, the nexiloop menu and a Notification Centre card, opened by QMP clicks
+- `10-install-live-after-install.jpg`, `12-installed-first-frame.jpg`, `11-installed-greeter.jpg`: the install test: the live system after the installer finished, then the installed disk's first frame and its greeter with the user the installer made
 - `20-compat-wine-win32.jpg`: the Win32 fixture's window under Wine (compat job)
+
+The rest of the run's pictures are in `docs/shots/consolidation/ci-latest/` (llvmpipe boot run: `probe/`, `p5/`, `surfaces/`, `notch/`, `notch-upg/`, `lock/`, `w/`) and `ci-install/`; as gap 1 says, the scenario ones show the installer window rather than the feature. Copies of the key ones are also on the box in `/workspace/consolidation-shots/`.
 
