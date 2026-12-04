@@ -40,6 +40,10 @@ fn shell_conf() -> PathBuf {
 pub enum Action {
     Call { dest: &'static str, path: &'static str, iface: &'static str, method: &'static str, arg: Arg },
     Shell { section: &'static str, key: &'static str, value: String },
+    /// A key in one of Cutefish's own files under ~/.config/cutefish/ (e.g. the menu bar's controls
+    /// in services.conf, which the compositor's menu bar reads), for settings Cutefish has no
+    /// D-Bus setter for. Ported from the nexiloop-debian-cutefish branch's Cutefish backend (J12/B7).
+    Cutefish { file: &'static str, section: &'static str, key: &'static str, value: String },
     /// The weather widget's place: ~/.config/nexiloop/weather.conf, then a fetch (nexiloop-weather.service).
     Weather { place: String, latitude: f64, longitude: f64 },
 }
@@ -212,6 +216,13 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             for (key, item) in [("show.wifi", "Wifi"), ("show.battery", "Battery"), ("show.focus", "Focus"), ("show.bluetooth", "Bluetooth"), ("show.clock", "Clock")] {
                 if let Some(v) = on(key) {
                     out.push(shell("MenuBar", leak(format!("Show{item}")), v.to_string()));
+                }
+            }
+            // Cutefish's menu bar reads its controls from ~/.config/cutefish/services.conf
+            // [MenuBar] ShowWiFi/ShowBattery/ShowSound/ShowBluetooth (menu_bar.cpp kControlKeys).
+            for (key, target) in [("show.wifi", "ShowWiFi"), ("show.battery", "ShowBattery"), ("show.sound", "ShowSound"), ("show.bluetooth", "ShowBluetooth")] {
+                if let Some(v) = on(key) {
+                    out.push(Action::Cutefish { file: "services.conf", section: "MenuBar", key: target, value: v.to_string() });
                 }
             }
             if let Some(v) = on("clock.show_seconds") {
@@ -459,6 +470,9 @@ fn ensure_window_lights(bus: Option<&Connection>) {
 fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     match action {
         Action::Shell { section, key, value } => conf::ini_set(&shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string()),
+        Action::Cutefish { file, section, key, value } => {
+            conf::ini_set(&config_home().join("cutefish").join(file), section, key, value).map(|_| ()).map_err(|e| e.to_string())
+        }
         Action::Weather { place, latitude, longitude } => {
             let path = config_home().join("nexiloop/weather.conf");
             let text = format!("place={place}\nlatitude={latitude:.2}\nlongitude={longitude:.2}\n");
@@ -672,6 +686,53 @@ mod tests {
 
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    // J12/B7 (adapted from the nexiloop-debian-cutefish branch's four Cutefish-backend tests).
+    #[test]
+    fn menu_bar_controls_reach_cutefish_services_conf() {
+        let a = translate("menubar.conf", &map(&[("show.wifi", "off"), ("show.sound", "on"), ("show.bluetooth", "off"), ("show.battery", "on")]));
+        for (k, v) in [("ShowWiFi", "false"), ("ShowSound", "true"), ("ShowBluetooth", "false"), ("ShowBattery", "true")] {
+            assert!(a.iter().any(|x| matches!(x, Action::Cutefish { file: "services.conf", section: "MenuBar", key, value } if *key == k && value == v)), "{k}={v} in {a:?}");
+        }
+    }
+
+    #[test]
+    fn battery_percentage_goes_through_cutefish_menu_bar_service() {
+        let a = translate("menubar.conf", &map(&[("show.battery_percentage", "on")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { dest: "org.cutefish.MenuBar", method: "setBatteryPercentage", arg: Arg::B(true), .. })));
+    }
+
+    #[test]
+    fn dock_size_position_autohide_and_magnification_reach_cutefish_dock() {
+        let a = translate("dock.conf", &map(&[("tile_size", "54"), ("position", "left"), ("autohide", "on"), ("magnification", "on"), ("large_size", "90")]));
+        assert!(a.contains(&dock("setIconSize", Arg::I(54))));
+        assert!(a.contains(&dock("setDirection", Arg::I(0))));
+        assert!(a.contains(&dock("setVisibility", Arg::I(1))));
+        assert!(a.contains(&dock("setMagnifiedIconSize", Arg::I(90))));
+    }
+
+    #[test]
+    fn dark_mode_accent_and_reduce_transparency_use_cutefish_appearance() {
+        let a = translate("appearance.conf", &map(&[("mode", "dark"), ("accent", "blue")]));
+        assert!(a.contains(&appearance("setDarkMode", Arg::B(true))));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setAccentColor", .. })));
+        let r = translate("accessibility.conf", &map(&[("reduce_transparency", "on")]));
+        assert!(r.contains(&appearance("setReduceTransparency", Arg::B(true))));
+    }
+
+    #[test]
+    fn cutefish_action_edits_only_its_key() {
+        let dir = std::env::temp_dir().join(format!("nxsd-cf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cutefish")).unwrap();
+        std::fs::write(dir.join("cutefish/services.conf"), "[MenuBar]\nShowWiFi=true\n[Other]\nKeep=1\n").unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        run(None, &Action::Cutefish { file: "services.conf", section: "MenuBar", key: "ShowWiFi", value: "false".into() }).unwrap();
+        run(None, &Action::Cutefish { file: "services.conf", section: "MenuBar", key: "ShowSound", value: "true".into() }).unwrap();
+        std::env::remove_var("XDG_CONFIG_HOME");
+        let text = std::fs::read_to_string(dir.join("cutefish/services.conf")).unwrap();
+        assert!(text.contains("ShowWiFi=false") && text.contains("ShowSound=true") && text.contains("Keep=1"), "{text}");
     }
 
     #[test]
