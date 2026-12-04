@@ -15,11 +15,17 @@ row() { echo "| $1 | $2 | $3 |" >> "$sum"; [[ "$2" == PASS ]] || fail=1; }
 echo "### Compatibility: $mode" > "$sum"; echo "| check | result | detail |" >> "$sum"; echo "|---|---|---|" >> "$sum"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl git build-essential pkg-config libssl-dev \
-  xvfb xauth x11-utils imagemagick 7zip file >/dev/null
+  xvfb xauth x11-utils imagemagick 7zip file python3 >/dev/null
 export RUSTUP_HOME="$repo/.rustup-home" CARGO_HOME="$repo/.cargo-home" PATH="$repo/.cargo-home/bin:$PATH"
 [[ -x "$CARGO_HOME/bin/cargo" ]] || curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.100.1 --no-modify-path
 (cd os/nexiloop && CARGO_TARGET_DIR="$repo/.build/compat-target" cargo build -q --release -p nexiloop-winapps -p nexiloop-macapps) || { row build FAIL "cargo build"; exit 1; }
 bin="$repo/.build/compat-target/release"
+if [[ "$mode" == mac ]]; then  # H6: the Python unit tests, once (they need the binaries just built)
+  NEXILOOP_BIN="$bin" python3 -m unittest tests.test_nexiloop_compat > "$out/unittest.log" 2>&1 \
+    && row "tests/test_nexiloop_compat.py" PASS "$(tail -1 "$out/unittest.log")" || row "tests/test_nexiloop_compat.py" FAIL "$(tail -3 "$out/unittest.log" | tr '\n' ' ')"
+  python3 os/nexiloop/remote/test_remote_server.py > "$out/remote-test.log" 2>&1 \
+    && row "remote server tests" PASS "$(tail -1 "$out/remote-test.log")" || row "remote server tests" FAIL "$(tail -3 "$out/remote-test.log" | tr '\n' ' ')"
+fi
 export HOME="$out/home"; mkdir -p "$HOME"
 Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 & export DISPLAY=:99; sleep 2
 case "$mode" in
