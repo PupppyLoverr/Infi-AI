@@ -18,6 +18,16 @@ Plan: [`docs/MASTERPLAN-CONSOLIDATION.md`](MASTERPLAN-CONSOLIDATION.md). Product
 Times are Melbourne (AEDT, UTC+11).
 
 - **P0** (4 Dec 2026): branch cut from `5edf713b`; plan, product masterplan and this file committed; `notch-freeze` workflow added.
+- **P1** (4 Dec 2026, [`457d8078`](https://github.com/PupppyLoverr/Infi-AI/commit/457d8078e)): hosted CI. `debs.yml` builds and tests the C++ forks (toolkit, compositor, Files, installer, Ask) and the Rust packages on amd64 and arm64 in `debian:trixie`; `debian.yml` builds the live ISO from those artifacts (our packages pinned over stock Cutefish, list in `os/nexiloop/iso/ours/built.list`) and boots it under KVM, running the frozen notch/lock scenarios plus the new surface scenarios and the boot probe. CI-only hooks are inert unless the kernel line carries `nexiloop.ci` / `nexiloop.probe`.
+  - Known upstream test failures that CI skips, all in subtrees we do not change: Files `FileOperationsDaemonTest.*` and `*.NamesSortNumerically` (need a real session bus with the daemon and a locale collation the container lacks); compositor `protocol_binding_test` and `notification_view_test` are expected failures until P5 fixes them.
+- **P2** (4 Dec 2026): Debian/Cutefish correctness.
+  - B1 [`07d98a39`](https://github.com/PupppyLoverr/Infi-AI/commit/07d98a399): nested `ScopedConfigure` restores the outer state; new `shell_surface_nested_configure_test` passes.
+  - B2 [`50be2a53`](https://github.com/PupppyLoverr/Infi-AI/commit/50be2a537): image gets `trixie-security` and an upgrade at build time.
+  - J7 + B4 [`e59e6298`](https://github.com/PupppyLoverr/Infi-AI/commit/e59e62987): `ext-background-effect-v1` global in the compositor (J's protocol files, A's registration).
+  - B6 [`fe8b14ec`](https://github.com/PupppyLoverr/Infi-AI/commit/fe8b14ecc): settingsd is a systemd user service, D-Bus activated for `org.cupertino.{Session1,NotificationCenter1,Displays1}`; `nexiloop-compat-scan.service` runs new `macapps scan` / `winapps scan` subcommands at login.
+  - J12 + B7 [`48a5f192`](https://github.com/PupppyLoverr/Infi-AI/commit/48a5f1924): settingsd writes the Cutefish keys the shell really reads (`services.conf [MenuBar] ShowWiFi/ShowBattery/ShowSound/ShowBluetooth`, dock, appearance); A's old `ShowWifi` key in shell.conf never reached the compositor.
+  - J13 [`c4b76b5e`](https://github.com/PupppyLoverr/Infi-AI/commit/c4b76b5ee): installer strings say nexiloopOS (`brand.h`); new `nexiloop-installer` package diverts the stock installer binaries so the change ships.
+  - D1 skipped: its fix is in the old Rust `shell/panel/src/dock.rs`, which A no longer has.
 
 ## Source branches, frozen (plan §1)
 
