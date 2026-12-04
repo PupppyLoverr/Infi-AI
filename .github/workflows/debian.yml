@@ -35,6 +35,8 @@ jobs:
   iso:
     name: ISO ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    # A cancelled package run (superseded by a newer push) builds nothing.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -100,6 +102,19 @@ jobs:
           path: out/
           retention-days: 7
           compression-level: 0
+      - name: UTM bundle (arm64, for UTM and UTM SE)
+        if: matrix.arch == 'arm64'
+        run: |
+          sudo apt-get install -y -qq qemu-utils >/dev/null
+          python3 os/nexiloop/utm/build-utm-bundle.py --out utm --name "$NAME" --iso "out/$NAME.iso" --zip "utm/$NAME.utm.zip"
+          ls -l utm
+      - name: Upload UTM bundle
+        if: matrix.arch == 'arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-utm
+          path: utm/*.utm.zip
+          retention-days: 7
 
   boot:
     name: Boot and scenarios (amd64, KVM, llvmpipe)
@@ -153,3 +168,45 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         run: |
           tools/ci/publish-shots.sh pub docs/shots/consolidation/ci-latest "consolidation: CI shots for ${GITHUB_SHA::7}"
+
+  install:
+    name: UEFI install and installed boot (amd64, KVM)
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexiloopOS-debian13-amd64
+          path: out
+      - name: QEMU, OVMF and KVM
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils ovmf libarchive-tools imagemagick >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      - name: Install with the real installer service, then boot the installed disk
+        run: ci/vm/ci-install-run.sh out/nexiloopOS-debian13-amd64.iso inst
+      - name: Report
+        if: always()
+        run: |
+          cat inst/install-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          mkdir -p pub-install
+          for f in inst/shots/install/*.png; do [ -e "$f" ] || continue; convert "$f" -resize 1280x -quality 82 "pub-install/$(basename "${f%.png}").jpg"; done
+          cp inst/install-summary.md inst/install.txt pub-install/ 2>/dev/null || true
+      - name: Upload run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-install-amd64
+          path: |
+            inst/shots/
+            inst/*.txt
+            inst/*.md
+            inst/vm/*.log
+            inst/vm/*.txt
+          if-no-files-found: ignore
+      - name: Publish screenshots to the branch
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          tools/ci/publish-shots.sh pub-install docs/shots/consolidation/ci-install "consolidation: install shots for ${GITHUB_SHA::7}"

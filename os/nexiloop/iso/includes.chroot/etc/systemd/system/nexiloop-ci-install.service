@@ -1,0 +1,12 @@
+[Unit]
+Description=nexiloopOS install test: the real installer service onto a spare disk (CI)
+ConditionKernelCommandLine=nexiloop.install
+After=graphical.target dbus.service polkit.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nexiloop-ci-install
+StandardOutput=journal
+
+[Install]
+WantedBy=graphical.target

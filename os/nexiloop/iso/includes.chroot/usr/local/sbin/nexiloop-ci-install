@@ -1,0 +1,37 @@
+#!/bin/bash
+# nexiloopOS install test (kernel argument nexiloop.install=/dev/DISK; CI only). Drives the real
+# installer service (org.cutefish.Installer, the one the installer and Setup Assistant use) over
+# the system bus onto DISK, reports "NXP install <value> <name>" lines on the first serial port,
+# then powers off so the host can boot the installed disk.
+out=/dev/ttyS0
+say() { echo "NXP install $*" > "$out"; }
+disk=$(sed -n 's/.*nexiloop\.install=\([^ ]*\).*/\1/p' /proc/cmdline)
+[[ -b "$disk" ]] || { say 0 no-disk-"$disk"; systemctl poweroff; exit 0; }
+say 1 start
+uefi=0; [[ -d /sys/firmware/efi ]] && uefi=1; say "$uefi" uefi
+# Listen for Progress and Finished before starting.
+busctl --system monitor --match "type='signal',interface='org.cutefish.Installer'" --json=short > /run/installer-signals.json 2>/dev/null &
+mon=$!
+sleep 1
+t0=$(date +%s.%N)
+if ! err=$(busctl --system --timeout=600 call org.cutefish.Installer /org/cutefish/Installer org.cutefish.Installer Install 'a{sv}' 6 \
+     disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop hostName s nexiloop timeZone s UTC 2>&1); then
+  say 0 "call-failed:$(echo "$err" | tr ' ' _ | head -c 200)"; kill $mon; sleep 2; systemctl poweroff; exit 0
+fi
+# Running stays true until the job ends; Finished carries the result.
+for _ in $(seq 3600); do
+  grep -q '"member":"Finished"' /run/installer-signals.json 2>/dev/null && break
+  sleep 1
+done
+t1=$(date +%s.%N)
+kill $mon 2>/dev/null
+fin=$(grep '"member":"Finished"' /run/installer-signals.json | tail -1)
+ok=$(echo "$fin" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read() or "{}"); print(int(bool(d.get("payload",{}).get("data",[False])[0])))' 2>/dev/null || echo 0)
+msg=$(echo "$fin" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read() or "{}"); print((d.get("payload",{}).get("data",["",""])+[""])[1].replace(" ","_")[:200])' 2>/dev/null)
+say "$(python3 -c "print(f'{$t1-$t0:.1f}')")" seconds
+grep -o '"member":"Progress"[^}]*"data":\[[^]]*\]' /run/installer-signals.json | sed 's/.*"data":\[\(.*\)\]/\1/' | awk -F, '{gsub(/"/,"",$1); if ($1!=last) {print $1; last=$1}}' \
+  | while read -r stage; do say 0 "stage:$stage"; done
+say "$ok" "finished${msg:+:$msg}"
+journalctl -b -u cutefish-installer -o cat --no-pager 2>/dev/null | tail -20 | while read -r l; do say 0 "log:$(echo "$l" | tr ' ' _ | head -c 180)"; done
+sync; sleep 2
+systemctl poweroff

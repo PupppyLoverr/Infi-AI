@@ -1,5 +1,5 @@
 #!/bin/sh
-# CI hooks on the image, each inert unless its kernel argument is given (nexiloop.ci,
+# CI hooks on the image, each inert unless its kernel argument is given (nexiloop.ci, nexiloop.install,
 # nexiloop.probe): the scenario share and the boot probe.
 set -e
-systemctl enable nexiloop-ci-setup.service nexiloop-probe.service || true
+systemctl enable nexiloop-ci-setup.service nexiloop-probe.service nexiloop-ci-install.service || true
