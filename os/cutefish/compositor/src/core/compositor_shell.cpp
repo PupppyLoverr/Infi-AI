@@ -83,6 +83,7 @@
 #include "shell/spotlight/spotlight.h"
 #include "shell/dock/taskbar/taskbar.h"
 #include "shell/desktopwidgets/desktop_clock.h"
+#include "shell/desktopwidgets/screen_corners.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/clipboard/clipboard_store.h"
 #include "shell/menubar/mpris.h"
@@ -981,6 +982,8 @@ void CompositorShell::initShell()
         m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
     // nexiloop (W09): the desktop big clock, off until [Desktop] BigClock=true.
     m_shell->addComponent(std::make_unique<shell::DesktopClock>(m_shell.get()));
+    // nexiloop: rounded screen corners, off until [Appearance] ScreenCorners=true.
+    m_shell->addComponent(std::make_unique<shell::ScreenCorners>(m_shell.get()));
     // nexiloop: Stage Manager (off until turned on: Control Center tile or dock.conf stage_manager).
     m_shell->addComponent(std::make_unique<shell::StageManager>(
             m_shell.get(), m_globals ? shell::createScreenGrabber(m_globals->imageCapture(), m_globals->toplevelList())

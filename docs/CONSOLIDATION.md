@@ -58,6 +58,7 @@ Status values:
 | H4 | H | Wine CI track | pending | |
 | H5 | H | Licence audit | pending | |
 | H6 | H | Compatibility and bridge tests | pending | |
+| C1 | J | Rounded screen corners (from J's `desktop_extras`), default off | done | `shell/desktopwidgets/screen_corners.{h,cpp}`: four click-through 14 px panels per output above windows, `[Appearance] ScreenCorners` / `ScreenCornerRadius` in nexiloop shell.conf; Cupertino Desktop & Dock switch → dock.conf `ScreenCorners` → settingsd. Mask test in `nexiloop_look_test`. |
 | H7 | H | Forest scene | pending | |
 | B1 | B | Crash fix: nested configure scopes (`e979a85c`) | adapted | `shell_surface.{h,cpp}` + test `AStateChangeEnteredFromAnotherCoalescesIntoOneConfigure` |
 | B2 | B | Debian 13 security suite (`69337eac`) | adapted | hook `0105-debian-security` |

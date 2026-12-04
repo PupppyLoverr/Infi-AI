@@ -206,6 +206,8 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/desktopwidgets/desktop_widgets.h
     src/shell/desktopwidgets/desktop_clock.cpp
     src/shell/desktopwidgets/desktop_clock.h
+    src/shell/desktopwidgets/screen_corners.cpp
+    src/shell/desktopwidgets/screen_corners.h
     src/shell/scenes/scene_spec.cpp
     src/shell/scenes/scene_spec.h
     src/shell/scenes/scenes.cpp

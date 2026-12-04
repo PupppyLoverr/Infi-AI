@@ -197,6 +197,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(v) = on("BigClock") {
                 out.push(shell("Desktop", "BigClock", v.to_string()));
             }
+            // Desktop & Dock > Rounded screen corners (the compositor's ScreenCorners, off by default).
+            if let Some(v) = on("ScreenCorners") {
+                out.push(shell("Appearance", "ScreenCorners", v.to_string()));
+            }
             for key in ["TaskbarTray", "TaskbarClock"] {
                 if let Some(v) = on(key) {
                     out.push(shell("Dock", key, v.to_string()));
@@ -736,6 +740,8 @@ mod tests {
         assert!(translate("island.conf", &map(&[("WeatherPlace", "Atlantis")])).iter().all(|x| !matches!(x, Action::Weather { .. })));
         let d = translate("dock.conf", &map(&[("BigClock", "on")]));
         assert!(d.contains(&shell("Desktop", "BigClock", "true")), "{d:?}");
+        let c = translate("dock.conf", &map(&[("ScreenCorners", "off")]));
+        assert!(c.contains(&shell("Appearance", "ScreenCorners", "false")), "{c:?}");
     }
 
     #[test]

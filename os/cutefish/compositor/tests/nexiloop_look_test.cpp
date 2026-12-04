@@ -2,6 +2,7 @@
 // bar logo key. The defaults must reproduce GlassTokens exactly, so an untouched system looks the
 // same as before the dials existed.
 
+#include "shell/desktopwidgets/screen_corners.h"
 #include "shell/nexiloop/liquid_glass.h"
 #include "shell/nexiloop/nexiloop_config.h"
 
@@ -101,6 +102,32 @@ TEST_F(LookTest, MenuBarLogoKey)
     EXPECT_TRUE(menuBarShowsAvatar());
     write("[MenuBar]\nLogo=nexiloop\n");
     EXPECT_FALSE(menuBarShowsAvatar());
+}
+
+
+// The rounded screen corners: black only outside the quarter circle, in the right corner; off
+// unless shell.conf turns them on.
+TEST(ScreenCornersTest, MasksFillOnlyTheOutsideOfTheQuarterCircle)
+{
+    using C = ScreenCorners::Corner;
+    const double r = 14;
+    const struct {
+        C corner;
+        ui::PointF outside, inside;
+    } cases[] = {{C::TopLeft, {1, 1}, {r - 1, r - 1}},
+                 {C::TopRight, {r - 1, 1}, {1, r - 1}},
+                 {C::BottomLeft, {1, r - 1}, {r - 1, 1}},
+                 {C::BottomRight, {r - 1, r - 1}, {1, 1}}};
+    for (const auto &c : cases) {
+        const ui::Path mask = ScreenCorners::mask(c.corner, r);
+        EXPECT_TRUE(mask.contains(c.outside));
+        EXPECT_FALSE(mask.contains(c.inside));
+        const ui::RectF bounds = mask.boundingRect();
+        EXPECT_GE(bounds.x, -0.01);
+        EXPECT_GE(bounds.y, -0.01);
+        EXPECT_LE(bounds.x + bounds.width, r + 0.01);
+        EXPECT_LE(bounds.y + bounds.height, r + 0.01);
+    }
 }
 
 } // namespace cutefish::shell::nexiloop

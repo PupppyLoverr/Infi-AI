@@ -235,6 +235,8 @@ pub struct DockSettings {
     pub taskbar_clock: Option<bool>,
     /// nexiloop (W09): the desktop's big clock layer; unset is off.
     pub big_clock: Option<bool>,
+    /// nexiloop: the rounded screen corners; unset is off.
+    pub screen_corners: Option<bool>,
 }
 
 fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {
@@ -438,6 +440,12 @@ const KEYS: &[Key<DockSettings>] = &[
         read: |s, v| parse_switch(v).map(|on| s.big_clock = Some(on)),
         write: |s| s.big_clock.map(switch_text),
         keep: |s, g| s.big_clock = g.big_clock,
+    },
+    Key {
+        name: "ScreenCorners",
+        read: |s, v| parse_switch(v).map(|on| s.screen_corners = Some(on)),
+        write: |s| s.screen_corners.map(switch_text),
+        keep: |s, g| s.screen_corners = g.screen_corners,
     },
 ];
 
