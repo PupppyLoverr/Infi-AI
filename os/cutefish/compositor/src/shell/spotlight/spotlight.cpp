@@ -319,6 +319,8 @@ bool Spotlight::registerService()
     object->addMethod("show", [this] { show(); });
     object->addMethod("hide", [this] { hide(); });
     object->addMethod("toggle", [this] { toggle(); });
+    // Read-only, for checks that a key binding opened it (the CI probe's Super+Space).
+    object->addMethod("isShown", [this] { return isShown(); });
     object->addMethod("search",
                       [this](const std::string &query) {
                           show();

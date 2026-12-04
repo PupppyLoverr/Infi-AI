@@ -237,7 +237,10 @@ isl approvalAnswer u 1; isl collapse
 
 # Spotlight: from the D-Bus API, then from a real key press (Super+Space)
 spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide
-key meta_l+spc; shot 22-spotlight-from-key 2; key esc
+key meta_l+spc; shot 22-spotlight-from-key 2
+shown="$(as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight isShown 2>/dev/null)"
+[[ "$shown" == "b true" ]] && say spotlight-key ok "Super+Space" || say spotlight-key fail "${shown:-no reply}"
+key esc
 
 # Control Center (status area), Notification Centre (clock), Launchpad
 click 1180 14; shot 23-control-center 2; key esc
@@ -263,7 +266,11 @@ app_shot 41-terminal-basic 6 cutefish-terminal
 app_shot 42-ask 12 nexiloop-ask https://example.org
 app_shot 43-settings 14 cupertino-settings
 app_shot 44-settings-notch 14 cupertino-settings --pane notch
+wheel() { say wheel "$1" "$2" "$3"; sleep 1.5; }  # wheel X Y NOTCHES through virtio-tablet (P5)
+wheel 760 460 10; shot 44b-settings-notch-scrolled 2
 app_shot 45-settings-appearance 14 cupertino-settings --pane appearance
+wheel 760 460 10; shot 45b-settings-appearance-scrolled 2
+wheel 760 460 -10; shot 45c-settings-appearance-scrolled-back 2
 app_shot 46-settings-mac-apps 14 cupertino-settings --pane mac-apps
 app_shot 47-settings-windows-apps 14 cupertino-settings --pane windows-apps
 app_shot 48-setup-assistant 10 nexiloop-setup-assistant

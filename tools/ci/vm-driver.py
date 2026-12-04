@@ -6,6 +6,7 @@ answers each over QMP:
   NXP shot NAME     a screendump to OUTDIR/NAME.ppm
   NXP click X Y     a left click at X,Y (logical pixels of a 1280x800 screen)
   NXP key K[+K]     keys, QEMU qcode names, pressed together
+  NXP wheel X Y N   N wheel notches at X,Y (N > 0 scrolls down, N < 0 up), through virtio-tablet
 It stops when the probe writes "NXP done", or the guest goes away.
 Usage: vm-driver.py SERIAL_LOG QMP_SOCKET OUTDIR
 """
@@ -85,6 +86,16 @@ def main():
                     keys = [{"type": "qcode", "data": k} for k in parts[2].split("+")]
                     q.cmd("send-key", keys=keys)
                     print("key", parts[2], flush=True)
+                elif parts[1] == "wheel" and len(parts) >= 5:
+                    x, y, n = float(parts[2]), float(parts[3]), int(parts[4])
+                    q.cmd("input-send-event", events=[abs_event("x", x, W), abs_event("y", y, H)])
+                    time.sleep(0.15)
+                    button = "wheel-down" if n > 0 else "wheel-up"
+                    for _ in range(abs(n)):
+                        for down in (True, False):
+                            q.cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": button}}])
+                        time.sleep(0.05)
+                    print("wheel", x, y, n, flush=True)
                 elif parts[1] == "done":
                     done = True
             except (EOFError, OSError):
