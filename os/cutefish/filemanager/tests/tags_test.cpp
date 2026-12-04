@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <unistd.h>
 
 using namespace fm;
 
@@ -44,4 +45,53 @@ TEST(Tags, ToggleAndFind)
     EXPECT_TRUE(tags::read((root / "one.txt").string()).empty());
     EXPECT_EQ(tags::find(root.string(), "Red").size(), 1u);
     std::filesystem::remove_all(root);
+}
+
+// nexiloop (P5): the named tags the sidebar lists: the defaults until the user's list exists,
+// then that list; a tag given to a file joins it; colours and bad names never do.
+TEST(Tags, NamedTags)
+{
+    const std::filesystem::path data = std::filesystem::temp_directory_path() / ("tags-named-" + std::to_string(::getpid()));
+    std::filesystem::create_directories(data);
+    ::setenv("XDG_DATA_HOME", data.c_str(), 1);
+    int changes = 0;
+    auto subscription = tags::namedChanged().connect([&changes] { ++changes; });
+
+    EXPECT_EQ(tags::named().size(), 7u);
+    EXPECT_EQ(tags::named().front(), "Work");
+    EXPECT_TRUE(tags::isColor("purple"));
+    EXPECT_FALSE(tags::isColor("Work"));
+
+    EXPECT_TRUE(tags::remember("Clients"));
+    EXPECT_FALSE(tags::remember("clients"));   // listed already
+    EXPECT_FALSE(tags::remember("Red"));       // a colour
+    EXPECT_FALSE(tags::remember(""));
+    EXPECT_FALSE(tags::remember("a,b"));
+    EXPECT_FALSE(tags::remember(" Spaced "));
+    EXPECT_EQ(changes, 1);
+    EXPECT_EQ(tags::named().size(), 8u);
+    EXPECT_EQ(tags::named().back(), "Clients");
+    EXPECT_TRUE(std::filesystem::exists(tags::namedFile()));
+
+    EXPECT_TRUE(tags::forget("WORK"));
+    EXPECT_FALSE(tags::forget("Work"));
+    EXPECT_EQ(changes, 2);
+    EXPECT_EQ(tags::named().front(), "Important");
+
+    // Every default taken away: the list stays empty rather than coming back.
+    for (const std::string& tag : tags::named())
+        tags::forget(tag);
+    EXPECT_TRUE(tags::named().empty());
+
+    // Tagging a file with a new name lists it.
+    const std::string file = (data / "note.txt").string();
+    std::ofstream(file) << "x";
+    if (tags::write(file, {})) {
+        EXPECT_TRUE(tags::toggle(file, "Receipts"));
+        EXPECT_EQ(tags::named(), (std::vector<std::string> {"Receipts"}));
+        EXPECT_TRUE(tags::toggle(file, "Blue"));
+        EXPECT_EQ(tags::named().size(), 1u);  // colours are not named tags
+    }
+    ::unsetenv("XDG_DATA_HOME");
+    std::filesystem::remove_all(data);
 }

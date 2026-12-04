@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -139,8 +142,106 @@ bool toggle(const std::string& path, const std::string& tag)
                       current.end());
     } else {
         current.push_back(tag);
+        // A new name joins the sidebar's named tags (colours are always there).
+        if (write(path, current)) {
+            remember(tag);
+            return true;
+        }
+        return false;
     }
     return write(path, current);
+}
+
+std::string namedFile()
+{
+    const char* data = std::getenv("XDG_DATA_HOME");
+    const char* home = std::getenv("HOME");
+    const std::string base = data && *data ? std::string(data) : std::string(home ? home : "/tmp") + "/.local/share";
+    return base + "/nexiloop/files/tags";
+}
+
+bool isColor(const std::string& tag)
+{
+    const std::string key = lower(tag);
+    return std::any_of(colors().begin(), colors().end(), [&](const TagColor& c) { return lower(c.name) == key; });
+}
+
+static std::vector<std::string> readNamed(bool* exists)
+{
+    std::ifstream in(namedFile());
+    *exists = bool(in);
+    std::vector<std::string> list;
+    std::string line;
+    while (std::getline(in, line)) {
+        const std::vector<std::string> one = parse(line);  // trimmed; a line is one tag
+        if (one.size() == 1 && !isColor(one.front()) && !has(list, one.front()))
+            list.push_back(one.front());
+    }
+    return list;
+}
+
+static bool writeNamed(const std::vector<std::string>& list)
+{
+    const std::filesystem::path file = namedFile();
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    const std::filesystem::path tmp = file.string() + ".new";
+    {
+        std::ofstream out(tmp, std::ios::trunc);
+        if (!out)
+            return false;
+        for (const std::string& tag : list)
+            out << tag << '\n';
+        if (!out.flush())
+            return false;
+    }
+    std::filesystem::rename(tmp, file, ec);
+    return !ec;
+}
+
+std::vector<std::string> named()
+{
+    bool exists = false;
+    std::vector<std::string> list = readNamed(&exists);
+    if (exists)
+        return list;
+    for (const TagColor& c : namedColors())
+        list.push_back(c.name);
+    return list;
+}
+
+bool remember(const std::string& tag)
+{
+    const std::vector<std::string> one = parse(tag);
+    if (one.size() != 1 || one.front() != tag || isColor(tag) || tag.find('\n') != std::string::npos)
+        return false;
+    std::vector<std::string> list = named();
+    if (has(list, tag))
+        return false;
+    list.push_back(tag);
+    if (!writeNamed(list))
+        return false;
+    namedChanged().emit();
+    return true;
+}
+
+bool forget(const std::string& tag)
+{
+    std::vector<std::string> list = named();
+    const std::string key = lower(tag);
+    const auto before = list.size();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const std::string& t) { return lower(t) == key; }),
+               list.end());
+    if (list.size() == before || !writeNamed(list))
+        return false;
+    namedChanged().emit();
+    return true;
+}
+
+cutefish::base::Signal<>& namedChanged()
+{
+    static cutefish::base::Signal<> signal;
+    return signal;
 }
 
 std::vector<std::string> find(const std::string& root, const std::string& tag, int maxDepth, size_t maxFound)

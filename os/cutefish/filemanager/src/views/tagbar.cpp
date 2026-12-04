@@ -2,11 +2,14 @@
 
 #include "views/tagbar.h"
 
+#include "dialogs/newtagdialog.h"
+
 #include "core/common.h"
 #include "core/lister.h"
 #include "core/tags.h"
 #include "views/style.h"
 
+#include "base/event_loop.h"
 #include "base/i18n.h"
 #include "base/json.h"
 
@@ -137,14 +140,49 @@ TagBar::TagBar()
     m_tagsLabel->setWeight(600);
     m_collectLabel = addChild<ui::Label>(tr("Drag and Collect"));
     m_collectLabel->setWeight(600);
-    for (const std::string& tag : defaultTags()) {
+    reloadTags();
+    m_namedChanged = tags::namedChanged().connect([this] { reloadTags(); });
+}
+
+TagBar::~TagBar() = default;
+
+void TagBar::reloadTags()
+{
+    for (Chip& chip : m_chips)
+        takeChild(chip.label);
+    m_chips.clear();
+    for (const std::string& tag : tags::named()) {
         auto* label = addChild<ui::Label>(tr(tag.c_str()));
         label->setWeight(500);
         m_chips.push_back({tag, label, {}});
     }
+    m_hovered = m_pressed = -1;
+    requestLayout();
+    requestPaint();
 }
 
-TagBar::~TagBar() = default;
+void TagBar::askNewTag()
+{
+    if (m_newTag)
+        return;
+    m_newTag = std::make_unique<NewTagDialog>(window());
+    m_newTag->onAccepted = [this](const std::string& name) {
+        const std::vector<std::string> paths = selectedPaths ? selectedPaths() : std::vector<std::string> {};
+        int changed = 0;
+        for (const std::string& p : paths)
+            changed += (!tags::has(tags::read(p), name) && tags::toggle(p, name)) ? 1 : 0;
+        tags::remember(name);  // listed even when no file was selected
+        if (notify)
+            notify(format(tr("Tag “{tag}” added to {count} items"),
+                          {{"tag", name}, {"count", std::to_string(changed)}}));
+    };
+    m_newTag->onDone = [this] {
+        // A closed dialog window is gone; the object goes after this event.
+        std::shared_ptr<NewTagDialog> gone(std::move(m_newTag));
+        base::EventLoop::current()->post([gone] {});
+    };
+    m_newTag->show();
+}
 
 void TagBar::setCurrentTag(const std::string& tag)
 {
@@ -305,7 +343,7 @@ void TagBar::pointerRelease(const ui::PointerEvent& event)
         if (!paths.empty())
             showTagMenu({m_tagsRect.x, m_tagsRect.y});
         else if (onTagClicked)
-            onTagClicked(m_current.empty() ? defaultTags().front() : m_current);
+            onTagClicked(m_current.empty() ? (m_chips.empty() ? std::string("Red") : m_chips.front().tag) : m_current);
         return;
     }
     if (onTagClicked)
@@ -315,7 +353,7 @@ void TagBar::pointerRelease(const ui::PointerEvent& event)
 void TagBar::showTagMenu(ui::PointF position)
 {
     m_menu = std::make_unique<ui::Menu>();
-    for (const std::string& tag : defaultTags()) {
+    for (const std::string& tag : tags::named()) {
         m_menu->addItem(tr(tag.c_str()), [this, tag] {
             const std::vector<std::string> paths = selectedPaths ? selectedPaths() : std::vector<std::string> {};
             int changed = 0;
@@ -326,6 +364,8 @@ void TagBar::showTagMenu(ui::PointF position)
                               {{"tag", tr(tag.c_str())}, {"count", std::to_string(changed)}}));
         });
     }
+    m_menu->addSeparator();
+    m_menu->addItem(tr("New Tag…"), [this] { askNewTag(); });
     m_menu->popup(window(), mapToWindow(position));
 }
 

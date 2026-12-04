@@ -192,14 +192,39 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         for (const files::Volume& volume : m_volumes->volumes())
             deviceAdded(volume.id);
     }
-    // nexiloop: a row per colour tag; it lists every file under Home carrying it.
-    if (volumes) {
-        for (const tags::TagColor& color : tags::colors()) {
-            Place place;
-            place.name = tr(color.name);
-            place.url = tags::urlOfTag(color.name);
-            insertLocation(std::move(place), kTags);
-        }
+    // nexiloop: a row per colour tag, then per named tag; each lists every file under Home carrying it.
+    if (volumes)
+        showTags();
+}
+
+void PlacesModel::showTags()
+{
+    if (m_tagsShown)
+        return;
+    m_tagsShown = true;
+    for (const tags::TagColor& color : tags::colors()) {
+        Place place;
+        place.name = tr(color.name);
+        place.url = tags::urlOfTag(color.name);
+        insertLocation(std::move(place), kTags);
+    }
+    syncNamedTags();
+    m_subscriptions.push_back(tags::namedChanged().connect([this] {
+        syncNamedTags();
+        changed.emit();
+    }));
+}
+
+void PlacesModel::syncNamedTags()
+{
+    std::erase_if(m_items, [](const Place& place) {
+        return tags::isTagUrl(place.url) && !tags::isColor(tags::tagOfUrl(place.url));
+    });
+    for (const std::string& tag : tags::named()) {
+        Place place;
+        place.name = tr(tag.c_str());
+        place.url = tags::urlOfTag(tag);
+        insertLocation(std::move(place), kTags);
     }
 }
 
@@ -218,7 +243,8 @@ void PlacesModel::retranslate()
             continue;
         }
         if (tags::isTagUrl(place.url)) {
-            place.name = tr(tags::colorOf(tags::tagOfUrl(place.url)).name);
+            const std::string tag = tags::tagOfUrl(place.url);
+            place.name = tags::isColor(tag) ? tr(tags::colorOf(tag).name) : tr(tag.c_str());
             continue;
         }
         if (place.path() == homePath() + "/Applications") {

@@ -6,6 +6,7 @@
 #include "core/standardfolders.h"
 #include "model/pathbarmodel.h"
 #include "model/places.h"
+#include "core/tags.h"
 
 #include "base/dbus.h"
 #include "base/url.h"
@@ -15,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <systemd/sd-bus.h>
 
+#include <algorithm>
 #include <filesystem>
 
 using namespace cutefish;
@@ -232,4 +234,43 @@ TEST(PlacesModelTest, EncryptedAndInternalDisks)
     EXPECT_EQ(stick.path(), "/media/Stick");
     EXPECT_EQ(unlockFailures.size(), 1u);
     EXPECT_TRUE(failed.empty());
+}
+
+// nexiloop (P5): the Tags section lists the colours, then the named tags, and follows the list.
+TEST(PlacesModelTest, TagsSectionListsColoursThenNamedTags)
+{
+    TemporaryDir config;
+    TemporaryDir data;
+    ASSERT_TRUE(config.isValid() && data.isValid());
+    ::setenv("XDG_DATA_HOME", data.filePath("").c_str(), 1);
+    const std::string settings = config.filePath("filemanager.conf");
+    ASSERT_TRUE(fmtest::writeFile(settings, "[Sidebar]\nfavorites=\n"));
+    PlacesModel model(false, settings);
+    const auto tagRows = [&model] {
+        std::vector<std::string> out;
+        for (int i = 0; i < model.count(); ++i)
+            if (fm::tags::isTagUrl(model.at(i).url))
+                out.push_back(fm::tags::tagOfUrl(model.at(i).url));
+        return out;
+    };
+    EXPECT_TRUE(tagRows().empty());
+    model.showTags();
+    std::vector<std::string> rows = tagRows();
+    ASSERT_EQ(rows.size(), 14u);
+    EXPECT_EQ(rows.front(), "Red");
+    EXPECT_EQ(rows[7], "Work");
+    EXPECT_EQ(model.at(model.count() - 1).name, "Finance");
+
+    int changed = 0;
+    auto subscription = model.changed.connect([&changed] { ++changed; });
+    ASSERT_TRUE(fm::tags::remember("Clients"));
+    EXPECT_EQ(changed, 1);
+    rows = tagRows();
+    ASSERT_EQ(rows.size(), 15u);
+    EXPECT_EQ(rows.back(), "Clients");
+    ASSERT_TRUE(fm::tags::forget("Work"));
+    rows = tagRows();
+    EXPECT_EQ(std::count(rows.begin(), rows.end(), "Work"), 0);
+    EXPECT_EQ(std::count(rows.begin(), rows.end(), "Red"), 1);
+    ::unsetenv("XDG_DATA_HOME");
 }

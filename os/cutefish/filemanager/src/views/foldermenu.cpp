@@ -189,6 +189,23 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
                 });
                 tagMenu->setItemChecked(index, all);
             }
+            // nexiloop (P5): the named tags after the colours (new ones come from the tag bar's
+            // New Tag…).
+            const std::vector<std::string> named = tags::named();
+            if (!named.empty())
+                tagMenu->addSeparator();
+            for (const std::string& tag : named) {
+                const bool all = std::all_of(paths.begin(), paths.end(),
+                                             [&](const std::string& p) { return tags::has(tags::read(p), tag); });
+                const size_t index = tagMenu->addItem(tr(tag.c_str()), [target, paths, tag, all] {
+                    for (const std::string& p : paths) {
+                        if (tags::has(tags::read(p), tag) == all)
+                            tags::toggle(p, tag);
+                    }
+                    target->refresh();
+                });
+                tagMenu->setItemChecked(index, all);
+            }
             rows = true;
         }
     }

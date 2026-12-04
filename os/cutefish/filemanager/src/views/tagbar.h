@@ -5,6 +5,7 @@
 // which is the island shelf (~/.local/share/nexiloop/shelf.json, the same list both ways).
 #pragma once
 
+#include "base/signal.h"
 #include "core/common.h"
 
 #include "ui/drag.h"
@@ -31,8 +32,10 @@ bool add(const std::vector<std::string>& paths);
 void remove(const std::string& path);
 }
 
-// The default tags of ref-27, in its order.
+// The default tags of ref-27, in its order (tags::named() until the user changes the list).
 const std::vector<std::string>& defaultTags();
+
+class NewTagDialog;
 
 class CollectPanel;
 
@@ -54,6 +57,9 @@ public:
     std::function<std::vector<std::string>()> selectedPaths;
     std::function<void(const std::string& message)> notify;
     std::function<void(bool open)> onCollectToggled;
+
+    // The chips again from tags::named() (the list changed).
+    void reloadTags();
 
     bool acceptsPointer() const override { return true; }
 
@@ -86,6 +92,9 @@ private:
     int m_hovered = -1;
     int m_pressed = -1;
     std::unique_ptr<ui::Menu> m_menu;
+    std::unique_ptr<NewTagDialog> m_newTag;
+    cutefish::base::Subscription m_namedChanged;
+    void askNewTag();
 };
 
 // The Collect panel: the shelf's files, a drop zone for more, "Clear" and per-row remove.

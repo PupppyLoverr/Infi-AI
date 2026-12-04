@@ -62,6 +62,9 @@ public:
     const Place& at(int row) const { return m_items[size_t(row)]; }
     // The standard folders' and the trash's names in the language of now.
     void retranslate();
+    // The Tags section: a row per colour, then per named tag (tags::named()), kept in step with
+    // the list. The browser window shows it; the constructor does when `volumes`.
+    void showTags();
     int favoriteCount() const;
 
     bool canAddFavorites(const std::vector<std::string>& urls) const;
@@ -112,6 +115,8 @@ private:
 
     void saveFavorites();
     void syncMounts();
+    void syncNamedTags();
+    bool m_tagsShown = false;
     void insertLocation(Place place, const std::string& category);
     void mountLocation(const std::string& address);
     void addRecentServer(const std::string& address);
