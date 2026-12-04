@@ -353,6 +353,108 @@ conf Appearance Scene none
 conf Appearance ScreenCorners true; shot 52-screen-corners 4
 conf Appearance ScreenCorners false
 
+# ---- Every surface on its own (owner's request: one image per surface) ----
+move() { say move "$1" "$2"; sleep 1.2; }
+appearance() { as_user busctl --user call org.cutefish.Services /org/cutefish/Services/Appearance org.cutefish.Services.Appearance "$@" >/dev/null 2>&1 || true; sleep 2; }
+dockcall() { as_user busctl --user call org.cutefish.Dock /Dock org.cutefish.Dock "$@" >/dev/null 2>&1 || true; sleep 2; }
+mbar() { as_user busctl --user call org.cutefish.MenuBar /MenuBar org.cutefish.MenuBar "$@" >/dev/null 2>&1 || true; }
+close_apps; isl collapse
+
+# Light appearance: desktop, menu, Control Center, Notification Centre, Spotlight, Launchpad, notch, Files
+appearance setDarkMode b false
+shot 80-light-desktop 2
+click 22 14; shot 80-light-nl-menu 2; key esc
+click 1180 14; shot 80-light-control-center 2; key esc
+click 1250 14; shot 80-light-notification-centre 2; key esc
+spot show; spot search s settings; shot 80-light-spotlight 2; spot hide
+as_user busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad toggle >/dev/null 2>&1; shot 80-light-launchpad 2; key esc
+isl expand s home; shot 80-light-notch-home 3; isl collapse
+app_shot 80-light-files 6 cutefish-filemanager
+app_shot 80-light-settings 12 cupertino-settings --pane appearance
+close_apps
+appearance setDarkMode b true
+
+# Accent colours (Settings > Appearance shows the accent on every control)
+for i in 0 1 2 3 4 5 6; do appearance setAccentColor i "$i"; app_shot "81-accent-$i" 10 cupertino-settings --pane appearance; done
+close_apps; appearance setAccentColor i 0
+
+# Dock: positions, sizes, magnification on hover, auto-hide, docked style, minimised area
+dockcall setDirection i 0; shot 82-dock-left 3
+dockcall setDirection i 2; shot 82-dock-right 3
+dockcall setDirection i 1
+dockcall setIconSize i 72; shot 82-dock-large 3; dockcall setIconSize i 48
+dockcall setMagnifiedIconSize i 112; move 640 772; shot 82-dock-magnified 2; move 640 400; dockcall setMagnifiedIconSize i 0
+dockcall setStyle i 1; shot 82-dock-docked 3; dockcall setStyle i 0
+dockcall setVisibility i 1; move 640 300; shot 82-dock-autohidden 4; move 640 795; shot 82-dock-autohide-revealed 2; dockcall setVisibility i 0
+conf Dock Layout taskbar; app cutefish-filemanager; sleep 6; shot 82-dock-taskbar-with-window 2; close_apps; conf Dock Layout macos; sleep 2
+move 640 400
+
+# Menu bar: the nL menu, an application's menus, status items, power dialogs (cancelled)
+app cutefish-filemanager; sleep 7
+for x in 70 115 160 205 250; do click "$x" 14; shot "83-menubar-menu-x$x" 2; key esc; done
+for x in 1060 1090 1120 1150; do click "$x" 14; shot "83-menubar-status-x$x" 2; key esc; done
+close_apps
+mbar requestLogout; shot 83-dialog-logout 2; key esc
+mbar requestReboot; shot 83-dialog-restart 2; key esc
+mbar requestShutdown; shot 83-dialog-shutdown 2; key esc
+
+# Notch: every HUD, a live activity with progress, a toast, two activities at once
+for h in volume brightness microphone keyboard; do isl hud sd "$h" 0.45; shot "84-notch-hud-$h" 0.6; sleep 2; done
+isl setActivity sssu download 'Ask' 'Downloading HexFiend.dmg' 3381759; isl setProgress sd download 0.42; shot 84-notch-progress 3
+isl setActivity sssu agent 'Claude' 'Writing tests' 16739166; shot 84-notch-two-activities 3
+isl toast ss 'Copied' 'Screenshot saved to Pictures'; shot 84-notch-toast 2
+isl clearActivity s download; isl clearActivity s agent; isl collapse
+as_user busctl --user call org.cutefish.ClipboardHistory /ClipboardHistory org.cutefish.ClipboardHistory toggle >/dev/null 2>&1 && { shot 84-clipboard-history 2; key esc; }
+
+# Notifications: a banner, then a Centre holding several
+for n in 'Calendar|Standup in 10 minutes' 'Files|Copy finished: 3 items' 'Ask|HexFiend.dmg downloaded' 'Settings|Software update available'; do
+    as_user notify-send -a "${n%%|*}" "${n%%|*}" "${n#*|}" 2>/dev/null || true; sleep 1
+done
+shot 85-notification-banner 1
+sleep 6; click 1250 14; shot 85-notification-centre-full 2; key esc
+
+# Windows: snap left and right (split view), the snap-layouts popover on the green button, maximise, Stage Manager with two apps
+app cutefish-filemanager; sleep 6; key meta_l+left; sleep 2
+app cutefish-text-editor; sleep 6; key meta_l+right; shot 86-split-view 3
+move 74 46; sleep 1.5; shot 86-snap-layouts-popover 2; move 640 400
+key meta_l+up; shot 86-maximised 2
+conf WindowManager StageManager true; shot 86-stage-manager-two-apps 3; conf WindowManager StageManager false
+key alt+tab; shot 86-window-switcher 1
+close_apps
+
+# Files: grid, list, columns, gallery; a second tab; search
+fmconf() { as_user bash -c "mkdir -p ~/.config/cutefish; f=~/.config/cutefish/filemanager.conf; grep -v '^viewMethod=' \"\$f\" 2>/dev/null > \"\$f.t\"; echo viewMethod=$1 >> \"\$f.t\"; mv \"\$f.t\" \"\$f\""; }
+as_user bash -c 'cd ~/Pictures 2>/dev/null || mkdir -p ~/Pictures; for c in tomato skyblue gold seagreen orchid; do convert -size 640x400 "xc:$c" ~/Pictures/$c.png 2>/dev/null || true; done' >/dev/null 2>&1 || true
+docs="$(getent passwd "$LIVEUSER" | cut -d: -f6)"
+for v in 1:grid 0:list 3:columns 2:gallery; do fmconf "${v%%:*}"; app_shot "87-files-${v#*:}" 7 cutefish-filemanager "$docs/Pictures"; done
+fmconf 1
+app cutefish-filemanager "$docs"; sleep 6; key ctrl+t; shot 87-files-two-tabs 2; key ctrl+f; shot 87-files-search 2
+close_apps
+
+# Every Settings pane
+for p in account general menu-bar wifi bluetooth network vpn battery accessibility appearance control-panel desktop-dock displays \
+         wallpaper sound notifications focus lock-screen notch privacy search users keyboard mouse trackpad mac-apps windows-apps default-apps; do
+    app_shot "88-settings-$p" 9 cupertino-settings --pane "$p"
+done
+app_shot 88-settings-about 9 cupertino-settings --about
+close_apps
+
+# Every application on the image
+as_user bash -c 'printf "nexiloopOS\n\nEvery surface, one image each.\n" > ~/Documents/Welcome.txt' 2>/dev/null || true
+app_shot 89-app-text-editor 7 cutefish-text-editor "$docs/Documents/Welcome.txt"
+app_shot 89-app-calculator 6 cutefish-calculator
+app_shot 89-app-calendar 6 cutefish-calendar
+app_shot 89-app-clock 6 cutefish-clock
+app_shot 89-app-system-monitor 8 cutefish-system-monitor
+app_shot 89-app-disk-utility 8 cutefish-disk-utility
+app_shot 89-app-preview 7 cutefish-preview "$docs/Pictures/skyblue.png"
+app_shot 89-app-video-player 7 cutefish-video-player
+app_shot 89-app-cutefish-settings 8 cutefish-settings
+app_shot 89-app-installer 8 cutefish-installer
+app_shot 89-app-ask-tabs 12 nexiloop-ask https://example.org https://www.debian.org/
+app cutefish-terminal; sleep 6; key ctrl+shift+t; shot 89-app-terminal-tabs 2
+close_apps
+
 # Ten apps at once
 close_apps
 for a in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-calculator cutefish-calendar \

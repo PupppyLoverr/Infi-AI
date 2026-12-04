@@ -32,7 +32,7 @@ jobs:
     name: ISO ${{ matrix.arch }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +50,9 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android; df -h /
 
       - uses: actions/checkout@v4
+        with:
+          # A workflow_run event's own ref is the default branch: build the branch the packages came from.
+          ref: ${{ github.event.workflow_run.head_branch || github.ref }}
 
       - name: Package cache
         uses: actions/cache@v4
@@ -137,7 +140,7 @@ jobs:
             python3 tools/ci/vm-driver.py "serial-$label.log" "qmp-$label.sock" "/tmp/surfaces-$label" > "driver-$label.log" 2>&1 &
             sleep 2; kill -0 $pid 2>/dev/null || { echo "qemu ($label) exited at start"; return 1; }
             sleep 3
-            while kill -0 $pid 2>/dev/null && [ $t -lt 900 ]; do
+            while kill -0 $pid 2>/dev/null && [ $t -lt 2700 ]; do
               echo "screendump /tmp/$label-$t.ppm" | socat - "UNIX-CONNECT:mon-$label.sock" >/dev/null 2>&1 || true
               grep -q 'NXP done' "serial-$label.log" 2>/dev/null && break
               sleep 15; t=$((t + 15))
@@ -271,4 +274,6 @@ jobs:
 
       - name: Publish screenshots to the branch
         if: matrix.arch == 'amd64' && always()
+        env:
+          SHOTS_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: tools/ci/publish-shots.sh shots docs/shots/consolidation "consolidation ISO shots for ${GITHUB_SHA::7}"
