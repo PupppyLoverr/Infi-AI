@@ -20,6 +20,10 @@ done
 export VMWORK=/workspace/infi-ai-vm SH=/workspace/infi-ai-vmshare
 install -m755 "$HERE/nxctl" "$OUT/share/bin/nxctl"; cp "$HERE/conf.py" "$OUT/share/conf.py"
 ACCEL=(-accel tcg,thread=multi -cpu max); [[ -w /dev/kvm ]] && ACCEL=(-accel kvm -cpu host)
+# GPU=virgl (plan P5 memory budgets, on dispatch): a 3D virtio GPU rendered by the host through EGL, so the
+# guest compositor takes its GPU path instead of llvmpipe. Default: plain virtio-vga (llvmpipe in the guest).
+GPU_ARGS=(-device virtio-vga,id=gpu0,xres=1920,yres=1080 -display none)
+[[ "${GPU:-llvmpipe}" == virgl ]] && GPU_ARGS=(-device virtio-vga-gl,id=gpu0,xres=1920,yres=1080 -display egl-headless${RENDERNODE:+,rendernode=$RENDERNODE})
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 # GRUB menu: boot the ISO's own boot loader for a few seconds.
 if [[ " $SETS " == *" grub "* ]]; then
@@ -33,7 +37,7 @@ APPEND="boot=live components quiet splash loglevel=3 plymouth.force-scale=1 user
 rm -f "$OUT/vm/serial.log" "$OUT/share/agent-ready" "$OUT/share/probe-apps"
 qemu-system-x86_64 "${ACCEL[@]}" -smp 4 -m "${VM_MEM:-6144}" \
   -kernel "$OUT/k/live/vmlinuz" -initrd "$OUT/k/live/initrd.img" -append "$APPEND" -cdrom "$ISO" \
-  -device virtio-vga,id=gpu0,xres=1920,yres=1080 -display none \
+  "${GPU_ARGS[@]}" \
   -device virtio-keyboard-pci -device virtio-tablet-pci \
   -virtfs local,path="$OUT/share",mount_tag=share,security_model=none,id=share \
   -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 \

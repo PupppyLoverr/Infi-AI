@@ -15,6 +15,11 @@ on:
         description: 'Release compression (zstd) instead of lz4'
         type: boolean
         default: false
+      gpu:
+        description: 'Guest GPU for the boot run: llvmpipe (plain virtio-vga) or virgl (virtio-vga-gl, host EGL)'
+        type: choice
+        options: [llvmpipe, virgl]
+        default: llvmpipe
       fast_image:
         description: 'Add the installer fast-mode image (live/rootfs.img.zst; about doubles the ISO)'
         type: boolean
@@ -127,7 +132,7 @@ jobs:
           retention-days: 7
 
   boot:
-    name: Boot and scenarios (amd64, KVM, llvmpipe)
+    name: Boot and scenarios (amd64, KVM, ${{ inputs.gpu || 'llvmpipe' }})
     needs: iso
     # Only the amd64 ISO is needed: an arm64 failure does not hold these back.
     if: ${{ !cancelled() }}
@@ -144,15 +149,24 @@ jobs:
           sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils libarchive-tools python3-pil imagemagick >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      - name: Host EGL for virgl
+        if: inputs.gpu == 'virgl'
+        run: |
+          # Hosted runners have no GPU: vgem gives a render node and Mesa's llvmpipe renders on the host.
+          sudo apt-get -qq install -y qemu-system-modules-opengl libegl-mesa0 libgbm1 mesa-utils >/dev/null || true
+          sudo modprobe vgem || true; sudo chmod 666 /dev/dri/renderD* 2>/dev/null || true; ls -l /dev/dri || true
+          echo "RENDERNODE=$(ls /dev/dri/renderD* 2>/dev/null | head -1)" >> "$GITHUB_ENV"
       - name: Boot the live ISO and run the scenarios
         # Leaves time for the report, the upload and the published shots within the job's limit.
         timeout-minutes: 215
+        env:
+          GPU: ${{ inputs.gpu || 'llvmpipe' }}
         run: ci/vm/ci-iso-run.sh out/nexiloopOS-debian13-amd64.iso run ${{ inputs.sets || 'grub boot fixtures p5 surfaces notch notch-upg lock w traffic' }}
       - name: Report
         if: always()
         run: |
-          cp run/nxp.txt nxp-llvmpipe.txt 2>/dev/null || true
-          python3 tools/ci/nxp-report.py nxp-llvmpipe.txt | tee -a "$GITHUB_STEP_SUMMARY" > run/measurements.md || true
+          g="${{ inputs.gpu || 'llvmpipe' }}"; cp run/nxp.txt "nxp-$g.txt" 2>/dev/null || true; cp run/nxp.txt nxp-llvmpipe.txt 2>/dev/null || true
+          python3 tools/ci/nxp-report.py "nxp-$g.txt" | tee -a "$GITHUB_STEP_SUMMARY" > run/measurements.md || true
           cat run/boot-time.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           cat run/shots/p5/p5-results.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           for f in run/scenario-*.log; do echo "#### $f"; tail -5 "$f"; done >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
