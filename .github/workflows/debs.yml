@@ -121,7 +121,7 @@ jobs:
               BUILD=/tmp/pkg-build OUT=/work/out/debs os/nexiloop/build-debs.sh
 
               # 2. Build & package all 4 Cutefish forks (compositor, filemanager, ask, setup-assistant)
-              cmake -S os/cutefish/compositor -B /tmp/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/cutefish/compositor -B /tmp/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /tmp/build-comp -j"$(nproc)"
               ctest --test-dir /tmp/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test"
               BUILD=/tmp/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh

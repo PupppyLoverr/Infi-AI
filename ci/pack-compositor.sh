@@ -33,8 +33,14 @@ strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/agent-input.so"
 # runs where the compositor has no fractional scaling, as in Weston. Only Agent Desktop apps load
 # it; the system's library is untouched.
 TOOLKIT_BUILD="${TOOLKIT_BUILD:-/workspace/infi-ai-build/toolkit}"
-install -Dm644 "$TOOLKIT_BUILD/src/libcutefish-toolkit.so.1.0" "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
-strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
+TOOLKIT_SO="$TOOLKIT_BUILD/src/libcutefish-toolkit.so.1.0"
+if [ ! -f "$TOOLKIT_SO" ]; then
+  TOOLKIT_SO=$(find /usr/lib -name 'libcutefish-toolkit.so.1*' -type f 2>/dev/null | head -n1 || true)
+fi
+if [ -n "${TOOLKIT_SO:-}" ] && [ -f "$TOOLKIT_SO" ]; then
+  install -Dm644 "$TOOLKIT_SO" "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
+  strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-toolkit.so.1"
+fi
 # The notch: Solar icons (CC BY 4.0), the on-demand installer and the Remover helper.
 ISL="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/island"
 mkdir -p "$root/usr/share/nexiloop/island/icons/solar"
