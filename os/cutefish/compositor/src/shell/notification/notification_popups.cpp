@@ -95,7 +95,9 @@ NotificationPopups::Banner::Banner(NotificationPopups *popups, const Notificatio
     m_card->onCloseClicked = [&model, bannerId] { model.close(bannerId); };
     m_card->onActionClicked = [&model, bannerId](const std::string &key) {
         model.invokeAction(bannerId, key);
-        model.close(bannerId);
+        // A reply closes the notification once it is sent, not before.
+        if (key != "inline-reply")
+            model.close(bannerId);
     };
     m_card->onHoveredChanged = [this] { updateTimer(); };
     m_card->onImplicitHeightChanged = [this] {

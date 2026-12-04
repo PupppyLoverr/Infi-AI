@@ -155,6 +155,10 @@ NotificationCentre::Row::Row(NotificationCentre *centre, ui::Window *window)
         else
             m_centre->dismissRows([this](const Row &row) { return &row == this; });
     };
+    m_card->onActionClicked = [this](const std::string &key) {
+        if (key == "inline-reply" && m_centre->onReplyClicked)
+            m_centre->onReplyClicked(m_notification.id);
+    };
     m_card->onHoveredChanged = [this] { m_content->requestPaint(); };
     // Deferred: the layout pass writes what the target height reads.
     m_card->onImplicitHeightChanged = [this] { m_centre->scheduleLayout(); };
@@ -174,7 +178,11 @@ void NotificationCentre::Row::setNotification(const Notification &notification, 
     m_notification = notification;
     m_groupKey = notification.groupKey();
     Notification shown = notification;
+    // The Centre shows no actions of the sender's, but a reply can still be written (nexiloop).
     shown.actions.clear();
+    for (const Notification::Action &action : notification.actionList())
+        if (action.key == "inline-reply")
+            shown.actions = {action.key, action.label.empty() ? std::string("Reply") : action.label};
     shown.value = -1;
     m_card->setNotification(shown);
     m_card->setTimeText(timeText);

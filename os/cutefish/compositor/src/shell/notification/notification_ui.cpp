@@ -17,6 +17,12 @@ NotificationUi::NotificationUi(Shell *shell, std::unique_ptr<Notifications> noti
     , m_centre(std::make_unique<NotificationCentre>(shell, m_notifications->history(), m_notifications->banners()))
 {
     m_openChanged = m_centre->openChanged.connect([this] { panelsChanged(); });
+    // Reply from the Centre: the Centre closes so the notch's reply field is in view.
+    m_centre->onReplyClicked = [this](uint32_t id) {
+        m_centre->close();
+        m_notifications->requestReply(id);
+    };
+
 }
 
 NotificationUi::~NotificationUi()

@@ -169,3 +169,30 @@ fn a_store_round_trips_and_removes_a_dropped_override() {
     let (back, _) = NotificationSettings::load(&path, None).unwrap();
     assert_eq!(back, s);
 }
+
+#[test]
+fn an_application_can_break_through_focus() {
+    let (s, problems) = NotificationSettings::parse(
+        "app.org.example.Mail.during_focus = on\napp.chat.during_focus = maybe\n",
+        None,
+    );
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(s.policy("org.example.Mail").during_focus);
+    assert!(!s.policy("chat").during_focus, "a bad value is unset");
+    assert!(!s.policy("other").during_focus, "unset is off");
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notifications.conf");
+    let mut s = NotificationSettings::UNSET;
+    s.set_app(
+        "org.example.Mail",
+        AppOverride {
+            during_focus: Some(true),
+            ..Default::default()
+        },
+    );
+    assert!(s.store(&path).unwrap().is_empty());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("app.org.example.Mail.during_focus = on\n"), "{text}");
+    assert_eq!(NotificationSettings::load(&path, None).unwrap().0, s);
+}

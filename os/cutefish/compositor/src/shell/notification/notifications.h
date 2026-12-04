@@ -50,6 +50,13 @@ public:
     NotificationBanners &banners() { return m_banners; }
     NotificationServer &server() { return m_server; }
 
+    // nexiloop: the Reply button of a notification that takes an inline reply. The shell answers
+    // it with the notch's reply field (the notch's own code is not changed for this). Returns
+    // false for an id that is neither a banner nor in the Notification Centre, or that takes no
+    // reply.
+    bool requestReply(uint32_t id);
+    base::Signal<const Notification &> replyRequested;
+
 private:
     base::dbus::Connection *m_bus;
     NotificationSettings m_settings;

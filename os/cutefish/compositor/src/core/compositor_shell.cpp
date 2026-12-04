@@ -969,6 +969,10 @@ void CompositorShell::initShell()
                     shell::nexiloop::Config::instance().flag("Island/InlineReply", true))
                     island->startReply(n.appName, n.summary, n.id);
             }));
+    // nexiloop (P5): the Reply button of a banner or a Notification Centre card opens the same
+    // reply field in the notch; what is typed goes back as NotificationReplied.
+    m_shellSubscriptions.push_back(notifications->notifications().replyRequested.connect(
+            [island](const shell::Notification &n) { island->startReply(n.appName, n.summary, n.id); }));
     // nexiloop: Snap Layouts under the green button.
     m_shell->addComponent(std::make_unique<shell::SnapLayoutsPopover>(m_shell.get()));
     // nexiloop (W07): Snap assist, the other windows offered for the free half after a snap.

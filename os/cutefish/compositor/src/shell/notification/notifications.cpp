@@ -31,6 +31,9 @@ Notifications::Notifications(dbus::Connection *bus, Applications &applications, 
         if (m_object)
             m_object->emitSignal("doNotDisturbChanged");
     }));
+    // A banner's Reply button (nexiloop).
+    m_subscriptions.push_back(m_banners.replyRequested.connect(
+            [this](const Notification &notification) { replyRequested(notification); }));
     m_subscriptions.push_back(m_settings.applicationsChanged.connect([this] {
         if (m_object)
             m_object->emitSignal("applicationsChanged");
@@ -42,6 +45,21 @@ Notifications::~Notifications()
     if (m_object && m_bus)
         m_bus->releaseName("org.cutefish.Notification");
     waitForFileThread();
+}
+
+bool Notifications::requestReply(uint32_t id)
+{
+    for (const std::vector<Notification> *list : {&m_banners.notifications(), &m_history.notifications()}) {
+        for (const Notification &notification : *list) {
+            if (notification.id != id)
+                continue;
+            if (!notification.hasAction("inline-reply"))
+                return false;
+            replyRequested(notification);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Notifications::registerServices()
@@ -67,6 +85,17 @@ bool Notifications::registerServices()
     object->addMethod("setApplicationMode",
                       [this](const std::string &key, int32_t mode) { m_settings.setApplicationMode(key, mode); },
                       dbus::ArgumentNames{{"key", "mode"}, {}});
+    // nexiloop: the Focus filter (settingsd sets it from notifications.conf).
+    object->addMethod("setFocusFilter",
+                      [this](bool criticalDuringFocus, const std::vector<std::string> &allowed) {
+                          m_settings.setFocusFilter(criticalDuringFocus, allowed);
+                      },
+                      dbus::ArgumentNames{{"criticalDuringFocus", "allowed"}, {}});
+    object->addProperty("criticalDuringFocus", [this] { return m_settings.criticalDuringFocus(); });
+    object->addProperty("focusAllowed", [this] { return m_settings.focusAllowed(); });
+    // nexiloop: a Reply button in a banner or the Notification Centre asks for the notch's reply field.
+    object->addMethod("requestReply", [this](uint32_t id) { return requestReply(id); },
+                      dbus::ArgumentNames{{"id"}, {"accepted"}});
     object->addSignal("doNotDisturbChanged", "");
     object->addSignal("applicationsChanged", "");
     object->addProperty("doNotDisturb", [this] { return m_settings.doNotDisturb(); });

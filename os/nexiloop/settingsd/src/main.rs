@@ -56,6 +56,10 @@ pub enum Arg {
     I(i32),
     D(f64),
     S(String),
+    /// setFocusFilter(criticalDuringFocus, allowed application ids)
+    Focus(bool, Vec<String>),
+    /// setApplicationMode(application id, 0 banners | 1 Centre only | 2 off)
+    Mode(String, i32),
 }
 
 const SERVICES: &str = "org.cutefish.Services";
@@ -298,8 +302,37 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             }
         }
         "notifications.conf" => {
+            const NOTIFICATION: &str = "org.cutefish.Notification";
+            let call = |method, arg| Action::Call { dest: NOTIFICATION, path: "/Notification", iface: NOTIFICATION, method, arg };
             if let Some(dnd) = on("do_not_disturb") {
-                out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(dnd) });
+                out.push(call("setDoNotDisturb", Arg::B(dnd)));
+            }
+            // The Focus filter (P5): what still shows a banner while Focus is on. apply_file hands
+            // over every Focus key when any of them changed, so the list here is complete.
+            if values.keys().any(|k| is_focus_key(k)) {
+                let critical = on("critical_during_dnd").unwrap_or(true);
+                let allowed: Vec<String> = values
+                    .iter()
+                    .filter_map(|(k, v)| {
+                        let id = k.strip_prefix("app.")?.strip_suffix(".during_focus")?;
+                        (conf::switch(v) == Some(true) && valid_app_id(id)).then(|| id.to_string())
+                    })
+                    .collect();
+                out.push(call("setFocusFilter", Arg::Focus(critical, allowed)));
+            }
+            // Per application: Allow off is "off", alert style None is "Notification Centre only".
+            let mut apps: BTreeMap<&str, i32> = BTreeMap::new();
+            for k in values.keys() {
+                let Some((id, field)) = k.strip_prefix("app.").and_then(|r| r.rsplit_once('.')) else { continue };
+                if !valid_app_id(id) || !(field == "allow" || field == "alert_style") {
+                    continue;
+                }
+                let allow = values.get(&format!("app.{id}.allow")).and_then(|v| conf::switch(v)).unwrap_or(true);
+                let quiet = values.get(&format!("app.{id}.alert_style")).map(|s| s.trim() == "none").unwrap_or(false);
+                apps.insert(id, if !allow { 2 } else if quiet { 1 } else { 0 });
+            }
+            for (id, mode) in apps {
+                out.push(call("setApplicationMode", Arg::Mode(id.to_string(), mode)));
             }
         }
         "compositor.json" => {
@@ -475,10 +508,22 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
                 Arg::I(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::D(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::S(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v.as_str(),)),
+                Arg::Focus(critical, allowed) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*critical, allowed)),
+                Arg::Mode(id, mode) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(id.as_str(), *mode)),
             };
             r.map(|_| ()).map_err(|e| format!("{dest} {method}: {e}"))
         }
     }
+}
+
+/// `critical_during_dnd` and `app.<id>.during_focus`: the keys of the Focus filter.
+fn is_focus_key(key: &str) -> bool {
+    key == "critical_during_dnd" || (key.starts_with("app.") && key.ends_with(".during_focus"))
+}
+
+/// An application id notifications.conf can name (cupertino-defaults' `valid_app_id`).
+fn valid_app_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 255 && id.trim() == id && !id.ends_with('.') && !id.chars().any(|c| c.is_control() || c == '=' || c == '#')
 }
 
 fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, BTreeMap<String, String>>) {
@@ -491,6 +536,35 @@ fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, B
     }
     // Magnification needs both of its keys.
     let mut input = changed.clone();
+    // The Focus filter is set whole: every Focus key when one of them changed or went away; an
+    // application's mode needs both its Allow and alert-style keys.
+    if name == "notifications.conf" {
+        let focus = |m: &BTreeMap<String, String>| m.iter().filter(|(k, _)| is_focus_key(k)).map(|(k, v)| (k.clone(), v.clone())).collect::<BTreeMap<_, _>>();
+        if focus(&values) != focus(&previous) {
+            input.extend(focus(&values));
+            input.entry("critical_during_dnd".to_string()).or_insert_with(|| values.get("critical_during_dnd").cloned().unwrap_or_else(|| "on".into()));
+        }
+        for (k, _) in changed.iter() {
+            if let Some((id, field)) = k.strip_prefix("app.").and_then(|r| r.rsplit_once('.')) {
+                if field == "allow" || field == "alert_style" {
+                    for other in ["allow", "alert_style"] {
+                        let key = format!("app.{id}.{other}");
+                        if let Some(v) = values.get(&key) {
+                            input.entry(key).or_insert_with(|| v.clone());
+                        }
+                    }
+                }
+            }
+        }
+        // An Allow or alert style taken away returns the application to banners.
+        for (k, _) in previous.iter().filter(|(k, _)| !values.contains_key(*k)) {
+            if let Some((id, field)) = k.strip_prefix("app.").and_then(|r| r.rsplit_once('.')) {
+                if field == "allow" || field == "alert_style" {
+                    input.entry(format!("app.{id}.allow")).or_insert_with(|| values.get(&format!("app.{id}.allow")).cloned().unwrap_or_else(|| "on".into()));
+                }
+            }
+        }
+    }
     for pair in [("magnification", "large_size"), ("large_size", "magnification")] {
         if input.contains_key(pair.0) {
             if let Some(v) = values.get(pair.1) {
@@ -800,6 +874,25 @@ mod tests {
 
     /// Adapted from H's pane_bridge_tests: every file Cupertino Settings writes drives something, and a
     /// second pass over unchanged files does nothing.
+    #[test]
+    fn notifications_conf_sets_the_focus_filter_and_application_modes() {
+        let a = translate("notifications.conf", &map(&[
+            ("critical_during_dnd", "off"),
+            ("app.org.example.Mail.during_focus", "on"),
+            ("app.chat.during_focus", "off"),
+            ("app.bad=id.during_focus", "on"),
+            ("app.chat.allow", "off"),
+            ("app.org.example.News.alert_style", "none"),
+            ("app.org.example.Mail.alert_style", "banners"),
+        ]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setFocusFilter", arg: Arg::Focus(false, l), .. } if l == &vec!["org.example.Mail".to_string()])), "{a:?}");
+        let mode = |id: &str, m: i32| a.iter().any(|x| matches!(x, Action::Call { method: "setApplicationMode", arg: Arg::Mode(i, n), .. } if i == id && *n == m));
+        assert!(mode("chat", 2) && mode("org.example.News", 1) && mode("org.example.Mail", 0), "{a:?}");
+        // Nothing about Focus or applications: no Focus call.
+        let b = translate("notifications.conf", &map(&[("do_not_disturb", "on")]));
+        assert_eq!(b.len(), 1, "{b:?}");
+    }
+
     #[test]
     fn every_settings_file_reaches_the_desktop() {
         let fixtures: &[(&str, &[(&str, &str)])] = &[

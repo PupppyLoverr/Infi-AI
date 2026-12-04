@@ -78,7 +78,9 @@ public:
     void expired(uint32_t id);
     void close(uint32_t id);
     void invokeDefaultAction(uint32_t id);
+    // "inline-reply" is not sent as an action: it asks for a reply field (replyRequested).
     void invokeAction(uint32_t id, const std::string &actionKey);
+    base::Signal<const Notification &> replyRequested;
 
 private:
     void add(const Notification &notification);

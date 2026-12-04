@@ -342,7 +342,8 @@ void NotificationCard::setNotification(const Notification &notification)
     for (const Notification::Action &action : actions) {
         if (int(wanted.size()) == kMaxActions)
             break;
-        wanted.emplace_back(action.key, action.label);
+        // An inline reply's label is its field's placeholder, and may be empty (nexiloop).
+        wanted.emplace_back(action.key, action.key == "inline-reply" && action.label.empty() ? "Reply" : action.label);
     }
     for (ActionButton *button : m_actions)
         takeChild(button);

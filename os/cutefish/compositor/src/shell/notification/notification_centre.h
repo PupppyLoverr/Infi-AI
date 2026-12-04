@@ -70,6 +70,8 @@ public:
     void toggle(ShellWindow *parent, const base::Point &position);
     bool isOpen() const { return m_open; }
     base::Signal<> openChanged;
+    // nexiloop: the Reply button on a card whose notification takes an inline reply.
+    std::function<void(uint32_t id)> onReplyClicked;
 
     // Global logical popup window geometry, while open.
     base::Rect geometry() const { return m_geometry; }

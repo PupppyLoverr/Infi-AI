@@ -285,6 +285,28 @@ after="$(kbd)"
 as_user bash -c 'if [ -f ~/.config/cupertino/keyboard.conf.probe ]; then mv -f ~/.config/cupertino/keyboard.conf.probe ~/.config/cupertino/keyboard.conf; else rm -f ~/.config/cupertino/keyboard.conf; fi'
 as_user busctl --user call org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1 setLayout s "" >/dev/null 2>&1 || true
 
+# Notifications (P5): Reply from a Notification Centre card opens the notch's reply field; the
+# Focus filter set over D-Bus (as settingsd does from notifications.conf) reads back.
+nbus() { as_user busctl --user call org.cutefish.Notification /Notification org.cutefish.Notification "$@" 2>/dev/null; }
+conf Island InlineReply false; sleep 2   # so only the Reply button opens the field
+nid="$(as_user busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
+    Notify 'susssasa{sv}i' Messages 0 '' 'Ana' 'Lunch at one?' 4 inline-reply '' default Open 0 0 2>/dev/null | awk '{print $2}')"
+shot 26a-notification-banner-reply 2
+click 1250 14; shot 26b-notification-centre-reply 2; key esc
+replied="$(nbus requestReply u "${nid:-0}")"
+shot 26c-notification-reply-field 2
+[[ "$replied" == "b true" ]] && say notification-reply ok "id $nid" || say notification-reply fail "id ${nid:-none}: ${replied:-no reply}"
+key esc; conf Island InlineReply true
+nbus setDoNotDisturb b true >/dev/null
+nbus setFocusFilter bas false 1 org.cutefish.Settings >/dev/null
+allowed="$(as_user busctl --user get-property org.cutefish.Notification /Notification org.cutefish.Notification focusAllowed 2>/dev/null)"
+critical="$(as_user busctl --user get-property org.cutefish.Notification /Notification org.cutefish.Notification criticalDuringFocus 2>/dev/null)"
+as_user notify-send -u critical 'Held by Focus' 'critical, but CriticalDuringFocus is off' 2>/dev/null || true
+shot 27-focus-holds-banner 2
+[[ "$allowed" == 'as 1 "org.cutefish.Settings"' && "$critical" == "b false" ]] \
+    && say focus-filter ok "$allowed; critical $critical" || say focus-filter fail "${allowed:-no reply}; ${critical:-no reply}"
+nbus setFocusFilter bas true 0 >/dev/null; nbus setDoNotDisturb b false >/dev/null
+
 # Dock layouts and desktop
 conf Dock Layout taskbar; shot 33-dock-taskbar 4; conf Dock Layout macos; sleep 2
 

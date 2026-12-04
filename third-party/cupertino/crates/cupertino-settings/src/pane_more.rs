@@ -47,6 +47,8 @@ pub enum More {
     AppAllow(usize),
     /// An application of the notification list, by index: how its alerts show.
     AppStyle(usize),
+    /// The application's banners still show while Focus is on (nexiloop: `app.<id>.during_focus`).
+    AppFocus(usize),
     /// Whether critical notifications come through Do Not Disturb.
     CriticalInFocus,
 }
@@ -797,7 +799,7 @@ pub fn users_sections(live: &Live) -> Vec<Section> {
     )]
 }
 
-/// The Allow and alert style rows of the application at `index`.
+/// The Allow, alert style and Focus rows of the application at `index`.
 pub fn app_rows(index: usize, own: &cupertino_defaults::notifications::AppOverride) -> Vec<Row> {
     let key = |k| Backend::Key(File::Notifications, k);
     vec![
@@ -820,6 +822,14 @@ pub fn app_rows(index: usize, own: &cupertino_defaults::notifications::AppOverri
                 },
             },
             key("app.<id>.alert_style"),
+        ),
+        row(
+            ControlId::More(More::AppFocus(index)),
+            "Allow during Focus",
+            Control::Switch {
+                on: own.during_focus.unwrap_or(false),
+            },
+            key("app.<id>.during_focus"),
         ),
     ]
 }
@@ -980,7 +990,7 @@ pub fn change(more: More, value: Value, settings: &mut Settings, live: &Live) ->
             store(File::Launcher)
         }
         More::ExcludeAdd => vec![Effect::AskExclusion],
-        More::AppAllow(i) | More::AppStyle(i) => {
+        More::AppAllow(i) | More::AppStyle(i) | More::AppFocus(i) => {
             let Some((app, _)) = crate::panes::notification_apps(settings, live)
                 .into_iter()
                 .nth(i)
@@ -995,6 +1005,8 @@ pub fn change(more: More, value: Value, settings: &mut Settings, live: &Live) ->
                 .unwrap_or_default();
             if matches!(more, More::AppAllow(_)) {
                 own.allow = (!on).then_some(false);
+            } else if matches!(more, More::AppFocus(_)) {
+                own.during_focus = on.then_some(true);
             } else {
                 own.alert_style = match AlertStyle::ALL.get(index) {
                     Some(AlertStyle::Banners) => None,

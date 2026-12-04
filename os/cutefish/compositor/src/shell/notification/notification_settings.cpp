@@ -26,6 +26,21 @@ static NotificationSettings::ApplicationMode toApplicationMode(int64_t value)
     }
 }
 
+// The list as written, without empty or blank entries.
+static std::vector<std::string> cleanKeys(const std::vector<std::string> &list)
+{
+    std::vector<std::string> keys;
+    for (std::string key : list) {
+        while (!key.empty() && key.back() == ' ')
+            key.pop_back();
+        while (!key.empty() && key.front() == ' ')
+            key.erase(key.begin());
+        if (!key.empty() && std::find(keys.begin(), keys.end(), key) == keys.end())
+            keys.push_back(std::move(key));
+    }
+    return keys;
+}
+
 NotificationSettings::NotificationSettings(Applications &applications, std::string path)
     : m_applications(applications)
     , m_path(std::move(path))
@@ -36,6 +51,10 @@ NotificationSettings::NotificationSettings(Applications &applications, std::stri
                                      m_entries.try_emplace(key, std::move(application));
                                  if (!m_ready)
                                      m_doNotDisturb = m_doNotDisturb || stored.doNotDisturb;
+                                 if (!m_ready && !m_focusFilterSet) {
+                                     m_criticalDuringFocus = stored.criticalDuringFocus;
+                                     m_focusAllowed = std::move(stored.focusAllowed);
+                                 }
                                  m_ready = true;
                                  ready();
                                  if (m_doNotDisturb)
@@ -51,6 +70,8 @@ NotificationSettings::Stored NotificationSettings::load(const std::string &path)
     const base::Settings settings(path);
     Stored stored;
     stored.doNotDisturb = settings.boolValue("Notifications/DoNotDisturb", false);
+    stored.criticalDuringFocus = settings.boolValue("Notifications/CriticalDuringFocus", true);
+    stored.focusAllowed = cleanKeys(settings.stringListValue("Notifications/FocusAllowed"));
     for (const std::string &group : settings.childGroups("Notifications/Applications")) {
         const std::string prefix = "Notifications/Applications/" + group + '/';
         Application application;
@@ -72,6 +93,29 @@ void NotificationSettings::setDoNotDisturb(bool enabled)
         settings.setValue("Notifications/DoNotDisturb", enabled);
     });
     doNotDisturbChanged();
+}
+
+void NotificationSettings::setFocusFilter(bool criticalDuringFocus, std::vector<std::string> allowed)
+{
+    std::vector<std::string> keys = cleanKeys(allowed);
+    m_focusFilterSet = true;
+    if (m_criticalDuringFocus == criticalDuringFocus && m_focusAllowed == keys)
+        return;
+    m_criticalDuringFocus = criticalDuringFocus;
+    m_focusAllowed = keys;
+    writeSettings(m_path, [criticalDuringFocus, keys](base::Settings &settings) {
+        settings.setValue("Notifications/CriticalDuringFocus", criticalDuringFocus);
+        settings.setValue("Notifications/FocusAllowed", keys);
+    });
+    focusFilterChanged();
+}
+
+bool NotificationSettings::breaksThroughFocus(const Notification &notification) const
+{
+    if (notification.urgency >= 2 && m_criticalDuringFocus)
+        return true;
+    const std::string key = notification.applicationKey();
+    return !key.empty() && std::find(m_focusAllowed.begin(), m_focusAllowed.end(), key) != m_focusAllowed.end();
 }
 
 NotificationSettings::ApplicationMode NotificationSettings::applicationMode(const std::string &key) const

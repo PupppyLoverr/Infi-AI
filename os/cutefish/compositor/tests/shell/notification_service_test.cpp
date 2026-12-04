@@ -358,6 +358,87 @@ TEST_F(NotificationServiceTest, FollowsTheApplicationModesAndDoNotDisturb)
     EXPECT_EQ(notifications->history().count(), 2);
 }
 
+// nexiloop (P5): Focus holds banners except critical ones (when allowed) and the applications
+// let through; the Centre still gets the rest, and the filter persists in shell.conf.
+TEST_F(NotificationServiceTest, FocusLetsThroughOnlyWhatItsFilterAllows)
+{
+    start("[Notifications]\nDoNotDisturb=true\nCriticalDuringFocus=false\nFocusAllowed=org.example.Mail, \n");
+    EXPECT_FALSE(notifications->settings().criticalDuringFocus());
+    ASSERT_EQ(notifications->settings().focusAllowed(), std::vector<std::string>{"org.example.Mail"});
+
+    notify("Chat message");
+    notify("Battery", 0, {{"urgency", dbus::Variant(uint8_t(2))}});
+    settle();
+    EXPECT_EQ(notifications->banners().count(), 0);  // critical is held too: CriticalDuringFocus=false
+    EXPECT_EQ(notifications->history().count(), 2);
+
+    Notification mail;
+    mail.desktopEntry = "org.example.Mail";
+    mail.appName = "Mail";
+    EXPECT_TRUE(notifications->settings().breaksThroughFocus(mail));
+    Notification chat;
+    chat.desktopEntry = "org.example.Chat";
+    EXPECT_FALSE(notifications->settings().breaksThroughFocus(chat));
+
+    // settingsd sets the filter over D-Bus.
+    EXPECT_FALSE(client.call("org.cutefish.Notification", "/Notification", "org.cutefish.Notification",
+                             "setFocusFilter", true, std::vector<std::string>{"org.example.Chat", " ", "org.example.Chat"})
+                         .isError());
+    EXPECT_TRUE(notifications->settings().criticalDuringFocus());
+    EXPECT_EQ(notifications->settings().focusAllowed(), std::vector<std::string>{"org.example.Chat"});
+    notify("Chat again");
+    settle();
+    ASSERT_EQ(notifications->banners().count(), 1);
+    EXPECT_EQ(notifications->banners().notifications().front().summary, "Chat again");
+
+    shell::waitForFileThread();
+    base::Settings saved(directory.filePath("shell.conf"));
+    EXPECT_TRUE(saved.boolValue("Notifications/CriticalDuringFocus", false));
+    EXPECT_EQ(saved.stringListValue("Notifications/FocusAllowed"), std::vector<std::string>{"org.example.Chat"});
+
+    // Focus off: everything shows again.
+    notifications->settings().setDoNotDisturb(false);
+    notify("After focus", 0, {}, {}, "Mail");
+    settle();
+    EXPECT_EQ(notifications->banners().count(), 2);
+}
+
+// nexiloop (P5): Reply on a banner or a Centre card asks for the reply field instead of sending
+// ActionInvoked; the reply itself goes back as NotificationReplied.
+TEST_F(NotificationServiceTest, ReplyAsksForTheReplyFieldAndSendsNotificationReplied)
+{
+    start();
+    std::vector<uint32_t> asked;
+    auto subscription = notifications->replyRequested.connect(
+            [&asked](const Notification &notification) { asked.push_back(notification.id); });
+    const uint32_t id = notify("Message", 0, {}, {"inline-reply", "", "default", "Open"});
+    const uint32_t plain = notify("No reply");
+    settle();
+    ASSERT_EQ(notifications->banners().count(), 2);
+
+    client.listen(kService);
+    notifications->banners().invokeAction(id, "inline-reply");
+    ASSERT_EQ(asked, std::vector<uint32_t>{id});
+    test::runFor(std::chrono::milliseconds(20));
+    for (const dbus::Message &signal : client.signalsSeen)
+        EXPECT_NE(signal.member(), "ActionInvoked");
+
+    EXPECT_FALSE(notifications->requestReply(plain));
+    EXPECT_FALSE(notifications->requestReply(9999));
+    const dbus::Reply viaBus = client.call("org.cutefish.Notification", "/Notification", "org.cutefish.Notification",
+                                           "requestReply", id);
+    EXPECT_EQ(viaBus.value<bool>(), true);
+    EXPECT_EQ(asked.size(), 2u);
+
+    notifications->server().reply(id, "on my way");
+    EXPECT_TRUE(test::runUntil([&] {
+        for (const dbus::Message &signal : client.signalsSeen)
+            if (signal.member() == "NotificationReplied")
+                return true;
+        return false;
+    }));
+}
+
 TEST_F(NotificationServiceTest, KeepsAtMostFiveBanners)
 {
     start();

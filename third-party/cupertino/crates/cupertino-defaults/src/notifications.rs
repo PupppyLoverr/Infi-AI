@@ -11,6 +11,7 @@
 //! | `app.<id>.show_previews` | `always`, `when-unlocked`, `never` | the default's |
 //! | `app.<id>.allow` | `on`, `off` | `on` |
 //! | `app.<id>.alert_style` | `banners`, `none` | `banners` |
+//! | `app.<id>.during_focus` | `on`, `off`: whether the application's banners still show while Focus (Do Not Disturb) is on | `off` |
 //!
 //! `<id>` is the application's desktop entry id without `.desktop` (`org.example.Mail`), or the name it gives itself
 //! when it names no desktop entry; [`valid_app_id`] says which ids a file can hold. The notification daemon reads the
@@ -103,6 +104,8 @@ pub struct AppOverride {
     /// Off: the application's notifications are not shown or kept at all.
     pub allow: Option<bool>,
     pub alert_style: Option<AlertStyle>,
+    /// On: the application's banners still show while Focus (Do Not Disturb) is on.
+    pub during_focus: Option<bool>,
 }
 
 impl AppOverride {
@@ -119,6 +122,8 @@ pub struct Policy {
     /// Whether the application's notifications are accepted at all.
     pub allow: bool,
     pub alert_style: AlertStyle,
+    /// Whether the application's banners still show while Focus is on.
+    pub during_focus: bool,
 }
 
 /// Everything in `notifications.conf`.
@@ -157,6 +162,7 @@ const LOCK_KEY: &str = "show_on_lock_screen";
 const PREVIEWS_KEY: &str = "show_previews";
 const ALLOW_KEY: &str = "allow";
 const STYLE_KEY: &str = "alert_style";
+const FOCUS_KEY: &str = "during_focus";
 const CRITICAL_KEY: &str = "critical_during_dnd";
 const APP_PREFIX: &str = "app.";
 
@@ -173,6 +179,7 @@ enum Setting<'a> {
     AppPreviews(&'a str, Previews),
     AppAllow(&'a str, bool),
     AppStyle(&'a str, AlertStyle),
+    AppFocus(&'a str, bool),
 }
 
 /// The key a setting belongs to, for keeping its last good value.
@@ -185,6 +192,7 @@ enum Slot<'a> {
     AppPreviews(&'a str),
     AppAllow(&'a str),
     AppStyle(&'a str),
+    AppFocus(&'a str),
 }
 
 fn slot(key: &str) -> Result<Slot<'_>, String> {
@@ -208,6 +216,7 @@ fn slot(key: &str) -> Result<Slot<'_>, String> {
         PREVIEWS_KEY => Ok(Slot::AppPreviews(id)),
         ALLOW_KEY => Ok(Slot::AppAllow(id)),
         STYLE_KEY => Ok(Slot::AppStyle(id)),
+        FOCUS_KEY => Ok(Slot::AppFocus(id)),
         _ => Err(format!("unknown setting {key:?}")),
     }
 }
@@ -221,6 +230,7 @@ fn setting<'a>(slot: &Slot<'a>, value: &str) -> Result<Setting<'a>, String> {
         Slot::AppPreviews(id) => Setting::AppPreviews(id, Previews::parse(value)?),
         Slot::AppAllow(id) => Setting::AppAllow(id, parse_switch(value)?),
         Slot::AppStyle(id) => Setting::AppStyle(id, AlertStyle::parse(value)?),
+        Slot::AppFocus(id) => Setting::AppFocus(id, parse_switch(value)?),
     })
 }
 
@@ -246,6 +256,7 @@ impl NotificationSettings {
             show_previews: own.show_previews.unwrap_or(self.show_previews),
             allow: own.allow.unwrap_or(true),
             alert_style: own.alert_style.unwrap_or(AlertStyle::Banners),
+            during_focus: own.during_focus.unwrap_or(false),
         }
     }
 
@@ -283,6 +294,9 @@ impl NotificationSettings {
             Setting::AppStyle(id, s) => {
                 self.apps.entry(id.to_owned()).or_default().alert_style = Some(s)
             }
+            Setting::AppFocus(id, on) => {
+                self.apps.entry(id.to_owned()).or_default().during_focus = Some(on)
+            }
         }
     }
 
@@ -309,6 +323,10 @@ impl NotificationSettings {
             Slot::AppStyle(id) => {
                 let kept = good.apps.get(id).and_then(|a| a.alert_style);
                 self.apps.entry(id.to_owned()).or_default().alert_style = kept;
+            }
+            Slot::AppFocus(id) => {
+                let kept = good.apps.get(id).and_then(|a| a.during_focus);
+                self.apps.entry(id.to_owned()).or_default().during_focus = kept;
             }
         }
     }
@@ -373,6 +391,9 @@ impl NotificationSettings {
             }
             if let Some(s) = a.alert_style {
                 out.insert(app_key(id, STYLE_KEY), s.key().to_owned());
+            }
+            if let Some(on) = a.during_focus {
+                out.insert(app_key(id, FOCUS_KEY), switch_text(on));
             }
         }
         out
