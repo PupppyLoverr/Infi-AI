@@ -155,7 +155,7 @@ Screenshots are produced by the probe boot in `debian.yml` (artifact `shots/surf
 | nexiloop Terminal, Agent Mode; basic Terminal | `apps/terminal`, `os/cutefish/terminal` | terminal tests | `40-nexiloop-terminal`, `40b-terminal-agent-mode`, `41-terminal-basic` |
 | Ask, bookmarks, downloads | `os/nexiloop/ask` | `bookmarks_downloads_test`; `ask-download ok` | `42-ask`, `42b-ask-bookmarks`, `72-ask-downloads` |
 | Settings panes, wheel scrolling, keyboard layout | `third-party/cupertino`, `os/nexiloop/settingsd` | settingsd and Cupertino tests; keyboard-layout gate | `43`–`47` (with `44b`, `45b`, `45c`) |
-| Setup Assistant, Agent Desktop | `os/cutefish/...setup-assistant`, `os/nexiloop/agent-desktop` | — | `48-setup-assistant`, `49-agent-desktop` |
+| Setup Assistant, Agent Desktop | `os/cutefish/installer/setup`, `os/nexiloop/agent-desktop` | — | `48-setup-assistant`, `49-agent-desktop` |
 | Scenes, screen corners | compositor scenes, `screen_corners` | `scenes_test`, `nexiloop_look_test` | `51-scene-{winter,night,forest}`, `52-screen-corners` |
 | Ten apps (memory) | — | `nxp-report.py` 1 GB budget | `60-ten-apps` |
 | Lock layouts | compositor lock | — | `70-lock-{classic,depth,editorial,glance}` |
