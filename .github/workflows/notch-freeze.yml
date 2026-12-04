@@ -4,9 +4,9 @@ name: notch freeze
 on:
   workflow_dispatch:
   push:
-    branches: [nexiloop-consolidation]
+    branches: [claude-consolidation-rewrite-branches]
   pull_request:
-    branches: [nexiloop-consolidation]
+    branches: [claude-consolidation-rewrite-branches]
 
 permissions:
   contents: read

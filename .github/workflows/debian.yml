@@ -13,9 +13,9 @@ on:
   workflow_run:
     workflows: [nexiloopOS packages]
     types: [completed]
-    branches: [nexiloop-consolidation]
+    branches: [claude-consolidation-rewrite-branches]
   push:
-    branches: [nexiloop-consolidation]
+    branches: [claude-consolidation-rewrite-branches]
     paths: ['os/nexiloop/iso/**', 'os/nexiloop/utm/**', 'os/cutefish/packaging/iso/**', 'tools/ci/nxp-report.py', 'tools/ci/vm-driver.py', 'os/nexiloop/winapps/samples/**',
             'tools/ci/boot-time.py', 'tools/ci/measure_shot.py', '.github/workflows/debian.yml']
 
@@ -64,7 +64,7 @@ jobs:
         run: |
           # The newest successful artifact of each kind, so one failing job does not hold back the other.
           mkdir -p debs
-          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b nexiloop-consolidation -L 20 --json databaseId -q '.[].databaseId')
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b claude-consolidation-rewrite-branches -L 20 --json databaseId -q '.[].databaseId')
           for kind in forks rust-debs; do
             for id in $ids; do
               if gh run download "$id" -R "$GITHUB_REPOSITORY" -n "nexiloopOS-$kind-${{ matrix.arch }}" -D debs 2>/dev/null; then

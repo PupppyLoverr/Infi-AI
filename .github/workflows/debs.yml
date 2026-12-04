@@ -7,7 +7,7 @@ name: nexiloopOS packages
 on:
   workflow_dispatch:
   push:
-    branches: [nexiloop-consolidation]
+    branches: [claude-consolidation-rewrite-branches]
     paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/**', '!os/nexiloop/iso/**',
             'apps/terminal/**', 'apps/nexiloop-notes/**', 'third-party/cupertino/**', 'ci/pack-*.sh',
             'ci/install-build-deps.sh', 'ci/apt/**', 'tools/ci/build-*.sh', '.github/workflows/debs.yml']
