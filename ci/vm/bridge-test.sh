@@ -77,7 +77,9 @@ gdbus call --session --dest org.cupertino.NotificationCenter1 --object-path /org
 # 15 Keyboard / 16 General
 KB="org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1"
 printf 'repeat_delay = 250\nrepeat_interval = 30\n' > $C/keyboard.conf
-if wait_for 'prop $KB repeatDelay | grep -q "<250>" && prop $KB repeatInterval | grep -q "<30>"'; then row keyboard PASS "keyboard.conf repeat 250/30 ms -> org.cutefish.Keyboard1 repeatDelay=250 repeatInterval=30 (layouts: GAP)"; else row keyboard FAIL "repeatDelay=$(prop $KB repeatDelay) repeatInterval=$(prop $KB repeatInterval)"; fi
-printf 'repeat_delay = 500\nrepeat_interval = 83\n' > $C/keyboard.conf
+if wait_for 'prop $KB repeatDelay | grep -q "<250>" && prop $KB repeatInterval | grep -q "<30>"'; then row keyboard PASS "keyboard.conf repeat 250/30 ms -> org.cutefish.Keyboard1 repeatDelay=250 repeatInterval=30"; else row keyboard FAIL "repeatDelay=$(prop $KB repeatDelay) repeatInterval=$(prop $KB repeatInterval)"; fi
+printf 'input_sources = de(nodeadkeys), us\n' > $C/keyboard.conf
+if wait_for 'prop $KB layout | grep -q "de-nodeadkeys"'; then row keyboard-layout PASS "input_sources de(nodeadkeys) -> org.cutefish.Keyboard1 layout=de-nodeadkeys"; else row keyboard-layout FAIL "layout=$(prop $KB layout)"; fi
+printf 'repeat_delay = 500\nrepeat_interval = 83\ninput_sources = us\n' > $C/keyboard.conf
 if gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.freedesktop.DBus.Properties.Get org.cupertino.Session1 Appearance >/dev/null; then row general PASS "General/About read through Session1 (Appearance=$(gdbus call --session --dest org.cupertino.Session1 --object-path /org/cupertino/Session1 --method org.freedesktop.DBus.Properties.Get org.cupertino.Session1 Appearance))"; else row general FAIL "Session1 not answering"; fi
 exit $fail

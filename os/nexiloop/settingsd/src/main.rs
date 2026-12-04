@@ -350,6 +350,11 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(interval) = ms("repeat_interval").filter(|v| *v > 0) {
                 out.push(k("setRepeatInterval", Arg::I(interval)));
             }
+            // Input sources: the first system layout becomes the compositor's layout, written the
+            // way its xkb tracker reads it ("layout-variant"). Decoded (custom) layouts are skipped.
+            if let Some(name) = get("input_sources").and_then(first_xkb_layout) {
+                out.push(k("setLayout", Arg::S(name)));
+            }
         }
         "power.conf" => {
             let p = |m: &'static str, a: Arg| Action::Call { dest: SERVICES, path: "/org/cutefish/Services/Power", iface: "org.cutefish.Services.Power", method: m, arg: a };
@@ -381,6 +386,23 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
         _ => {}
     }
     out
+}
+
+/// "fr(nodeadkeys)" -> "fr-nodeadkeys"; "us" -> "us"; decoded or malformed entries are skipped.
+fn first_xkb_layout(list: &str) -> Option<String> {
+    list.split(',').map(str::trim).find_map(|id| {
+        if id.is_empty() || id.starts_with("decoded:") {
+            return None;
+        }
+        let ok = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || "_-".contains(c));
+        match id.split_once('(') {
+            Some((l, v)) => {
+                let v = v.strip_suffix(')')?;
+                (ok(l) && ok(v)).then(|| format!("{l}-{v}"))
+            }
+            None => ok(id).then(|| id.to_string()),
+        }
+    })
 }
 
 fn leak(s: String) -> &'static str {
@@ -723,6 +745,15 @@ mod tests {
         let island = translate("island.conf", &map(&[("enabled", "off"), ("hud", "on")]));
         assert!(island.contains(&shell("Island", "Enabled", "false")), "{island:?}");
         assert!(island.contains(&shell("Island", "HUD", "true")), "{island:?}");
+    }
+
+    #[test]
+    fn keyboard_input_sources_set_the_compositor_layout() {
+        let a = translate("keyboard.conf", &map(&[("input_sources", "decoded:/x.json, fr(nodeadkeys), us")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setLayout", arg: Arg::S(s), .. } if s == "fr-nodeadkeys")), "{a:?}");
+        assert_eq!(first_xkb_layout("us, de"), Some("us".into()));
+        assert_eq!(first_xkb_layout("fr(, de"), Some("de".into()));
+        assert_eq!(first_xkb_layout("a b"), None);
     }
 
     // J12/B7 (adapted from the nexiloop-debian-cutefish branch's four Cutefish-backend tests).
