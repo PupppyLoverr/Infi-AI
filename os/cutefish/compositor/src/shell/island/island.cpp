@@ -155,6 +155,7 @@ public:
     explicit IslandView(Island *island)
         : m_island(island)
     {
+        setTracksHover(true);
     }
 
     bool acceptsPointer() const override { return true; }
@@ -167,14 +168,37 @@ public:
     }
 
     void pointerEnter() override { m_island->hoverChanged(true); }
-    void pointerLeave() override { m_island->hoverChanged(false); }
-
-    void hoverMove(const ui::PointerEvent &event) override
+    void pointerLeave() override
     {
-        const bool inside = m_island->m_body.contains(event.position) || m_pill.contains(event.position) ||
-                            m_close.contains(event.position);
-        if (inside != m_island->m_hovering)
-            m_island->hoverChanged(inside);
+        m_island->hoverChanged(false);
+        updateHover({-1e6, -1e6});
+    }
+
+    // With setTracksHover (the constructor): where the pointer is, for the hover states. Peek and
+    // collapse still follow pointerEnter/pointerLeave of the input region, as before.
+    void hoverMove(const ui::PointerEvent &event) override { updateHover(event.position); }
+
+    // Hover states: the tab, the close circle or the page's target under the pointer. Repaints
+    // only when that target changes (G4: moving within one target paints nothing).
+    void updateHover(PointF pt)
+    {
+        Island &is = *m_island;
+        is.m_hoverPoint = is.m_body.contains(pt) ? local(pt) : PointF {-1e6, -1e6};
+        int tab = -1;
+        for (size_t i = 0; i < m_tabs.size(); ++i)
+            if (m_tabs[i].first.contains(pt))
+                tab = int(i);
+        if (tab < 0 && m_close.contains(pt))
+            tab = 1000;
+        int target = -1;
+        if (is.m_state == Island::State::Expanded)
+            if (Page *page = is.page(is.m_view))
+                target = page->hoverTarget(is.m_hoverPoint, is);
+        if (tab != m_hoverTab || target != m_hoverTarget) {
+            m_hoverTab = tab;
+            m_hoverTarget = target;
+            is.refresh();
+        }
     }
 
     void pointerPress(const ui::PointerEvent &event) override
@@ -556,7 +580,7 @@ private:
         paintActivityGlyph(p, a, lead);
         const RectF trail {pill.right() - 30, pill.y + 6, 24, pill.height - 12};
         if (a.id == "music") {
-            paintEqualiser(p, {trail.x + 2, trail.y + 2, 20, trail.height - 4}, true, tok::coral);
+            paintEqualiser(p, {trail.x + 2, trail.y + 2, 20, trail.height - 4}, true, island::musicAccent(is));
         } else if (a.id == "agent") {
             spinner(p, {trail.x + 12, trail.y + trail.height / 2}, 6, std::fmod(nowSeconds(), 1.0), tok::coral);
             text(p, a.label, {lead.right() + 8, pill.y, pill.width - 70, pill.height}, 12.5, 600, tok::text);
@@ -582,13 +606,28 @@ private:
             text(p, two(tm.tm_hour) + ":" + two(tm.tm_min), {b.x + 16, b.y + 10, 80, 22}, 18, 700, tok::text, Align::Left,
                  true);
             text(p, date, {b.x + 16, b.y + 32, 120, 16}, 12, 600, sec(0.6));
+            // At a glance on the right: the weather (icon and temperature), then the battery under
+            // it on a laptop; with no forecast the battery takes the middle row.
             int pct = 0;
             bool charging = false;
-            if (readBattery(pct, charging)) {
-                icon(p, charging ? "battery-charge-linear" : "battery-full-linear", {b.right() - 64, b.y + 20, 18, 18},
-                     charging ? tok::green : tok::text);
-                text(p, std::to_string(pct) + "%", {b.right() - 44, b.y + 20, 32, 18}, 12, 700, tok::text, Align::Right,
-                     true);
+            const bool battery = readBattery(pct, charging);
+            const Weather w = is.services().weather();
+            double rowY = b.y + 20;
+            if (w.present) {
+                char t[16];
+                snprintf(t, sizeof t, "%.0f°", w.temperature);
+                const double tw = textWidth(t, 15, 700, true);
+                const double wy = battery ? b.y + 11 : b.y + 19;
+                text(p, t, {b.right() - 14 - tw, wy, tw + 1, 20}, 15, 700, tok::text, Align::Right, true);
+                icon(p, weatherIcon(w.code, w.day), {b.right() - 14 - tw - 24, wy + 1, 18, 18}, tok::text);
+                rowY = b.y + 33;
+            }
+            if (battery) {
+                const double s = w.present ? 14 : 18, fsz = w.present ? 11 : 12;
+                const Color c = charging ? tok::green : pct <= 20 ? tok::red : w.present ? sec(0.65) : tok::text;
+                const double tw = textWidth(std::to_string(pct) + "%", fsz, 700, true);
+                text(p, std::to_string(pct) + "%", {b.right() - 14 - tw, rowY, tw + 1, s}, fsz, 700, c, Align::Right, true);
+                icon(p, charging ? "battery-charge-linear" : "battery-full-linear", {b.right() - 14 - tw - s - 4, rowY, s, s}, c);
             }
             return;
         }
@@ -598,7 +637,7 @@ private:
             paintArt(p, {b.x + 10, b.y + 10, 38, 38}, 9, is);
             text(p, a.label, {b.x + 58, b.y + 11, b.width - 100, 18}, 13.5, 700, tok::text);
             text(p, a.detail, {b.x + 58, b.y + 29, b.width - 100, 16}, 12, 500, sec());
-            paintEqualiser(p, {b.right() - 34, b.y + 23, 20, 12}, true, tok::coral);
+            paintEqualiser(p, {b.right() - 34, b.y + 23, 20, 12}, true, island::musicAccent(is));
             return;
         }
         icon(p, activityIcon(a.id), {b.x + 14, b.y + 10, 18, 18}, c);
@@ -654,9 +693,10 @@ private:
         icon(p, glyph, {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
         const RectF track {b.x + 38, b.y + b.height / 2 - 3, b.width - 92, 6};
         p.fillRoundedRect(track, 3, tok::white.withAlpha(0.2));
-        p.fillRoundedRect({track.x, track.y, std::max(6.0, track.width * is.m_hudLevel), 6}, 3, tok::white);
+        const double shown = std::clamp(is.hudShownLevel(), 0.0, 1.0);
+        p.fillRoundedRect({track.x, track.y, std::max(6.0, track.width * shown), 6}, 3, tok::white);
         char pct[8];
-        snprintf(pct, sizeof pct, "%d", int(std::lround(is.m_hudLevel * 100)));
+        snprintf(pct, sizeof pct, "%d", int(std::lround(shown * 100)));
         text(p, pct, {b.right() - 46, b.y, 34, b.height}, 12, 700, tok::text, Align::Right, true);
     }
 
@@ -738,6 +778,8 @@ private:
             const bool active = is.m_view == t.view || (t.view == "home" && is.m_view == "media" && false);
             if (active)
                 p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::controlActive);
+            else if (m_hoverTab == int(m_tabs.size()))
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::white.withAlpha(0.10));
             const std::string glyph = t.glyph + (active ? "-bold" : "-linear");
             const std::string path = iconPath(glyph);
             icon(p, fs::exists(path) ? glyph : t.glyph + "-linear", {slot.x + (kTab - 16) / 2, slot.y + 6, 16, 16},
@@ -753,7 +795,9 @@ private:
         if (widgetPage) {
             m_close = {m_pill.right() + 8, m_pill.y, kPillHeight, kPillHeight};
             p.fillEllipse(m_close, bodyColor());
-            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), sec(0.8));
+            if (m_hoverTab == 1000)
+                p.fillEllipse(m_close.adjusted(2, 2, -2, -2), tok::white.withAlpha(0.12));
+            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), m_hoverTab == 1000 ? tok::white : sec(0.8));
         }
         p.restore();
     }
@@ -785,6 +829,7 @@ private:
     std::vector<std::pair<RectF, std::string>> m_tabs;
     RectF m_pill, m_close, m_toast, m_allow, m_deny, m_send, m_dismiss;
     Page *m_pressPage = nullptr;
+    int m_hoverTab = -1, m_hoverTarget = -1;
     PointF m_pressAt;
     bool m_dragOut = false;
     bool m_dropOpened = false;
@@ -1208,7 +1253,21 @@ bool Island::needsFrames() const
 {
     if (m_anim < 1 || toastVisible() || m_settle > 0 || m_windowStale)
         return true;
-    if (m_state == State::Compact || m_state == State::Peek || m_state == State::Reply)
+    // Ambient frames only for what moves: the equaliser, the recording pulse, the agent spinner,
+    // a scrolling title, the reply caret. A timer ring, a countdown, a charging level or the idle
+    // clock peek change at most once a second, and tick() repaints those (G4).
+    if (m_state == State::Reply)
+        return true;
+    if (m_state == State::Compact || m_state == State::Peek) {
+        const auto r = ranked();
+        if (m_state == State::Peek && !r.empty())
+            return true;
+        for (const Activity &a : r)
+            if (a.id == "music" || a.id == "recording" || a.id == "agent")
+                return true;
+    }
+    if (m_state == State::Hud && m_hudFrom != m_hudLevel &&
+        seconds(std::chrono::steady_clock::now() - m_hudAt) < 0.6)
         return true;
     if (m_state == State::Expanded) {
         auto it = m_pages.find(m_view);
@@ -1619,14 +1678,26 @@ void Island::setEditing(bool editing)
     refresh();
 }
 
+double Island::hudShownLevel() const
+{
+    const double t = seconds(std::chrono::steady_clock::now() - m_hudAt);
+    if (reduceMotion() || t > 0.6)
+        return m_hudLevel;
+    return m_hudFrom + (m_hudLevel - m_hudFrom) * std::clamp(spring(t, 0.22, 1.0), 0.0, 1.2);
+}
+
 void Island::hud(const std::string &kind, double level)
 {
     if (m_state == State::Approval || m_state == State::Reply)
         return;
     if (m_state != State::Hud)
         m_before = m_state == State::Expanded || m_state == State::Peek ? State::Idle : m_state;
+    const double to = std::clamp(level, 0.0, 1.0);
+    // A new HUD opens at its level; a change while it shows glides there (key repeat, slider).
+    m_hudFrom = m_state == State::Hud && m_hudKind == kind ? hudShownLevel() : to;
+    m_hudAt = std::chrono::steady_clock::now();
     m_hudKind = kind;
-    m_hudLevel = std::clamp(level, 0.0, 1.0);
+    m_hudLevel = to;
     m_state = State::Hud;
     apply();
     m_hudTimer.setInterval(std::chrono::milliseconds(kind == "airpods" || kind == "headset" ? 3500 : 1600));

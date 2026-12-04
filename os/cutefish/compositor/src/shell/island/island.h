@@ -118,6 +118,8 @@ public:
     island::Page *page(const std::string &name);
     int createdPages() const { return int(m_pages.size()); }
     double hudLevel() const { return m_hudLevel; }
+    // The level the HUD bar shows: it springs from the last shown level to the new one.
+    double hudShownLevel() const;
     const std::string &hudKind() const { return m_hudKind; }
     const std::string &hudDetail() const { return m_hudDetail; }
     void setHudDetail(std::string detail) { m_hudDetail = std::move(detail); }
@@ -143,6 +145,8 @@ public:
     std::chrono::steady_clock::time_point toastAt;
     bool toastVisible() const;
     bool hovering() const { return m_hovering; }
+    // The pointer over the body (body-local), far outside when it is not over the island.
+    ui::PointF hoverPoint() const { return m_hoverPoint; }
     void hoverChanged(bool inside);
     void grabKeyboard();
     void releaseKeyboard();
@@ -183,9 +187,12 @@ private:
     uint32_t m_nextApproval = 1;
     std::string m_hudKind, m_hudDetail;
     double m_hudLevel = 0;
+    double m_hudFrom = 0;
+    std::chrono::steady_clock::time_point m_hudAt;
     bool m_recording = false;
     bool m_locked = false;
     bool m_hovering = false;
+    ui::PointF m_hoverPoint {-1e6, -1e6};
     bool m_editing = false;
     std::string m_replyApp, m_replySummary;
     uint32_t m_replyNotification = 0;

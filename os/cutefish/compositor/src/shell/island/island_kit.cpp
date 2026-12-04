@@ -166,6 +166,20 @@ double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double s
     return std::min(box.width, l->sizeHint().width);
 }
 
+double fittedSize(const std::string &s, double width, double size, double minSize, int weight, bool tabular)
+{
+    double at = size;
+    while (at > minSize && textWidth(s, at, weight, tabular) > width)
+        at = std::max(minSize, at - 0.5);
+    return at;
+}
+
+double fitText(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, double minSize, int weight,
+               ui::Color color, Align align, bool tabular)
+{
+    return text(p, s, box, fittedSize(s, box.width, size, minSize, weight, tabular), weight, color, align, tabular);
+}
+
 // ---- Icons -----------------------------------------------------------------
 
 std::string iconPath(const std::string &name)

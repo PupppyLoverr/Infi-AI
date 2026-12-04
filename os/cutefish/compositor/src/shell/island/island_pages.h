@@ -217,6 +217,9 @@ public:
     // A drag the page starts (shelf drag-out); empty mimeTypes for none.
     virtual bool dragStart(ui::PointF, Island &, ui::DragSource &) { return false; }
     virtual bool accepts(const std::vector<std::string> &) { return false; }
+    // The pressable target under the pointer (body-local), -1 for none: the view repaints when
+    // it changes so the target lights up (hover state).
+    virtual int hoverTarget(ui::PointF, Island &) { return -1; }
     virtual void dropped(const std::vector<std::string> &paths, ui::PointF, Island &) { (void)paths; }
 };
 
@@ -234,6 +237,9 @@ bool pressCard(const std::string &id, ui::PointF pt, const ui::RectF &r, Island 
 // Shared pieces.
 void paintEqualiser(ui::Painter &p, const ui::RectF &r, bool playing, ui::Color color);
 void paintArt(ui::Painter &p, const ui::RectF &r, double radius, Island &island);
+// The playing track's accent (from its cover's palette; coral with no cover or a grey one), for
+// the equaliser and the compact activity, as the Dynamic Island tints its waveform.
+ui::Color musicAccent(Island &island);
 void paintTransport(ui::Painter &p, double y, const ui::RectF &body, Island &island, std::vector<ui::RectF> &hits);
 
 } // namespace cutefish::shell::island
