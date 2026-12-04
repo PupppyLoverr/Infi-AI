@@ -1,31 +1,44 @@
 NXP start
-NXP boot 8.28 uptime_s
-NXP compositor 1115 nexi
-NXP desktop 8.32 uptime_s
-NXP diag 0 session: 1 1000 nexi seat0 1048 user    tty2 no -
-NXP diag 0 session: 2 1000 nexi -     1052 manager -    no -
+NXP boot 7.27 uptime_s
+NXP compositor 1144 nexi
+NXP desktop 7.32 uptime_s
+NXP diag 0 session: 1 1000 nexi seat0 1077 user    tty2 no -
+NXP diag 0 session: 2 1000 nexi -     1081 manager -    no -
 NXP diag 0 user: State=active
 NXP diag 0 user: Sessions=2 1
 NXP diag 0 libseat:  seatd=unknown ok not-installed
-NXP diag 0 zram-wait:  65ms dev-zram0.swap; 61ms systemd-zram-setup@zram0.service;
-NXP diag 0 ps: avahi            973 avahi-daemon: running [nexiloop.local]
-NXP diag 0 ps: root            1044 /usr/bin/cutefish-dm
-NXP diag 0 ps: root            1048 /usr/libexec/cutefish-dm-helper
-NXP diag 0 ps: nexi            1095 /usr/bin/cutefish-session
-NXP diag 0 ps: nexi            1115 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-9GMgLz/ready.json
-NXP diag 0 ps: root            1127 /bin/bash /usr/local/sbin/nexiloop-probe
-NXP diag 0 ps: nexi            1160 cutefish-appruntime
-NXP diag 0 ps: nexi            1161 cutefish-services
-NXP diag 0 ps: nexi            1201 cutefish-filemanager --daemon --desktop-socket 3
-NXP diag 0 ps: nexi            1202 cutefish-polkit-agent
-NXP diag 0 ps: nexi            1216 cutefish-calendar-reminders
-NXP diag 0 ps: nexi            1222 cutefish-clock-alarms
-NXP diag 0 ps: nexi            1224 cutefish-installer --autostart
-NXP diag 0 ps: nexi            1230 /usr/bin/nexiloop-settingsd
-NXP diag 0 ps: root            1331 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 zram-wait:  86ms systemd-zram-setup@zram0.service; 62ms dev-zram0.swap;
+NXP diag 0 ps: avahi           1008 avahi-daemon: running [nexiloop.local]
+NXP diag 0 ps: root            1073 /usr/bin/cutefish-dm
+NXP diag 0 ps: root            1077 /usr/libexec/cutefish-dm-helper
+NXP diag 0 ps: nexi            1115 /usr/bin/cutefish-session
+NXP diag 0 ps: nexi            1144 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-V61CJQ/ready.json
+NXP diag 0 ps: root            1156 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 ps: nexi            1189 cutefish-appruntime
+NXP diag 0 ps: nexi            1190 cutefish-services
+NXP diag 0 ps: nexi            1226 cutefish-filemanager --daemon --desktop-socket 3
+NXP diag 0 ps: nexi            1227 cutefish-polkit-agent
+NXP diag 0 ps: nexi            1250 cutefish-calendar-reminders
+NXP diag 0 ps: nexi            1257 cutefish-clock-alarms
+NXP diag 0 ps: nexi            1258 cutefish-installer --autostart
+NXP diag 0 ps: nexi            1264 /usr/bin/nexiloop-settingsd
+NXP diag 0 ps: root            1356 /bin/bash /usr/local/sbin/nexiloop-probe
 NXP diag 0 journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
 NXP diag 0 journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
+NXP diag 0 journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+NXP diag 0 journal: Please enable it if your BIOS has the CPPC option.
 NXP diag 0 journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+NXP diag 0 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/dbus (owned by root) during canonicalization of var/lib/dbus.
+NXP diag 0 journal: Detected unsafe path transition /etc (owned by 1001) → /etc/polkit-1 (owned by root) during canonicalization of etc/polkit-1.
+NXP diag 0 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
+NXP diag 0 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
+NXP diag 0 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
+NXP diag 0 journal: Detected unsafe path transition /var/lib (owned by 1001) → /var/lib/systemd (owned by root) during canonicalization of var/lib/systemd.
+NXP diag 0 journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3d656d13f68445dc8d40ef431b653fd2.
+NXP diag 0 journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3d656d13f68445dc8d40ef431b653fd2.
+NXP diag 0 journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3d656d13f68445dc8d40ef431b653fd2.
+NXP diag 0 journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3d656d13f68445dc8d40ef431b653fd2/system.journal.
+NXP diag 0 journal: Detected unsafe path transition /var/log (owned by 1001) → /var/log/journal (owned by root) during canonicalization of var/log/journal/3d656d13f68445dc8d40ef431b653fd2/system.journal.
 NXP diag 0 journal: The group `powerdev' does not exist.
 NXP diag 0 journal: The group `scanner' does not exist.
 NXP diag 0 journal: The group `debian-tor' does not exist.
@@ -74,15 +87,15 @@ NXP diag 0 pkg: nexiloop-settingsd 1.0~20261203.2
 NXP diag 0 pkg: nexiloop-setup-assistant 1.0~202612041456
 NXP diag 0 pkg: nexiloop-terminal 1.0~20261203
 NXP diag 0 pkg: nexiloop-winapps 1.0~20261203.2
-NXP idle 591 TOTAL
-NXP idle 516 USER
+NXP idle 592 TOTAL
+NXP idle 518 USER
 NXP idle 246 cutefish-compos
-NXP idle 95 cutefish-instal
+NXP idle 97 cutefish-instal
 NXP idle 58 cutefish-filema
 NXP idle 36 cutefish-servic
 NXP idle 33 cutefish-polkit
-NXP idle 11 systemd
 NXP idle 11 packagekitd
+NXP idle 10 systemd
 NXP idle 9 NetworkManager
 NXP idle 7 wireplumber
 NXP idle 6 udisksd
@@ -114,17 +127,17 @@ NXP idle 1 accounts-daemon
 NXP idle 0 sort
 NXP idle 0 rtkit-daemon
 NXP idle 0 mpris-proxy
-NXP idle 806 USED_FREE_M
+NXP idle 811 USED_FREE_M
 NXP compmap-idle 139 [heap]
-NXP compmap-idle 53 [anon]
-NXP compmap-idle 22 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
+NXP compmap-idle 54 [anon]
+NXP compmap-idle 20 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
 NXP compmap-idle 8 /usr/bin/cutefish-compositor
 NXP compmap-idle 4 /usr/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so
 NXP compmap-idle 3 /memfd:mesa-shared
 NXP compmap-idle 2 /usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0
 NXP compmap-idle 1 /usr/lib/x86_64-linux-gnu/libicudata.so.76.1
-NXP compstats-idle heap: arena 152.7 MiB, in use 185.8 MiB, free 15.6 MiB, mmapped 48.7 MiB, releasable at the top 0.0 MiB
-NXP compstats-idle gl textures in texels: 30 owned 36.7 MiB, 0 imported 0.0 MiB
+NXP compstats-idle heap: arena 151.8 MiB, in use 185.9 MiB, free 14.8 MiB, mmapped 49.0 MiB, releasable at the top 0.0 MiB
+NXP compstats-idle gl textures in texels: 30 owned 36.6 MiB, 0 imported 0.0 MiB
 NXP compstats-idle gl owned under 64 KiB: 0, 0.0 MiB
 NXP compstats-idle gl owned under 256 KiB: 2, 0.3 MiB
 NXP compstats-idle gl owned under 1 MiB: 23, 18.0 MiB
@@ -144,7 +157,7 @@ NXP compat-mime 0 NexiloopWin32Demo.exe application/vnd.microsoft.portable-execu
 NXP compat-wine-ondemand 0 not-started-by-user (pkexec); installing as root
 NXP compat-wine-version 0 wine-10.0 (Debian 10.0~repack-6)
 NXP shot 70-wine-win32
-NXP compat-wine ok 275s
+NXP compat-wine ok 274s
 NXP compat-fetch 0 dmg
 NXP compat-mime 0 HexFiend.dmg application/x-apple-diskimage -> cutefish-filemanager.desktop
 NXP diag 0 before-reef: overlay         2.0G  1.8G  219M  89% /
@@ -154,7 +167,7 @@ NXP compat-macapps-backends 0 {"backends":[{"available":true,"cpus":["x86_64"],"
 NXP compat-dmg-install 0 /home/nexi/Applications/Hex Fiend.app
 NXP compat-macho 0 {"bundle":{"architectures":["x86_64","arm64"],"executable":"/home/nexi/Applications/HexFiend.app/Contents/MacOS/HexFiend","icon":"/home/nexi/Applications/HexFiend.app/Contents/Resources/hex_icon.icns","id":"com.ridiculousfish.HexFiend","minimum_macos":"10.14.6","name":"HexFiend","path":"/home/nexi/Applications/HexFiend.app","version":"2.18.1"},"outcome":{"backend":"reef","outcome":"runs"}}
 NXP shot 71-reef-hexfiend
-NXP compat-reef ok 217s
+NXP compat-reef ok 216s
 NXP shot 72-ask-downloads
 NXP ask-download ok NexiloopWin32Demo (1).exe 1 new
 NXP done
