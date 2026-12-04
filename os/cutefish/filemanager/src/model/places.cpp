@@ -200,6 +200,13 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
             place.url = tags::urlOfTag(color.name);
             insertLocation(std::move(place), kTags);
         }
+        // Then the named tags (Work, Important, ... and any the user has written).
+        for (const std::string& tag : tags::namedTags()) {
+            Place place;
+            place.name = tr(tag.c_str());
+            place.url = tags::urlOfTag(tag);
+            insertLocation(std::move(place), kTags);
+        }
     }
 }
 
@@ -218,7 +225,8 @@ void PlacesModel::retranslate()
             continue;
         }
         if (tags::isTagUrl(place.url)) {
-            place.name = tr(tags::colorOf(tags::tagOfUrl(place.url)).name);
+            const std::string tag = tags::tagOfUrl(place.url);
+            place.name = tags::isColorTag(tag) ? tr(tags::colorOf(tag).name) : tr(tag.c_str());
             continue;
         }
         if (place.path() == homePath() + "/Applications") {

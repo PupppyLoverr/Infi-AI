@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -44,4 +45,31 @@ TEST(Tags, ToggleAndFind)
     EXPECT_TRUE(tags::read((root / "one.txt").string()).empty());
     EXPECT_EQ(tags::find(root.string(), "Red").size(), 1u);
     std::filesystem::remove_all(root);
+}
+
+// nexiloop: named tags reach the sidebar and the Tags menu; a new one written to a file is remembered.
+TEST(Tags, NamedTagsAreListedAndRemembered)
+{
+    const std::filesystem::path data = std::filesystem::temp_directory_path() / ("tags-data-" + std::to_string(::getpid()));
+    ::setenv("XDG_DATA_HOME", data.c_str(), 1);
+    std::vector<std::string> named = tags::namedTags();
+    ASSERT_FALSE(named.empty());
+    EXPECT_EQ(named.front(), "Work");
+    EXPECT_FALSE(tags::isColorTag("Work"));
+    EXPECT_TRUE(tags::isColorTag("gray"));
+
+    tags::remember("Receipts");
+    tags::remember("Red");      // a colour: not a named tag
+    tags::remember("receipts"); // already known, case-insensitively
+    named = tags::namedTags();
+    EXPECT_EQ(named.back(), "Receipts");
+    EXPECT_EQ(std::count(named.begin(), named.end(), "Receipts"), 1);
+    EXPECT_FALSE(tags::has(named, "Red"));
+
+    const std::filesystem::path file = data / "note.txt";
+    std::ofstream(file) << "x";
+    if (tags::write(file.string(), {"Taxes 2026", "Blue"}))
+        EXPECT_TRUE(tags::has(tags::namedTags(), "Taxes 2026"));
+    std::filesystem::remove_all(data);
+    ::unsetenv("XDG_DATA_HOME");
 }

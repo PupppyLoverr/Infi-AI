@@ -176,11 +176,17 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
             pendingSeparator = false;
             ui::Menu* tagMenu = menu->addSubmenu(tr("Tags"));
             FolderModel* target = &model;
-            for (const tags::TagColor& color : tags::colors()) {
-                const std::string tag = color.name;
+            std::vector<std::string> offered;
+            for (const tags::TagColor& color : tags::colors())
+                offered.push_back(color.name);
+            for (const std::string& tag : tags::namedTags())
+                offered.push_back(tag);
+            for (const std::string& tag : offered) {
+                if (tag == tags::namedColors().front().name)
+                    tagMenu->addSeparator();
                 const bool all = std::all_of(paths.begin(), paths.end(),
                                              [&](const std::string& p) { return tags::has(tags::read(p), tag); });
-                const size_t index = tagMenu->addItem(tr(color.name), [target, paths, tag, all] {
+                const size_t index = tagMenu->addItem(tr(tag.c_str()), [target, paths, tag, all] {
                     for (const std::string& p : paths) {
                         if (tags::has(tags::read(p), tag) == all)
                             tags::toggle(p, tag);

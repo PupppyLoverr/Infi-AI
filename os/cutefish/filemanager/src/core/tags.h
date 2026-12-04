@@ -19,6 +19,15 @@ struct TagColor
 
 // The seven Finder colours, in Finder's order.
 const std::vector<TagColor>& colors();
+// The named tags Files offers by default (Work, Important, ...), each with a colour.
+const std::vector<TagColor>& namedColors();
+// Every named (non-colour) tag for the sidebar and the Tags menu: the defaults, then the ones
+// the user has written (remembered in $XDG_DATA_HOME/nexiloop/tags.list), in first-use order.
+std::vector<std::string> namedTags();
+bool isColorTag(const std::string& tag);
+// Adds a non-colour tag to tags.list when it is new; write() calls it.
+void remember(const std::string& tag);
+std::string knownTagsFile();
 // The colour of a tag name (case-insensitive); grey for a tag that is not a colour.
 TagColor colorOf(const std::string& tag);
 
