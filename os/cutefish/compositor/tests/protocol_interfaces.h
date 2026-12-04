@@ -16,6 +16,7 @@
 #include <cutefish-status-item-v1-client-protocol.h>
 #include <cutefish-surface-blur-v1-client-protocol.h>
 #include <cutefish-window-hints-v1-client-protocol.h>
+#include <ext-background-effect-v1-client-protocol.h>
 #include <ext-image-capture-source-v1-client-protocol.h>
 #include <ext-data-control-v1-client-protocol.h>
 #include <ext-foreign-toplevel-list-v1-client-protocol.h>
@@ -24,6 +25,7 @@
 #include <fractional-scale-v1-client-protocol.h>
 #include <gtk-shell-client-protocol.h>
 #include <idle-inhibit-unstable-v1-client-protocol.h>
+#include <org-kde-kwin-blur-client-protocol.h>
 #include <input-method-unstable-v2-client-protocol.h>
 #include <keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h>
 #include <pointer-constraints-unstable-v1-client-protocol.h>
@@ -73,6 +75,8 @@ inline const std::map<std::string, const wl_interface *> &knownInterfaces()
                      &zxdg_importer_v2_interface,
                      &xdg_toplevel_drag_manager_v1_interface,
                      &cutefish_surface_blur_v1_interface,
+                     &ext_background_effect_manager_v1_interface,
+                     &org_kde_kwin_blur_manager_interface,
                      &cutefish_window_hints_v1_interface,
                      &cutefish_status_item_manager_v1_interface,
                      &cutefish_main_menu_manager_v1_interface,
