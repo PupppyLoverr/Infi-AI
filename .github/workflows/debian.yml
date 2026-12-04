@@ -163,7 +163,7 @@ jobs:
           fi
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt $( [ -s nxp-virgl.txt ] && echo nxp-virgl.txt ) | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
           grep -q 'NXP desktop' nxp-llvmpipe.txt || { echo "the desktop was not reached"; exit 1; }
-          grep -q 'NXP spotlight-key ok' nxp-llvmpipe.txt || { echo "Super+Space did not open Spotlight"; grep 'spotlight-key' nxp-llvmpipe.txt; exit 1; }
+          grep -q 'NXP spotlight-key ok' nxp-llvmpipe.txt || { echo "Command+Space (Alt+Space on a PC keyboard) did not open Spotlight"; grep 'spotlight-key' nxp-llvmpipe.txt; exit 1; }
           grep -q 'NXP keyboard-layout ok' nxp-llvmpipe.txt || { echo "the keyboard layout from Settings did not reach the compositor"; grep 'keyboard-layout' nxp-llvmpipe.txt; exit 1; }
           grep -q 'NXP notification-reply ok' nxp-llvmpipe.txt || { echo "Reply did not reach the notch"; grep 'notification-reply' nxp-llvmpipe.txt; exit 1; }
           grep -q 'NXP focus-filter ok' nxp-llvmpipe.txt || { echo "the Focus filter did not read back"; grep 'focus-filter' nxp-llvmpipe.txt; exit 1; }

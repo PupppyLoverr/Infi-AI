@@ -297,11 +297,14 @@ isl requestApproval sss 'Agent' 'Run rm -rf build/' 'in ~/Projects/demo'; shot 1
 isl approvalAnswer u 1; isl collapse
 close_apps
 
-# Spotlight: from the D-Bus API, then from a real key press (Super+Space)
+# Spotlight: from the D-Bus API, then from a real key press. The default shortcut convention is
+# the Mac one, placed by position: on a PC keyboard Command is the key beside Space (Alt) and the
+# Windows key is Option, so Command+Space is pressed as alt+spc and Control+Command+arrow as
+# ctrl+alt+arrow (InputManager::positionalKey).
 spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide; sleep 1
-key meta_l+spc; sleep 1; shot 22-spotlight-from-key 2
+key alt+spc; sleep 1; shot 22-spotlight-from-key 2
 shown="$(as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight isShown 2>/dev/null)"
-[[ "$shown" == "b true" ]] && say spotlight-key ok "Super+Space" || say spotlight-key fail "${shown:-no reply}"
+[[ "$shown" == "b true" ]] && say spotlight-key ok "Command+Space" || say spotlight-key fail "${shown:-no reply}"
 key esc
 
 # Control Center (status area), Notification Centre (clock), Launchpad
@@ -319,7 +322,7 @@ setfattr -n user.xdg.tags -v "Clients,Red" ~/Documents/Invoice.txt 2>/dev/null |
 python3 -c "import os,sys; os.setxattr(sys.argv[1], \"user.xdg.tags\", b\"Clients,Red\")" ~/Documents/Invoice.txt'
 app_shot 30b-files-tags 6 cutefish-filemanager "$(getent passwd "$LIVEUSER" | cut -d: -f6)/Documents"
 app cutefish-text-editor; sleep 5
-key meta_l+left; shot 31-snap-left 2
+key ctrl+alt+left; shot 31-snap-left 2
 conf WindowManager StageManager true; shot 32-stage-manager 3
 conf WindowManager StageManager false
 close_apps
@@ -457,10 +460,10 @@ shot 85-notification-banner 1
 sleep 6; click 1250 14; shot 85-notification-centre-full 2; key esc
 
 # Windows: snap left and right (split view), the snap-layouts popover on the green button, maximise, Stage Manager with two apps
-app cutefish-filemanager; sleep 6; key meta_l+left; sleep 2
-app cutefish-text-editor; sleep 6; key meta_l+right; shot 86-split-view 3
+app cutefish-filemanager; sleep 6; key ctrl+alt+left; sleep 2
+app cutefish-text-editor; sleep 6; key ctrl+alt+right; shot 86-split-view 3
 move 74 46; sleep 1.5; shot 86-snap-layouts-popover 2; move 640 400
-key meta_l+up; shot 86-maximised 2
+key ctrl+alt+up; shot 86-maximised 2
 conf WindowManager StageManager true; shot 86-stage-manager-two-apps 3; conf WindowManager StageManager false
 key alt+tab; shot 86-window-switcher 1
 close_apps
@@ -519,10 +522,13 @@ for l in classic depth editorial glance lyrics playing-next; do
     conf Lock Layout "$l"
     as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock >/dev/null 2>&1 \
         || loginctl lock-sessions
-    shot "70-lock-$l" 5
+    # A lock can turn the display off until there is input, as a person waking it would: Shift
+    # (types nothing into the password field).
+    sleep 3; key shift
+    shot "70-lock-$l" 3
     say lock-state "$l" "$(as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null || echo no-reply)"
     if [[ "$l" == classic ]]; then
-        journalctl -b --no-pager -o cat 2>/dev/null | grep -iE 'session state|auth|lock|secure|pam' | tail -30 \
+        journalctl -b --no-pager -o cat 2>/dev/null | grep -iE 'session state|auth|lock|secure|power|dpms|blank|idle' | grep -v 'pam_unix(runuser' | tail -30 \
             | while read -r line; do say diag 0 "lock: $line"; done
     fi
     loginctl unlock-sessions 2>/dev/null || true; sleep 3
