@@ -64,6 +64,8 @@ private:
     std::unique_ptr<accounts::UserAccount> m_account;
     std::vector<Entry *> m_entries;
     std::string m_userIcon;
+    std::string m_accountIcon;
+    bool m_avatarMenu = false;
     ui::Color m_userColor;
     int m_currentIndex = -1;
     ui::Menu *m_openMenu = nullptr;

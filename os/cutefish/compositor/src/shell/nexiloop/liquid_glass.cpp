@@ -53,6 +53,17 @@ double glassLevel()
     return std::clamp(Config::instance().number("Appearance/GlassLevel", GlassTokens::kDefaultLevel), 0.0, 1.0);
 }
 
+Look look()
+{
+    Config &config = Config::instance();
+    Look l;
+    l.rim = std::clamp(config.number("Appearance/Rim", l.rim), 0.0, 1.0);
+    l.vibrancy = std::clamp(config.number("Appearance/Vibrancy", l.vibrancy), 0.0, 1.0);
+    l.specular = std::clamp(config.number("Appearance/Specular", l.specular), 0.0, 1.0);
+    l.avatarMenu = config.value("MenuBar/Logo", "nexiloop") == "avatar";
+    return l;
+}
+
 double glassBodyAlpha(double requestedAlpha, double level)
 {
     // Level 0.5 leaves a requested 0.72 body at 0.50: half the backdrop shows
@@ -67,6 +78,7 @@ double glassBodyAlpha(double requestedAlpha, double level)
 
 render::GlassParams applyMaterial(render::GlassParams glass, const std::string &surface)
 {
+    const Look knobs = look();
     switch (material(surface)) {
     case Material::Normal:
         return glass;
@@ -75,7 +87,7 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
         glass.chroma = 0;
         glass.blurSigma = glassFixed(18.0);
         glass.plainSigma = glassFixed(40.0);
-        glass.saturation = glassFixed(1.25);
+        glass.saturation = glassFixed(1.0 + 0.5 * knobs.vibrancy);
         glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12, 0.0, 0.92));
         glass.rim = 0;
         return glass;
@@ -90,10 +102,10 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
     glass.tintGreen = glassFixed(glass.tintGreen + (1 - glass.tintGreen) * lift);
     glass.tintBlue = glassFixed(glass.tintBlue + (1 - glass.tintBlue) * lift);
     glass.tintAlpha = glassFixed(glassBodyAlpha(glass.tintAlpha, level));
-    glass.rim = glassFixed(GlassTokens::kRimWidth);
-    glass.saturation = glassFixed(GlassTokens::kVibrancy);
-    glass.specularIntensity = glassFixed(GlassTokens::kSpecular);
-    glass.sheen = glassFixed(GlassTokens::kSheen);
+    glass.rim = glassFixed(GlassTokens::kRimWidth * knobs.rim);
+    glass.saturation = glassFixed(1.0 + 0.9 * knobs.vibrancy);
+    glass.specularIntensity = glassFixed(knobs.specular);
+    glass.sheen = glassFixed(std::min(0.3, GlassTokens::kSheen * knobs.specular / GlassTokens::kSpecular));
     glass.bevel = glassFixed(std::max<double>(glass.bevel, 16));
     glass.ior = glassFixed(1.6);
     return glass;

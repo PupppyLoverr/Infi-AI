@@ -150,6 +150,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
                 out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
             }
+            // The glass knobs (J8): rim, vibrancy and highlight, each 0..1.
+            for (key, target) in [("glass_rim", "Rim"), ("glass_vibrancy", "Vibrancy"), ("glass_specular", "Specular")] {
+                if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
+                    out.push(shell("Appearance", target, format!("{:.2}", v.clamp(0.0, 1.0))));
+                }
+            }
             if let Some(n) = get("notch_material").filter(|m| ["black", "glass"].contains(m)) {
                 out.push(shell("Island", "NotchMaterial", n));
             }
@@ -224,6 +230,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 if let Some(v) = on(key) {
                     out.push(Action::Cutefish { file: "services.conf", section: "MenuBar", key: target, value: v.to_string() });
                 }
+            }
+            if let Some(logo) = get("logo").filter(|l| ["nexiloop", "avatar"].contains(l)) {
+                out.push(shell("MenuBar", "Logo", logo));
             }
             if let Some(v) = on("clock.show_seconds") {
                 out.push(shell("MenuBar", "ClockSeconds", v.to_string()));
@@ -773,6 +782,13 @@ mod tests {
 
     #[test]
     fn appearance_pane_drives_cutefish_and_shell_conf() {
+        let g = translate("appearance.conf", &map(&[("glass_rim", "0.4"), ("glass_vibrancy", "3"), ("glass_specular", "x")]));
+        assert!(g.contains(&shell("Appearance", "Rim", "0.40")));
+        assert!(g.contains(&shell("Appearance", "Vibrancy", "1.00")));
+        assert!(!g.iter().any(|a| *a == shell("Appearance", "Specular", "x")));
+        let l = translate("menubar.conf", &map(&[("logo", "avatar")]));
+        assert!(l.contains(&shell("MenuBar", "Logo", "avatar")));
+        assert!(translate("menubar.conf", &map(&[("logo", "picture")])).is_empty());
         let a = translate("appearance.conf", &map(&[("accent", "purple"), ("material", "acrylic"), ("glass_level", "0.5"), ("notch_material", "glass")]));
         assert!(a.contains(&appearance("setAccentColor", Arg::I(3))));
         assert!(a.contains(&shell("Appearance", "Material", "acrylic")));
