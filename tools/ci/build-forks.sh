@@ -6,8 +6,6 @@
 #   tools/ci/build-forks.sh OUTDIR
 set -Eeuo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-# The checkout (and its vendored Skia) belongs to the runner user, not to root in this container.
-git config --global --add safe.directory '*' 2>/dev/null || true
 OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"
 # Not under /tmp: the compositor tests run in a sandbox (tests/isolate.py) whose /tmp is empty.
 B="${FORKS_BUILD:-$REPO/.forks-build}"
@@ -24,6 +22,9 @@ sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null 
 # ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
 ci/install-build-deps.sh
 apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
+# The checkout (and its vendored Skia) belongs to the runner user, not to root in this container;
+# set system-wide, so it also holds for the tests run as that user with their own HOME.
+git config --system --add safe.directory '*'
 
 export CCACHE_DIR="$REPO/.ccache" CCACHE_MAXSIZE=2G CCACHE_COMPRESS=1
 ccache -z >/dev/null
