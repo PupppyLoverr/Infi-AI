@@ -24,6 +24,9 @@ install_system() {
     cjk-fonts) apt-get install -y fonts-noto-cjk ;;
     mac-apps)  apt-get install -y --no-install-recommends cutefish-reef ;;
     dev-tools) apt-get install -y git ;;
+    # nexiloop Notes draws through Vulkan; its package (carried in the image) brings the drivers.
+    notes)     deb=$(ls /usr/share/nexiloop/optional/nexiloop-notes_*.deb 2>/dev/null | head -1)
+               [ -n "$deb" ] && apt-get install -y "$deb" || apt-get install -y nexiloop-notes ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }

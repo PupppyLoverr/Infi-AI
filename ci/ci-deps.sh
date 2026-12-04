@@ -13,7 +13,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo 'deb [signed-by=/etc/apt/keyrings/cutefish.asc] https://download.cutefish.org/debian trixie-nightly main' | "${S[@]}" tee /etc/apt/sources.list.d/cutefish.list >/dev/null
 "${S[@]}" apt-get update -qq
 pk="$here/../os/cutefish/packaging/debian"
-ours=("$here/../os/nexiloop/debian/control" "$here/../apps/terminal/debian/control" "$here/../third-party/cupertino/debian/control" "$here/../os/nexiloop/branding/debian/control" "$here/../os/nexiloop/window-controls/debian/control")
+ours=("$here/../os/nexiloop/debian/control" "$here/../apps/terminal/debian/control" "$here/../third-party/cupertino/debian/control" "$here/../os/nexiloop/branding/debian/control" "$here/../os/nexiloop/window-controls/debian/control" "$here/../apps/nexiloop-notes/debian/control")
 deps=$(for c in "$pk"/*/debian/control "${ours[@]}"; do [ -f "$c" ] || continue
   awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
 done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep -v '^$' | grep -vE '^(cutefish|cargo$|rustc$|rustup$|debhelper-compat$)' | sort -u)

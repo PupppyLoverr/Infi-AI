@@ -12,6 +12,8 @@ S="$REPO/os/cutefish/installer/setup"
 install -Dm755 "$BUILD/setup/nexiloop-setup-assistant" "$root/usr/bin/nexiloop-setup-assistant"
 install -Dm755 "$S/nexiloop-setup-helper" "$root/usr/libexec/nexiloop-setup-helper"
 install -Dm644 "$S/nexiloop-setup-assistant.desktop" "$root/etc/xdg/autostart/nexiloop-setup-assistant.desktop"
+# Launchpad item for the optional Notes; the nexiloop-notes package replaces it with the real one.
+install -Dm644 "$S/nexiloop-notes-install.desktop" "$root/usr/share/applications/nexiloop-notes.desktop"
 install -Dm644 "$S/org.nexiloop.setup-helper.policy" "$root/usr/share/polkit-1/actions/org.nexiloop.setup-helper.policy"
 mkdir -p "$root/DEBIAN"
 deps=$(cd "$BUILD" && mkdir -p debian && touch debian/control && dpkg-shlibdeps -O -e setup/nexiloop-setup-assistant 2>/dev/null | sed 's/^shlibs:Depends=//')

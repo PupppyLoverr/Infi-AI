@@ -166,6 +166,7 @@ SetupWindow::SetupWindow()
             std::vector<SetupOption> {{"firmware-extra", tr("More Wi-Fi and Graphics Firmware"), tr("Atheros, Broadcom, MediaTek and NVIDIA · about 230 MB"), "network-wireless"},
                                       {"cjk-fonts", tr("Chinese, Japanese and Korean Fonts"), tr("Noto CJK · about 90 MB"), "preferences-desktop-font"},
                                       {"mac-apps", tr("Mac App Support"), tr("Reef runtime · about 140 MB, or later on first use"), "nexiloop"},
+                                      {"notes", tr("nexiloop Notes"), tr("Markdown notes, with Vulkan drivers · about 60 MB"), "accessories-text-editor"},
                                       {"dev-tools", tr("Developer Tools"), tr("git · about 50 MB"), "applications-development"}},
             true);
     m_pages[TimeZone] = m_timeZone = p->addChild<TimeZonePage>();

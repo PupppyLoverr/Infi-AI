@@ -46,6 +46,15 @@ if compgen -G "$DEBS/*.deb" >/dev/null; then
     a=$(dpkg-deb -f "$f" Architecture); [[ "$a" == all || "$a" == "$ARCH" ]] || rm -f "$f"
   done
 fi
+# Optional components (ours/optional.list): not installed, but carried in the image so the Setup
+# Assistant and Launchpad can install them (nexiloop-setup-helper --install ID) with what they need.
+mkdir -p config/includes.chroot/usr/share/nexiloop/optional
+while read -r pkg; do
+  [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+  for f in config/packages.chroot/"${pkg}"_*.deb; do
+    [[ -e "$f" ]] && mv "$f" config/includes.chroot/usr/share/nexiloop/optional/ && echo "optional: $pkg"
+  done
+done < "$HERE/ours/optional.list"
 printf 'Package: *\nPin: origin ""\nPin-Priority: 1001\n' > config/archives/nexiloop-local.pref.chroot
 # Our package names, each listed only when its .deb was built.
 while read -r pkg; do

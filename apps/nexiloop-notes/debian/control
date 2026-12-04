@@ -1,0 +1,16 @@
+Source: nexiloop-notes
+Section: editors
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libxkbcommon-dev, libxkbcommon-x11-dev, libwayland-dev, libfontconfig-dev, libfreetype-dev, libx11-xcb-dev, libxcb1-dev, libvulkan-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-notes
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, mesa-vulkan-drivers, libvulkan1
+Replaces: nexiloop-setup-assistant (<< 2)
+Description: nexiloop Notes, a Markdown editor (Rust + GPUI)
+ Notes kept as Markdown files in ~/Documents/Notes. GPUI draws through
+ Vulkan, so this optional component brings mesa-vulkan-drivers with it; the
+ image ships without both and the Setup Assistant or Launchpad installs them.
