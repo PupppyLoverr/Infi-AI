@@ -36,8 +36,12 @@ tst() { # name [expected-fail regex] [gtest negative filter]
 for c in "${comps[@]}"; do case $c in
   toolkit)
     "$REPO/os/cutefish/toolkit/scripts/fetch-skia.sh"
-    cfg toolkit "$REPO/os/cutefish/toolkit"; bld toolkit cutefish-toolkit
-    BUILD="$BUILD_ROOT/toolkit" "$REPO/ci/pack-toolkit.sh" ;;
+    cfg toolkit "$REPO/os/cutefish/toolkit"; bld toolkit cutefish-toolkit cutefish-toolkit-translations
+    # Staged install: the repacked package takes our libraries and headers from it, and the other
+    # forks build against it (INSTALL_TOOLKIT=1 copies it over /usr, as CI's throwaway container does).
+    rm -rf "$BUILD_ROOT/toolkit-stage"; DESTDIR="$BUILD_ROOT/toolkit-stage" cmake --install "$BUILD_ROOT/toolkit" >/dev/null
+    [[ "${INSTALL_TOOLKIT:-0}" == 1 ]] && cp -a "$BUILD_ROOT/toolkit-stage/." /
+    BUILD="$BUILD_ROOT/toolkit" STAGE="$BUILD_ROOT/toolkit-stage" "$REPO/ci/pack-toolkit.sh" ;;
   compositor)
     cfg compositor "$REPO/os/cutefish/compositor" -DBUILD_TESTING=ON; bld compositor
     tst compositor "${COMPOSITOR_XFAIL-protocol_binding_test|notification_view_test}"

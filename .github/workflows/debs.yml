@@ -74,7 +74,7 @@ jobs:
       - name: Build, test and package the forks
         run: |
           ccache -z || true
-          ci/build-forks.sh
+          INSTALL_TOOLKIT=1 ci/build-forks.sh
           ccache -s || true
       - name: Save Skia
         if: always()
