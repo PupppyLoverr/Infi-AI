@@ -1,28 +1,28 @@
 NXP start
-NXP boot 6.33 uptime_s
-NXP compositor 1130 nexi
-NXP desktop 6.35 uptime_s
-NXP diag 0 session: 1 1000 nexi seat0 1063 user    tty2 no -
-NXP diag 0 session: 2 1000 nexi -     1067 manager -    no -
+NXP boot 6.36 uptime_s
+NXP compositor 1138 nexi
+NXP desktop 6.38 uptime_s
+NXP diag 0 session: 1 1000 nexi seat0 1071 user    tty2 no -
+NXP diag 0 session: 2 1000 nexi -     1075 manager -    no -
 NXP diag 0 user: State=active
 NXP diag 0 user: Sessions=2 1
 NXP diag 0 libseat:  seatd=unknown ok not-installed
-NXP diag 0 zram-wait:  61ms systemd-zram-setup@zram0.service; 30ms dev-zram0.swap;
-NXP diag 0 ps: avahi            995 avahi-daemon: running [nexiloop.local]
-NXP diag 0 ps: root            1055 /usr/bin/cutefish-dm
-NXP diag 0 ps: root            1063 /usr/libexec/cutefish-dm-helper
-NXP diag 0 ps: nexi            1111 /usr/bin/cutefish-session
-NXP diag 0 ps: nexi            1130 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-g2xv6E/ready.json
-NXP diag 0 ps: root            1142 /bin/bash /usr/local/sbin/nexiloop-probe
-NXP diag 0 ps: nexi            1175 cutefish-appruntime
-NXP diag 0 ps: nexi            1176 cutefish-services
-NXP diag 0 ps: nexi            1212 cutefish-filemanager --daemon --desktop-socket 3
-NXP diag 0 ps: nexi            1213 cutefish-polkit-agent
-NXP diag 0 ps: nexi            1229 cutefish-calendar-reminders
-NXP diag 0 ps: nexi            1235 cutefish-clock-alarms
-NXP diag 0 ps: nexi            1236 cutefish-installer --autostart
-NXP diag 0 ps: nexi            1244 /usr/bin/nexiloop-settingsd
-NXP diag 0 ps: root            1345 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 zram-wait:  48ms systemd-zram-setup@zram0.service; 30ms dev-zram0.swap;
+NXP diag 0 ps: avahi           1003 avahi-daemon: running [nexiloop.local]
+NXP diag 0 ps: root            1067 /usr/bin/cutefish-dm
+NXP diag 0 ps: root            1071 /usr/libexec/cutefish-dm-helper
+NXP diag 0 ps: nexi            1116 /usr/bin/cutefish-session
+NXP diag 0 ps: nexi            1138 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-ZNUy6D/ready.json
+NXP diag 0 ps: root            1150 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 ps: nexi            1183 cutefish-appruntime
+NXP diag 0 ps: nexi            1184 cutefish-services
+NXP diag 0 ps: nexi            1219 cutefish-filemanager --daemon --desktop-socket 3
+NXP diag 0 ps: nexi            1220 cutefish-polkit-agent
+NXP diag 0 ps: nexi            1236 cutefish-calendar-reminders
+NXP diag 0 ps: nexi            1242 cutefish-clock-alarms
+NXP diag 0 ps: nexi            1243 cutefish-installer --autostart
+NXP diag 0 ps: nexi            1260 /usr/bin/nexiloop-settingsd
+NXP diag 0 ps: root            1351 /bin/bash /usr/local/sbin/nexiloop-probe
 NXP diag 0 journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
 NXP diag 0 journal: The group `powerdev' does not exist.
 NXP diag 0 journal: The group `scanner' does not exist.
@@ -72,15 +72,15 @@ NXP diag 0 pkg: nexiloop-settingsd 1.0~20261203.2
 NXP diag 0 pkg: nexiloop-setup-assistant 1.0~202612041456
 NXP diag 0 pkg: nexiloop-terminal 1.0~20261203
 NXP diag 0 pkg: nexiloop-winapps 1.0~20261203.2
-NXP idle 591 TOTAL
-NXP idle 517 USER
+NXP idle 593 TOTAL
+NXP idle 518 USER
 NXP idle 244 cutefish-compos
-NXP idle 98 cutefish-instal
+NXP idle 99 cutefish-instal
 NXP idle 58 cutefish-filema
 NXP idle 36 cutefish-servic
 NXP idle 33 cutefish-polkit
+NXP idle 11 systemd
 NXP idle 11 packagekitd
-NXP idle 10 systemd
 NXP idle 9 NetworkManager
 NXP idle 7 wireplumber
 NXP idle 6 udisksd
@@ -112,16 +112,15 @@ NXP idle 1 accounts-daemon
 NXP idle 0 sort
 NXP idle 0 rtkit-daemon
 NXP idle 0 mpris-proxy
-NXP idle 811 USED_FREE_M
-NXP compmap-idle 138 [heap]
-NXP compmap-idle 56 [anon]
-NXP compmap-idle 19 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
+NXP idle 793 USED_FREE_M
+NXP compmap-idle 139 [heap]
+NXP compmap-idle 53 [anon]
+NXP compmap-idle 20 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
 NXP compmap-idle 8 /usr/bin/cutefish-compositor
 NXP compmap-idle 4 /usr/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so
 NXP compmap-idle 3 /memfd:mesa-shared
 NXP compmap-idle 2 /usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0
-NXP compmap-idle 1 /usr/lib/x86_64-linux-gnu/libicudata.so.76.1
-NXP compstats-idle heap: arena 151.4 MiB, in use 186.2 MiB, free 15.9 MiB, mmapped 50.7 MiB, releasable at the top 0.0 MiB
+NXP compstats-idle heap: arena 151.4 MiB, in use 186.1 MiB, free 14.0 MiB, mmapped 48.6 MiB, releasable at the top 0.0 MiB
 NXP compstats-idle gl textures in texels: 30 owned 36.8 MiB, 0 imported 0.0 MiB
 NXP compstats-idle gl owned under 64 KiB: 0, 0.0 MiB
 NXP compstats-idle gl owned under 256 KiB: 2, 0.3 MiB
@@ -135,7 +134,7 @@ NXP compstats-idle gl owned by wallpaper: 1, 3.9 MiB
 NXP compstats-idle gl owned by panel: 5, 2.0 MiB
 NXP compstats-idle gl owned by shadow: 2, 0.6 MiB
 NXP compstats-idle gl large: 1408x928 5.0 MiB window snapshot
-NXP compstats-idle skia: 24 resources, 4.3 MiB, purgeable 0.3 MiB
+NXP compstats-idle skia: 22 resources, 4.3 MiB, purgeable 0.2 MiB
 NXP compstats-idle wallpaper decodes: 1, 3.9 MiB
 NXP compat-fetch 0 exe
 NXP compat-mime 0 NexiloopWin32Demo.exe application/vnd.microsoft.portable-executable -> nexiloop-winapps.desktop
