@@ -2,25 +2,31 @@
 
 - **Canonical branch:** `consolidation/nexiloop-debian-cutefish`
 - **Base commit:** `f8e74b32208e6d05ee4cb60bfc990e3427cc8209` (`origin/grok-master-rewrite`)
+- **Verified CI build SHA:** `bdccd2971534fe2a2e143a80c9e55ba5f56ee95b` ([run 47261237251](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47261237251))
 - **Frozen source SHAs:** recorded in `docs/consolidation/SOURCES.md` (all 12 verified unchanged).
 
-## Required Local `.deb` Packages Built by `debs.yml`
+## Verified Single-SHA Artifacts (`bdccd2971`)
 
-1. `nexiloop-branding` (`os/nexiloop/branding`)
-2. `nexiloop-compositor` (`os/cutefish/compositor`)
-3. `nexiloop-filemanager` (`os/cutefish/filemanager`)
-4. `nexiloop-settingsd` (`os/nexiloop/settingsd`)
-5. `cupertino-settings` (`third-party/cupertino`)
-6. `nexiloop-terminal` (`apps/terminal`)
-7. `nexiloop-notes` (`apps/nexiloop-notes` — **required**, build failure fails CI)
-8. `nexiloop-ask` (`os/nexiloop/ask`)
-9. `nexiloop-setup-assistant` (`ci/pack-setup-assistant.sh`)
-10. `nexiloop-macapps` (`os/nexiloop/macapps`)
-11. `nexiloop-winapps` (`os/nexiloop/winapps`)
-12. `cutefish-computer-use` (`os/cutefish/computer-use`)
+| Artifact | Size | SHA-256 / Artifact ID |
+|---|---|---|
+| `nexiloopOS-1.0-debian13-amd64.iso` | `929,038,336` bytes (`929 MB`) | `eb11475d912d47fbf4f3512012816ea528c597b6936a9f4f87d7d7ef509b2956` (ID `15808642447`) |
+| `nexiloopOS-1.0-debian13-arm64.iso` | `875,991,897` bytes (`876 MB`) | Artifact ID `15809745624` |
+| `nexiloopOS-debs-amd64-bdccd297...` | `52,810,229` bytes (`52.8 MB`) | Artifact ID `15808177360` |
+| `nexiloopOS-debs-arm64-bdccd297...` | `48,979,289` bytes (`49.0 MB`) | Artifact ID `15808024872` |
+| `nexiloopOS-verify-bdccd297...` | `2,356` bytes | `fast_install_copy_s=1.54`, `installed_rootfs_mb=1973` (ID `15809401384`) |
 
-## Single-SHA Provenance Manifests
+## Required Local `.deb` Packages Built & Verified (`11/11` per arch)
 
-- `debs.yml` emits `manifest-{arch}.json` containing `source_sha`, `arch`, and every `.deb`'s `file`, `package`, `version`, `arch`, `bytes`, and `sha256`, uploaded under `nexiloopOS-debs-{arch}-{github.sha}`.
-- `debian.yml` downloads ONLY `nexiloopOS-debs-{arch}-{TARGET_SHA}`, asserts `manifest.source_sha == TARGET_SHA` and `"nexiloop-notes" in packages`, builds the ISO, enforces `iso_bytes <= 2,000,000,000`, and emits `nexiloopOS-1.0-debian13-{arch}.manifest.json` + `.iso.sha256`.
-- Local ISO/package hashes are not populated here because `live-build` is executed in Debian Trixie CI (`.github/workflows/debs.yml` → `.github/workflows/debian.yml`).
+1. `nexiloop-branding` (`os/nexiloop/branding`) — `10,384,160` bytes
+2. `nexiloop-compositor` (`os/cutefish/compositor`) — `9,004,270` bytes
+3. `nexiloop-filemanager` (`os/cutefish/filemanager`) — `1,282,368` bytes
+4. `nexiloop-settingsd` (`os/nexiloop/settingsd`) — `843,948` bytes
+5. `cupertino-settings` (`third-party/cupertino`) — `12,411,764` bytes
+6. `nexiloop-terminal` (`apps/terminal`) — `14,275,156` bytes
+7. `nexiloop-notes` (`apps/nexiloop-notes` — **required**, build failure fails CI) — `3,470,788` bytes
+8. `nexiloop-ask` (`os/nexiloop/ask`) — `111,068` bytes
+9. `nexiloop-setup-assistant` (`ci/pack-setup-assistant.sh`) — `269,992` bytes
+10. `nexiloop-macapps` (`os/nexiloop/macapps`) — `339,432` bytes
+11. `nexiloop-winapps` (`os/nexiloop/winapps`) — `416,432` bytes
+
+(`cutefish-computer-use` is installed from the pinned Cutefish Trixie apt repository in `os/nexiloop/iso/package-lists/nexiloop.list.chroot`.)
