@@ -52,7 +52,7 @@ Status values:
 | J14 | J | Masterplan, handoff, report, UPSTREAM.md | migrated (docs) | P0 commit |
 | J15 | J | Compatibility test fixtures | pending | |
 | J16 | J | Look test (the island test is not ported: notch freeze) | adapted \| `tests/nexiloop_look_test.cpp` (5 tests on the dials and logo key); the island test is not ported (notch freeze) |
-| H1 | H | UTM bundle | pending | |
+| H1 | H | UTM bundle | done (CI pending) | `os/nexiloop/utm/build-utm-bundle.py` from 63ca6af2, fixed: needs qemu-img (H's hand-made qcow2 header dropped), always attaches the ISO it is given, defaults to UTM SE (no hypervisor, plain virtio-gpu, 2 GB/2 CPUs; `--mac` for UTM on a Mac), no port forward to a service the image lacks. 2 tests; debian.yml arm64 uploads `nexiloopOS-utm-arm64.utm.zip` with the ISO inside. iOS: a demo only. |
 | H2 | H | nexiloop Remote PWA | pending | |
 | H3 | H | UEFI install test in CI | done (CI pending) | Not H's unsquashfs shortcut: `nexiloop-install-probe` (kernel `nexiloop.install=/dev/vda`) calls the real `org.cutefish.Installer` `Install` under OVMF, reports stages, time and installed size, and leaves `nexiloop-installed-check`, which reports the installed boot's login and photographs it (`shots/installed/60-installed-login`). debian.yml fails on a failed install or no login. |
 | H4 | H | Wine CI track | pending | |
