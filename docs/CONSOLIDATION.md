@@ -84,7 +84,7 @@ the change is committed but no hosted run has executed it yet: the branch has no
 
 | Row | Gap | Status | Evidence / commit |
 |---|---|---|---|
-| P5-1 | Installed size ≤ 2.0 GB decimal, ISO ≤ 2 GB | gated (CI pending) | `55364121`: `debian.yml` fails when the ISO is over 2,000,000,000 bytes or the installed root (df used, right after the UEFI install) is over 2,000,000,000, or was not measured. The install probe lists the 40 largest packages in the step summary. Grok measured 2.07 GB; no package has been cut blind. The first run's list decides the cut, in this order: WPE/Ask to an optional component, Reef's `z3`/`clang` on demand only, firmware. Each cut gets its own row here. |
+| P5-1 | Installed size ≤ 2.0 GB decimal, ISO ≤ 2 GB | pass (CI) | `debian.yml` fails when the ISO is over 2,000,000,000 bytes or the installed root (df used, right after the UEFI install) is over 2,000,000,000, or was not measured. First measured 2,151,833,600 B. Cut: firmware is stored xz-compressed (`nexiloop-compress-firmware`, at build and after every dpkg run; the kernel loads xz firmware): 1,183 files, 231 → 86 MiB. Run 47400638695: **1,985,556,480 B** installed, 1,996,722,176 B after the first boot. No package removed. Loading compressed firmware is not exercised in the VM (no device there needs it). |
 | P5-2 | Keyboard layouts | done (CI pending) | `e6625344`: settingsd turns Cupertino's `input_sources` into `org.cutefish.Keyboard1.setLayout` (`fr(nodeadkeys)` → `fr-nodeadkeys`). settingsd test; the probe writes `de(nodeadkeys)` and reads the compositor's layout back, and CI fails on a mismatch. |
 | P5-3 | Notification reply and Focus | done (CI pending) | `04969bde`: Reply on banners and in the Notification Centre opens the island's existing inline reply (`replyRequested` → `startReply`; notch code untouched) and sends `NotificationReplied`. The Focus filter (critical during Focus, allowed apps) is in the notification server, D-Bus `setFocusFilter`, Cupertino's "Allow during Focus" row and settingsd. Tests: `FocusLetsThroughOnlyWhatItsFilterAllows`, `ReplyAsksForTheReplyFieldAndSendsNotificationReplied`, Cupertino `an_application_can_break_through_focus`, settingsd `notifications_conf_sets_the_focus_filter_and_application_modes`. Probe shots `26a–26c`, `27-focus-holds-banner`; CI gates on `notification-reply ok` and `focus-filter ok`. |
 | P5-4 | Spotlight from a real key press | done (CI pending) | `84142581`: QMP Super+Space, shot `22-spotlight-from-key`. Spotlight gains a read-only `isShown`, and CI fails unless it answers true. |
@@ -235,15 +235,16 @@ static windows from being redrawn.
 - **UEFI install.** The install VM printed nothing for 45 minutes. Its probe unit was ordered
   `After=multi-user.target`, the target that wants it, and now orders only after D-Bus and udev. With
   the console captured, the next run showed live-boot under OVMF not finding the ISO on the emulated
-  IDE CD drive; the install VM now attaches the ISO as a read-only virtio disk.
+  IDE CD drive; the install VM now attaches the ISO as a read-only virtio disk. Run 47392011614: the real
+  installer puts the system on the blank disk in 28 s, and the disk boots on its own to the login.
 - **CI:** the forks container needs `safe.directory` for the vendored Skia checkout, set after git is
   installed; the cached live-build bootstrap needs `/tmp` reset to 1777, or apt cannot verify signatures.
 
 ### Remaining gaps, stated plainly
 
 1. **Memory budgets** are missed (above); the window-snapshot cache is the next cut.
-2. **Installed size** was 2.07 GB in Grok's measurement. The gate will fail until a cut is made from the
-   first run's package list (P5-1).
+2. **Installed size** fits since firmware is stored compressed (1.986 GB of 2.0 GB, P5-1); the margin is
+   14 MB, so the next package added needs a cut elsewhere.
 3. **virgl memory** needs a runner or a machine with a GPU render node (P5-8).
 4. **Screenshots not yet taken by CI:** GRUB and Plymouth beyond the boot frames (`shots/boot-*`), and the
    notch's other pages (music, clipboard, shelf, tools, calendar, widgets, pomodoro, mixer, AI). Shooting the
