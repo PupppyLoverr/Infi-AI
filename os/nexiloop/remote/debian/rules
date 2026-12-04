@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+override_dh_auto_test:
+	python3 tests/test_remote.py
+override_dh_auto_install:
+	install -Dm755 nexiloop-remote debian/nexiloop-remote/usr/bin/nexiloop-remote
+	install -Dm644 nexiloop-remote.service debian/nexiloop-remote/usr/lib/systemd/user/nexiloop-remote.service
+	for f in www/*; do install -Dm644 "$$f" "debian/nexiloop-remote/usr/share/nexiloop/remote/$$f"; done

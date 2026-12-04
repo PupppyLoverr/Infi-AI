@@ -31,6 +31,11 @@ install_system() {
                fetch -o "$tmp/nexiloop-notes.deb" "$NOTES_URL/nexiloop-notes_$arch.deb" &&
                apt-get install -y "$tmp/nexiloop-notes.deb" && rm -f /usr/libexec/nexiloop/offer-notes
                st=$?; rm -rf "$tmp"; return $st ;;
+    # nexiloop Remote: installed, never started; Settings or `systemctl --user start nexiloop-remote`.
+    remote)    tmp=$(mktemp -d)
+               fetch -o "$tmp/nexiloop-remote.deb" "$NOTES_URL/nexiloop-remote_all.deb" &&
+               apt-get install -y "$tmp/nexiloop-remote.deb"
+               st=$?; rm -rf "$tmp"; return $st ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }

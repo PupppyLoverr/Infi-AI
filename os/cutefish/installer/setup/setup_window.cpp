@@ -167,7 +167,8 @@ SetupWindow::SetupWindow()
                                       {"cjk-fonts", tr("Chinese, Japanese and Korean Fonts"), tr("Noto CJK · about 90 MB"), "preferences-desktop-font"},
                                       {"mac-apps", tr("Mac App Support"), tr("Reef runtime · about 140 MB, or later on first use"), "nexiloop"},
                                       {"dev-tools", tr("Developer Tools"), tr("git · about 50 MB"), "applications-development"},
-                                      {"notes", tr("nexiloop Notes"), tr("Markdown notepad with Vulkan drivers · about 95 MB"), "accessories-text-editor"}},
+                                      {"notes", tr("nexiloop Notes"), tr("Markdown notepad with Vulkan drivers · about 95 MB"), "accessories-text-editor"},
+                                      {"remote", tr("nexiloop Remote"), tr("Use this desktop from a phone browser · off until you start it"), "network-wireless"}},
             true);
     m_pages[TimeZone] = m_timeZone = p->addChild<TimeZonePage>();
     m_pages[Analytics] = m_analytics = p->addChild<OptionsPage>(

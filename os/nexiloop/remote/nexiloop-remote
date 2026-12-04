@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""nexiloop Remote: use this desktop from a phone or tablet browser (an installable web app).
+
+Security (docs/MASTERPLAN-CONSOLIDATION.md H2 review):
+  * Off until the user starts it (systemctl --user start nexiloop-remote).
+  * Listens on 127.0.0.1 only, unless started with --lan.
+  * Every desktop request needs the pairing token: 32 random bytes made at each start, kept in
+    $XDG_RUNTIME_DIR/nexiloop-remote/token (0600) and shown only on this desktop, in a
+    notification. Compared in constant time; 5 wrong tokens from one address lock it out for 60 s.
+  * The desktop is reached only through cutefish-computer-use, the one program the compositor
+    trusts for input and screenshots; the compositor asks the person at the desktop before the
+    first action, so a token alone is not enough.
+  * Plain HTTP: on a LAN anyone who can watch the network can read the token. --lan is for a
+    trusted home network; stop the service when done.
+
+  nexiloop-remote [--lan] [--port 6080]
+"""
+
+import argparse
+import base64
+import hmac
+import http.server
+import json
+import os
+import secrets
+import socket
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WWW = HERE / "www" if (HERE / "www").is_dir() else Path("/usr/share/nexiloop/remote/www")
+STATIC = {"/": "index.html", "/index.html": "index.html", "/manifest.json": "manifest.json",
+          "/sw.js": "sw.js", "/icon.svg": "icon.svg", "/app.js": "app.js"}
+TYPES = {".html": "text/html; charset=utf-8", ".json": "application/manifest+json",
+         ".js": "text/javascript", ".svg": "image/svg+xml"}
+MAX_BODY = 64 * 1024
+MAX_FAILURES = 5
+LOCKOUT_S = 60
+
+
+class Desktop:
+    """An MCP client of cutefish-computer-use over stdio, one call at a time."""
+
+    def __init__(self, command):
+        self.command = command
+        self.proc = None
+        self.next_id = 0
+        self.lock = threading.Lock()
+
+    def _start(self):
+        self.proc = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self._request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                     "clientInfo": {"name": "nexiloop Remote", "version": "1.0"}})
+        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+        self.proc.stdin.flush()
+
+    def _request(self, method, params):
+        self.next_id += 1
+        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.next_id, "method": method,
+                                          "params": params}) + "\n")
+        self.proc.stdin.flush()
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError("cutefish-computer-use stopped")
+            message = json.loads(line)
+            if message.get("id") == self.next_id:
+                if "error" in message:
+                    raise RuntimeError(message["error"].get("message", "error"))
+                return message["result"]
+
+    def call(self, tool, arguments):
+        with self.lock:
+            for attempt in (1, 2):
+                try:
+                    if self.proc is None or self.proc.poll() is not None:
+                        self._start()
+                    result = self._request("tools/call", {"name": tool, "arguments": arguments})
+                    break
+                except (OSError, RuntimeError, ValueError):
+                    if self.proc:
+                        self.proc.kill()
+                    self.proc = None
+                    if attempt == 2:
+                        raise
+            texts = [b.get("text", "") for b in result.get("content", []) if b.get("type") == "text"]
+            if result.get("isError"):
+                raise RuntimeError(" ".join(texts) or "the desktop refused")
+            images = [b for b in result.get("content", []) if b.get("type") == "image"]
+            return {"text": " ".join(texts), "image": images[0] if images else None}
+
+
+class Gate:
+    """The pairing token and the lockout of addresses that keep guessing."""
+
+    def __init__(self, token):
+        self.token = token
+        self.failures = {}
+        self.lock = threading.Lock()
+
+    def check(self, address, header):
+        now = time.monotonic()
+        with self.lock:
+            count, since = self.failures.get(address, (0, now))
+            if count >= MAX_FAILURES and now - since < LOCKOUT_S:
+                return "locked"
+            given = header[7:] if header.startswith("Bearer ") else ""
+            if given and hmac.compare_digest(given.encode(), self.token.encode()):
+                self.failures.pop(address, None)
+                return "ok"
+            if count >= MAX_FAILURES:
+                count = 0
+            self.failures[address] = (count + 1, now if count == 0 else since)
+            return "denied"
+
+
+def number(body, key, default=None):
+    value = body.get(key, default)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise ValueError(f"{key} must be a number")
+    return value
+
+
+ACTIONS = {
+    "click": lambda b: ("click", {"x": number(b, "x"), "y": number(b, "y"),
+                                  "button": b.get("button", "left") if b.get("button") in ("left", "right", "middle") else "left",
+                                  "count": int(min(3, max(1, number(b, "count", 1))))}),
+    "type": lambda b: ("type_text", {"text": str(b.get("text", ""))[:2000]}),
+    "keys": lambda b: ("press_keys", {"keys": str(b.get("keys", ""))[:64]}),
+    "scroll": lambda b: ("scroll", {"x": number(b, "x"), "y": number(b, "y"),
+                                    "vertical": int(max(-20, min(20, number(b, "vertical", 0))))}),
+    "screenshot": lambda b: ("screenshot", {}),
+}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "nexiloop-remote"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                         "frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        name = STATIC.get(self.path.split("?")[0])
+        if not name:
+            return self._send(404, {"error": "not found"})
+        path = WWW / name
+        self._send(200, path.read_bytes(), TYPES.get(path.suffix, "application/octet-stream"))
+
+    def do_POST(self):
+        if not self.path.startswith("/api/"):
+            return self._send(404, {"error": "not found"})
+        verdict = self.server.gate.check(self.client_address[0], self.headers.get("Authorization", ""))
+        if verdict != "ok":
+            return self._send(429 if verdict == "locked" else 401,
+                              {"error": "too many wrong tokens; wait a minute" if verdict == "locked" else "pair first"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            return self._send(413, {"error": "too large"})
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+            action = self.path[len("/api/"):]
+            if action == "ping":
+                return self._send(200, {"ok": True, "host": socket.gethostname()})
+            if action not in ACTIONS or not isinstance(body, dict):
+                return self._send(404, {"error": "unknown action"})
+            tool, arguments = ACTIONS[action](body)
+        except (ValueError, TypeError) as e:
+            return self._send(400, {"error": str(e)})
+        try:
+            result = self.server.desktop.call(tool, arguments)
+        except (OSError, RuntimeError) as e:
+            return self._send(502, {"error": str(e)})
+        image = result["image"]
+        self._send(200, {"ok": True, "text": result["text"],
+                         "image": image and f"data:{image.get('mimeType', 'image/png')};base64,{image['data']}"})
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def lan_address():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # no packet is sent; it only picks the route
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+def write_token(token):
+    folder = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "nexiloop-remote"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / "token"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(token + "\n")
+    return path
+
+
+def serve(bind, port, desktop, token):
+    server = Server((bind, port), Handler)
+    server.gate = Gate(token)
+    server.desktop = desktop
+    return server
+
+
+def main():
+    ap = argparse.ArgumentParser(description="nexiloop Remote: this desktop in a phone or tablet browser")
+    ap.add_argument("--lan", action="store_true", help="listen on the local network, not only on this computer")
+    ap.add_argument("--port", type=int, default=6080)
+    a = ap.parse_args()
+    token = secrets.token_urlsafe(32)
+    write_token(token)
+    host = lan_address() if a.lan else "127.0.0.1"
+    url = f"http://{host}:{a.port}/#pair={token}"
+    command = [os.environ.get("NEXILOOP_REMOTE_COMPUTER_USE", "/usr/bin/cutefish-computer-use")]
+    server = serve("0.0.0.0" if a.lan else "127.0.0.1", a.port, Desktop(command), token)
+    print(f"nexiloop-remote: listening on {'the local network' if a.lan else 'this computer only'}, port {a.port}",
+          flush=True)
+    subprocess.run(["notify-send", "-a", "nexiloop Remote", "-i", "network-wireless",
+                    "nexiloop Remote is on", f"Open {url} on your phone or tablet. "
+                    "Anyone with this address can ask to control this desktop."], check=False)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

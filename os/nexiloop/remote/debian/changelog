@@ -1,0 +1,7 @@
+nexiloop-remote (1.0-1) unstable; urgency=medium
+
+  * nexiloop Remote: a paired, local-only-by-default web app over
+    cutefish-computer-use (rewritten from the earlier VNC bridge, which had no
+    authentication and needed protocols the compositor does not offer).
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Fri, 04 Dec 2026 10:00:00 +1100

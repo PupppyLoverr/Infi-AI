@@ -1,0 +1,14 @@
+[Unit]
+Description=nexiloop Remote (this desktop in a phone or tablet browser; off until started)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+# Add --lan to reach it from other devices on a trusted network.
+ExecStart=/usr/bin/nexiloop-remote
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<title>nexiloop Remote</title>
+<style>
+  :root { color-scheme: dark; --bg: #101418; --panel: #1b2128; --ink: #eef2f5; --muted: #93a0ab; --accent: #5aa9ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+               font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #pair, #remote { height: 100%; display: flex; flex-direction: column; }
+  #pair { align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #pair p { color: var(--muted); max-width: 32em; margin: 0; }
+  input, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #2c3540;
+                  border-radius: 10px; padding: 10px 12px; }
+  button { cursor: pointer; } button:active { background: #26303a; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  #screen-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #screen { max-width: 100%; max-height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #bar { display: flex; gap: 6px; padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+         background: var(--panel); overflow-x: auto; }
+  #bar input { flex: 1; min-width: 8em; }
+  #status { color: var(--muted); font-size: 13px; padding: 4px 10px; min-height: 1.4em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<section id="pair">
+  <h1>nexiloop Remote</h1>
+  <p>Open the address from the notification on your nexiloop desktop, or paste its pairing code here.
+     The person at the desktop is asked once before you can control it.</p>
+  <input id="code" placeholder="Pairing code" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="pair-go" class="primary">Pair</button>
+  <p id="pair-error" role="alert"></p>
+</section>
+<section id="remote" hidden>
+  <div id="status" aria-live="polite"></div>
+  <div id="screen-wrap"><img id="screen" alt="The nexiloop desktop"></div>
+  <div id="bar">
+    <input id="text" placeholder="Type, then Send" autocomplete="off" autocapitalize="off">
+    <button id="send">Send</button>
+    <button data-keys="Return">⏎</button>
+    <button data-keys="BackSpace">⌫</button>
+    <button data-keys="Escape">Esc</button>
+    <button data-keys="Tab">Tab</button>
+    <button data-keys="super">⌘</button>
+    <button id="right" aria-pressed="false">Right-click</button>
+    <button id="up">▲</button><button id="down">▼</button>
+    <button id="refresh">Refresh</button>
+    <button id="unpair">Unpair</button>
+  </div>
+</section>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+Source: nexiloop-remote
+Section: net
+Priority: optional
+Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: nexiloop-remote
+Architecture: all
+Depends: ${misc:Depends}, python3, cutefish-computer-use, libnotify-bin
+Description: nexiloop Remote, this desktop in a phone or tablet browser (optional)
+ An installable web app that shows the desktop and sends taps, typing and
+ keys to it through cutefish-computer-use. Off until started; listens on this
+ computer only unless started with --lan; every request needs the pairing
+ code shown on the desktop, and the person at the desktop allows control.

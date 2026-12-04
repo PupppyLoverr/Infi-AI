@@ -26,7 +26,7 @@ if (( $# == 0 )); then
 else
   dirs=("$@")
 fi
-OPTIONAL="nexiloop-notes"
+OPTIONAL="nexiloop-notes remote"
 OPTOUT="$(dirname "$OUT")/optional-debs"; mkdir -p "$OPTOUT"
 summary="$REPO/out/rust-test-summary.md"; mkdir -p "$(dirname "$summary")"
 echo "### Rust packages ($(dpkg --print-architecture))" > "$summary"
