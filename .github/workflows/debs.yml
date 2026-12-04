@@ -1,0 +1,125 @@
+name: nexiloopOS packages
+
+# docs/MASTERPLAN-CONSOLIDATION.md P1. grok-master-rewrite's packaging model, built in hosted CI:
+# stock Cutefish packages come from download.cutefish.org (trixie-nightly); our forks are built
+# from this monorepo and packaged by ci/pack-*.sh (they divert the stock binaries); the Rust
+# packages are built by os/nexiloop/build-debs.sh. Warm: Skia, ccache and cargo are cached.
+on:
+  workflow_dispatch:
+  push:
+    branches: [nexiloop-consolidation]
+    paths: ['os/cutefish/**', '!os/cutefish/packaging/iso/**', 'os/nexiloop/**', '!os/nexiloop/iso/**',
+            'apps/terminal/**', 'apps/nexiloop-notes/**', 'third-party/cupertino/**', 'ci/pack-*.sh',
+            'ci/install-build-deps.sh', 'ci/apt/**', 'tools/ci/build-*.sh', '.github/workflows/debs.yml']
+
+# Queued, never cancelled: each finished run fills the caches the next one starts from.
+concurrency:
+  group: debs-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  forks:
+    name: Forks ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
+      - uses: actions/checkout@v4
+      - name: Cache Skia
+        uses: actions/cache@v4
+        with:
+          path: os/cutefish/toolkit/third_party/skia
+          key: skia-${{ matrix.arch }}-${{ hashFiles('os/cutefish/toolkit/scripts/fetch-skia.sh') }}
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-forks-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: ccache-forks-${{ matrix.arch }}-
+      - name: Build and package the forks
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work debian:trixie bash -euo pipefail -c 'tools/ci/build-forks.sh out/debs' || status=$?
+          sudo chown -R "$(id -u):$(id -g)" out .ccache os/cutefish/toolkit/third_party 2>/dev/null || true
+          [ -z "${status:-}" ] || exit "$status"
+          ls -l out/debs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-forks-${{ matrix.arch }}-${{ github.run_id }}
+      - name: Test results
+        if: always()
+        run: cat out/test-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-forks-${{ matrix.arch }}
+          path: out/debs/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  rust:
+    name: Rust packages ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
+      - uses: actions/checkout@v4
+      - name: Restore Rust caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            .rust-build
+          key: rust-${{ matrix.arch }}-${{ hashFiles('**/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-${{ matrix.arch }}-${{ hashFiles('**/Cargo.lock') }}-
+            rust-${{ matrix.arch }}-
+      - name: Build the Rust packages
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work debian:trixie bash -euo pipefail -c 'tools/ci/build-rust-debs.sh out/rust-debs' || status=$?
+          sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null || true
+          [ -z "${status:-}" ] || exit "$status"
+          ls -l out/rust-debs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save Rust caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cargo-home
+            .rustup-home
+            .rust-build
+          key: rust-${{ matrix.arch }}-${{ hashFiles('**/Cargo.lock') }}-${{ github.run_id }}
+      - name: Test results
+        if: always()
+        run: cat out/rust-test-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-rust-debs-${{ matrix.arch }}
+          path: out/rust-debs/*.deb
+          if-no-files-found: error
+          retention-days: 14

@@ -36,12 +36,12 @@ Status values:
 
 | Row | Source | What | Status | Evidence / commit |
 |---|---|---|---|---|
-| J1 | J | Hosted CI: `debs.yml`, `debian.yml` | pending | |
-| J2 | J | VM driver, report, boot-time and screenshot tools | pending | |
-| J3 | J | Rust .deb builder | pending | |
-| J4 | J | Serial boot probe `nexiloop-probe` | pending | |
-| J5 | J | ISO: skip.list A/B testing, package pin, built.list, lz4 for dev builds | pending | |
-| J6 | J | Login fix (seatd/logind) | conditional | |
+| J1 | J | Hosted CI: `debs.yml`, `debian.yml` | adapted | `debs.yml` (forks + Rust, amd64 + arm64, in debian:trixie) and `debian.yml` (ISO both arches, amd64 QEMU probe boot); `tools/ci/build-forks.sh`, `build-rust-debs.sh`, `ci-apt.sh` |
+| J2 | J | VM driver, report, boot-time and screenshot tools | migrated | `tools/ci/vm-driver.py`, `nxp-report.py` (+ desktop time, decimal 2 GB gate, package table), `boot-time.py`, `measure_shot.py` |
+| J3 | J | Rust .deb builder | adapted | `tools/ci/build-rust-debs.sh` (cached per-package target dirs; `os/nexiloop/debian/rules` honours `CARGO_TARGET_DIR`) |
+| J4 | J | Serial boot probe `nexiloop-probe` | adapted | `nexiloop-probe` + `nexiloop-probe.service` (`ConditionKernelCommandLine=nexiloop.probe`), Grok's surfaces and live user `nexi` |
+| J5 | J | ISO: skip.list A/B testing, package pin, built.list, lz4 for dev builds | adapted | `os/nexiloop/iso/build.sh`: `skip.list`, `built.list`, per-arch image and bootloader, lz4 unless `NEXILOOP_RELEASE=1` |
+| J6 | J | Login fix (seatd/logind) | adapted (conditional at build time) | hook `0510`: logind backend + seatd masked only if seatd is installed |
 | J7 | J | ext-background-effect-v1 | pending | |
 | J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | pending | |
 | J9 | J | nexiloop Notes (GPUI) as an optional component | pending | |
@@ -60,7 +60,7 @@ Status values:
 | H6 | H | Compatibility and bridge tests | pending | |
 | H7 | H | Forest scene | pending | |
 | B1 | B | Crash fix: nested configure scopes (`e979a85c`) | pending | |
-| B2 | B | Debian 13 security suite (`69337eac`) | pending | |
+| B2 | B | Debian 13 security suite (`69337eac`) | adapted | hook `0105-debian-security` |
 | B3 | B | No zram wait (`7c4e620b`) | conditional | |
 | B4 | B | Background-effect protocol type fix (`dc7bce9c`) | pending | |
 | B5 | B | Stage Manager re-entry guard (`96e34730`) | conditional | |

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Debian 13 security updates on the installed system (from devin-nexiloopOS-rewrite 69337eac).
+set -eu
+cat > /etc/apt/sources.list.d/debian-security.list <<LIST
+deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+LIST

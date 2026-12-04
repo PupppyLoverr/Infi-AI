@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds the Rust and data packages (os/nexiloop, os/nexiloop/branding, apps/terminal,
+# third-party/cupertino, apps/nexiloop-notes when present) in a debian:trixie container
+# (debs.yml, job "rust"). The toolchain and target directories live in the checkout so the
+# workflow can cache them: .cargo-home, .rustup-home, .rust-build/target-<package>.
+#   tools/ci/build-rust-debs.sh OUTDIR [package-dir ...]
+set -Eeuo pipefail
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"; shift
+cd "$REPO"
+tools/ci/ci-apt.sh build-essential debhelper dpkg-dev fakeroot pkg-config clang python3 python3-pil \
+  libdbus-1-dev libxkbcommon-dev libwayland-dev libudev-dev libfontconfig-dev libfreetype-dev \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libvulkan-dev gcc-mingw-w64-x86-64 file
+
+export CARGO_HOME="$REPO/.cargo-home" RUSTUP_HOME="$REPO/.rustup-home"
+mkdir -p "$CARGO_HOME"; ln -sfn "$CARGO_HOME" "$HOME/.cargo"
+if ! "$CARGO_HOME/bin/rustup" default 1.100.1 >/dev/null 2>&1; then
+  curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain 1.100.1
+fi
+export PATH="$CARGO_HOME/bin:$PATH"
+rustc --version
+
+if (( $# == 0 )); then
+  mapfile -t dirs < <(find os/nexiloop apps third-party -maxdepth 3 -path '*/debian/control' 2>/dev/null \
+    | xargs -n1 dirname | xargs -n1 dirname | sort)
+else
+  dirs=("$@")
+fi
+summary="$REPO/out/rust-test-summary.md"; mkdir -p "$(dirname "$summary")"
+echo "### Rust packages ($(dpkg --print-architecture))" > "$summary"
+B="$REPO/.rust-build"
+for d in "${dirs[@]}"; do
+  name=$(echo "$d" | tr '/' '-')
+  echo "== $d"
+  rm -rf "$B/src-$name"; mkdir -p "$B/src-$name"
+  rsync -a --exclude target --exclude .git "$d/" "$B/src-$name/src/"
+  # -d: the toolchain comes from rustup, not the cargo package the control file allows.
+  if ( cd "$B/src-$name/src" && CARGO_TARGET_DIR="$B/target-$name" dpkg-buildpackage -d -us -uc -b > "$B/src-$name/build.log" 2>&1 ); then
+    echo "- $d: **pass** ($(grep -ho 'test result: ok. [0-9]* passed' "$B/src-$name/build.log" | awk '{s+=$4} END {print s+0}') tests)" >> "$summary"
+  else
+    echo "- $d: **FAIL**" >> "$summary"; tail -80 "$B/src-$name/build.log"; exit 1
+  fi
+  cp "$B/src-$name"/*.deb "$OUT/"
+done
+ls -l "$OUT"

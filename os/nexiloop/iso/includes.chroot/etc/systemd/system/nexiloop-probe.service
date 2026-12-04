@@ -1,0 +1,12 @@
+[Unit]
+Description=nexiloop CI probe (measurements and surface screenshots over the serial port)
+ConditionKernelCommandLine=nexiloop.probe
+After=graphical.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nexiloop-probe
+StandardOutput=journal
+
+[Install]
+WantedBy=graphical.target

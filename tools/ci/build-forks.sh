@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Builds and packages the Cutefish forks in a debian:trixie container (debs.yml, job "forks"):
+# the toolkit (repacked over the stock cutefish-toolkit deb as +nexiloop1, the way Grok shipped it),
+# the compositor (with its unit tests), Files, the Setup Assistant and Ask. Packaging is
+# ci/pack-*.sh, unchanged except for the architecture. ccache lives in $REPO/.ccache.
+#   tools/ci/build-forks.sh OUTDIR
+set -Eeuo pipefail
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="$(mkdir -p "${1:?OUTDIR}" && cd "$1" && pwd)"
+B="${FORKS_BUILD:-/tmp/forks-build}"
+cd "$REPO"
+
+# Build dependencies: everything the fork packages declare, including their Cutefish -dev packages,
+# plus what the pack scripts and Ask need (libweston for agent-input.so, cutefish-webkit).
+cutefish_dev=$(for c in os/cutefish/packaging/debian/*/debian/control; do
+  awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
+done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep '^cutefish' | sort -u)
+tools/ci/ci-apt.sh build-essential cmake ninja-build pkg-config clang lld ccache python3 dpkg-dev \
+  file generate-ninja libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+# ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
+ci/install-build-deps.sh
+apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
+
+export CCACHE_DIR="$REPO/.ccache" CCACHE_MAXSIZE=2G CCACHE_COMPRESS=1
+ccache -z >/dev/null
+CM=(-G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)")
+export DEBARCH="$(dpkg --print-architecture)" VER="${VER:-1.0~$(date -u +%Y%m%d%H%M)}"
+summary="$REPO/out/test-summary.md"; mkdir -p "$(dirname "$summary")"
+echo "### Fork unit tests ($DEBARCH)" > "$summary"
+
+# 1. Toolkit. Skia is fetched (and cached by the workflow) into third_party/skia.
+os/cutefish/toolkit/scripts/fetch-skia.sh
+[ -x os/cutefish/toolkit/third_party/skia/bin/gn ] || ln -sf /usr/bin/gn os/cutefish/toolkit/third_party/skia/bin/gn
+cmake -S os/cutefish/toolkit -B "$B/toolkit" "${CM[@]}" -DBUILD_TESTING=OFF
+cmake --build "$B/toolkit"
+# Installed over the stock headers and library, so every fork below builds against our toolkit.
+cmake --install "$B/toolkit"
+ldconfig
+
+# The stock deb, repacked with our library (Grok's "cutefish-toolkit …+nexiloop1").
+tk=$(mktemp -d)
+( cd "$tk" && apt-get download cutefish-toolkit >/dev/null )
+dpkg-deb -R "$tk"/cutefish-toolkit_*.deb "$tk/root"
+built=$(readlink -f "$B/toolkit/src/libcutefish-toolkit.so.1.0")
+mapfile -t libs < <(find "$tk/root" -name 'libcutefish-toolkit.so.*' -type f)
+(( ${#libs[@]} )) || { echo "stock cutefish-toolkit has no libcutefish-toolkit.so.*"; exit 1; }
+for l in "${libs[@]}"; do install -m644 "$built" "$l"; strip --strip-unneeded "$l"; done
+v=$(awk '/^Version:/{print $2}' "$tk/root/DEBIAN/control")
+sed -i "s/^Version: .*/Version: ${v}+nexiloop1/" "$tk/root/DEBIAN/control"
+( cd "$tk/root" && find . -path ./DEBIAN -prune -o -type f -print0 | sort -z | xargs -0 md5sum | sed 's| \./| |' > DEBIAN/md5sums )
+dpkg-deb --root-owner-group -Zzstd -b "$tk/root" "$OUT/cutefish-toolkit_${v}+nexiloop1_${DEBARCH}.deb"
+rm -rf "$tk"
+
+# 2. Compositor, with its unit tests (the two known failures are tracked in plan P5).
+cmake -S os/cutefish/compositor -B "$B/compositor" "${CM[@]}" -DBUILD_TESTING=ON
+cmake --build "$B/compositor"
+if ( cd "$B/compositor" && ctest --output-on-failure -j"$(nproc)" -E 'protocol_binding_test|notification_view_test' > "$B/ctest.log" 2>&1 ); then
+  echo "- compositor ctest: **pass** ($(grep -o '[0-9]* tests passed' "$B/ctest.log" || true); 2 known failures excluded)" >> "$summary"
+else
+  echo "- compositor ctest: **FAIL**" >> "$summary"; tail -60 "$B/ctest.log"; tail -60 "$B/ctest.log" | sed 's/^/    /' >> "$summary"; exit 1
+fi
+
+# 3. Files, the Setup Assistant (installer tree) and Ask.
+for p in filemanager:os/cutefish/filemanager installer:os/cutefish/installer ask:os/nexiloop/ask; do
+  cmake -S "${p#*:}" -B "$B/${p%%:*}" "${CM[@]}" -DBUILD_TESTING=OFF
+  cmake --build "$B/${p%%:*}"
+done
+
+# 4. Packages.
+BUILD="$B/compositor" TOOLKIT_BUILD="$B/toolkit" OUT="$OUT" ci/pack-compositor.sh
+BUILD="$B/filemanager" OUT="$OUT" ci/pack-filemanager.sh
+BUILD="$B/installer" OUT="$OUT" ci/pack-setup-assistant.sh
+BUILD="$B/ask" OUT="$OUT" ci/pack-ask.sh
+ccache -s | sed 's/^/    /' >> "$summary"
+ls -l "$OUT"

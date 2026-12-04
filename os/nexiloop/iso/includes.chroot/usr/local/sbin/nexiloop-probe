@@ -1,0 +1,209 @@
+#!/bin/bash
+# nexiloop-probe: the boot measurement and surface scenario that hosted CI runs on the live ISO.
+# Runs only when the kernel command line has "nexiloop.probe" (see nexiloop-probe.service).
+#
+# Everything goes to the first serial port as "NXP <stage> <value> <name>" lines. The host's
+# tools/ci/vm-driver.py follows the serial log and answers three requests over QMP:
+#   NXP shot NAME      screendump -> NAME.ppm
+#   NXP click X Y      left click (logical pixels of the 1280x800 screen)
+#   NXP key K[+K]      QEMU qcodes pressed together
+# and stops at "NXP done". tools/ci/nxp-report.py turns the rest into the measurements table.
+#
+# Adapted from nexiloop-debian-cutefish (4fe9ef1b) to grok-master-rewrite's shell: the notch is
+# driven over its own org.nexiloop.Island API and nexiloop shell.conf keys, never changed.
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+
+pss() { # pss STAGE: PSS per process name, the live user's total and all of userspace
+    local stage="$1" uid
+    uid="$(id -u "$LIVEUSER" 2>/dev/null || echo 1000)"
+    for p in /proc/[0-9]*; do
+        k="$(awk '/^Pss:/ {print $2}' "$p/smaps_rollup" 2>/dev/null)" || continue
+        [[ -n "$k" ]] || continue
+        o="$(stat -c %u "$p" 2>/dev/null)" || continue
+        echo "$k $o $(tr ' ' _ < "$p/comm")"
+    done | awk -v u="$uid" '
+        { a[$3] += $1; t += $1; if ($2 == u) us += $1 }
+        END {
+            for (c in a) printf "%d %s\n", a[c] / 1024, c
+            printf "%d USER\n%d TOTAL\n", us / 1024, t / 1024
+        }' | sort -rn | head -40 | while read -r mb name; do say "$stage $mb $name"; done
+    say "$stage $(free -m | awk '/^Mem:/ {print $3}') USED_FREE_M"
+}
+
+say start
+say boot "$(cut -d' ' -f1 /proc/uptime)" uptime_s
+for _ in $(seq 300); do
+    comp="$(pgrep -n -x cutefish-compos)" && break
+    sleep 1
+done
+if [[ -z "${comp:-}" ]]; then
+    say error 0 no-compositor
+    journalctl -b --no-pager -o cat -p warning 2>/dev/null | tail -60 | while read -r l; do say diag 0 "journal: $l"; done
+    say done; exit 0
+fi
+LIVEUSER="$(stat -c %U /proc/"$comp")"
+uid="$(id -u "$LIVEUSER" 2>/dev/null || echo 1000)"
+say compositor "$comp" "$LIVEUSER"
+say desktop "$(cut -d' ' -f1 /proc/uptime)" uptime_s
+
+# The session's environment, from the compositor and its runtime folder.
+envs=()
+while IFS= read -r -d '' kv; do
+    case "$kv" in WAYLAND_DISPLAY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|DISPLAY=*|HOME=*|LANG=*|XDG_CURRENT_DESKTOP=*) envs+=("$kv");; esac
+done < /proc/"$comp"/environ
+runtime_dir="/run/user/$uid"
+printf '%s\n' "${envs[@]}" | grep -q '^XDG_RUNTIME_DIR=' || envs+=("XDG_RUNTIME_DIR=$runtime_dir")
+printf '%s\n' "${envs[@]}" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || envs+=("DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime_dir/bus")
+if ! printf '%s\n' "${envs[@]}" | grep -q '^WAYLAND_DISPLAY='; then
+    sock="$(ls -1 "$runtime_dir"/cutefish-* "$runtime_dir"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+    [[ -n "$sock" ]] && envs+=("WAYLAND_DISPLAY=$(basename "$sock")")
+fi
+envs+=("HOME=$(getent passwd "$LIVEUSER" | cut -d: -f6)" "USER=$LIVEUSER" "XDG_SESSION_TYPE=wayland")
+as_user() { runuser -u "$LIVEUSER" -- env "${envs[@]}" "$@"; }
+sh_user() { as_user bash -c "$1" >/dev/null 2>&1 || true; }
+
+# Wait for the shell's own D-Bus API, then let the session settle.
+for _ in $(seq 60); do
+    as_user busctl --user call org.nexiloop.Island /Island org.nexiloop.Island collapse >/dev/null 2>&1 && break
+    sleep 1
+done
+sleep 30
+
+diag() {
+    loginctl list-sessions --no-legend 2>/dev/null | while read -r l; do say diag 0 "session: $l"; done
+    loginctl show-user "$LIVEUSER" -p Sessions -p State 2>/dev/null | while read -r l; do say diag 0 "user: $l"; done
+    for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+        loginctl show-session "$s" -p Type -p Class -p VTNr -p Seat -p Active -p State 2>/dev/null | tr '\n' ' ' | while read -r l; do say diag 0 "seat: $s $l"; done
+    done
+    say diag 0 "libseat: $(grep -h LIBSEAT /etc/environment 2>/dev/null) seatd=$(dpkg-query -W -f '${Status}' seatd 2>/dev/null || echo absent)"
+    say diag 0 "zram-wait: $(systemd-analyze blame 2>/dev/null | grep -i zram | head -2 | tr -s ' ' | tr '\n' ';')"
+    ps -eo user:12,pid,args --sort=pid 2>/dev/null | grep -E 'cutefish|nexiloop|cupertino' | grep -v grep | head -30 \
+        | while read -r l; do say diag 0 "ps: $l"; done
+    journalctl -b --no-pager -o cat -p warning 2>/dev/null | tail -40 | while read -r l; do say diag 0 "journal: $l"; done
+    coredumpctl list --no-pager 2>/dev/null | tail -5 | while read -r l; do say diag 0 "core: $l"; done
+    dpkg-divert --list 2>/dev/null | grep -E 'nexiloop' | while read -r l; do say diag 0 "divert: $l"; done
+    dpkg-query -W -f '${Package} ${Version}\n' 'cutefish-*' 'nexiloop-*' 'cupertino-*' 2>/dev/null | while read -r l; do say diag 0 "pkg: $l"; done
+}
+diag
+pss idle
+
+shot() { sleep "${2:-3}"; say shot "$1"; sleep 1; }
+click() { say click "$1" "$2"; sleep 1.5; }
+key() { say key "$1"; sleep 1.2; }
+isl() { as_user busctl --user call org.nexiloop.Island /Island org.nexiloop.Island "$@" >/dev/null 2>&1 || true; }
+spot() { as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight "$@" >/dev/null 2>&1 || true; }
+conf() { # conf SECTION KEY VALUE: nexiloop shell.conf, written the way Settings writes it
+    as_user python3 - "$1" "$2" "$3" <<'PY' || true
+import configparser, os, sys
+p = os.path.expanduser("~/.config/nexiloop/shell.conf")
+c = configparser.ConfigParser(interpolation=None); c.optionxform = str; c.read(p)
+if not c.has_section(sys.argv[1]): c.add_section(sys.argv[1])
+c.set(sys.argv[1], sys.argv[2], sys.argv[3])
+os.makedirs(os.path.dirname(p), exist_ok=True)
+with open(p, "w") as f: c.write(f, space_around_delimiters=False)
+PY
+    sleep 1.1
+}
+close_apps() {
+    pkill -u "$LIVEUSER" -f 'cutefish-(text-editor|calculator|calendar|clock|disk-utility|system-monitor|preview|filemanager|terminal|settings|installer|video-player)|nexiloop-(notes|terminal|ask|setup-assistant|agent-desktop)|cupertino-settings|weston' 2>/dev/null || true
+    sleep 1.5
+}
+app() { as_user systemd-run --user --collect --quiet "$@" >/dev/null 2>&1 || as_user "$@" >/dev/null 2>&1 & }
+app_shot() { # app_shot NAME WAIT CMD...
+    local name="$1" wait="$2"; shift 2
+    close_apps; app "$@"; sleep "$wait"; say shot "$name"; sleep 1
+}
+
+# The live installer greets the live session; record it, then close it so the desktop is clear.
+if pgrep -u "$LIVEUSER" -f 'cutefish-installer|nexiloop-setup-assistant' >/dev/null 2>&1; then
+    shot 00-live-installer 1
+    pkill -u "$LIVEUSER" -f 'cutefish-installer|nexiloop-setup-assistant' 2>/dev/null || true
+fi
+
+# Desktop, menu bar, dock
+isl collapse
+shot 01-desktop
+click 22 14; shot 02-nl-menu 2; key esc
+conf Desktop BigClock true; shot 03-desktop-big-clock; conf Desktop BigClock false
+
+# The notch (Grok's, frozen): idle, then each view, HUD and an approval
+shot 10-notch-idle 2
+for v in home calendar weather shelf clipboard pomodoro widgets tools system audio ai notes storage; do
+    isl expand s "$v"; shot "11-notch-$v" 3
+done
+isl collapse
+isl setActivity sssu agent 'Claude' 'Refactoring' 16739166; shot 12-notch-activity 3
+isl clearActivity s agent
+isl hud sd volume 0.62; shot 13-notch-hud-volume 0.6
+isl requestApproval sss 'Agent' 'Run rm -rf build/' 'in ~/Projects/demo'; shot 14-notch-approval 2
+isl approvalAnswer u 1; isl collapse
+
+# Spotlight: from the D-Bus API, then from a real key press (Super+Space)
+spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide
+key meta_l+spc; shot 22-spotlight-from-key 2; key esc
+
+# Control Center (status area), Notification Centre (clock), Launchpad
+click 1180 14; shot 23-control-center 2; key esc
+click 1250 14; shot 24-notification-centre 2; key esc
+as_user busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad toggle >/dev/null 2>&1 || key meta_l
+shot 25-launchpad 2; key esc
+
+# Window management: Stage Manager, snap assist / Snap Layouts, split view
+app_shot 30-files 6 cutefish-filemanager
+app cutefish-text-editor; sleep 5
+key meta_l+left; shot 31-snap-left 2
+conf WindowManager StageManager true; shot 32-stage-manager 3
+conf WindowManager StageManager false
+close_apps
+
+# Dock layouts and desktop
+conf Dock Layout taskbar; shot 33-dock-taskbar 4; conf Dock Layout macos; sleep 2
+
+# Apps
+app_shot 40-nexiloop-terminal 10 nexiloop-terminal
+app_shot 41-terminal-basic 6 cutefish-terminal
+app_shot 42-ask 12 nexiloop-ask https://example.org
+app_shot 43-settings 14 cupertino-settings
+app_shot 44-settings-notch 14 cupertino-settings --pane notch
+app_shot 45-settings-appearance 14 cupertino-settings --pane appearance
+app_shot 46-settings-mac-apps 14 cupertino-settings --pane mac-apps
+app_shot 47-settings-windows-apps 14 cupertino-settings --pane windows-apps
+app_shot 48-setup-assistant 10 nexiloop-setup-assistant
+app_shot 49-agent-desktop 20 nexiloop-agent-desktop start
+close_apps
+as_user nexiloop-agent-desktop stop >/dev/null 2>&1 || true
+
+# Glass materials
+for m in glass acrylic normal; do conf Appearance Material "$m"; shot "50-material-$m" 3; done
+conf Appearance Material glass
+
+# Scenes
+for s in winter night; do conf Appearance Scene "$s"; shot "51-scene-$s" 4; done
+conf Appearance Scene none
+
+# Ten apps at once
+close_apps
+for a in cutefish-filemanager cutefish-terminal cutefish-text-editor cutefish-calculator cutefish-calendar \
+         cutefish-clock cutefish-system-monitor cutefish-disk-utility nexiloop-terminal cupertino-settings; do
+    app "$a"; sleep 2
+done
+sleep 25
+shot 60-ten-apps 1
+pss apps
+close_apps
+
+# Size of the root file system and the biggest packages (the 2 GB budget)
+say root "$(df -B1 --output=used / | tail -1)" bytes_used
+dpkg-query -W -f '${Installed-Size} ${Package}\n' 2>/dev/null | sort -rn | head -40 | while read -r kb p; do say pkgsize "$kb" "$p"; done
+
+# Lock screen layouts last (they need an unlock between shots)
+for l in classic depth editorial glance; do
+    conf Lock Layout "$l"
+    as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock >/dev/null 2>&1 \
+        || loginctl lock-sessions
+    shot "70-lock-$l" 5
+    loginctl unlock-sessions 2>/dev/null || true; sleep 3
+done
+
+say done

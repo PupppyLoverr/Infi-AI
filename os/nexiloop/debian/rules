@@ -1,29 +1,29 @@
 #!/usr/bin/make -f
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RUSTC_WRAPPER :=
-export CARGO_TARGET_DIR := $(CURDIR)/target
+export CARGO_TARGET_DIR ?= $(CURDIR)/target
 %:
 	dh $@
 
 override_dh_auto_build:
 	cargo build --release --workspace
-	winapps/samples/d3d11-cube/build.sh $(CURDIR)/target/d3d11-cube.exe
+	winapps/samples/d3d11-cube/build.sh $(CARGO_TARGET_DIR)/d3d11-cube.exe
 
 override_dh_auto_test:
 	cargo test --release --workspace
 
 override_dh_auto_install:
-	install -Dm755 target/release/nexiloop-macapps debian/nexiloop-macapps/usr/bin/nexiloop-macapps
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-macapps debian/nexiloop-macapps/usr/bin/nexiloop-macapps
 	install -Dm644 macapps/data/catalogue.json debian/nexiloop-macapps/usr/share/nexiloop/macapps/catalogue.json
 	install -Dm644 macapps/data/nexiloop-macapps.desktop debian/nexiloop-macapps/usr/share/applications/nexiloop-macapps.desktop
 	install -Dm644 macapps/data/nexiloop-macapps-installer.desktop debian/nexiloop-macapps/usr/share/applications/nexiloop-macapps-installer.desktop
-	install -Dm755 target/release/nexiloop-winapps debian/nexiloop-winapps/usr/bin/nexiloop-winapps
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-winapps debian/nexiloop-winapps/usr/bin/nexiloop-winapps
 	install -Dm644 winapps/data/catalogue.json debian/nexiloop-winapps/usr/share/nexiloop/winapps/catalogue.json
 	install -d debian/nexiloop-winapps/usr/share/nexiloop/winapps/recipes
 	install -m644 winapps/data/recipes/*.json debian/nexiloop-winapps/usr/share/nexiloop/winapps/recipes/
 	install -Dm644 winapps/data/nexiloop-winapps.desktop debian/nexiloop-winapps/usr/share/applications/nexiloop-winapps.desktop
-	install -Dm644 target/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
-	install -Dm755 target/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
+	install -Dm644 $(CARGO_TARGET_DIR)/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
 	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
 
 override_dh_dwz:

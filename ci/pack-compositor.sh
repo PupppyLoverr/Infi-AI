@@ -5,6 +5,7 @@
 set -Eeuo pipefail
 BUILD="${BUILD:-/workspace/infi-ai-build/compositor}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
+DEBARCH="${DEBARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 install -Dm755 -s "$BUILD/cutefish-compositor" "$root/usr/bin/cutefish-compositor"
@@ -46,7 +47,7 @@ mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-compositor
 Version: $VER
-Architecture: amd64
+Architecture: $DEBARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-compositor, $(cd "$BUILD" && dpkg-shlibdeps -O -e cutefish-compositor 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
 Recommends: weston, bubblewrap
@@ -69,4 +70,4 @@ fi
 S
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postrm"
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-compositor_*.deb
-dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-compositor_${VER}_amd64.deb"
+dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-compositor_${VER}_${DEBARCH}.deb"
