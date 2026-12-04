@@ -1,0 +1,2 @@
+NXP install 1 uefi
+NXP install 0 call-failed:Call_failed:_Not_a_time_zone:_UTC
