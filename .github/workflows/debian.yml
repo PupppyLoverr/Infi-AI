@@ -232,7 +232,7 @@ jobs:
             -drive "file=out/$NAME.iso,if=none,id=live,format=raw,readonly=on" -device virtio-blk-pci,drive=live \
             -serial file:serial-install.log -nic user,model=virtio-net-pci \
             || echo "install VM: exit $?"
-          grep -a '^NXP' serial-install.log | tee nxp-install.txt
+          grep -a '^NXP' serial-install.log | tr -d '\r' | tee nxp-install.txt
           {
             echo "### Install to disk (UEFI)"
             grep -a 'NXP install-done' nxp-install.txt | sed 's/^NXP /- /' || echo "- the installer did not report"
@@ -250,7 +250,7 @@ jobs:
           sleep 5; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true
           mkdir -p shots/installed
           for f in /tmp/surfaces-installed/*.ppm; do [ -s "$f" ] && convert "$f" -quality 88 "shots/installed/$(basename "${f%.ppm}").jpg"; done
-          grep -a '^NXP' serial-installed.log | tee nxp-installed.txt
+          grep -a '^NXP' serial-installed.log | tr -d '\r' | tee nxp-installed.txt
           grep -a 'NXP installed-\(boot\|login\|size\)' nxp-installed.txt | sed 's/^NXP /- /' | tee -a "$GITHUB_STEP_SUMMARY"
           cat nxp-install.txt nxp-installed.txt > shots/install.txt
           grep -q 'NXP installed-login' nxp-installed.txt || { echo "the installed system did not reach the login"; exit 1; }
