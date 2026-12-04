@@ -66,14 +66,7 @@ jobs:
             exit 1
           fi
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D out/debs
-          python3 - "out/debs/manifest-${{ matrix.arch }}.json" "$TARGET_SHA" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1]))
-assert m["source_sha"] == sys.argv[2], f"SHA mismatch: {m['source_sha']} != {sys.argv[2]}"
-pkgs = {p["package"] for p in m["packages"]}
-assert "nexiloop-notes" in pkgs, "required package nexiloop-notes missing from manifest"
-print(f"Verified {len(pkgs)} packages for exact SHA {sys.argv[2][:8]}")
-PY
+          python3 tools/ci/manifest.py verify "out/debs/manifest-${{ matrix.arch }}.json" "$TARGET_SHA"
 
       - name: Build single-SHA ISO
         run: |

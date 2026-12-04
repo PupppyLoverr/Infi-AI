@@ -109,25 +109,7 @@ jobs:
               # Verify nexiloop-notes .deb was produced (never silently skip)
               ls /work/out/debs/nexiloop-notes_*.deb >/dev/null
               # Emit exact-SHA package manifest
-              python3 - /work/out/debs "${SOURCE_SHA}" "${ARCH}" << "PY"
-import glob, hashlib, json, os, subprocess, sys
-d, sha, arch = sys.argv[1:4]
-pkgs = []
-for p in sorted(glob.glob(os.path.join(d, "*.deb"))):
-    h = hashlib.sha256(open(p, "rb").read()).hexdigest()
-    meta = subprocess.check_output(["dpkg-deb", "-f", p, "Package", "Version", "Architecture"], text=True)
-    fields = dict(line.split(": ", 1) for line in meta.strip().splitlines() if ": " in line)
-    pkgs.append({
-        "file": os.path.basename(p),
-        "package": fields.get("Package", ""),
-        "version": fields.get("Version", ""),
-        "arch": fields.get("Architecture", arch),
-        "bytes": os.path.getsize(p),
-        "sha256": h,
-    })
-with open(os.path.join(d, f"manifest-{arch}.json"), "w") as f:
-    json.dump({"source_sha": sha, "arch": arch, "packages": pkgs}, f, indent=2)
-PY
+              python3 /work/tools/ci/manifest.py emit /work/out/debs "${SOURCE_SHA}" "${ARCH}"
             ' || status=$?
           sudo chown -R "$(id -u):$(id -g)" out .ccache .cargo-home .rustup-home 2>/dev/null || true
           [ -z "${status:-}" ] || exit "$status"

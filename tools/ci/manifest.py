@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Emit and verify single-SHA Debian package manifests for nexiloopOS CI."""
+import glob
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+
+def emit(deb_dir: str, sha: str, arch: str) -> None:
+    pkgs = []
+    for p in sorted(glob.glob(os.path.join(deb_dir, "*.deb"))):
+        with open(p, "rb") as fh:
+            h = hashlib.sha256(fh.read()).hexdigest()
+        meta = subprocess.check_output(
+            ["dpkg-deb", "-f", p, "Package", "Version", "Architecture"], text=True
+        )
+        fields = dict(
+            line.split(": ", 1) for line in meta.strip().splitlines() if ": " in line
+        )
+        pkgs.append(
+            {
+                "file": os.path.basename(p),
+                "package": fields.get("Package", ""),
+                "version": fields.get("Version", ""),
+                "arch": fields.get("Architecture", arch),
+                "bytes": os.path.getsize(p),
+                "sha256": h,
+            }
+        )
+    out = os.path.join(deb_dir, f"manifest-{arch}.json")
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump({"source_sha": sha, "arch": arch, "packages": pkgs}, fh, indent=2)
+    print(f"Wrote {out} ({len(pkgs)} packages for {sha[:8]})")
+
+
+def verify(manifest_path: str, expected_sha: str) -> None:
+    with open(manifest_path, encoding="utf-8") as fh:
+        m = json.load(fh)
+    if m.get("source_sha") != expected_sha:
+        sys.exit(f"SHA mismatch: {m.get('source_sha')} != {expected_sha}")
+    pkgs = {p["package"] for p in m.get("packages", [])}
+    if "nexiloop-notes" not in pkgs:
+        sys.exit("required package nexiloop-notes missing from manifest")
+    print(f"Verified {len(pkgs)} packages for exact SHA {expected_sha[:8]}")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "emit" and len(sys.argv) == 5:
+        emit(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif cmd == "verify" and len(sys.argv) == 4:
+        verify(sys.argv[2], sys.argv[3])
+    else:
+        sys.exit("usage: manifest.py emit <dir> <sha> <arch> | verify <manifest> <sha>")
