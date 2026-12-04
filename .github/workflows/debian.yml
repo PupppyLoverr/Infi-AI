@@ -20,6 +20,10 @@ on:
         type: choice
         options: [llvmpipe, virgl]
         default: llvmpipe
+      iso_run:
+        description: 'Reuse the amd64 ISO of this earlier run id (skips the ISO build and the install job)'
+        required: false
+        default: ''
       fast_image:
         description: 'Add the installer fast-mode image (live/rootfs.img.zst; about doubles the ISO)'
         type: boolean
@@ -33,7 +37,8 @@ on:
     paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'ci/vm/**', 'tools/ci/vm-driver.py', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
 
 concurrency:
-  group: debian-${{ github.ref }}
+  # A virgl measurement run gets its own group so it does not queue behind the llvmpipe run.
+  group: debian-${{ github.ref }}-${{ inputs.gpu || 'llvmpipe' }}
   cancel-in-progress: false
 
 permissions:
@@ -45,7 +50,7 @@ jobs:
     name: ISO ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     # A cancelled package run (superseded by a newer push) builds nothing.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled') && !inputs.iso_run
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -144,6 +149,8 @@ jobs:
         with:
           name: nexiloopOS-debian13-amd64
           path: out
+          run-id: ${{ inputs.iso_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: QEMU and KVM
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils libarchive-tools python3-pil imagemagick >/dev/null
@@ -165,7 +172,7 @@ jobs:
       - name: Report
         if: always()
         run: |
-          g="${{ inputs.gpu || 'llvmpipe' }}"; cp run/nxp.txt "nxp-$g.txt" 2>/dev/null || true; cp run/nxp.txt nxp-llvmpipe.txt 2>/dev/null || true
+          g="${{ inputs.gpu || 'llvmpipe' }}"; cp run/nxp.txt "nxp-$g.txt" 2>/dev/null || true
           python3 tools/ci/nxp-report.py "nxp-$g.txt" | tee -a "$GITHUB_STEP_SUMMARY" > run/measurements.md || true
           cat run/boot-time.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           cat run/shots/p5/p5-results.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
@@ -178,13 +185,13 @@ jobs:
           done
           # Boot frames: every third one.
           mkdir -p pub/boot-frames; i=0; for f in run/shots/boot-frames/*.png; do [ -e "$f" ] || continue; i=$((i+1)); [ $((i % 3)) = 1 ] && convert "$f" -resize 960x -quality 75 "pub/boot-frames/$(basename "${f%.png}").jpg"; done
-          cp run/measurements.md pub/ 2>/dev/null; cp nxp-llvmpipe.txt pub/ 2>/dev/null
+          cp run/measurements.md pub/ 2>/dev/null; cp "nxp-$g.txt" pub/ 2>/dev/null
           echo "published shots: $(find pub -name '*.jpg' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload run
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nexiloopOS-scenarios-amd64
+          name: nexiloopOS-scenarios-amd64-${{ inputs.gpu || 'llvmpipe' }}
           path: |
             run/shots/
             run/*.log
@@ -196,13 +203,14 @@ jobs:
       - name: Publish screenshots to the branch
         if: always() && github.event_name != 'pull_request'
         run: |
-          tools/ci/publish-shots.sh pub docs/shots/consolidation/ci-latest "consolidation: CI shots for ${GITHUB_SHA::7}"
+          d=ci-latest; [ "${{ inputs.gpu }}" = virgl ] && d=ci-virgl
+          tools/ci/publish-shots.sh pub "docs/shots/consolidation/$d" "consolidation: CI shots for ${GITHUB_SHA::7}"
 
   install:
     name: UEFI install and installed boot (amd64, KVM)
     needs: iso
     # Only the amd64 ISO is needed: an arm64 failure does not hold these back.
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.iso_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -211,6 +219,8 @@ jobs:
         with:
           name: nexiloopOS-debian13-amd64
           path: out
+          run-id: ${{ inputs.iso_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: QEMU, OVMF and KVM
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils ovmf libarchive-tools imagemagick >/dev/null
