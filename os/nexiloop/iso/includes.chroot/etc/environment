@@ -1,0 +1,4 @@
+# nexiloopOS: read by pam_env for every login session.
+# Two malloc arenas instead of eight per core: the compositor and apps run many threads
+# (llvmpipe, image decoding), and per-thread arenas kept tens of MB of freed memory each.
+MALLOC_ARENA_MAX=2

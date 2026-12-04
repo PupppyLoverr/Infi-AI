@@ -29,6 +29,13 @@ pss() { # pss STAGE: PSS per process name, the live user's total and all of user
             printf "%d USER\n%d TOTAL\n", us / 1024, t / 1024
         }' | sort -rn | head -40 | while read -r mb name; do say "$stage $mb $name"; done
     say "$stage $(free -m | awk '/^Mem:/ {print $3}') USED_FREE_M"
+    # Where the compositor's memory is: PSS by mapping (heap, llvmpipe, fonts, shared libraries)
+    local c; c="$(pgrep -n -x cutefish-compos)" || return 0
+    awk '/^[0-9a-f]+-[0-9a-f]+ / { name = (NF >= 6 ? $6 : "[anon]") } /^Pss:/ { a[name] += $2 }
+         END { for (n in a) if (a[n] >= 1024) printf "%d %s\n", a[n] / 1024, n }' "/proc/$c/smaps" 2>/dev/null \
+        | sort -rn | head -25 | while read -r mb name; do say "compmap-$stage $mb $name"; done
+    as_user busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 org.cutefish.WindowDebug1 \
+        MemoryStats 2>/dev/null | head -c 1500 | while read -r l; do say "compstats-$stage $l"; done
 }
 
 say start
