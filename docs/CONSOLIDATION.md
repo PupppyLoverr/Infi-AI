@@ -30,7 +30,7 @@ Status values:
 
 ## Notch freeze
 
-`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from `f8e74b32`. The paths are listed in plan §2.1.
+`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from the approved baseline. The paths are listed in plan §2.1. The baseline was `f8e74b32` until 5 Dec 2026, when the owner asked for the notch fixes below; it is now `6d60dfd0`.
 
 ## Ledger
 
@@ -239,6 +239,22 @@ static windows from being redrawn.
   installer puts the system on the blank disk in 28 s, and the disk boots on its own to the login.
 - **CI:** the forks container needs `safe.directory` for the vendored Skia checkout, set after git is
   installed; the cached live-build bootstrap needs `/tmp` reset to 1777, or apt cannot verify signatures.
+
+### Notch changes (asked for by the owner, 5 Dec 2026)
+
+After seeing every notch surface from the VM run, the owner asked for the faults to be fixed and the notch
+refined. Commit `6d60dfd0`, after which the freeze baseline moved to it:
+
+- **System page memory:** the sampler stored a fraction and the pages read bytes, so it showed 0% and
+  "0 bytes of 4.1 GB". It now stores bytes in use.
+- **Keyboard HUD** showed the volume icon; it has its own (`keyboard-linear`).
+- **AI usage:** two-letter monograms (three providers were "C"), provider colours kept when signed out,
+  short states that fit under each ring ("Sign in").
+- **Lyrics:** the empty card names the song.
+- **Clipboard history** (not a notch path): glass re-applied on each open, so the material and level in
+  use reach it; no divider through the empty message.
+- **Probe:** the approval is answered by a click, as only a click can answer one. Before, it stayed
+  pending and every later `expand` was refused, which is why the light-mode notch shot was the idle pill.
 
 ### Remaining gaps, stated plainly
 

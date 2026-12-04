@@ -19,5 +19,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Notch paths match grok-master-rewrite @ f8e74b32
+      - name: Notch paths match the approved baseline (tools/ci/notch-freeze.sh)
         run: tools/ci/notch-freeze.sh
