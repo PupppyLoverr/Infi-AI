@@ -110,7 +110,7 @@ jobs:
       - name: UTM bundle (arm64, for UTM and UTM SE)
         if: matrix.arch == 'arm64'
         run: |
-          sudo apt-get install -y -qq qemu-utils >/dev/null
+          sudo apt-get -qq update && sudo apt-get install -y -qq qemu-utils >/dev/null
           python3 os/nexiloop/utm/build-utm-bundle.py --out utm --name "$NAME" --iso "out/$NAME.iso" --zip "utm/$NAME.utm.zip"
           ls -l utm
       - name: Upload UTM bundle
@@ -124,6 +124,8 @@ jobs:
   boot:
     name: Boot and scenarios (amd64, KVM, llvmpipe)
     needs: iso
+    # Only the amd64 ISO is needed: an arm64 failure does not hold these back.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -178,6 +180,8 @@ jobs:
   install:
     name: UEFI install and installed boot (amd64, KVM)
     needs: iso
+    # Only the amd64 ISO is needed: an arm64 failure does not hold these back.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
