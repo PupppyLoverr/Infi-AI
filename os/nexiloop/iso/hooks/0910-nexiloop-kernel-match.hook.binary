@@ -1,0 +1,22 @@
+#!/bin/sh
+# The live kernel must be the one whose modules are in the squashfs. CI found /live/vmlinuz at
+# 6.12.118 while the root file system carried only 6.12.117's modules, so every module the initrd
+# lacked (9p, sound, ...) failed to load (GRUB's first entry already boots 6.12.117). Point the generic
+# names, which direct kernel boots use, at the newest kernel that has its modules in the root.
+set -e
+CHROOT=../chroot
+[ -d "$CHROOT/usr/lib/modules" ] || CHROOT=chroot
+[ -d "$CHROOT/usr/lib/modules" ] || { echo "kernel-match: no chroot"; exit 0; }
+[ -d live ] || exit 0
+keep=""
+for k in live/vmlinuz-*; do
+	[ -e "$k" ] || continue
+	v=${k#live/vmlinuz-}
+	if [ -d "$CHROOT/usr/lib/modules/$v" ]; then keep="$keep $v"
+	else echo "kernel-match: $v has no modules in the root"; fi
+done
+v=$(printf '%s\n' $keep | sort -V | tail -1)
+[ -n "$v" ] || { echo "kernel-match: no kernel with modules" >&2; exit 1; }
+cp -f "live/vmlinuz-$v" live/vmlinuz
+cp -f "live/initrd.img-$v" live/initrd.img
+echo "kernel-match: live kernel $v"
