@@ -169,7 +169,7 @@ Screenshots are produced by the probe boot in `debian.yml` (artifact `shots/surf
 |---|---|---|
 | `notch-freeze.yml` | freeze check | green on every commit of this branch |
 | `debs.yml` | forks and Rust packages, amd64 and arm64 | Rust green on both; forks being brought to green (below) |
-| `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | arm64 green; amd64 green through the probe boot and the compat run, the UEFI install being fixed |
+| `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | green on both arches: run 47408896233 (probe boot, Windows and Mac apps, UEFI install, installed boot, size budgets, UTM bundle) |
 
 How the fork tests were brought up on the hosted builders (first time on arm64; Grok's CI was amd64 only):
 
