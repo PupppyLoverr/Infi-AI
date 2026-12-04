@@ -242,9 +242,25 @@ shot 01-desktop
 click 22 14; shot 02-nl-menu 2; key esc
 conf Desktop BigClock true; shot 03-desktop-big-clock; conf Desktop BigClock false
 
+# Something playing (MPRIS through the video player's mpv), so the media views have a track:
+# a generated two-minute tone, never a real recording.
+play_track() {
+    as_user python3 - <<'PY' >/dev/null 2>&1 || true
+import math, os, struct, wave
+d = os.path.expanduser("~/Music"); os.makedirs(d, exist_ok=True)
+p = os.path.join(d, "Golden Hour - nexiloop Demo.wav")
+if not os.path.exists(p):
+    with wave.open(p, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(2000 * math.sin(2 * math.pi * (220 + 110 * (i // 16000 % 3)) * i / 8000))) for i in range(8000 * 120)))
+PY
+    app cutefish-video-player "$(getent passwd "$LIVEUSER" | cut -d: -f6)/Music/Golden Hour - nexiloop Demo.wav"; sleep 6
+}
+play_track
+
 # The notch (Grok's, frozen): idle, then each view, HUD and an approval
 shot 10-notch-idle 2
-for v in home calendar weather shelf clipboard pomodoro widgets tools system audio ai notes storage; do
+for v in home media lyrics calendar weather shelf clipboard pomodoro widgets tools system audio ai notes storage capture remover face; do
     isl expand s "$v"; shot "11-notch-$v" 3
 done
 isl collapse
@@ -253,6 +269,7 @@ isl clearActivity s agent
 isl hud sd volume 0.62; shot 13-notch-hud-volume 0.6
 isl requestApproval sss 'Agent' 'Run rm -rf build/' 'in ~/Projects/demo'; shot 14-notch-approval 2
 isl approvalAnswer u 1; isl collapse
+close_apps
 
 # Spotlight: from the D-Bus API, then from a real key press (Super+Space)
 spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide
@@ -471,7 +488,8 @@ say root "$(df -B1 --output=used / | tail -1)" bytes_used
 dpkg-query -W -f '${Installed-Size} ${Package}\n' 2>/dev/null | sort -rn | head -40 | while read -r kb p; do say pkgsize "$kb" "$p"; done
 
 # Lock screen layouts last (they need an unlock between shots)
-for l in classic depth editorial glance; do
+play_track
+for l in classic depth editorial glance lyrics playing-next; do
     conf Lock Layout "$l"
     as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock >/dev/null 2>&1 \
         || loginctl lock-sessions
