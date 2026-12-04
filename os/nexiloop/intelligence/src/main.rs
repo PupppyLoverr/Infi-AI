@@ -6,6 +6,12 @@
 //!   nl-intelligenced ask TEXT          ask, streaming the answer
 //!   nl-intelligenced utility NAME [ARG] | drop PATH | open CANVAS-ID
 //!   nl-intelligenced enable|disable    turn it on or off (starts or stops the user unit)
+//!   nl-intelligenced provision PACK    download and check a pack (lite, balanced, voice, runtime, voice-runtime)
+//!   nl-intelligenced remove PACK       delete a downloaded pack
+//!   nl-intelligenced select HARNESS [MODEL [EFFORT [CONTEXT]]]   choose what answers ("-" keeps, "auto" = best local)
+//!   nl-intelligenced voice on|off      push-to-talk
+//!   nl-intelligenced delete-canvas ID  delete a saved canvas (and its launcher entry)
+//!   nl-intelligenced forget ID | clear forget a memory | clear memories, canvases, audit and undo records
 //!   nl-intelligenced validate FILE     check an nl.canvas.v1 file offline
 //!   nl-intelligenced selftest          offline checks: canvas validator, broker policy, memory
 
@@ -74,6 +80,42 @@ fn pretty(text: &str) -> String {
 
 fn systemctl(args: &[&str]) {
     let _ = std::process::Command::new("systemctl").arg("--user").args(args).status();
+}
+
+/// The memory database, opened directly: Settings reads and edits it while the service is off too.
+fn memory() -> Result<memory::Memory, String> {
+    memory::Memory::open(&config::data_dir().join("memory.db")).map_err(|e| format!("memory: {e}"))
+}
+
+fn print_json(v: Value) {
+    println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+}
+
+/// Applies a config change and tells a running service.
+fn configure(change: impl FnOnce(&mut config::Config)) -> Result<(), String> {
+    let mut c = config::load();
+    change(&mut c);
+    config::save(&c).map_err(|e| e.to_string())?;
+    let harness = if c.harness.is_empty() { "auto" } else { c.harness.as_str() };
+    let _ = proxy_call("Select", &(harness, c.model.as_str(), c.effort.as_str(), c.context));
+    let _ = proxy_call("SetVoice", &(c.voice,));
+    Ok(())
+}
+
+fn provision_cli(pack: &str) -> Result<(), String> {
+    use std::io::Write;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut last = -1.0f64;
+    let msg = provision::install_recorded(pack, &cancel, &mut |f, d| {
+        if (f - last).abs() >= 0.01 || f >= 1.0 {
+            last = f;
+            eprint!("\r{:>3.0}%  {d:<60}", f * 100.0);
+            let _ = std::io::stderr().flush();
+        }
+    })?;
+    eprintln!();
+    println!("{msg}");
+    Ok(())
 }
 
 fn ask(prompt: &str) -> Result<(), String> {
@@ -180,10 +222,55 @@ fn main() {
         "" | "serve" => serve(args.iter().any(|x| x == "--force")),
         "status" => call_text("Status", &()).map(|t| println!("{}", pretty(&t))),
         "harnesses" => call_text("Harnesses", &(true,)).map(|t| println!("{}", pretty(&t))),
-        "packs" => call_text("Packs", &()).map(|t| println!("{}", pretty(&t))),
-        "canvases" => call_text("Canvases", &()).map(|t| println!("{}", pretty(&t))),
-        "memories" => call_text("Memories", &()).map(|t| println!("{}", pretty(&t))),
-        "audit" => call_text("Audit", &(50u32,)).map(|t| println!("{}", pretty(&t))),
+        // Packs are files on disk: no service needed.
+        "packs" => {
+            print_json(provision::list());
+            Ok(())
+        }
+        "canvases" => memory().map(|m| print_json(json!(m.canvases()))),
+        "memories" => memory().map(|m| print_json(json!(m.memories()))),
+        "audit" => memory().map(|m| print_json(json!(m.audit_log(a(1).parse().unwrap_or(50).clamp(1, 1000))))),
+        "forget" => match a(1).parse::<i64>() {
+            Ok(id) => memory()
+                .and_then(|m| m.forget(id).map_err(|e| e.to_string()))
+                .and_then(|gone| if gone { Ok(()) } else { Err(format!("no memory {id}")) }),
+            Err(_) => Err("forget needs a memory id".into()),
+        },
+        "clear" => memory().and_then(|m| daemon::clear_all(&m).map_err(|e| e.to_string())),
+        "provision" => provision_cli(&a(1)),
+        "delete-canvas" => memory().and_then(|m| {
+            daemon::remove_launcher_entry(&a(1));
+            m.delete_canvas(&a(1)).map_err(|e| e.to_string()).and_then(|gone| if gone { Ok(()) } else { Err(format!("no canvas {}", a(1))) })
+        }),
+        "remove" => provision::remove_pack(&a(1)),
+        "select" => {
+            let keep = |s: String| if s == "-" { String::new() } else { s };
+            let (h, m, e, ctx) = (keep(a(1)), keep(a(2)), keep(a(3)), a(4).parse::<u64>().unwrap_or(0));
+            if !e.is_empty() && !harness::EFFORTS.contains(&e.as_str()) {
+                Err(format!("effort is one of {}", harness::EFFORTS.join(", ")))
+            } else {
+                configure(|c| {
+                    if h == "auto" {
+                        c.harness = String::new();
+                    } else if !h.is_empty() {
+                        c.harness = h;
+                    }
+                    if !m.is_empty() {
+                        c.model = m;
+                    }
+                    if !e.is_empty() {
+                        c.effort = e;
+                    }
+                    if ctx > 0 {
+                        c.context = ctx.clamp(512, 1 << 20);
+                    }
+                })
+            }
+        }
+        "voice" => match a(1).as_str() {
+            "on" | "off" => configure(|c| c.voice = a(1) == "on"),
+            _ => Err("voice on|off".into()),
+        },
         "capabilities" => call_text("Capabilities", &()).map(|t| println!("{}", pretty(&t))),
         "ask" => ask(&args[1..].join(" ")),
         "utility" => call_text("Utility", &(a(1).as_str(), a(2).as_str())).map(|t| println!("{}", pretty(&t))),

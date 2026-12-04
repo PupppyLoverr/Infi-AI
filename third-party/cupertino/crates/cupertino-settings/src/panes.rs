@@ -1055,6 +1055,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
         PaneId::MacApps => crate::compat::mac_sections(),
         PaneId::WindowsApps => crate::compat::windows_sections(),
         PaneId::DefaultApps => crate::compat::default_apps_sections(live),
+        PaneId::Intelligence => crate::intelligence::sections(),
         PaneId::General => crate::pane_extras::general_sections(live),
         PaneId::Notch => crate::pane_notch::notch_sections(settings),
         PaneId::DesktopDock => {

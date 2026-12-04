@@ -107,6 +107,22 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null || true
           [ -z "${status:-}" ] || exit "$status"
           ls -l out/rust-debs | tee -a "$GITHUB_STEP_SUMMARY"
+      # nL Intelligence: the package stays under 50 MB, and works with no network: the offline
+      # self-test (canvas validator, broker policy, memory), the off-by-default exit and the
+      # validator's refusal of a malformed canvas, run in a container without a network.
+      - name: nL Intelligence gates
+        run: |
+          deb=$(ls out/rust-debs/nexiloop-intelligence_*.deb)
+          bytes=$(stat -c %s "$deb"); installed_kb=$(dpkg-deb -f "$deb" Installed-Size)
+          echo "nexiloop-intelligence: $bytes bytes, installs to $installed_kb KB" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$bytes" -lt 52428800 ] && [ "$installed_kb" -lt 51200 ] || { echo "::error::nexiloop-intelligence is over 50 MB"; exit 1; }
+          docker run --rm --network none -v "$PWD/out/rust-debs:/debs:ro" debian:trixie bash -euo pipefail -c '
+            dpkg -x /debs/nexiloop-intelligence_*.deb /
+            nl-intelligenced selftest
+            HOME=$(mktemp -d) timeout 10 nl-intelligenced serve
+            echo "{\"schema\":\"nl.canvas.v1\",\"title\":\"x\",\"root\":{\"type\":\"button\",\"label\":\"Wipe\",\"action\":{\"capability\":\"shell.run\",\"args\":{}}}}" > /tmp/bad.json
+            if nl-intelligenced validate /tmp/bad.json; then echo "accepted a canvas with an unregistered capability"; exit 1; fi
+            echo "offline gates: ok"' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save Rust caches
         if: always()
         uses: actions/cache/save@v4

@@ -17,6 +17,7 @@ pub mod history;
 pub mod hotplug;
 pub mod inflight;
 pub mod instance;
+pub mod intelligence;
 pub mod live;
 pub mod mapping;
 pub mod menu_bar;

@@ -59,6 +59,20 @@ for path in sys.argv[1:]:
     diag = [n for _, n in st.get("diag", [])]
     if diag:
         print("<details><summary>Session diagnostics</summary>\n\n```\n" + "\n".join(diag) + "\n```\n</details>\n")
+    nl = {n: v for v, n in st.get("nl", [])}
+    if nl:
+        num = lambda k: int(nl[k]) if nl.get(k, "").isdigit() else None
+        idle, off, after = num("idle-pss-mb"), num("processes-while-off"), num("processes-after-disable")
+        verdict = lambda ok: "PASS" if ok else "MISS"
+        print("**nL Intelligence**: "
+              f"off: {off} processes ({verdict(off == 0)}); "
+              f"on and idle: {idle} MB PSS (budget 30 MB: {verdict(idle is not None and idle <= 30)}); "
+              f"after use: {nl.get('after-use-pss-mb', '?')} MB; "
+              f"turned off again: {after} processes ({verdict(after == 0)}); "
+              f"package {int(nl.get('package-installed-kb', '0') or 0) // 1024} MB installed\n")
+        for v, n in st.get("nltext", []):
+            print(f"- {v}: `{n[:200]}`")
+        print()
     miss = [n for _, n in st.get("apps-missing", [])]
     if miss:
         print("Apps not found: " + ", ".join(miss) + "\n")

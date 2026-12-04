@@ -84,7 +84,7 @@ fn remote_size(url: &str) -> Option<u64> {
     text.lines()
         .filter_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
         .filter_map(|v| v.parse::<u64>().ok())
-        .last()
+        .next_back()
 }
 
 /// Downloads `url` to `dest` with curl (resuming a partial file), calling `progress` with the
@@ -168,10 +168,41 @@ pub fn install_pack(id: &str, cancel: &AtomicBool, progress: &mut dyn FnMut(f64,
     Ok(format!("{} installed", p.name))
 }
 
+/// Where the progress of an install is recorded, so Settings can show it whoever started it.
+pub fn status_path(id: &str) -> std::path::PathBuf {
+    let safe: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    data_dir().join("provision").join(format!("{safe}.status"))
+}
+
+/// Records `fraction<TAB>detail` (-1 is a failure, 1 is done).
+pub fn record(id: &str, fraction: f64, detail: &str) {
+    let p = status_path(id);
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let detail: String = detail.chars().filter(|c| !c.is_control()).take(200).collect();
+    let _ = std::fs::write(p, format!("{fraction:.3}\t{detail}\n"));
+}
+
+/// [`install_pack`], recording its progress.
+pub fn install_recorded(id: &str, cancel: &AtomicBool, progress: &mut dyn FnMut(f64, &str)) -> Result<String, String> {
+    record(id, 0.0, "Starting");
+    let r = install_pack(id, cancel, &mut |f, d| {
+        record(id, f, d);
+        progress(f, d)
+    });
+    match &r {
+        Ok(m) => record(id, 1.0, m),
+        Err(e) => record(id, -1.0, e),
+    }
+    r
+}
+
 pub fn remove_pack(id: &str) -> Result<(), String> {
     let p = find(id).ok_or_else(|| format!("no pack called {id}"))?;
     let path = data_dir().join(p.file);
     crate::harness::stop_managed();
+    let _ = std::fs::remove_file(status_path(id));
     std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }).map_err(|e| e.to_string())
 }
 

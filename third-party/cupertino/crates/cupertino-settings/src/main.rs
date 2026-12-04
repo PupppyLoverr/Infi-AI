@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use cupertino_settings::{about_app, shell, sidebar, PaneId};
 
-const USAGE: &str = "usage: cupertino-settings [--pane PANE-ID | --about]";
+const USAGE: &str = "usage: cupertino-settings [--pane PANE-ID | PANE-ID | --about]";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Launch {
@@ -24,6 +24,10 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Launch, String> {
             "--pane" => {
                 let id = args.next().ok_or("--pane needs a pane id")?;
                 pane = Some(PaneId::from_key(&id).ok_or_else(|| format!("unknown pane {id}"))?);
+            }
+            // A bare pane id, as the notch and the launcher pass it (`cupertino-settings intelligence`).
+            other if !other.starts_with('-') && pane.is_none() => {
+                pane = Some(PaneId::from_key(other).ok_or_else(|| format!("unknown pane {other}"))?);
             }
             other => return Err(format!("unexpected argument {other}")),
         }

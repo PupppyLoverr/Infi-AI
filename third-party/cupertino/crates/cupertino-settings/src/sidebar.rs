@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use crate::pane::PaneId;
 
 /// The sidebar groups of the minimum set, top to bottom. The second is the design's sortable group.
-pub const GROUPS: [&[PaneId]; 7] = [
+pub const GROUPS: [&[PaneId]; 8] = [
     &[PaneId::Account],
     &[
         PaneId::Wifi,
@@ -38,6 +38,7 @@ pub const GROUPS: [&[PaneId]; 7] = [
     ],
     &[PaneId::Keyboard, PaneId::Mouse, PaneId::Trackpad],
     &[PaneId::MacApps, PaneId::WindowsApps, PaneId::DefaultApps],
+    &[PaneId::Intelligence],
 ];
 
 /// Index into [`GROUPS`] of the group whose rows sort by title.

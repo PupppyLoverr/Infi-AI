@@ -160,6 +160,14 @@ SetupWindow::SetupWindow()
                                       {"gemini", "Gemini CLI", tr("npm · @google/gemini-cli"), "utilities-terminal"},
                                       {"cursor-agent", "Cursor Agent", tr("cursor.com/install"), "utilities-terminal"}},
             true);
+    // nL Intelligence: off unless chosen here or later in Settings. A model is downloaded after setup.
+    m_pages[Intelligence] = m_intelligence = p->addChild<OptionsPage>(
+            tr("nL Intelligence"), tr("Ask in the notch. Answers come from a model on this computer first."), "nexiloop-intelligence",
+            std::vector<SetupOption> {{"off", tr("Not Now"), tr("Nothing runs. Turn it on in Settings > nL Intelligence"), "edit-clear"},
+                                      {"lite", tr("On, with the Lite Model"), tr("1.5B · about 1.1 GB, downloaded after setup · 4 GB of memory"), "nexiloop-intelligence"},
+                                      {"balanced", tr("On, with the Balanced Model"), tr("3B · about 2.1 GB, downloaded after setup · 8 GB of memory"), "nexiloop-intelligence"},
+                                      {"agents", tr("On, with My Terminal Agents"), tr("No download · uses the agents chosen on the last page"), "utilities-terminal"}},
+            false, std::vector<std::string> {"off"});
     // Kept off the image (2 GB budget); installed from Debian and Cutefish after setup.
     m_pages[Extras] = m_extras = p->addChild<OptionsPage>(
             tr("Optional Components"), tr("Not on the install disk, to keep it small. Installed after setup."), "system-software-install",
@@ -198,7 +206,7 @@ SetupWindow::SetupWindow()
     m_pages[Done] = p->addChild<GreetingPage>(false, tr("You're all set. Enjoy nexiloopOS."));
     m_window.setContentView(std::move(root));
 
-    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_extras, m_analytics, m_focus, m_look, m_browser})
+    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_intelligence, m_extras, m_analytics, m_focus, m_look, m_browser})
         page->onChanged = [this] { updateButtons(); };
     m_timeZone->onSelectionChanged = [this] { updateButtons(); };
     m_root->primary->onClicked = [this] {
@@ -286,6 +294,7 @@ void SetupWindow::updateButtons()
     case Migrate:
     case AiTools:
     case Agents:
+    case Intelligence:
     case Extras:
         m_root->other->setVisible(true);
         m_root->other->setText(tr("Not Now"));
@@ -335,6 +344,7 @@ void SetupWindow::fillFinish()
                         {tr("Transfer"), titlesOf(m_migrate)},
                         {tr("Developer apps"), titlesOf(m_aiTools)},
                         {tr("Terminal agents"), titlesOf(m_agents)},
+                        {tr("nL Intelligence"), titlesOf(m_intelligence)},
                         {tr("Optional components"), titlesOf(m_extras)},
                         {tr("Time zone"), zone ? zone->city : tr("Unchanged")},
                         {tr("Analytics"), titlesOf(m_analytics)},
@@ -393,6 +403,7 @@ void SetupWindow::apply()
             << "  \"migrate\": \"" << join(m_migrate->selected()) << "\",\n"
             << "  \"ai_tools\": \"" << join(m_aiTools->selected()) << "\",\n"
             << "  \"agents\": \"" << join(m_agents->selected()) << "\",\n"
+            << "  \"intelligence\": \"" << join(m_intelligence->selected()) << "\",\n"
             << "  \"extras\": \"" << join(m_extras->selected()) << "\",\n"
             << "  \"timezone\": \"" << (zone ? zone->id : std::string()) << "\",\n"
             << "  \"analytics\": \"" << join(m_analytics->selected()) << "\",\n"
@@ -417,6 +428,16 @@ void SetupWindow::apply()
                 + (installBrowser ? " --install " + browser.front() : std::string()) + "; ";
     if (!m_agents->selected().empty())
         command += "/usr/libexec/nexiloop-setup-helper --user-install " + join(m_agents->selected()) + "; ";
+    // nL Intelligence: turned on, then the runtime and the chosen model are fetched and checked
+    // (nl-intelligenced provision); Settings > nL Intelligence shows the progress.
+    const std::vector<std::string> intelligence = m_intelligence->selected();
+    if (!intelligence.empty() && intelligence.front() != "off") {
+        const std::string& pick = intelligence.front();
+        command += "if command -v nl-intelligenced >/dev/null; then nl-intelligenced enable; ";
+        if (pick == "lite" || pick == "balanced")
+            command += "nl-intelligenced provision runtime; nl-intelligenced provision " + pick + " && nl-intelligenced select llama; ";
+        command += "fi; ";
+    }
     command += "true) >> ~/.local/state/nexiloop/setup.log 2>&1 &";
     std::system(command.c_str());
 }

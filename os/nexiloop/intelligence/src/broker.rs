@@ -273,7 +273,7 @@ pub fn storage(args: &Value) -> Result<Value, String> {
             }
         }
     }
-    dirs.sort_by(|a, b| b.1.cmp(&a.1));
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.1));
     dirs.truncate(10);
     Ok(json!({
         "path": root.to_string_lossy(), "disk_size": size, "disk_free": avail, "disk_used": size.saturating_sub(avail),
@@ -436,7 +436,7 @@ pub fn processes() -> Value {
             }
         }
     }
-    v.sort_by(|a, b| b.2.cmp(&a.2));
+    v.sort_by_key(|p| std::cmp::Reverse(p.2));
     v.truncate(15);
     json!({"processes": v.into_iter().map(|(pid, name, rss, cpu, mine)| json!({"pid": pid, "name": name, "rss": rss, "cpu_ticks": cpu, "mine": mine})).collect::<Vec<_>>()})
 }

@@ -51,6 +51,20 @@ pub enum More {
     AppFocus(usize),
     /// Whether critical notifications come through Do Not Disturb.
     CriticalInFocus,
+    /// nL Intelligence (crate::intelligence): the master switch.
+    NlEnabled,
+    NlHarness,
+    NlEffort,
+    NlContext,
+    NlVoice,
+    /// A pack of `intelligence::PACKS`: download or remove.
+    NlPack(usize),
+    /// A memory, by index: forget it.
+    NlMemory(usize),
+    /// A saved canvas, by index: open (0) or delete (1).
+    NlCanvas(usize),
+    /// Clear all data, asked twice.
+    NlClear,
 }
 
 fn text(label: &str, value: impl Into<String>) -> Row {
@@ -990,6 +1004,15 @@ pub fn change(more: More, value: Value, settings: &mut Settings, live: &Live) ->
             store(File::Launcher)
         }
         More::ExcludeAdd => vec![Effect::AskExclusion],
+        More::NlEnabled
+        | More::NlHarness
+        | More::NlEffort
+        | More::NlContext
+        | More::NlVoice
+        | More::NlPack(_)
+        | More::NlMemory(_)
+        | More::NlCanvas(_)
+        | More::NlClear => crate::intelligence::change(more, value),
         More::AppAllow(i) | More::AppStyle(i) | More::AppFocus(i) => {
             let Some((app, _)) = crate::panes::notification_apps(settings, live)
                 .into_iter()

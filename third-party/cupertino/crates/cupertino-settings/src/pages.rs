@@ -197,6 +197,9 @@ pub fn description(pane: PaneId, has_battery: Option<bool>) -> &'static str {
         PaneId::MacApps => "Mac apps you installed, and whether each runs, has a Linux build, or can’t run.",
         PaneId::WindowsApps => "Windows apps you installed, each in its own sandboxed Wine prefix.",
         PaneId::DefaultApps => "Choose the apps that open links, terminals and documents.",
+        PaneId::Intelligence => {
+            "Ask in the notch and get answers, live canvases and actions, from a model on this computer first."
+        }
         PaneId::General => {
             "See what this computer is, and set its time, language and startup items."
         }

@@ -262,6 +262,28 @@ The nL Intelligence plan adds one notch page, `island_intelligence.cpp`, plus it
 exists only when `~/.config/nexiloop/intelligence.conf` has `enabled=true`, so with Intelligence off
 (the default) the notch is unchanged. Commit `dba95f42`; the freeze baseline moved to it.
 
+### nL Intelligence (asked for by the owner, 4 Dec 2026)
+
+- **New package:** `nexiloop-intelligence`, in `os/nexiloop/intelligence`. It is **off by default**.
+  The README has the details.
+- **What it adds:**
+  - the daemon (`org.nexiloop.Intelligence`), a systemd user unit;
+  - the notch page (`dba95f42`), the Settings › nL Intelligence pane, and a Setup Assistant page,
+    whose default is "Not Now";
+  - provisioning of the Lite, Balanced and Voice packs, and of the llama.cpp runtime;
+  - probe and report rows.
+- **Gates:**
+  - `debs.yml` checks the package is under 50 MB and runs the offline self-test, the exit when
+    disabled, and the rejection of a malformed canvas;
+  - the probe measures processes while off and idle PSS (budget 30 MB).
+- **Not verified yet:**
+  - answers from a real model in the VM: the probe uses zero-model canvases only, since there is
+    no model download in CI;
+  - voice on real hardware;
+  - Debian trixie candidates for `llama.cpp-tools` and `whisper.cpp`: the build network can't
+    reach the Debian archive. Provisioning checks `apt-cache policy` at run time and otherwise
+    falls back to the upstream llama.cpp release.
+
 ### Remaining gaps, stated plainly
 
 1. **Memory budgets** are missed (above); the window-snapshot cache is the next cut.

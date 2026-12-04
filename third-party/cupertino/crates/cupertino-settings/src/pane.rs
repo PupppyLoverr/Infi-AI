@@ -38,6 +38,7 @@ pub enum PaneId {
     MacApps,
     WindowsApps,
     DefaultApps,
+    Intelligence,
 }
 
 /// The fill of a row's icon enclosure: a system colour of the design tokens (names).
@@ -97,7 +98,7 @@ const fn pane(
 }
 
 /// Every pane of the minimum set.
-pub const PANES: [Pane; 28] = [
+pub const PANES: [Pane; 29] = [
     pane(
         PaneId::Account,
         "Account",
@@ -496,6 +497,18 @@ pub const PANES: [Pane; 28] = [
         &["Default Browser", "Terminal", "Documents"],
         &["default", "browser", "terminal", "open with", "handler"],
     ),
+    pane(
+        PaneId::Intelligence,
+        "nL Intelligence",
+        "symbol.control-panel.fill",
+        Enclosure::Indigo,
+        Tier::File,
+        &["Model", "Downloads", "Voice", "Memory", "Saved Canvases", "Recent Actions", "Privacy"],
+        &[
+            "ai", "intelligence", "assistant", "model", "llm", "ollama", "llama", "local", "voice", "memory",
+            "canvas", "harness", "agent", "nl",
+        ],
+    ),
 ];
 
 impl PaneId {
@@ -547,6 +560,7 @@ impl PaneId {
             PaneId::MacApps => "mac-apps",
             PaneId::WindowsApps => "windows-apps",
             PaneId::DefaultApps => "default-apps",
+            PaneId::Intelligence => "intelligence",
         }
     }
 

@@ -110,6 +110,7 @@ pss idle
 shot() { sleep "${2:-3}"; say shot "$1"; sleep 1; }
 click() { say click "$1" "$2"; sleep 1.5; }
 key() { say key "$1"; sleep 1.2; }
+wheel() { say wheel "$1" "$2" "$3"; sleep 1.5; }  # wheel X Y NOTCHES through virtio-tablet (P5)
 isl() { as_user busctl --user call org.nexiloop.Island /Island org.nexiloop.Island "$@" >/dev/null 2>&1 || true; }
 spot() { as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight "$@" >/dev/null 2>&1 || true; }
 conf() { # conf SECTION KEY VALUE: nexiloop shell.conf, written the way Settings writes it
@@ -319,6 +320,36 @@ isl requestApproval sss 'Agent' 'Run rm -rf build/' 'in ~/Projects/demo'; shot 1
 click 535 105; sleep 1; isl collapse  # only a click answers an approval (Deny)
 close_apps
 
+# nL Intelligence (off by default): nothing runs while it is off; turned on, its idle memory, the
+# notch page, zero-model canvases and the Settings pane; turned off again, it leaves.
+nlpss() { local p; p="$(pgrep -n -x nl-intelligence)" || { echo 0; return; }; awk '/^Pss:/ {print int($2 / 1024)}' "/proc/$p/smaps_rollup" 2>/dev/null || echo 0; }
+nl() { as_user nl-intelligenced "$@" 2>&1; }
+if command -v nl-intelligenced >/dev/null; then
+    say nl "$(pgrep -c -x nl-intelligence || true)" processes-while-off
+    say nltext selftest "$(nl selftest | tail -1)"
+    nl enable >/dev/null; sleep 5
+    say nl "$(pgrep -c -x nl-intelligence || true)" processes-while-on
+    say nl "$(nlpss)" idle-pss-mb
+    say nltext status "$(nl status | tr -d '\n' | cut -c1-300)"
+    isl expand s intelligence; shot 15-nl-notch 3
+    for u in diagnostics storage appearance cockpit; do isl expand s "intelligence:$u"; shot "15-nl-$u" 4; done
+    home="$(getent passwd "$LIVEUSER" | cut -d: -f6)"
+    as_user bash -c 'mkdir -p ~/Documents && printf "month,sales,returns\nJan,120,4\nFeb,135,6\nMar,160,3\nApr,150,5\nMay,190,7\n" > ~/Documents/sales.csv'
+    cid="$(nl drop "$home/Documents/sales.csv" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
+    [[ -n "$cid" ]] && { nl open "$cid" >/dev/null; shot 15-nl-drop-csv 3; }
+    say nltext zero-model-ask "$(nl ask 'storage' 2>&1 | tail -2 | tr -d '\n' | cut -c1-200)"
+    say nl "$(nlpss)" after-use-pss-mb
+    isl collapse
+    app_shot 44c-settings-intelligence 14 cupertino-settings --pane intelligence
+    wheel 760 460 10; shot 44d-settings-intelligence-scrolled 2
+    close_apps
+    nl disable >/dev/null; sleep 3
+    say nl "$(pgrep -c -x nl-intelligence || true)" processes-after-disable
+    say nl "$(dpkg-query -W -f '${Installed-Size}' nexiloop-intelligence 2>/dev/null || echo 0)" package-installed-kb
+else
+    say nl 0 package-missing
+fi
+
 # Spotlight: from the D-Bus API, then from a real key press. The default shortcut convention is
 # the Mac one, placed by position: on a PC keyboard Command is the key beside Space (Alt) and the
 # Windows key is Option, so Command+Space is pressed as alt+spc and Control+Command+arrow as
@@ -397,7 +428,6 @@ printf '%s\t%s\t%s\n' 1764800000 https://www.debian.org/ "Debian -- The Universa
 app_shot 42b-ask-bookmarks 12 env ASK_PANEL=bookmarks nexiloop-ask https://example.org
 app_shot 43-settings 14 cupertino-settings
 app_shot 44-settings-notch 14 cupertino-settings --pane notch
-wheel() { say wheel "$1" "$2" "$3"; sleep 1.5; }  # wheel X Y NOTCHES through virtio-tablet (P5)
 wheel 760 460 10; shot 44b-settings-notch-scrolled 2
 app_shot 45-settings-appearance 14 cupertino-settings --pane appearance
 wheel 760 460 10; shot 45b-settings-appearance-scrolled 2

@@ -195,7 +195,9 @@ impl Engine {
             (s.cfg.harness.clone(), s.cfg.model.clone())
         };
         let all = self.harnesses(false);
-        if !h.is_empty() && all.iter().any(|x| x.id == h && x.available) {
+        if let Some(x) = all.iter().find(|x| !h.is_empty() && x.id == h && x.available) {
+            // A harness chosen without a model (Settings, Setup) uses its first one.
+            let m = if m.is_empty() { x.models.first().map(|mm| mm.id.clone()).unwrap_or_default() } else { m };
             return Some((h, m));
         }
         harness::default_choice(&all)
@@ -656,7 +658,7 @@ impl Engine {
         let pack = pack.to_string();
         std::thread::spawn(move || {
             let cancel = AtomicBool::new(false);
-            let r = provision::install_pack(&pack, &cancel, &mut |f, d| me.emit("Progress", &(pack.as_str(), f, d)));
+            let r = provision::install_recorded(&pack, &cancel, &mut |f, d| me.emit("Progress", &(pack.as_str(), f, d)));
             match r {
                 Ok(msg) => me.emit("Progress", &(pack.as_str(), 1.0f64, msg.as_str())),
                 Err(e) => me.emit("Progress", &(pack.as_str(), -1.0f64, e.as_str())),
@@ -684,6 +686,21 @@ pub fn desktop_entry(id: &str, name: &str) -> String {
     )
 }
 
+/// Removes the launcher entry of a pinned canvas, if there is one.
+pub fn remove_launcher_entry(id: &str) {
+    let _ = std::fs::remove_file(desktop_file(id));
+}
+
+/// Clears memories, conversations, canvases (and their launcher entries), the audit log and undo records.
+pub fn clear_all(memory: &crate::memory::Memory) -> rusqlite::Result<()> {
+    for c in memory.canvases() {
+        if let Some(id) = c["id"].as_str() {
+            let _ = std::fs::remove_file(desktop_file(id));
+        }
+    }
+    memory.clear()
+}
+
 // ---- the bus interface -------------------------------------------------------------------------
 
 pub struct Service {
@@ -708,7 +725,9 @@ impl Service {
     fn select(&self, harness: &str, model: &str, effort: &str, context: u64) -> zbus::fdo::Result<String> {
         {
             let mut s = self.engine.shared.lock().unwrap();
-            if !harness.is_empty() {
+            if harness == "auto" {
+                s.cfg.harness = String::new();
+            } else if !harness.is_empty() {
                 s.cfg.harness = harness.into();
             }
             if !model.is_empty() {
@@ -885,13 +904,7 @@ impl Service {
     }
 
     fn clear_data(&self) -> zbus::fdo::Result<()> {
-        let s = self.engine.shared.lock().unwrap();
-        for c in s.memory.canvases() {
-            if let Some(id) = c["id"].as_str() {
-                let _ = std::fs::remove_file(desktop_file(id));
-            }
-        }
-        s.memory.clear().map_err(fail)
+        clear_all(&self.engine.shared.lock().unwrap().memory).map_err(fail)
     }
 
     fn packs(&self) -> String {
