@@ -9,7 +9,7 @@ export SHOTS=${SHOTS:-/workspace/infi-ai-screens/traffic-lights}
 mkdir -p "$SHOTS"
 run() { timeout 150 python3 "$HERE/vmstep.py" "$SH" "tl-$$-$RANDOM" "$1" 130; }
 # Waits for the screen to settle (windows fade in for a long time under TCG), then keeps it.
-shot() { python3 "$HERE/stableshot.py" "${VMWORK:-/workspace/infi-ai-vm}/qmp.sock" "$SHOTS/$1.png" "${MIN:-25}" "${MAX:-150}"; }
+shot() { python3 "$HERE/stableshot.py" "${VMWORK:-/workspace/infi-ai-vm}/qmp.sock" "$SHOTS/$1.png" "${MIN:-80}" "${MAX:-150}"; }
 # Anchored: the step's own command line names the apps too.
 clean() { echo "for p in gtk3-widget-factory zenity qt6ct xclock cutefish-calculator cutefish-settings nexiloop-terminal; do pkill -f \"^(/usr/bin/)?(env QT_QPA_PLATFORM=wayland )?\$p\"; done; sleep 2; nxctl move 1700 900"; }
 # Closes the test apps and waits for their fade-out, so the next shot shows only the next app.
@@ -24,7 +24,11 @@ T05-xwayland() { reset; run "$(bg xclock -geometry 360x240+700+300); sleep 3"; s
 T06-native-settings() { reset; run "$(bg cutefish-settings); sleep 3"; shot T06-native-settings; }
 T07-unfocused() { reset; run "$(bg cutefish-calculator); sleep 3"; shot T07-unfocused-a; rm -f "$SHOTS/T07-unfocused-a.png"
   run "$(bg gtk3-widget-factory); sleep 3"; shot T07-unfocused; }
-ALL="T01-native T02-gtk3 T03-gtk4-dialog T04-qt T05-xwayland T06-native-settings T07-unfocused"
+# The pointer on the row: every light shows its glyph (in the lights' style); close-up crops come from this.
+T08-hover-native() { reset; run "$(bg cutefish-calculator); sleep 3"; shot T08-hover-native-a; rm -f "$SHOTS/T08-hover-native-a.png"
+  run "nxctl move 866 281; sleep 2"; MIN=10 NOWAIT=1 shot T08-hover-native; }
+T09-terminal() { reset; run "$(bg nexiloop-terminal); sleep 3"; shot T09-terminal; }
+ALL="T01-native T02-gtk3 T03-gtk4-dialog T04-qt T05-xwayland T06-native-settings T07-unfocused T08-hover-native T09-terminal"
 [ $# -eq 0 ] && { echo "usage: $0 all|SHOT..." >&2; exit 2; }
 [ "$1" = all ] && set -- $ALL
 for s in "$@"; do echo "== $s"; "$s"; done

@@ -1,4 +1,5 @@
 ## Summary
+- **2026-12-04 window lights round**: every window's close / minimize / zoom are nexiloop's own red, amber and green lights, from one spec (`os/nexiloop/window-controls/spec.json` + `gen.py`). They cover toolkit CSD, compositor SSD (Wayland, XWayland, Qt via xdg-decoration), GTK 3, GTK 4 / libadwaita, dialogs and the Terminal. See "Window lights" below. VM-verified; the ISO was not rebuilt.
 - **2026-12-04 notch UX round**: 10 notch upgrades, see notch-lock.md "notch UX round" and `docs/shots/notch-upg/`. Compositor deb 1.0~202612041422 is VM-verified; the ISO was not rebuilt.
 - Branch: **grok-master-rewrite** (based on antigravity/macos27-droppy-liquid-glass, which is untouched). The push was not retried after the 00:49 credential failure; to publish, run `git push origin grok-master-rewrite`. final.bundle and the patches carry every commit.
 - Done and verified in a VM:
@@ -113,3 +114,42 @@ Raw numbers: evidence/budgets.txt, evidence/size-reduction.txt, evidence/install
 - **Bridge test**: Wi-Fi and Sound are DIRECT. Displays (two virtual heads: list, scale, refresh, position), Bluetooth (btvirt: scan, pair, bond a virtual speaker) and Keyboard repeat (keyboard.conf → Keyboard1 → wl_keyboard repeat_info) PASS (e19dbaff, 313b08e1). Still GAP: keyboard layouts and a held-key repeat count (QMP keys reach only the virtio keyboard; under TCG with a 5K head, no repeat was typed). The USB keyboard was only enumerated.
 - **Push**: `git push origin HEAD` failed once at 00:49 (no credentials) and was not retried. To publish: `git push origin grok-master-rewrite`. final.bundle and the patches carry every commit.
 
+
+## Window lights (2026-12-04)
+One source of truth: `os/nexiloop/window-controls/spec.json`. `gen.py` writes everything from it; `gen.py --check` runs in the deb build. The artwork is drawn procedurally: Skia discs and stroked polylines in the toolkit, SVG polylines for GTK and the Terminal. No images or symbols are taken from macOS.
+
+| Value | nexiloop | macOS (for comparison) |
+|---|---|---|
+| Disc diameter | 13 px | 12 pt |
+| Pitch / gap | 22 px cell / 9 px gap (gap/diameter 0.69) | 20 pt / 8 pt (0.67) |
+| First disc from the frame edge | 12 px (SSD) | about 12–13 pt |
+| Close fill / rim | #F4574E / #D2443C | #FF5F57 / about #E2463F |
+| Minimize fill / rim | #F7B731 / #D69A22 | #FEBC2E / about #E1A116 |
+| Zoom fill / rim | #33C24D / #229A3A | #28C840 / about #14AE2B |
+| Inactive grey (light / dark) | #D5D5D8 / #4B4B50 with rims #C2C2C6 / #3D3D42 | system grey |
+| Rim | 0.75 px solid, a darker shade | 0.5 pt |
+| Pressed | fill × 0.82 | darker |
+| Glyph ink | per light (#7A1712 / #8A5300 / #0D5A1B) at 85 % | dark brown/grey |
+| × | arms ±2.6, 1.25 stroke, round caps | Apple's own × |
+| − | 6.4 wide, 1.35 stroke | Apple's own − |
+| Zoom | two outward corner brackets (arm 2.8, 1.2 stroke); restore = inward brackets | two filled diagonal triangles / arrows |
+
+Behaviour: lights on the left; grey while the window is inactive until the pointer is on the row; all glyphs show while the pointer is anywhere on the row; a press darkens; zoom maximizes; Alt-click or a press held at least 500 ms goes full screen (toolkit headers and compositor SSD; Terminal: Alt-click).
+
+| Path | What changed |
+|---|---|
+| libcutefish-toolkit | `window_controls_spec.h` (generated); `paintColored` draws the discs and glyphs procedurally (no IconLoader glyphs); lights are the default (`Theme::coloredWindowControls = true`); `dialog-close` is a lone red light; `kColoredSpacing` comes from the spec; MaximizeButton handles Alt / long press. The class layout is unchanged (ABI-safe repack `+nexiloop2`). |
+| Compositor SSD (Wayland, XWayland, Qt 6 via xdg-decoration) | Same `window_controls::render`, so the same lights; default on when services.conf has no key; Alt / long press on zoom = `setFullscreen`. |
+| GTK 3, GTK 4, libadwaita | `nexiloop-window-controls` deb: `/usr/share/nexiloop/window-controls/gtk-{3,4}.0.css` + glyph SVGs, imported from `~/.config/gtk-*/gtk.css` after Cutefish's own import (settingsd seeds it; also `/etc/skel`). Button layout `close,minimize,maximize:` in `/etc/xdg/gtk-{3,4}.0/settings.ini` and a GSettings override (cutefish-services already writes it per user). |
+| Defaults | settingsd calls `setColoredWindowControls(true)` when `[Appearance] ColoredWindowControls` was never set, and maps the new cupertino-defaults appearance.conf key `colored_window_controls` (default on). `/etc/skel/.config/cutefish/services.conf` turns the lights on for new users. |
+| nexiloop Terminal | `lights.luau` uses the generated `lights_spec.luau`: grey while inactive, pressed shade, restore glyph while maximized, Alt-click zoom = full screen. |
+| Dialogs | Toolkit dialogs: a lone red light. GTK dialogs follow the GTK stylesheet. SSD transients: compositor lights. |
+
+Gaps:
+- Electron/Chromium custom title bars draw their own buttons; only the left placement follows the GTK layout.
+- Qt 5 apps and Qt apps without the Wayland plugin get the lights through XWayland SSD. Qt apps that draw their own CSD do not.
+- GTK 3 group hover depends on `box.left:hover`, so each button also shows its glyph on its own hover.
+- cutefish-services (stock binary) still defaults to plates; settingsd overrides it.
+- Cupertino Settings has no switch for it yet; Cutefish Settings → Appearance → "Colored Window Buttons" turns it off.
+
+Shots: `docs/shots/traffic-lights/` (before / after / sheet).
