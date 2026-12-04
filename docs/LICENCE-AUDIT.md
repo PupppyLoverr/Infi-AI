@@ -18,7 +18,7 @@ during the consolidation (4 Dec 2026). It covers what the image and the packages
 | nexiloop Terminal | `apps/terminal` | GPL-3.0-only AND MIT (zgx) | |
 | nexiloop Notes (optional) | `apps/nexiloop-notes` | GPL-3.0-only; GPUI Apache-2.0 | Carried in the image, not installed |
 | nexiloop-settingsd, macapps, winapps, compat-core, wl-glass | `os/nexiloop/*` | GPL-3.0-or-later (workspace) | Original code |
-| nexiloop Ask, agent desktop, scenes, branding, remote, UTM tool | `os/nexiloop/*` | BSD-3-Clause unless the file says otherwise | Original code and artwork |
+| nexiloop Ask, agent desktop, scenes, branding, remote, UTM tool | `os/nexiloop/*` | **Unstated**: no per-file headers; the repository root `LICENSE` is an Apache-2.0 text (copyright line from an unrelated project) | Original code and artwork. **Owner decision needed**: pick the licence for these and fix the root `LICENSE` |
 | Cupertino Settings and its crates | `third-party/cupertino` | GPL-3.0-or-later (apps); MPL-2.0 (CupertinoKit crates); OFL-1.1 (bundled fonts) | |
 | Wine, DXVK, VKD3D-Proton | Debian / upstream, fetched on first use | LGPL-2.1, zlib, LGPL-2.1 | Not on the image |
 | Darling (alternative Mac backend) | upstream, user-installed | GPL-3.0 | Separate process |
@@ -33,5 +33,5 @@ the GPL-3.0 apps talk to it over Wayland and D-Bus (aggregation, not a combined 
 Microsoft or pearOS artwork, icons, fonts or code are shipped; pearOS and Droppy are design
 references only (`docs/reference/`).
 
-Open items: the zgx and GPUI dependency trees are covered by `cargo` licence metadata only; a
+Open items: the licence of the original nexiloop code without headers (row above); the zgx and GPUI dependency trees are covered by `cargo` licence metadata only; a
 `cargo deny` licence check in CI would make that mechanical.
