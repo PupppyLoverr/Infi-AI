@@ -15,7 +15,7 @@ mon=$!
 sleep 1
 t0=$(date +%s.%N)
 if ! err=$(busctl --system --timeout=600 call org.cutefish.Installer /org/cutefish/Installer org.cutefish.Installer Install 'a{sv}' 6 \
-     disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop hostName s nexiloop timeZone s UTC 2>&1); then
+     disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop hostName s nexiloop timeZone s Etc/UTC 2>&1); then
   say 0 "call-failed:$(echo "$err" | tr ' ' _ | head -c 200)"; kill $mon; sleep 2; systemctl poweroff; exit 0
 fi
 # Running stays true until the job ends; Finished carries the result.
