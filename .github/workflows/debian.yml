@@ -222,7 +222,7 @@ jobs:
           vars=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n1)
           cp "$vars" efivars.fd; qemu-img create -f qcow2 target.qcow2 24G >/dev/null
           fw=(-drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=efivars.fd")
-          APPEND="boot=live components quiet loglevel=3 username=nexi hostname=nexiloop nexiloop.install=/dev/vda"
+          APPEND="boot=live components loglevel=4 console=tty0 console=ttyS0,115200 systemd.show_status=1 username=nexi hostname=nexiloop nexiloop.install=/dev/vda"
           rm -f serial-install.log
           timeout 45m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "${fw[@]}" -device virtio-vga -display none \
             -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" -cdrom "out/$NAME.iso" \
@@ -234,7 +234,7 @@ jobs:
             grep -a 'NXP install-done' nxp-install.txt | sed 's/^NXP /- /' || echo "- the installer did not report"
             grep -a 'NXP installed-size' nxp-install.txt | sed 's/^NXP /- /' || true
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          grep -q 'NXP install-done [0-9]* ok' nxp-install.txt || { echo "the install failed"; exit 1; }
+          grep -q 'NXP install-done [0-9]* ok' nxp-install.txt || { echo "the install failed; the end of its console:"; tail -c 6000 serial-install.log | tr -cd '\11\12\15\40-\176'; exit 1; }
           # The installed disk on its own: OVMF finds the boot entry the installer wrote.
           rm -f serial-installed.log
           qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "${fw[@]}" -device virtio-vga -display none \

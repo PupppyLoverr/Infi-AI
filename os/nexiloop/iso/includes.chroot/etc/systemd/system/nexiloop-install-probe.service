@@ -1,7 +1,8 @@
 [Unit]
 Description=nexiloop CI install test (installs to the disk named by nexiloop.install=)
 ConditionKernelCommandLine=nexiloop.install
-After=multi-user.target dbus.service
+# Not After= multi-user.target: it is the target that wants this unit, and the cycle can drop the job.
+After=dbus.service systemd-udev-settle.service systemd-udevd.service
 
 [Service]
 Type=simple
