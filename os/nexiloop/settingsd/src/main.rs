@@ -34,12 +34,18 @@ fn cupertino(name: &str) -> PathBuf {
 fn shell_conf() -> PathBuf {
     config_home().join("nexiloop/shell.conf")
 }
+/// Cutefish's own shell settings, which the compositor's menu bar and dock read (preferencesFile("shell")).
+fn cutefish_shell_conf() -> PathBuf {
+    config_home().join("cutefish/shell.conf")
+}
 
 /// One call into a Cutefish service.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Call { dest: &'static str, path: &'static str, iface: &'static str, method: &'static str, arg: Arg },
     Shell { section: &'static str, key: &'static str, value: String },
+    /// A key in Cutefish's own ~/.config/cutefish/shell.conf (B7/J12: Cutefish stays the source of truth).
+    Cutefish { section: &'static str, key: &'static str, value: String },
     /// The weather widget's place: ~/.config/nexiloop/weather.conf, then a fetch (nexiloop-weather.service).
     Weather { place: String, latitude: f64, longitude: f64 },
 }
@@ -208,6 +214,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             for (key, item) in [("show.wifi", "Wifi"), ("show.battery", "Battery"), ("show.focus", "Focus"), ("show.bluetooth", "Bluetooth"), ("show.clock", "Clock")] {
                 if let Some(v) = on(key) {
                     out.push(shell("MenuBar", leak(format!("Show{item}")), v.to_string()));
+                }
+            }
+            // The menu bar's status items are read from Cutefish's shell.conf under these names.
+            for (key, cutefish) in [("show.wifi", "ShowWiFi"), ("show.battery", "ShowBattery"), ("show.sound", "ShowSound"), ("show.bluetooth", "ShowBluetooth")] {
+                if let Some(v) = on(key) {
+                    out.push(Action::Cutefish { section: "MenuBar", key: cutefish, value: v.to_string() });
                 }
             }
             if let Some(v) = on("clock.show_seconds") {
@@ -387,6 +399,9 @@ fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
 fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     match action {
         Action::Shell { section, key, value } => conf::ini_set(&shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string()),
+        Action::Cutefish { section, key, value } => {
+            conf::ini_set(&cutefish_shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string())
+        }
         Action::Weather { place, latitude, longitude } => {
             let path = config_home().join("nexiloop/weather.conf");
             let text = format!("place={place}\nlatitude={latitude:.2}\nlongitude={longitude:.2}\n");
@@ -593,6 +608,14 @@ mod tests {
 
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn menu_bar_items_land_in_cutefish_shell_conf() {
+        let a = translate("menubar.conf", &map(&[("show.wifi", "off"), ("show.sound", "on"), ("show.bluetooth", "on"), ("show.battery", "off")]));
+        for (k, v) in [("ShowWiFi", "false"), ("ShowSound", "true"), ("ShowBluetooth", "true"), ("ShowBattery", "false")] {
+            assert!(a.iter().any(|x| matches!(x, Action::Cutefish { section: "MenuBar", key, value } if *key == k && value == v)), "{k}={v} in {a:?}");
+        }
     }
 
     #[test]

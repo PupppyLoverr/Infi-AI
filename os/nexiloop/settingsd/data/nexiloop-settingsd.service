@@ -1,0 +1,11 @@
+[Unit]
+Description=nexiloop settings bridge (Cupertino Settings onto Cutefish services)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.cupertino.Session1
+ExecStart=/usr/bin/nexiloop-settingsd
+Restart=on-failure
+RestartSec=1

@@ -25,6 +25,10 @@ override_dh_auto_install:
 	install -Dm644 $(CARGO_TARGET_DIR)/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
 	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
 	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
+	install -Dm644 settingsd/data/nexiloop-settingsd.service debian/nexiloop-settingsd/usr/lib/systemd/user/nexiloop-settingsd.service
+	install -Dm644 settingsd/data/org.cupertino.Session1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.Session1.service
+	install -Dm644 settingsd/data/org.cupertino.NotificationCenter1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.NotificationCenter1.service
+	install -Dm644 settingsd/data/org.cupertino.Displays1.service debian/nexiloop-settingsd/usr/share/dbus-1/services/org.cupertino.Displays1.service
 
 override_dh_dwz:
 

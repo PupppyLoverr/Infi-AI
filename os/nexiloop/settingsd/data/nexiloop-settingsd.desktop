@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=nexiloop settings bridge
-Exec=/usr/bin/nexiloop-settingsd
+# Started through systemd (restart on failure); D-Bus activation also starts it on first use.
+Exec=systemctl --user start nexiloop-settingsd.service
 NoDisplay=true
 X-Cutefish-Autostart-Phase=Services

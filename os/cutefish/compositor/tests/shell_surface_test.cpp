@@ -7,6 +7,7 @@
 // Revision: 7acd40ddefff49c9d36144999aafdbb674dbd07a
 
 #include "shell_surface_test_fixture.h"
+#include "wm/window_observer.h"
 
 namespace {
 
@@ -910,4 +911,42 @@ TEST_F(ShellSurfaceTest, TheShellSurfaceMayBeDestroyedFromInsideAnActivationConf
     manager.activation()->activate(first->window());
 
     EXPECT_EQ(1u, manager.windows().size());
+}
+
+namespace {
+
+// Fullscreens the window from inside the maximize that is still on the stack, as a state change
+// handled synchronously by another part of the shell does (Stage Manager, the notch, snapping).
+class ReentrantFullscreen final : public cutefish::wm::WindowObserver
+{
+public:
+    explicit ReentrantFullscreen(ShellSurface *shell) : m_shell(shell) { }
+    void onWindowStateTypeChanged(cutefish::wm::Window *window, WindowStateType) override
+    {
+        if (m_done || window->stateType() != WindowStateType::Maximized)
+            return;
+        m_done = true;
+        m_shell->setFullscreen(true);
+    }
+
+private:
+    ShellSurface *m_shell;
+    bool m_done = false;
+};
+
+} // namespace
+
+TEST_F(ShellSurfaceTest, AStateChangeEnteredFromAnotherCoalescesIntoOneConfigure)
+{
+    Recorder *recorder = nullptr;
+    ShellSurface *shell = makeMappedToplevel(base::Size(300, 200), &recorder);
+    const size_t before = recorder->configures.size();
+    ReentrantFullscreen observer(shell);
+    shell->window()->addObserver(&observer);
+
+    shell->maximize();
+
+    shell->window()->removeObserver(&observer);
+    EXPECT_EQ(before + 1, recorder->configures.size());
+    EXPECT_EQ(WindowStateType::Fullscreen, recorder->last().stateType);
 }
