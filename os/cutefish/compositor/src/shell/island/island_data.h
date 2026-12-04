@@ -144,7 +144,36 @@ struct StockQuote {
 };
 StockQuote parseStooq(std::string_view csv);
 
+// ---- Calendar "Up Next" ----------------------------------------------------
+// The rows a day's agenda shows (indices into the events, which are sorted by start): all-day
+// events, then the ones not over yet, at most maxRows; `done` counts the timed ones already
+// over, `current` is the row index (into rows) of the first event in progress, or -1.
+struct Agenda {
+    std::vector<size_t> rows;
+    int done = 0;
+    int current = -1;
+};
+Agenda upNext(const std::vector<CalendarEvent> &events, time_t now, size_t maxRows);
+// "Now · 25 min left", "in 40 min", "13:30–14:30" (hhmm is the clock text of each end).
+std::string agendaDetail(const CalendarEvent &event, time_t now, const std::string &startText,
+                         const std::string &endText);
+
+// ---- System ----------------------------------------------------------------
+// /proc/meminfo: bytes in use (total less available), the total, and the swap used 0..1.
+struct MemoryUse {
+    double used = 0, total = 0, swap = 0;
+};
+MemoryUse parseMeminfo(std::string_view text);
+
+// ---- Colour ----------------------------------------------------------------
+// The live-activity accent from a cover's palette (0xRRGGBB, dark first): the most colourful of
+// the three, lifted until it reads on the black island (relative luminance >= 0.30); a grey
+// cover gives the fallback.
+uint32_t accentFromPalette(uint32_t a, uint32_t b, uint32_t c, uint32_t fallback);
+double relativeLuminance(uint32_t rgb);
+
 // ---- Misc ------------------------------------------------------------------
+// Decimal units as Finder writes them; nothing at all is "Zero KB".
 std::string humanBytes(double bytes);
 std::string mmss(int64_t seconds); // m:ss
 
