@@ -30,7 +30,7 @@ deps=$(comm -12 <(echo "$deps" | tr ' ' '\n' | sort -u) <(echo "$avail"))
   libweston-14-dev weston xvfb xauth dbus dbus-x11 libgtest-dev libgmock-dev locales tzdata \
   gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 attr \
   xwayland sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme \
-  fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji \
+  fonts-inter fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji cutefish-icon-theme \
   $deps >/dev/null
 if [[ "${1:-}" == --rust ]] && ! command -v cargo >/dev/null; then
   curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.100.1
