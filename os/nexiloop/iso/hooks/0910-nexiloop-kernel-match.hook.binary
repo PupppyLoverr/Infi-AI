@@ -4,15 +4,19 @@
 # lacked (9p, sound, ...) failed to load (GRUB's first entry already boots 6.12.117). Point the generic
 # names, which direct kernel boots use, at the newest kernel that has its modules in the root.
 set -e
-CHROOT=../chroot
-[ -d "$CHROOT/usr/lib/modules" ] || CHROOT=chroot
-[ -d "$CHROOT/usr/lib/modules" ] || { echo "kernel-match: no chroot"; exit 0; }
+# Ask the squashfs itself: live-build upgrades the chroot again after the squashfs is built (a newer
+# kernel appears in the chroot but not in the image).
 [ -d live ] || exit 0
+SQ=live/filesystem.squashfs
+[ -f "$SQ" ] || { echo "kernel-match: no squashfs"; exit 0; }
+mods=$(unsquashfs -l "$SQ" 2>/dev/null | sed -n 's#^squashfs-root/usr/lib/modules/\([^/]*\)$#\1#p')
+[ -n "$mods" ] || mods=$(unsquashfs -l "$SQ" 2>/dev/null | sed -n 's#^squashfs-root/lib/modules/\([^/]*\)$#\1#p')
+echo "kernel-match: modules in the image: $(echo $mods)"
 keep=""
 for k in live/vmlinuz-*; do
 	[ -e "$k" ] || continue
 	v=${k#live/vmlinuz-}
-	if [ -d "$CHROOT/usr/lib/modules/$v" ]; then keep="$keep $v"
+	if echo "$mods" | grep -qxF "$v"; then keep="$keep $v"
 	else echo "kernel-match: $v has no modules in the root"; fi
 done
 v=$(printf '%s\n' $keep | sort -V | tail -1)
