@@ -1,0 +1,13 @@
+#!/bin/sh
+# Debian 13 security updates (ported from devin-nexiloopOS-rewrite 69337eac): the image is built
+# with live-build's own security handling off (--security false in build.sh) and the
+# trixie-security suite is added here, then applied, so the ISO ships with the current fixes and
+# the installed system keeps receiving them.
+set -eu
+cat > /etc/apt/sources.list.d/debian-security.list <<EOF2
+deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+EOF2
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get -y -q --no-install-recommends \
+  -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
+apt-get clean

@@ -88,6 +88,7 @@ lb config \
   --archive-areas "main contrib non-free-firmware" \
   --firmware-chroot false \
   --apt-recommends false \
+  --security false \
   --apt-indices false \
   --apt-source-archives false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
