@@ -155,6 +155,9 @@ ui.theme.tokens {
 	},
 }
 ui.theme.default(ui.theme.load("glass.json"))
+if ui.shared("appearance_mode", "glass"):peek() == "normal" then
+	ui.theme.set("zgx-dark")
+end
 
 return {
 	tint = "$glass.tint",

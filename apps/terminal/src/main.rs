@@ -15,6 +15,10 @@
 
 mod activity;
 
+mod agent_cli;
+
+mod appearance;
+
 mod plugins;
 
 mod program_status;
@@ -59,6 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Shipped builds use the compiled-in interface; `ZGX_SCRIPTS=source`
     // (from a checkout) loads ui/ and reloads it as it is edited.
     let from_source = zgx::env::var("ZGX_SCRIPTS").as_deref() == Ok("source") && script.exists();
+    let term_appearance = appearance::load_appearance();
     let mut application = Application::new().desktop_id(APP_ID);
     // Geist, the interface's typeface (`font.sans` in terminal/glass.json).
     for bytes in [
@@ -68,6 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ] {
         application = application.font(FontData::new(std::sync::Arc::<[u8]>::from(bytes))?);
     }
+    let window_glass = term_appearance.glass_enabled.then(Glass::default);
+    let appearance_mode_name = term_appearance.mode.clone();
     application
         .window(WindowOptions {
             title: TITLE.into(),
@@ -75,12 +82,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             height: HEIGHT,
             decorations: cfg!(target_os = "macos"),
             min_size: Some((520., 360.)),
-            // Frosted glass to the window's edges. On macOS the system's
-            // traffic lights sit inset over it; on Linux the app draws its
-            // own macOS-style lights (ui/components/lights.luau) instead of
-            // zgx's GNOME-style buttons.
+            // Frosted glass to the window's edges in Acrylic/Glass modes; crisp opaque surface
+            // in Normal mode or when Reduce Transparency is enabled. On Linux the app draws its
+            // own macOS-style lights (ui/components/lights.luau) instead of zgx's GNOME-style buttons.
             titlebar: if cfg!(target_os = "macos") { Titlebar::Inset } else { Titlebar::Hidden },
-            glass: Some(Glass::default()),
+            glass: window_glass,
             ..Default::default()
         })
         .run(move |cx| {
@@ -93,6 +99,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // editor's last file) beside the layout.
             let host = host.storage(session::dir().join("script-state"));
             host.on_error(|message| eprintln!("nexiloop-terminal: {message}"));
+            // The shell's material (Normal draws an opaque window: ui/theme.luau).
+            host.shared("appearance_mode", appearance_mode_name.as_str());
             // The script's view of the window: its corner radius (panes
             // stay concentric with it) and where the app was started.
             let radius = host.shared("window_radius", 10.);
@@ -208,6 +216,70 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_title(title.to_string());
                 }
             });
+
+            // Agent Mode: toggled in place from the titlebar, or started
+            // directly with NEXILOOP_TERM_AGENT=1 (the CI probe's screenshot).
+            host.shared(
+                "start_agent_mode",
+                Value::Bool(std::env::var("NEXILOOP_TERM_AGENT").as_deref() == Ok("1")),
+            );
+            let agent_reply = host.shared("agent_reply", "");
+            let agent_reply_seq = host.shared("agent_reply_seq", "");
+            let agent_runtime = agent_cli::AgentRuntime::new();
+            let (agent_tx, mut agent_rx) = zgx::task::latest::<(u64, String)>();
+            {
+                let rt = agent_runtime.clone();
+                cx.tasks.spawn(async move {
+                    while let Some((gen_id, text)) = agent_rx.recv().await {
+                        if rt.is_current(gen_id) {
+                            agent_reply.set(text.as_str().into());
+                            let seq = gen_id.to_string();
+                            agent_reply_seq.set(seq.as_str().into());
+                        }
+                    }
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_stop", move |_| {
+                    rt.cancel_current();
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_run", move |req| {
+                    let prompt = match req.field("prompt") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => return,
+                    };
+                    let model = match req.field("model") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Opus".to_string(),
+                    };
+                    let effort = match req.field("effort") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Medium".to_string(),
+                    };
+                    let auto = match req.field("auto") {
+                        Some(Value::Bool(b)) => *b,
+                        _ => true,
+                    };
+                    let gen_id = rt.cancel_current();
+                    let tx = agent_tx.clone();
+                    let rt_thread = rt.clone();
+                    let agent_req = agent_cli::AgentRequest {
+                        prompt,
+                        model,
+                        effort,
+                        auto,
+                    };
+                    std::thread::spawn(move || {
+                        if let Some(text) = agent_cli::run_request(&rt_thread, gen_id, &agent_req) {
+                            tx.send((gen_id, text));
+                        }
+                    });
+                });
+            }
 
             // Plugins (terminal/plugins.rs): found in the plugins directory
             // when the app starts and when ⌘K opens, and run once the user

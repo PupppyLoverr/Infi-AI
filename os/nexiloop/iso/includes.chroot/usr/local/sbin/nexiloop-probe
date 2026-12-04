@@ -162,6 +162,7 @@ conf Dock Layout taskbar; shot 33-dock-taskbar 4; conf Dock Layout macos; sleep 
 
 # Apps
 app_shot 40-nexiloop-terminal 10 nexiloop-terminal
+app_shot 40b-terminal-agent-mode 10 env NEXILOOP_TERM_AGENT=1 nexiloop-terminal
 app_shot 41-terminal-basic 6 cutefish-terminal
 app_shot 42-ask 12 nexiloop-ask https://example.org
 app_shot 43-settings 14 cupertino-settings
