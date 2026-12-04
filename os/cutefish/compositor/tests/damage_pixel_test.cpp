@@ -17,6 +17,11 @@
 #include <cstdlib>
 #include <sstream>
 
+// Whether two frames match. On x86-64 they must be identical. Elsewhere Mesa's llvmpipe rounds a
+// blur sample in the last bit now and then (arm64: one pixel of 160000, one channel, off by one),
+// so a few pixels may differ by one step in a channel, never more.
+static bool framesMatch(const cutefish::ui::Bitmap &a, const cutefish::ui::Bitmap &b);
+
 // Where two frames that should match differ: the count, the first pixel and the largest channel gap.
 static std::string pixelDifference(const cutefish::ui::Bitmap &a, const cutefish::ui::Bitmap &b)
 {
@@ -41,6 +46,33 @@ static std::string pixelDifference(const cutefish::ui::Bitmap &a, const cutefish
     out << count << " pixels differ, largest channel gap " << worst << ", first at " << firstX << ','
         << firstY << std::hex << ": 0x" << firstA << " vs 0x" << firstB;
     return out.str();
+}
+
+static bool framesMatch(const cutefish::ui::Bitmap &a, const cutefish::ui::Bitmap &b)
+{
+    if (a == b)
+        return true;
+#if defined(__x86_64__)
+    return false;
+#else
+    if (a.width() != b.width() || a.height() != b.height() || a.stride() != b.stride())
+        return false;
+    int count = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        const auto *ra = reinterpret_cast<const uint32_t *>(a.bits() + y * a.stride());
+        const auto *rb = reinterpret_cast<const uint32_t *>(b.bits() + y * b.stride());
+        for (int x = 0; x < a.width(); ++x) {
+            if (ra[x] == rb[x])
+                continue;
+            for (int c = 0; c < 32; c += 8)
+                if (std::abs(int((ra[x] >> c) & 255) - int((rb[x] >> c) & 255)) > 1)
+                    return false;
+            if (++count > 16)
+                return false;
+        }
+    }
+    return true;
+#endif
 }
 
 using namespace cutefish;
@@ -925,8 +957,8 @@ TEST(DamagePixels, ABlurOverChildrenBelowRedoneInPartMatchesTheCompleteFrame)
             const auto complete = renderer->captureFrame([&] {
                 scene.render(*renderer);
             });
-            EXPECT_EQ(partial, complete) << "scale=" << scale << " frame=" << frame << ' '
-                                         << (partial == complete ? std::string() : pixelDifference(partial, complete));
+            EXPECT_TRUE(framesMatch(partial, complete)) << "scale=" << scale << " frame=" << frame << ' '
+                                                        << pixelDifference(partial, complete);
         }
         renderer->cancelFrame();
     }

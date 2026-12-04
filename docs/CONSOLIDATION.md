@@ -167,9 +167,22 @@ Screenshots are produced by the probe boot in `debian.yml` (artifact `shots/surf
 
 | Workflow | Jobs | Run |
 |---|---|---|
-| `notch-freeze.yml` | freeze check | not yet run on this branch |
-| `debs.yml` | forks and Rust packages, amd64 and arm64 | not yet run |
+| `notch-freeze.yml` | freeze check | green on every commit of this branch |
+| `debs.yml` | forks and Rust packages, amd64 and arm64 | Rust green on both; forks being brought to green (below) |
 | `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | not yet run |
+
+How the fork tests were brought up on the hosted builders (first time on arm64; Grok's CI was amd64 only):
+
+- The container gets what the compositor's own CI installs: Xwayland, GTK 3 with Python bindings,
+  xterm and its bitmap fonts, Noto (core, CJK, colour emoji) and DejaVu fonts, the Cutefish icon theme.
+- Tests run as an ordinary account with `/run/user/UID` and `LANG=en_US.UTF-8`, as on a desktop,
+  in a privileged container so `tests/isolate.py` can make its namespaces.
+- `-ffp-contract=off` for the compositor: arm64 fused `a*b+c` and moved points by an ulp.
+- `nexiloop_look_test` (ours) allowed 1e-3 where glass values travel as 24.8 fixed point; now half a step.
+- `damage_pixel_test`, blur over children below at scale 1.5: on arm64, llvmpipe rounds one blur
+  sample differently, so one pixel of 160 000 differs by one step in one channel. x86-64 still
+  requires identical frames; other architectures allow at most 16 pixels off by one step.
+- My new-tag dialog did not build (missing `ui/cell_layout.h`); fixed.
 
 ### Measurements
 

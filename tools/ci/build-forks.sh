@@ -17,7 +17,8 @@ cutefish_dev=$(for c in os/cutefish/packaging/debian/*/debian/control; do
   awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
 done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep '^cutefish' | sort -u)
 tools/ci/ci-apt.sh build-essential cmake ninja-build pkg-config clang lld ccache python3 dpkg-dev \
-  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth xwayland xterm xfonts-base sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core fonts-dejavu-extra libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth xwayland xterm xfonts-base locales sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core fonts-dejavu-extra libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null && locale-gen >/dev/null || true
 # ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
 ci/install-build-deps.sh
 apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
@@ -60,19 +61,18 @@ tester=$(stat -c %u "$REPO")
 [ "$tester" = 0 ] && tester=1001
 # dbus and the sandbox look the account up, so it needs a passwd entry.
 [ "$(id -u)" = 0 ] && { getent passwd "$tester" >/dev/null || useradd -M -d "$B/home" -u "$tester" cftest; }
-# The pixel tests draw with Mesa's llvmpipe, whose vectors are 256 bits wide on x86-64 (AVX2) and
-# 128 on arm64; the blur's partial and complete frames then differ in the last bit on arm64
-# (damage_pixel_test at scale 1.5). Both builders use the x86-64 width, so both run the same code.
-export LP_NATIVE_VECTOR_WIDTH=256
 as_tester() {
   if [ "$(id -u)" = 0 ]; then
-    setpriv --reuid="$tester" --regid="$tester" --clear-groups env HOME="$B/home" XDG_RUNTIME_DIR="$B/run" "$@"
+    setpriv --reuid="$tester" --regid="$tester" --clear-groups env HOME="$B/home" XDG_RUNTIME_DIR="$run" LANG=en_US.UTF-8 "$@"
   else
-    env XDG_RUNTIME_DIR="$B/run" "$@"
+    env XDG_RUNTIME_DIR="$run" LANG=en_US.UTF-8 "$@"
   fi
 }
+# As on a desktop: a runtime directory at /run/user/UID (the toolkit's paths::runtimeDirectory, used
+# by the Files daemon tests) and a real locale (in "C" the collator sorts bytes, not names).
+run="/run/user/$tester"
 run_tests() {
-  mkdir -p "$B/home" "$B/run"; chmod 0700 "$B/run"
+  mkdir -p "$B/home" "$run"; chmod 0700 "$run"; [ "$(id -u)" = 0 ] && chown "$tester:$tester" "$run"
   [ "$(id -u)" = 0 ] && chown -R "$tester:$tester" "$B"
   if ( cd "$2" && as_tester dbus-run-session -- ctest --output-on-failure -j"$(nproc)" > "$B/ctest-$1.log" 2>&1 ); then
     echo "- $1 ctest: **pass** ($(grep -o '[0-9]* tests passed.*' "$B/ctest-$1.log" || true))" >> "$summary"
