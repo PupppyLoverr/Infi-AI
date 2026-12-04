@@ -57,3 +57,20 @@ vendors' logos.
 Solar glyphs (CC BY 4.0, 480 Design) plus the harness marks (Claude, OpenAI,
 OpenCode), which identify those products and belong to their owners.
 `split-rows.svg` is `split-columns.svg` rotated 90 degrees.
+
+## Debian 13 + Cutefish desktop stack (consolidated)
+
+- **Cutefish subtrees** (`os/cutefish/*`): pinned upstream Cutefish repositories
+  (primarily BSD-style / GPL per subtree; see each directory's `LICENSE` and
+  `os/cutefish/UPSTREAM.md`).
+- **`ext-background-effect-v1`**: upstream Wayland protocol XML used for
+  standard client backdrop blur, retaining its upstream copyright and licence.
+- **Cupertino** (`third-party/cupertino/`): vendored upstream Cupertino code
+  under its own GPL/MPL notices; used as the basis for Cupertino Settings.
+- **Reef, Darling, Wine, DXVK, VKD3D-Proton, umu/Proton**: external
+  compatibility layers installed from their respective upstream suites/packages
+  under their own licences (not vendored in this repository).
+- **GPUI Notes** (`apps/nexiloop-notes/`): native Rust + GPUI Markdown editor;
+  crate licences are recorded in `apps/nexiloop-notes/Cargo.lock`.
+- **Artwork and fonts**: Apple and pearOS artwork, fonts and code are not
+  redistributed.
