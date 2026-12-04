@@ -59,7 +59,7 @@ return ui.row {
 		tabs.Titlebar(),
 		content(),
 	},
-	-- Solyra: macOS traffic lights, drawn by the app (components/lights.luau).
+	-- The window lights, drawn by the app from the shared spec (components/lights.luau).
 	lights.Lights(),
 	-- Over the sidebar's header and the titlebar, past the traffic lights.
 	sidebar.Toggle(),

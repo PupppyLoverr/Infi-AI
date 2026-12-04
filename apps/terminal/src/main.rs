@@ -193,11 +193,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 });
             }
-            let (window, zoomed) = (cx.window.clone(), std::cell::Cell::new(false));
+            // The window lights (components/lights.luau): zoom follows the
+            // window's own maximized state, Alt-click on it goes full screen,
+            // and `ui.window.active` / `ui.window.maximized` grey them while
+            // the window is inactive and pick the restore glyph.
+            let (window, maximized) = (cx.window.clone(), cx.maximized.clone());
             host.action("zoom_window", move |_| {
-                zoomed.set(!zoomed.get());
-                window.set_maximized(zoomed.get());
+                window.set_maximized(!maximized.with_untracked(|now| *now));
             });
+            let (window, full) = (cx.window.clone(), cx.window_info.fullscreen.clone());
+            host.action("fullscreen_window", move |_| {
+                window.set_fullscreen(!full.with_untracked(|now| *now));
+            });
+            host.window_state(&cx.ui);
+            host.window_maximized(cx.maximized.clone());
             let window = cx.window.clone();
             host.action("close_window", move |_| window.close());
             let window = cx.window.clone();
