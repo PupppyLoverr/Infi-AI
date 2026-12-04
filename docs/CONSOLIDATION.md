@@ -10,7 +10,7 @@ Plan: [`docs/MASTERPLAN-CONSOLIDATION.md`](MASTERPLAN-CONSOLIDATION.md). Product
 3. **Notch-freeze baseline:** `5edf713b`, so today's notch upgrades are frozen in. Paths: `ci/freeze/notch-paths.txt`; check: `ci/freeze/notch-freeze.sh`.
 4. **Every other branch is read-only** (main, claude, devin, cursor, capy, antigravity). Code arrives only by `git show`, cherry-pick or hand port.
 5. **All work on one box**, no cloud agents. The owner's live VM is never touched.
-6. **P6:** `xnulinux-x86/`, `web/`, `agent/` and `references/` stay in place, awaiting the owner's decision.
+6. **P6:** `xnulinux-x86/`, `web/`, `agent/` and `references/` stayed in place pending the owner's decision; the owner then chose to remove the first three and keep `references/` (see P6 below).
 7. **House rules:** no model names or emails in commit messages; no Apple, Microsoft or pearOS assets; no phone notifications.
 
 ## Progress log
