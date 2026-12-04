@@ -11,11 +11,14 @@
 
 #include <appmenu-client-protocol.h>
 #include <cursor-shape-v1-client-protocol.h>
+#include <cutefish-computer-control-v1-client-protocol.h>
 #include <cutefish-main-menu-v1-client-protocol.h>
 #include <cutefish-shell-v1-client-protocol.h>
 #include <cutefish-status-item-v1-client-protocol.h>
 #include <cutefish-surface-blur-v1-client-protocol.h>
 #include <cutefish-window-hints-v1-client-protocol.h>
+#include <cutefish-window-placement-v1-client-protocol.h>
+#include <ext-background-effect-v1-client-protocol.h>
 #include <ext-image-capture-source-v1-client-protocol.h>
 #include <ext-data-control-v1-client-protocol.h>
 #include <ext-foreign-toplevel-list-v1-client-protocol.h>
@@ -26,10 +29,15 @@
 #include <idle-inhibit-unstable-v1-client-protocol.h>
 #include <input-method-unstable-v2-client-protocol.h>
 #include <keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h>
+#include <linux-dmabuf-v1-client-protocol.h>
+#include <linux-drm-syncobj-v1-client-protocol.h>
+#include <org-kde-kwin-blur-client-protocol.h>
 #include <pointer-constraints-unstable-v1-client-protocol.h>
 #include <pointer-gestures-unstable-v1-client-protocol.h>
+#include <presentation-time-client-protocol.h>
 #include <primary-selection-unstable-v1-client-protocol.h>
 #include <relative-pointer-unstable-v1-client-protocol.h>
+#include <tablet-v2-client-protocol.h>
 #include <text-input-unstable-v1-client-protocol.h>
 #include <text-input-unstable-v3-client-protocol.h>
 #include <viewporter-client-protocol.h>
@@ -92,6 +100,17 @@ inline const std::map<std::string, const wl_interface *> &knownInterfaces()
                      &ext_image_copy_capture_manager_v1_interface,
                      &ext_foreign_toplevel_list_v1_interface,
                      &cutefish_shell_v1_interface,
+                     // Advertised since the window-placement, background-effect, KDE blur, presentation,
+                     // dmabuf/syncobj, tablet and computer-control work; missing here, they failed
+                     // AdvertisedGlobalsAreKnown.
+                     &cutefish_window_placement_v1_interface,
+                     &cutefish_computer_control_manager_v1_interface,
+                     &ext_background_effect_manager_v1_interface,
+                     &org_kde_kwin_blur_manager_interface,
+                     &wp_presentation_interface,
+                     &zwp_linux_dmabuf_v1_interface,
+                     &wp_linux_drm_syncobj_manager_v1_interface,
+                     &zwp_tablet_manager_v2_interface,
              })
             map.emplace(interface->name, interface);
         return map;

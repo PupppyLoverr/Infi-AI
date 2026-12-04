@@ -254,7 +254,9 @@ TEST_F(NotificationViewTest, ABannerShowsTopRightOnGlassAndTimesOut)
     EXPECT_TRUE(surface->glass().enabled);
     EXPECT_EQ(20, surface->backgroundBlurRadius());
     EXPECT_EQ(base::Rect(0, 0, 360, window->bounds().height()), surface->backgroundBlurRect());
-    EXPECT_NEAR(0.6, surface->glass().tintAlpha, 1.0 / 256);
+    // nexiloop's default Glass material (Appearance/GlassLevel 0.5) clears the requested 0.6 body to 0.5
+    // (shell/nexiloop/liquid_glass.cpp glassBodyAlpha).
+    EXPECT_NEAR(0.5, surface->glass().tintAlpha, 1.0 / 256);
 
     EXPECT_EQ(std::chrono::milliseconds(7000), banner->timeout());
     EXPECT_TRUE(banner->isTimerRunning());
@@ -418,7 +420,8 @@ TEST_F(NotificationViewTest, TheCentreOpensUnderTheBarAndTakesTheBanners)
     EXPECT_EQ(centre().geometry(), window->wmWindow()->bounds());
     EXPECT_TRUE(window->surface()->glass().enabled);
     EXPECT_FLOAT_EQ(shell::glassFixed(6.0), window->surface()->glass().blurSigma);
-    EXPECT_FLOAT_EQ(shell::glassFixed(1.2), window->surface()->glass().saturation);
+    // Glass vibrancy at its default 0.5: 1 + (kVibrancy 1.45 - 1) * 0.5 * 2.
+    EXPECT_FLOAT_EQ(shell::glassFixed(1.45), window->surface()->glass().saturation);
     EXPECT_GT(window->surface()->glass().auraSpread, 0.0f);
     // Each floating card and header pill gets its own glass contour with a soft contour aura.
     EXPECT_FALSE(window->surface()->backgroundBlurItems().empty());
