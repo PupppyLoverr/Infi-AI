@@ -37,7 +37,11 @@ jobs:
   forks:
     name: Forks ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    container: debian:trixie
+    # The compositor's tests run under tests/isolate.py, which needs user namespaces: Docker's
+    # default seccomp profile refuses them, so the container is privileged.
+    container:
+      image: debian:trixie
+      options: --privileged
     timeout-minutes: 300
     strategy:
       fail-fast: false
