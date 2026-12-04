@@ -1025,6 +1025,10 @@ void CompositorShell::initShell()
             overview->toggle();
     };
     taskbarSources.spotlight = [spotlight] { spotlight->toggle(); };
+    // Super+Space calls Spotlight directly, as the Launchpad key does: the D-Bus call back into
+    // this process did not open it in the VM probe.
+    if (m_acceleratorDelegate)
+        m_acceleratorDelegate->spotlightToggle = [spotlight] { spotlight->toggle(); };
     // The clock capsule opens the Notification Centre at the screen's right edge, as the menu
     // bar's clock does (the card is placed against the edge and spans the work area).
     auto taskbarHolder = std::make_shared<shell::Taskbar *>(nullptr);

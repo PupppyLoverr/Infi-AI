@@ -69,6 +69,10 @@ void DBusAcceleratorDelegate::toggleClipboardHistory()
 
 void DBusAcceleratorDelegate::toggleSpotlight()
 {
+    if (spotlightToggle) {
+        spotlightToggle();
+        return;
+    }
     call("org.nexiloop.Spotlight", "/Spotlight", "toggle");
 }
 

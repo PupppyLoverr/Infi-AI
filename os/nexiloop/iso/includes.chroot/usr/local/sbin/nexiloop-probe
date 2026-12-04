@@ -255,6 +255,23 @@ if not os.path.exists(p):
         w.writeframes(b"".join(struct.pack("<h", int(2000 * math.sin(2 * math.pi * (220 + 110 * (i // 16000 % 3)) * i / 8000))) for i in range(8000 * 120)))
 PY
     app cutefish-video-player "$(getent passwd "$LIVEUSER" | cut -d: -f6)/Music/Golden Hour - nexiloop Demo.wav"; sleep 6
+    hide_player
+}
+# The player plays audio only; its empty window would cover the notch and lock shots, so it is
+# minimised (MPRIS keeps the track in the notch and on the lock screen).
+hide_player() {
+    local ids id
+    ids="$(as_user busctl --user --json=short call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 \
+            org.cutefish.WindowDebug1 ListWindows 2>/dev/null | python3 -c '
+import json, sys
+for w in json.loads(json.load(sys.stdin)["data"][0]):
+    if "video" in w.get("appId", "").lower() and not w.get("popup"):
+        print(w["id"])' 2>/dev/null)"
+    for id in $ids; do
+        as_user busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 \
+            org.cutefish.WindowDebug1 MinimizeWindow t "$id" >/dev/null 2>&1 || true
+    done
+    say player-hidden "${ids:-none}"; sleep 1
 }
 play_track
 
@@ -272,8 +289,8 @@ isl approvalAnswer u 1; isl collapse
 close_apps
 
 # Spotlight: from the D-Bus API, then from a real key press (Super+Space)
-spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide
-key meta_l+spc; shot 22-spotlight-from-key 2
+spot show; shot 20-spotlight 2; spot search s terminal; shot 21-spotlight-search 2; spot hide; sleep 1
+key meta_l+spc; sleep 1; shot 22-spotlight-from-key 2
 shown="$(as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight isShown 2>/dev/null)"
 [[ "$shown" == "b true" ]] && say spotlight-key ok "Super+Space" || say spotlight-key fail "${shown:-no reply}"
 key esc
@@ -494,6 +511,11 @@ for l in classic depth editorial glance lyrics playing-next; do
     as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver Lock >/dev/null 2>&1 \
         || loginctl lock-sessions
     shot "70-lock-$l" 5
+    say lock-state "$l" "$(as_user busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null || echo no-reply)"
+    if [[ "$l" == classic ]]; then
+        journalctl -b --no-pager -o cat 2>/dev/null | grep -iE 'session state|auth|lock|secure|pam' | tail -30 \
+            | while read -r line; do say diag 0 "lock: $line"; done
+    fi
     loginctl unlock-sessions 2>/dev/null || true; sleep 3
 done
 

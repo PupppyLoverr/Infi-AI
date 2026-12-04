@@ -54,6 +54,8 @@ class DBusAcceleratorDelegate : public AcceleratorDelegate
 public:
     // The launchpad drawn in this process; unset, the call goes over D-Bus.
     std::function<void()> launchpadToggle;
+    // Spotlight drawn in this process; unset, the call goes over D-Bus.
+    std::function<void()> spotlightToggle;
 
     void toggleAppList() override;
     void takeScreenshot(bool toClipboard) override;
