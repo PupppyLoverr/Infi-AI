@@ -36,6 +36,21 @@ public:
     uint64_t framesShown() const { return m_frames; }
 
     std::function<void()> onFrame;
+    // Asked first for each key pressed on the page: true keeps it from the page (Ask's own
+    // shortcuts, which the page would otherwise swallow).
+    std::function<bool(const cutefish::ui::KeyEvent&)> onShortcut;
+
+    // Downloads, shared by every tab. A response the page cannot show (or one sent as an
+    // attachment, or a link with the download attribute) becomes a download: `downloadPath`
+    // picks the file (URL, server's suggested name) and returns the id it is recorded under
+    // with the path, `downloadProgress` follows it, and `downloadFinished` ends it.
+    struct DownloadTarget {
+        int64_t id = 0;
+        std::string path;
+    };
+    static inline std::function<DownloadTarget(const std::string& url, const std::string& suggested)> downloadPath;
+    static inline std::function<void(int64_t id, int64_t written, int64_t expected)> downloadProgress;
+    static inline std::function<void(int64_t id, bool ok)> downloadFinished;
 
     bool acceptsPointer() const override { return true; }
     bool acceptsFocus() const override { return true; }
@@ -64,6 +79,7 @@ private:
     static void bufferDestroyed(WKViewRef, uint64_t, const void*);
     static void frame(WKViewRef, uint64_t, const WKRect*, size_t, int, const void*);
     void sendMouse(int type, const cutefish::ui::PointerEvent& event);
+    static void watchDownload(WKDownloadRef download, const std::string& url);
 
     WKContextRef m_context = nullptr;
     WKViewRef m_view = nullptr;

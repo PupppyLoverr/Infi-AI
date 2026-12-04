@@ -208,6 +208,25 @@ if [[ -n "$compat_url" ]]; then
     else
         say compat-fetch fail dmg
     fi
+    close_apps
+
+    # Ask's downloads (P5): a link the page cannot show is saved under ~/Downloads with a name of
+    # its own (the .exe is there already, so this one is "NexiloopWin32Demo (1).exe") and recorded.
+    before="$(ls "$home/Downloads" 2>/dev/null | wc -l)"
+    app env ASK_NEW_INSTANCE=1 ASK_PANEL=downloads nexiloop-ask "$compat_url/NexiloopWin32Demo.exe"
+    t=0; got=""
+    while (( t < 60 )); do
+        got="$(ls "$home/Downloads" 2>/dev/null | grep -F 'NexiloopWin32Demo (1).exe' || true)"
+        [[ -n "$got" ]] && grep -q $'\tdone\t' "$home/.local/share/nexiloop/ask/downloads.tsv" 2>/dev/null && break
+        sleep 2; t=$((t + 2))
+    done
+    shot 72-ask-downloads 3
+    if [[ -n "$got" ]] && cmp -s "$home/Downloads/NexiloopWin32Demo.exe" "$home/Downloads/$got"; then
+        say ask-download ok "$got $(( $(ls "$home/Downloads" | wc -l) - before )) new"
+    else
+        say ask-download fail "$(ls "$home/Downloads" | tr '\n' ' ') | $(head -c 300 "$home/.local/share/nexiloop/ask/downloads.tsv" 2>/dev/null | tr '\t\n' ' |')"
+    fi
+    close_apps
     say done; exit 0
 fi
 
@@ -274,6 +293,12 @@ app_shot 40-nexiloop-terminal 10 nexiloop-terminal
 app_shot 40b-terminal-agent-mode 10 env NEXILOOP_TERM_AGENT=1 nexiloop-terminal
 app_shot 41-terminal-basic 6 cutefish-terminal
 app_shot 42-ask 12 nexiloop-ask https://example.org
+# Saved pages (P5): two bookmarks in Ask's own file, shown in the library panel.
+home_dir="$(getent passwd "$LIVEUSER" | cut -d: -f6)"
+as_user mkdir -p "$home_dir/.local/share/nexiloop/ask"
+printf '%s\t%s\t%s\n' 1764800000 https://www.debian.org/ "Debian -- The Universal Operating System" \
+    1764800100 https://example.org/ "Example Domain" | as_user tee "$home_dir/.local/share/nexiloop/ask/bookmarks.tsv" >/dev/null
+app_shot 42b-ask-bookmarks 12 env ASK_PANEL=bookmarks nexiloop-ask https://example.org
 app_shot 43-settings 14 cupertino-settings
 app_shot 44-settings-notch 14 cupertino-settings --pane notch
 wheel() { say wheel "$1" "$2" "$3"; sleep 1.5; }  # wheel X Y NOTCHES through virtio-tablet (P5)

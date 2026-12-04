@@ -8,11 +8,13 @@
 #include <sys/epoll.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -28,6 +30,7 @@
 #include "ui/header_button.h"
 #include "ui/label.h"
 #include "ui/list_view.h"
+#include "ui/segmented_control.h"
 #include "ui/navigation_buttons.h"
 #include "ui/painter.h"
 #include "ui/text_area.h"
@@ -38,6 +41,8 @@
 #include "ui/window_header.h"
 #include "ui/window_tab_bar.h"
 #include "web_area.h"
+#include "bookmarks.h"
+#include "downloads.h"
 
 using namespace cutefish;
 
@@ -51,7 +56,8 @@ int64_t epochNow()
     return int64_t(::time(nullptr));
 }
 
-// Back, forward, the field, reload, and the buttons for a new tab, the history and the agent.
+// Back, forward, the field, reload, and the buttons for a new tab, saving the page, the
+// downloads, the library (history and bookmarks) and the agent.
 class HeaderRow : public ui::View
 {
 public:
@@ -60,11 +66,15 @@ public:
         , field(addChild<ui::TextField>())
         , reload(addChild<ui::HeaderButton>())
         , newTab(addChild<ui::HeaderButton>("add"))
+        , bookmark(addChild<ui::HeaderButton>())
+        , downloads(addChild<ui::HeaderButton>())
         , history(addChild<ui::HeaderButton>())
         , agent(addChild<ui::HeaderButton>())
     {
         field->setPlaceholder("Search, ask, or enter an address");
         reload->setGlyph("refresh");
+        bookmark->setGlyph("bookmark");
+        downloads->setGlyph("download");
         history->setGlyph("list");
         agent->setGlyph("sidebar");
     }
@@ -77,7 +87,7 @@ public:
         const ui::SizeF navSize = nav->sizeHint();
         nav->setGeometry({0, (r.height - navSize.height) / 2, navSize.width, navSize.height});
         double right = r.width;
-        for (ui::HeaderButton* button : {agent, history, newTab, reload}) {
+        for (ui::HeaderButton* button : {agent, history, downloads, bookmark, newTab, reload}) {
             right -= b + 2;
             button->setGeometry({right, y, b, b});
         }
@@ -89,11 +99,14 @@ public:
     ui::TextField* field;
     ui::HeaderButton* reload;
     ui::HeaderButton* newTab;
+    ui::HeaderButton* bookmark;   // checked while the page is saved
+    ui::HeaderButton* downloads;  // highlighted while a download runs
     ui::HeaderButton* history;
     ui::HeaderButton* agent;
 };
 
-// One row of the history list: the page's title over its address.
+// One row of a library list: a page's title over its address, or a download's file name
+// over how far it has got.
 class HistoryRow : public ui::View
 {
 public:
@@ -111,6 +124,8 @@ public:
     {
         if (event.button == ui::MouseButton::Left && onOpen)
             onOpen(address);
+        else if (event.button == ui::MouseButton::Right && onRemove)
+            onRemove(address);
     }
     void layout() override
     {
@@ -127,43 +142,100 @@ public:
     ui::Label* url;
     std::string address;
     std::function<void(const std::string&)> onOpen;
+    std::function<void(const std::string&)> onRemove;
 };
 
-// The side panel: the agent's conversation about the page, or the history.
+// What a library row shows, and what opening it means (an address, or a downloaded file).
+struct Entry
+{
+    std::string title;
+    std::string detail;
+    std::string target;
+};
+
+std::string sizeText(int64_t bytes)
+{
+    char out[32];
+    if (bytes < 1000)
+        std::snprintf(out, sizeof out, "%lld bytes", (long long)bytes);
+    else if (bytes < 1000 * 1000)
+        std::snprintf(out, sizeof out, "%.0f KB", double(bytes) / 1e3);
+    else if (bytes < 1000LL * 1000 * 1000)
+        std::snprintf(out, sizeof out, "%.1f MB", double(bytes) / 1e6);
+    else
+        std::snprintf(out, sizeof out, "%.2f GB", double(bytes) / 1e9);
+    return out;
+}
+
+Entry entryFor(const ask::Download& d)
+{
+    Entry e;
+    e.title = std::filesystem::path(d.path).filename().string();
+    e.target = d.path;
+    switch (d.state) {
+    case ask::DownloadState::Running:
+        e.detail = d.total > 0 ? sizeText(d.bytes) + " of " + sizeText(d.total) : sizeText(d.bytes) + " so far";
+        break;
+    case ask::DownloadState::Done:
+        e.detail = sizeText(d.bytes) + " — " + d.url;
+        break;
+    case ask::DownloadState::Failed:
+        e.detail = "Failed — " + d.url;
+        break;
+    }
+    return e;
+}
+
+// The side panel: the agent's conversation about the page, or the library: the history, the
+// saved pages and the downloads, switched with the control at its top.
 class SidePanel : public ui::View
 {
 public:
-    enum class Mode { Agent, History };
+    enum class Mode { Agent, History, Bookmarks, Downloads };
 
     SidePanel()
         : heading(addChild<ui::Label>())
+        , sections(addChild<ui::SegmentedControl>(std::vector<std::string> {"History", "Bookmarks", "Downloads"}))
         , transcript(addChild<ui::TextArea>())
         , input(addChild<ui::TextField>())
         , list(addChild<ui::ListView>())
+        , empty(addChild<ui::Label>())
         , clear(addChild<ui::HeaderButton>())
     {
         heading->setWeight(700);
+        heading->setText("Agent");
         transcript->setReadOnly(true);
         transcript->setWrapMode(ui::TextArea::WrapMode::WordWrap);
         transcript->setFrameVisible(false);
         input->setPlaceholder("Ask about this page");
         clear->setGlyph("clear");
+        empty->setColor(ui::Theme::current().disabledText);
+        empty->setVisible(false);
+        sections->onCurrentChanged = [this](int index) {
+            const Mode m = index == 1 ? Mode::Bookmarks : index == 2 ? Mode::Downloads : Mode::History;
+            if (onSection)
+                onSection(m);
+        };
         list->setRowHeight(46);
         list->createItem = [this] {
             auto row = std::make_unique<HistoryRow>();
-            row->onOpen = [this](const std::string& url) {
+            row->onOpen = [this](const std::string& target) {
                 if (onOpen)
-                    onOpen(url);
+                    onOpen(mode, target);
+            };
+            row->onRemove = [this](const std::string& target) {
+                if (onRemove)
+                    onRemove(mode, target);
             };
             return row;
         };
         list->bindItem = [this](ui::View* item, size_t row) {
             auto* r = static_cast<HistoryRow*>(item);
-            if (row >= visits.size())
+            if (row >= entries.size())
                 return;
-            r->title->setText(visits[row].title.empty() ? visits[row].url : visits[row].title);
-            r->url->setText(visits[row].url);
-            r->address = visits[row].url;
+            r->title->setText(entries[row].title.empty() ? entries[row].target : entries[row].title);
+            r->url->setText(entries[row].detail);
+            r->address = entries[row].target;
         };
         setMode(Mode::Agent);
     }
@@ -172,20 +244,30 @@ public:
     {
         mode = m;
         const bool agent = m == Mode::Agent;
-        heading->setText(agent ? "Agent" : "History");
+        heading->setVisible(agent);
+        sections->setVisible(!agent);
+        if (!agent)
+            sections->setCurrentIndex(m == Mode::Bookmarks ? 1 : m == Mode::Downloads ? 2 : 0);
         transcript->setVisible(agent);
         input->setVisible(agent);
         list->setVisible(!agent);
-        clear->setVisible(!agent);
+        if (agent)
+            empty->setVisible(false);
+        // Saved pages are removed one by one (secondary click), never all at once.
+        clear->setVisible(m == Mode::History || m == Mode::Downloads);
         requestLayout();
         requestPaint();
     }
 
-    void setVisits(std::vector<ask::Visit> v)
+    void setEntries(std::vector<Entry> e)
     {
-        visits = std::move(v);
-        list->setRowCount(visits.size());
+        entries = std::move(e);
+        list->setRowCount(entries.size());
         list->reload();
+        empty->setVisible(entries.empty() && mode != Mode::Agent);
+        empty->setText(mode == Mode::Bookmarks   ? "No saved pages. Save one with the bookmark button or Ctrl+D."
+                       : mode == Mode::Downloads ? "Nothing downloaded yet."
+                                                 : "No history.");
     }
 
     void append(const std::string& text)
@@ -198,10 +280,13 @@ public:
     {
         const ui::RectF r = localRect();
         heading->setGeometry({14, 10, r.width - 60, 24});
+        const double sectionsWidth = std::max(0.0, r.width - (clear->isVisible() ? 64 : 24));
+        sections->setGeometry({12, 6, sectionsWidth, 32});
         clear->setGeometry({r.width - 44, 6, 32, 32});
         transcript->setGeometry({8, 40, r.width - 16, std::max(0.0, r.height - 40 - 52)});
         input->setGeometry({10, r.height - 44, r.width - 20, 32});
-        list->setGeometry({0, 40, r.width, std::max(0.0, r.height - 40)});
+        list->setGeometry({0, 44, r.width, std::max(0.0, r.height - 44)});
+        empty->setGeometry({14, 54, r.width - 28, 20});
     }
 
     void paint(ui::Painter& painter) override
@@ -213,13 +298,17 @@ public:
 
     Mode mode = Mode::Agent;
     ui::Label* heading;
+    ui::SegmentedControl* sections;
     ui::TextArea* transcript;
     ui::TextField* input;
     ui::ListView* list;
+    ui::Label* empty;
     ui::HeaderButton* clear;
-    std::vector<ask::Visit> visits;
+    std::vector<Entry> entries;
     std::string conversation;
-    std::function<void(const std::string&)> onOpen;
+    std::function<void(Mode, const std::string&)> onOpen;
+    std::function<void(Mode, const std::string&)> onRemove;
+    std::function<void(Mode)> onSection;
 };
 
 class Root : public ui::View
@@ -246,15 +335,48 @@ public:
             row->field->setText({});
             row->field->setFocus();
         };
-        row->history->onClicked = [this] { togglePanel(SidePanel::Mode::History); };
+        row->history->onClicked = [this] {
+            // The library opens where it was left: history or saved pages.
+            togglePanel(panel->mode == SidePanel::Mode::Bookmarks ? SidePanel::Mode::Bookmarks
+                                                                  : SidePanel::Mode::History);
+        };
+        row->downloads->onClicked = [this] { togglePanel(SidePanel::Mode::Downloads); };
+        row->bookmark->onClicked = [this] { toggleBookmark(); };
         row->agent->onClicked = [this] { togglePanel(SidePanel::Mode::Agent); };
         tabs->onCurrentChanged = [this](int index) { select(index); };
         tabs->onCloseRequested = [this](int index) { closeTab(index); };
-        panel->onOpen = [this](const std::string& url) { open(url); };
-        panel->clear->onClicked = [this] {
-            m_history.clear();
-            panel->setVisits({});
+        panel->onOpen = [this](SidePanel::Mode mode, const std::string& target) {
+            if (mode == SidePanel::Mode::Downloads)
+                openFile(target);
+            else
+                open(target);
         };
+        panel->onRemove = [this](SidePanel::Mode mode, const std::string& target) {
+            if (mode == SidePanel::Mode::Bookmarks) {
+                m_bookmarks.remove(target);
+                refreshPanel();
+                updateBookmarkButton();
+            } else if (mode == SidePanel::Mode::Downloads) {
+                // Secondary click shows the file in its folder.
+                showInFolder(target);
+            }
+        };
+        panel->onSection = [this](SidePanel::Mode mode) {
+            panel->setMode(mode);
+            updatePanelButtons(true);
+            refreshPanel();
+        };
+        panel->clear->onClicked = [this] {
+            if (panel->mode == SidePanel::Mode::History)
+                m_history.clear();
+            else if (panel->mode == SidePanel::Mode::Downloads)
+                m_downloads.clearFinished();
+            refreshPanel();
+        };
+        watchDownloads();
+        m_window.addShortcut(ui::ControlModifier, 'd', [this] { toggleBookmark(); });
+        m_window.addShortcut(ui::ControlModifier, 'j', [this] { togglePanel(SidePanel::Mode::Downloads); });
+        m_window.addShortcut(ui::ControlModifier, 'h', [this] { togglePanel(SidePanel::Mode::History); });
         panel->input->onAccepted = [this] { askAgent(panel->input->text()); };
         addTab();
         // Tabs in the background draw no frames, so their titles are read on a timer.
@@ -308,6 +430,19 @@ public:
         const int index = int(m_pages.size()) - 1;
         tabs->insertTab(index, "New Tab");
         web->onFrame = [this, web] { pageChanged(web); };
+        web->onShortcut = [this](const ui::KeyEvent& event) {
+            if (event.modifiers != ui::ControlModifier)
+                return false;
+            if (event.key == 'd')
+                toggleBookmark();
+            else if (event.key == 'j')
+                togglePanel(SidePanel::Mode::Downloads);
+            else if (event.key == 'h')
+                togglePanel(SidePanel::Mode::History);
+            else
+                return false;
+            return true;
+        };
         select(index);
     }
 
@@ -336,6 +471,7 @@ public:
         const std::string url = current()->url();
         row->field->setText(url == "about:blank" ? std::string() : url);
         updateTitle();
+        updateBookmarkButton();
         requestLayout();
     }
 
@@ -367,9 +503,118 @@ public:
             if (!row->field->hasFocus() && !url.empty() && url != "about:blank")
                 row->field->setText(url);
             updateTitle();
+            updateBookmarkButton();
             if (panel->isVisible() && panel->mode == SidePanel::Mode::History)
-                panel->setVisits(m_history.recent());
+                refreshPanel();
         }
+    }
+
+    // Saves the page shown, or forgets it when it is saved already (Ctrl+D).
+    void toggleBookmark()
+    {
+        const std::string url = current()->url();
+        m_bookmarks.toggle(url, current()->title(), epochNow());
+        updateBookmarkButton();
+        if (panel->isVisible() && panel->mode == SidePanel::Mode::Bookmarks)
+            refreshPanel();
+    }
+
+    void updateBookmarkButton()
+    {
+        const std::string url = current()->url();
+        row->bookmark->setChecked(!url.empty() && m_bookmarks.contains(url));
+    }
+
+    void refreshPanel()
+    {
+        std::vector<Entry> entries;
+        switch (panel->mode) {
+        case SidePanel::Mode::Agent:
+            return;
+        case SidePanel::Mode::History:
+            for (const ask::Visit& v : m_history.recent())
+                entries.push_back({v.title, v.url, v.url});
+            break;
+        case SidePanel::Mode::Bookmarks:
+            for (const ask::Bookmark& b : m_bookmarks.list())
+                entries.push_back({b.title, b.url, b.url});
+            break;
+        case SidePanel::Mode::Downloads:
+            for (const ask::Download& d : m_downloads.list())
+                entries.push_back(entryFor(d));
+            break;
+        }
+        panel->setEntries(std::move(entries));
+    }
+
+    void updatePanelButtons(bool shown)
+    {
+        const SidePanel::Mode mode = panel->mode;
+        row->history->setChecked(shown && (mode == SidePanel::Mode::History || mode == SidePanel::Mode::Bookmarks));
+        row->downloads->setChecked(shown && mode == SidePanel::Mode::Downloads);
+        row->agent->setChecked(shown && mode == SidePanel::Mode::Agent);
+    }
+
+    // Downloads from every tab: saved under the Downloads folder with a name of their own,
+    // recorded, and shown in the panel as they go.
+    void watchDownloads()
+    {
+        WebArea::downloadPath = [this](const std::string& url, const std::string& suggested) {
+            const std::string dir = ask::downloadDir();
+            std::error_code ec;
+            std::filesystem::create_directories(dir, ec);
+            WebArea::DownloadTarget target;
+            target.path = ask::uniquePath(dir, ask::safeFileName(suggested, url));
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::system_clock::now().time_since_epoch())
+                                .count();
+            target.id = m_downloads.start(url, target.path, int64_t(ms));
+            ++m_running;
+            row->downloads->setHighlighted(true);
+            std::fprintf(stderr, "ask: downloading %s to %s\n", url.c_str(), target.path.c_str());
+            // Not from inside WebKit's callback: the panel changes the layout.
+            base::EventLoop::current()->post([this] {
+                if (!(panel->isVisible() && panel->mode == SidePanel::Mode::Downloads))
+                    togglePanel(SidePanel::Mode::Downloads);
+                else
+                    refreshPanel();
+            });
+            return target;
+        };
+        WebArea::downloadProgress = [this](int64_t id, int64_t written, int64_t expected) {
+            m_downloads.progress(id, written, expected);
+            // WebKit reports every chunk; the list is redrawn four times a second at most.
+            const auto now = std::chrono::steady_clock::now();
+            if (now - m_lastProgress < std::chrono::milliseconds(250))
+                return;
+            m_lastProgress = now;
+            if (panel->isVisible() && panel->mode == SidePanel::Mode::Downloads)
+                refreshPanel();
+        };
+        WebArea::downloadFinished = [this](int64_t id, bool ok) {
+            m_downloads.finish(id, ok);
+            if (const ask::Download* d = m_downloads.find(id))
+                std::fprintf(stderr, "ask: download %s: %s\n", ok ? "finished" : "failed", d->path.c_str());
+            if (m_running > 0)
+                --m_running;
+            row->downloads->setHighlighted(m_running > 0);
+            if (panel->isVisible() && panel->mode == SidePanel::Mode::Downloads)
+                refreshPanel();
+        };
+    }
+
+    // A finished download opens in the app that handles it; one still running shows its folder.
+    void openFile(const std::string& path)
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec))
+            return;
+        base::Process::startDetached("xdg-open", {path});
+    }
+
+    void showInFolder(const std::string& path)
+    {
+        base::Process::startDetached("xdg-open", {std::filesystem::path(path).parent_path().string()});
     }
 
     void updateTitle()
@@ -383,10 +628,9 @@ public:
         const bool show = !(panel->isVisible() && panel->mode == mode);
         panel->setVisible(show);
         panel->setMode(mode);
-        row->history->setChecked(show && mode == SidePanel::Mode::History);
-        row->agent->setChecked(show && mode == SidePanel::Mode::Agent);
-        if (show && mode == SidePanel::Mode::History)
-            panel->setVisits(m_history.recent());
+        updatePanelButtons(show);
+        if (show)
+            refreshPanel();
         if (show && mode == SidePanel::Mode::Agent) {
             if (panel->conversation.empty()) {
                 const ask::AgentCommand agent = ask::configuredAgent();
@@ -454,6 +698,10 @@ public:
     std::vector<WebArea*> m_pages;
     int m_current = 0;
     ask::History m_history;
+    ask::Bookmarks m_bookmarks;
+    ask::Downloads m_downloads;
+    int m_running = 0;  // downloads in flight
+    std::chrono::steady_clock::time_point m_lastProgress;
     std::unique_ptr<base::Process> m_agentRun;
     int m_titleTimer = -1;
     std::string pendingQuestion;  // --ask: put to the agent once the page has loaded
@@ -556,6 +804,10 @@ int main(int argc, char** argv)
     if (const char* panel = getenv("ASK_PANEL")) {
         if (std::string(panel) == "history")
             view->togglePanel(SidePanel::Mode::History);
+        else if (std::string(panel) == "bookmarks")
+            view->togglePanel(SidePanel::Mode::Bookmarks);
+        else if (std::string(panel) == "downloads")
+            view->togglePanel(SidePanel::Mode::Downloads);
         else if (std::string(panel) == "agent")
             view->togglePanel(SidePanel::Mode::Agent);
     }

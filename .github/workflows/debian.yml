@@ -194,11 +194,12 @@ jobs:
           grep -a '^NXP' serial-compat.log | tee shots/compat/nxp-compat.txt
           {
             echo "### Windows and Mac apps"
-            grep -a 'NXP compat-' shots/compat/nxp-compat.txt | sed 's/^NXP /- /'
+            grep -aE 'NXP (compat-|ask-download)' shots/compat/nxp-compat.txt | sed 's/^NXP /- /'
           } | tee -a "$GITHUB_STEP_SUMMARY"
           # Gate: Wine comes from Debian, so the Win32 app must open. Reef comes from the cutefish-reef
           # suite; when that suite is unreachable the result is reported, not failed.
           grep -q 'NXP compat-wine ok' shots/compat/nxp-compat.txt || { echo "the Win32 app did not open"; exit 1; }
+          grep -q 'NXP ask-download ok' shots/compat/nxp-compat.txt || { echo "Ask did not save the download"; exit 1; }
           if grep -q 'NXP compat-reef-version 0 absent' shots/compat/nxp-compat.txt; then
             echo "- Reef could not be installed (cutefish-reef suite unreachable): the Mac app is reported, not gated" | tee -a "$GITHUB_STEP_SUMMARY"
           elif [ -s fixtures/HexFiend.dmg ]; then

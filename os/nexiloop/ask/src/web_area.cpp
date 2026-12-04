@@ -9,6 +9,14 @@
 #include <WebKit/WKPageConfigurationRef.h>
 #include <WebKit/WKString.h>
 #include <WebKit/WKURL.h>
+#include <WebKit/WKDownloadClient.h>
+#include <WebKit/WKDownloadRef.h>
+#include <WebKit/WKFramePolicyListener.h>
+#include <WebKit/WKNavigationActionRef.h>
+#include <WebKit/WKNavigationResponseRef.h>
+#include <WebKit/WKPageNavigationClient.h>
+#include <WebKit/WKURLRequest.h>
+#include <WebKit/WKURLResponse.h>
 
 #include <poll.h>
 #include <sys/mman.h>
@@ -104,6 +112,59 @@ WebArea::WebArea()
     client.frame = &WebArea::frame;
     client.base.clientInfo = this;
     WKViewSetViewClient(m_view, &client.base);
+
+    // What to show and what to save: pages the engine can display are shown; anything else,
+    // attachments and <a download> links are saved to the Downloads folder.
+    static WKPageNavigationClientV3 navigation {};
+    navigation.base.version = 3;
+    navigation.base.clientInfo = nullptr;
+    navigation.decidePolicyForNavigationAction = [](WKPageRef, WKNavigationActionRef action, WKFramePolicyListenerRef listener,
+                                                    WKTypeRef, const void*) {
+        if (WKNavigationActionShouldPerformDownload(action))
+            WKFramePolicyListenerDownload(listener);
+        else
+            WKFramePolicyListenerUse(listener);
+    };
+    navigation.decidePolicyForNavigationResponse = [](WKPageRef, WKNavigationResponseRef response,
+                                                      WKFramePolicyListenerRef listener, WKTypeRef, const void*) {
+        bool attachment = false;
+        if (WKURLResponseRef r = WKNavigationResponseCopyResponse(response)) {
+            attachment = WKURLResponseIsAttachment(r);
+            WKRelease(r);
+        }
+        if (WKNavigationResponseCanShowMIMEType(response) && !attachment)
+            WKFramePolicyListenerUse(listener);
+        else
+            WKFramePolicyListenerDownload(listener);
+    };
+    navigation.navigationActionDidBecomeDownload = [](WKPageRef, WKNavigationActionRef action, WKDownloadRef download,
+                                                      const void*) {
+        std::string url;
+        if (WKURLRequestRef request = WKNavigationActionCopyRequest(action)) {
+            if (WKURLRef u = WKURLRequestCopyURL(request)) {
+                url = toString(WKURLCopyString(u));
+                WKRelease(u);
+            }
+            WKRelease(request);
+        }
+        watchDownload(download, url);
+    };
+    navigation.navigationResponseDidBecomeDownload = [](WKPageRef, WKNavigationResponseRef response, WKDownloadRef download,
+                                                        const void*) {
+        std::string url;
+        if (WKURLResponseRef r = WKNavigationResponseCopyResponse(response)) {
+            if (WKURLRef u = WKURLResponseCopyURL(r)) {
+                url = toString(WKURLCopyString(u));
+                WKRelease(u);
+            }
+            WKRelease(r);
+        }
+        watchDownload(download, url);
+    };
+    navigation.contextMenuDidCreateDownload = [](WKPageRef, WKDownloadRef download, const void*) {
+        watchDownload(download, {});
+    };
+    WKPageSetPageNavigationClient(WKViewGetPage(m_view), &navigation.base);
     WKViewSetInWindow(m_view, true);
     WKViewSetVisible(m_view, true);
     WKViewSetActive(m_view, true);
@@ -207,6 +268,75 @@ void WebArea::frame(WKViewRef view, uint64_t id, const WKRect*, size_t, int fenc
     }
     WKViewFrameDisplayed(view);
     WKViewReleaseBuffer(view, id, -1);
+}
+
+namespace {
+// One download in flight: where it came from and what it is recorded as.
+struct Transfer {
+    WKDownloadRef download = nullptr;
+    std::string url;
+    WebArea::DownloadTarget target;
+    bool decided = false;
+};
+
+void endTransfer(Transfer* t, bool ok)
+{
+    if (t->decided && WebArea::downloadFinished)
+        WebArea::downloadFinished(t->target.id, ok);
+    // The client stays set (it is called from inside it); WebKit sends nothing after the end.
+    WKRelease(t->download);
+    delete t;
+}
+} // namespace
+
+void WebArea::watchDownload(WKDownloadRef download, const std::string& url)
+{
+    auto* transfer = new Transfer;
+    transfer->download = download;
+    WKRetain(download);
+    transfer->url = url;
+    if (transfer->url.empty()) {
+        if (WKURLRequestRef request = WKDownloadCopyRequest(download)) {
+            if (WKURLRef u = WKURLRequestCopyURL(request)) {
+                transfer->url = toString(WKURLCopyString(u));
+                WKRelease(u);
+            }
+            WKRelease(request);
+        }
+    }
+
+    WKDownloadClientV0 client {};
+    client.base.version = 0;
+    client.base.clientInfo = transfer;
+    client.decideDestinationWithResponse = [](WKDownloadRef, WKURLResponseRef response, WKStringRef suggested,
+                                              const void* info) -> WKStringRef {
+        auto* t = const_cast<Transfer*>(static_cast<const Transfer*>(info));
+        std::string name;
+        if (suggested) {
+            WKRetain(suggested);  // toString releases what it is given
+            name = toString(suggested);
+        }
+        if (name.empty() && response)
+            name = toString(WKURLResponseCopySuggestedFilename(response));
+        if (!WebArea::downloadPath)
+            return nullptr;  // no destination: WebKit cancels the download
+        t->target = WebArea::downloadPath(t->url, name);
+        t->decided = !t->target.path.empty();
+        return t->decided ? WKStringCreateWithUTF8CString(t->target.path.c_str()) : nullptr;
+    };
+    client.didWriteData = [](WKDownloadRef, long long, long long written, long long expected, const void* info) {
+        auto* t = static_cast<const Transfer*>(info);
+        if (t->decided && WebArea::downloadProgress)
+            WebArea::downloadProgress(t->target.id, written, expected > 0 ? expected : 0);
+    };
+    client.didFinish = [](WKDownloadRef, const void* info) {
+        endTransfer(const_cast<Transfer*>(static_cast<const Transfer*>(info)), true);
+    };
+    client.didFailWithError = [](WKDownloadRef, WKErrorRef, WKDataRef, const void* info) {
+        endTransfer(const_cast<Transfer*>(static_cast<const Transfer*>(info)), false);
+    };
+    // WebKit copies the client structure.
+    WKDownloadSetClient(download, &client.base);
 }
 
 void WebArea::load(const std::string& url)
@@ -341,6 +471,8 @@ bool WebArea::scroll(const ui::ScrollEvent& event)
 
 bool WebArea::keyPress(const ui::KeyEvent& event)
 {
+    if (onShortcut && onShortcut(event))
+        return true;
     WKKeyboardEvent e {};
     e.type = kWKEventKeyDown;
     e.keysym = event.key;
