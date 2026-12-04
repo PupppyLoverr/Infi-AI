@@ -7,7 +7,7 @@ BUILD="${BUILD:-/workspace/infi-ai-build/filemanager}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 ARCH="${ARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
-root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
+root=$(mktemp -d); chmod 755 "$root"; trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/cutefish-filemanager" "$root/usr/bin/cutefish-filemanager"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL

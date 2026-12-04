@@ -6,7 +6,7 @@ OUT="${OUT:-/workspace/infi-ai-debs}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/ask"
 ARCH="${ARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
-root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
+root=$(mktemp -d); chmod 755 "$root"; trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/nexiloop-ask" "$root/usr/bin/nexiloop-ask"
 strip --strip-debug "$root/usr/bin/nexiloop-ask"
 install -Dm644 "$SRC/nexiloop-ask.desktop" "$root/usr/share/applications/nexiloop-ask.desktop"

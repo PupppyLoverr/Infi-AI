@@ -7,7 +7,7 @@ BUILD="${BUILD:-/workspace/infi-ai-build/installer}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 ARCH="${ARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
-root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
+root=$(mktemp -d); chmod 755 "$root"; trap 'rm -rf "$root"' EXIT
 S="$REPO/os/cutefish/installer/setup"
 install -Dm755 "$BUILD/setup/nexiloop-setup-assistant" "$root/usr/bin/nexiloop-setup-assistant"
 install -Dm755 "$S/nexiloop-setup-helper" "$root/usr/libexec/nexiloop-setup-helper"

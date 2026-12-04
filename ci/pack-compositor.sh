@@ -7,7 +7,7 @@ BUILD="${BUILD:-/workspace/infi-ai-build/compositor}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 ARCH="${ARCH:-$(dpkg --print-architecture)}"
 VER="${VER:-1.0~$(date +%Y%m%d%H%M)}"
-root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
+root=$(mktemp -d); chmod 755 "$root"; trap 'rm -rf "$root"' EXIT
 install -Dm755 -s "$BUILD/cutefish-compositor" "$root/usr/bin/cutefish-compositor"
 # Artwork the fork adds (new files only: the rest comes from the stock package).
 SRC="$(cd "$(dirname "$0")/.." && pwd)/os/cutefish/compositor/data/shell"
