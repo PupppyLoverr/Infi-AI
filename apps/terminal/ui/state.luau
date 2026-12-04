@@ -101,5 +101,20 @@ M.palette_row = ui.state("palette_row", 1)
 M.consent_later = ui.state("consent_later", {} :: { [string]: boolean })
 -- A panel pane waiting to take keyboard focus.
 M.panel_focus = ui.state("panel_focus", "")
+-- Agent Mode: a chat-style coding agent view, toggled in place with the
+-- Agent button in the titlebar (src/agent_cli.rs runs the installed CLI).
+M.start_agent_mode = ui.shared("start_agent_mode", false)
+M.agent_reply = ui.shared("agent_reply", "")
+M.agent_reply_seq = ui.shared("agent_reply_seq", "")
+M.agent_mode = ui.state("agent_mode", false)
+M.agent_title = ui.state("agent_title", "New task")
+M.agent_workspace = ui.state("agent_workspace", "work")
+M.agent_model = ui.state("agent_model", "Default")
+M.agent_effort = ui.state("agent_effort", "Medium")
+M.agent_auto = ui.state("agent_auto", true)
+M.agent_thinking = ui.state("agent_thinking", false)
+M.agent_draft = ui.state("agent_draft", "")
+export type AgentMessage = { role: string, text: string }
+M.agent_messages = ui.state("agent_messages", {} :: { AgentMessage })
 
 return M

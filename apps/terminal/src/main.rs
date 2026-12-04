@@ -15,6 +15,8 @@
 
 mod activity;
 
+mod agent_cli;
+
 mod plugins;
 
 mod program_status;
@@ -217,6 +219,67 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_title(title.to_string());
                 }
             });
+
+            // Agent Mode (src/agent_cli.rs, ui/components/agent_mode.luau):
+            // toggled in place from the titlebar, or opened at start with
+            // NEXILOOP_TERM_AGENT=1. The CLI runs on its own thread; a newer
+            // request or Stop ends the one before it.
+            host.shared(
+                "start_agent_mode",
+                Value::Bool(std::env::var("NEXILOOP_TERM_AGENT").as_deref() == Ok("1")),
+            );
+            let agent_reply = host.shared("agent_reply", "");
+            let agent_reply_seq = host.shared("agent_reply_seq", "");
+            let agent_runtime = agent_cli::AgentRuntime::new();
+            let (agent_tx, mut agent_rx) = zgx::task::latest::<(u64, String)>();
+            {
+                let rt = agent_runtime.clone();
+                cx.tasks.spawn(async move {
+                    while let Some((gen_id, text)) = agent_rx.recv().await {
+                        if rt.is_current(gen_id) {
+                            agent_reply.set(text.as_str().into());
+                            let seq = gen_id.to_string();
+                            agent_reply_seq.set(seq.as_str().into());
+                        }
+                    }
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_stop", move |_| {
+                    rt.cancel_current();
+                });
+            }
+            {
+                let rt = agent_runtime.clone();
+                host.action("agent_run", move |req| {
+                    let prompt = match req.field("prompt") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => return,
+                    };
+                    let model = match req.field("model") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Default".to_string(),
+                    };
+                    let effort = match req.field("effort") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "Medium".to_string(),
+                    };
+                    let auto = match req.field("auto") {
+                        Some(Value::Bool(b)) => *b,
+                        _ => true,
+                    };
+                    let gen_id = rt.cancel_current();
+                    let tx = agent_tx.clone();
+                    let rt_thread = rt.clone();
+                    let agent_req = agent_cli::AgentRequest { prompt, model, effort, auto };
+                    std::thread::spawn(move || {
+                        if let Some(text) = agent_cli::run_request(&rt_thread, gen_id, &agent_req) {
+                            tx.send((gen_id, text));
+                        }
+                    });
+                });
+            }
 
             // Plugins (terminal/plugins.rs): found in the plugins directory
             // when the app starts and when ⌘K opens, and run once the user
