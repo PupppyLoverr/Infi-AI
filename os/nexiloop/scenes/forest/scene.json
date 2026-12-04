@@ -1,0 +1,12 @@
+{
+  "name": "Forest",
+  "fps": 15,
+  "tint": "#0D2219",
+  "tintOpacity": 0.30,
+  "layers": [
+    { "svg": "pines.svg", "anchor": "bottom", "width": 2400, "height": 320, "opacity": 0.94 }
+  ],
+  "particles": [
+    { "kind": "sparkles", "count": 28, "colors": ["#D8FF8A", "#62D46E", "#F4FFB0"], "minSize": 2, "maxSize": 5, "speed": 0.6 }
+  ]
+}
