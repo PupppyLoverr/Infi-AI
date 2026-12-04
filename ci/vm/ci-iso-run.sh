@@ -38,18 +38,20 @@ qemu-system-x86_64 "${ACCEL[@]}" -smp 4 -m "${VM_MEM:-6144}" \
   -virtfs local,path="$OUT/share",mount_tag=share,security_model=none,id=share \
   -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 \
   -nic user,model=virtio-net-pci -qmp unix:"$OUT/vm/qmp.sock",server,nowait \
+  -qmp unix:"$OUT/vm/qmp-driver.sock",server,nowait \
   -serial file:"$OUT/vm/serial.log" > "$OUT/vm/qemu.log" 2>&1 & QPID=$!
 echo $QPID > "$OUT/vm/qemu.pid"
 start=$(date +%s)
 sleep 3
-python3 "$REPO/tools/ci/vm-driver.py" "$OUT/vm/serial.log" "$OUT/vm/qmp.sock" "$OUT/shots/probe" > "$OUT/vm/driver.log" 2>&1 & DRV=$!
+# The probe driver keeps its QMP connection open, and QEMU serves one client per socket: it gets its own.
+python3 "$REPO/tools/ci/vm-driver.py" "$OUT/vm/serial.log" "$OUT/vm/qmp-driver.sock" "$OUT/shots/probe" > "$OUT/vm/driver.log" 2>&1 & DRV=$!
 # Boot frames (Plymouth greeting), every 4 s until the guest agent is up.
 mkdir -p "$OUT/shots/boot-frames"; n=0
 while ! [[ -f "$OUT/share/agent-ready" ]]; do
   kill -0 $QPID 2>/dev/null || { log "qemu exited"; break; }
   t=$(( $(date +%s) - start )); (( t > ${BOOT_TIMEOUT:-900} )) && { log "no guest agent after $t s"; break; }
   if [[ " $SETS " == *" boot "* ]] && (( n < 60 )); then
-    sudo python3 "$HERE/qmp.py" "$OUT/vm/qmp.sock" screendump "$OUT/shots/boot-frames/f$(printf %04d $t).png" >/dev/null 2>&1; n=$((n + 1))
+    sudo timeout 20 python3 "$HERE/qmp.py" "$OUT/vm/qmp.sock" screendump "$OUT/shots/boot-frames/f$(printf %04d $t).png" >/dev/null 2>&1; n=$((n + 1))
   fi
   sleep 4
 done
