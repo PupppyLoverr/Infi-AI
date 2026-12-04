@@ -186,20 +186,52 @@ How the fork tests were brought up on the hosted builders (first time on arm64; 
 
 ### Measurements
 
-None are recorded yet, because they come from `debian.yml`. Each one, and where it is written:
+From the amd64 llvmpipe VM, ISO run 47326953022 (commit `91dcf5a8`, 4 Dec 2026), written to
+`docs/shots/consolidation/measurements.md`:
 
-| Measurement | Where | Budget |
+| Measurement | Result | Budget |
 |---|---|---|
-| ISO size | step summary | ≤ 2,000,000,000 B (gate) |
-| Installed size | step summary, 40 largest packages listed | ≤ 2,000,000,000 B (gate) |
-| Idle and ten-app memory, llvmpipe | `shots/measurements.md` | 200 MB / 1024 MB, PASS or MISS |
-| Idle and ten-app memory, virgl | the same, when the runner has `/dev/dri` | as above (owner item P5-8) |
-| Install time, boot time | install probe, `boot-time.py` | reported |
+| ISO size | 1,280,491,520 B | ≤ 2,000,000,000 B: pass |
+| Idle session memory (PSS, live installer excluded) | 422 MB; compositor 244 MB | 200 MB: **miss** |
+| Ten apps open | 1238 MB; compositor 409 MB | 1024 MB: **miss** |
+
+Where the compositor's memory is, from the probe's mapping breakdown and its own `MemoryStats`:
+
+| | idle | ten apps |
+|---|---:|---:|
+| heap (malloc) | 137 MB | 226 MB |
+| anonymous mappings (llvmpipe buffers, large allocations) | 56 MB | 129 MB |
+| GL textures, all owned (llvmpipe keeps them in system memory) | 36.8 MiB | 84.8 MiB |
+| of those: window snapshots (the animation render cache) | 9.6 MiB | 36.8 MiB |
+| of those: glass | 14.9 MiB | 7.6 MiB |
+| libLLVM, gallium | 24 MB | 15 MB |
+
+On hardware with a GPU, the textures live in video memory, so the llvmpipe figures overstate the
+compositor. `MALLOC_ARENA_MAX=2` (`/etc/environment`) made no measurable difference (241 → 244 MB). The
+next cut is releasing settled window snapshots, which needs care: they are a render cache that keeps
+static windows from being redrawn.
+
+### Found by the VM probe on 4 Dec
+
+- **Super+Space.** The default shortcut convention is the Mac one, placed by position
+  (`InputManager::positionalKey`): on a PC keyboard Command is the key beside Space (Alt), and the
+  Windows key is Option. Spotlight is therefore Alt+Space on a PC keyboard, and the probe's Super+Space
+  reached the compositor as Option+Space. The probe now presses keys by position (Command+Space as
+  `alt+spc`, Control+Command+arrow as `ctrl+alt+arrow`), and the check passes. The Spotlight key also
+  calls the Spotlight in the compositor directly now, as the Launchpad key does.
+- **Black lock screens.** The session reached Locked, but the display stays off until there is input,
+  so the screendumps were black. With a Shift press before each shot, all six layouts render.
+  The probe cannot unlock between layouts (logind's Unlock signal is not handled), so each later
+  layout is the same lock with the layout setting changed.
+- **Notification reply.** An expired banner was archived with every action removed, so the Centre's
+  Reply had nothing to reply to. The archive now keeps the inline-reply action.
+- **The audio player's window** covered the notch shots; the probe minimises it after starting the track.
+- **CI:** the forks container needs `safe.directory` for the vendored Skia checkout, set after git is
+  installed; the cached live-build bootstrap needs `/tmp` reset to 1777, or apt cannot verify signatures.
 
 ### Remaining gaps, stated plainly
 
-1. **CI has not run.** The branch must be pushed (`git push -u origin nexiloop-consolidation`); the
-   session's policy refused it. Expect a first round of compile fixes in the C++ that could not be built here.
+1. **Memory budgets** are missed (above); the window-snapshot cache is the next cut.
 2. **Installed size** was 2.07 GB in Grok's measurement. The gate will fail until a cut is made from the
    first run's package list (P5-1).
 3. **virgl memory** needs a runner or a machine with a GPU render node (P5-8).
