@@ -12,6 +12,7 @@ add_library(installer-ui STATIC
     languages.h
     pages.cpp
     pages.h
+    brand.h
     partitionpage.cpp
     partitionpage.h
     timezones.cpp

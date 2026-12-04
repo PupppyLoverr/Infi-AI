@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "installerwindow.h"
+#include "brand.h"
 
 #include "components.h"
 #include "pages.h"
@@ -85,7 +86,7 @@ InstallerWindow::InstallerWindow(Backend& backend)
 {
     // A window of fixed size over the live desktop, above the windows of
     // the system being tried; the compositor opens it centred.
-    m_window.setTitle(tr("Install Cutefish"));
+    m_window.setTitle(installer::brand::named(tr("Install Cutefish")));
     m_window.setBackgroundColor(ColorId::SecondBackground);
     m_window.setMinimumSize({kWindowWidth, kWindowHeight});
     m_window.setMaximumSize({kWindowWidth, kWindowHeight});
@@ -148,7 +149,7 @@ void InstallerWindow::buildPages()
 void InstallerWindow::retranslate()
 {
     showStep(m_step);
-    m_window.setTitle(tr("Install Cutefish"));
+    m_window.setTitle(installer::brand::named(tr("Install Cutefish")));
     m_language->retranslate();
 
     std::vector<std::unique_ptr<View>> previous;
@@ -300,7 +301,7 @@ void InstallerWindow::updateButtons()
         break;
     case Step::Welcome:
         other->setVisible(true);
-        other->setText(tr("Try Cutefish"));
+        other->setText(installer::brand::named(tr("Try Cutefish")));
         break;
     case Step::Disk:
         other->setVisible(true);

@@ -42,13 +42,13 @@ Status values:
 | J4 | J | Serial boot probe `nexiloop-probe` | adapted | `nexiloop-probe` + `nexiloop-probe.service` (`ConditionKernelCommandLine=nexiloop.probe`), Grok's surfaces and live user `nexi` |
 | J5 | J | ISO: skip.list A/B testing, package pin, built.list, lz4 for dev builds | adapted | `os/nexiloop/iso/build.sh`: `skip.list`, `built.list`, per-arch image and bootloader, lz4 unless `NEXILOOP_RELEASE=1` |
 | J6 | J | Login fix (seatd/logind) | adapted (conditional at build time) | hook `0510`: logind backend + seatd masked only if seatd is installed |
-| J7 | J | ext-background-effect-v1 | pending | |
+| J7 | J | ext-background-effect-v1 | adapted | `protocols/ext-background-effect-v1.xml`, `src/wayland/protocols/background_effect.{h,cpp}`, registered next to the KWin blur global |
 | J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | pending | |
 | J9 | J | nexiloop Notes (GPUI) as an optional component | pending | |
 | J10 | J | Terminal Agent Mode | pending | |
 | J11 | J | Agent tools: island_post/clear, agent_desktop_* | pending | |
-| J12 | J | Settings bridge keys written to Cutefish's own files | pending | |
-| J13 | J | Installer name taken from os-release | conditional | |
+| J12 | J | Settings bridge keys written to Cutefish's own files | adapted | settingsd writes ShowWiFi/ShowBattery/ShowSound/ShowBluetooth to `~/.config/cutefish/shell.conf` (the file the menu bar reads); dock, dark mode, accent and Reduce Transparency were already driven through Cutefish's D-Bus services. Test `menu_bar_items_land_in_cutefish_shell_conf` |
+| J13 | J | Installer name taken from os-release | adapted | the installer hardcoded "Cutefish": `os/cutefish/installer/src/brand.h`, 10 strings named after os-release |
 | J14 | J | Masterplan, handoff, report, UPSTREAM.md | migrated (docs) | P0 commit |
 | J15 | J | Compatibility test fixtures | pending | |
 | J16 | J | Look test (the island test is not ported: notch freeze) | pending | |
@@ -59,16 +59,16 @@ Status values:
 | H5 | H | Licence audit | pending | |
 | H6 | H | Compatibility and bridge tests | pending | |
 | H7 | H | Forest scene | pending | |
-| B1 | B | Crash fix: nested configure scopes (`e979a85c`) | pending | |
+| B1 | B | Crash fix: nested configure scopes (`e979a85c`) | adapted | `shell_surface.{h,cpp}` + test `AStateChangeEnteredFromAnotherCoalescesIntoOneConfigure` |
 | B2 | B | Debian 13 security suite (`69337eac`) | adapted | hook `0105-debian-security` |
-| B3 | B | No zram wait (`7c4e620b`) | conditional | |
-| B4 | B | Background-effect protocol type fix (`dc7bce9c`) | pending | |
-| B5 | B | Stage Manager re-entry guard (`96e34730`) | conditional | |
-| B6 | B | settingsd user service and D-Bus activation | pending | |
-| B7 | B | Settings in Cutefish's real files (`1f5138a6`) | pending (done with J12) | |
+| B3 | B | No zram wait (`7c4e620b`) | conditional (measured) | the probe reports zram units in `systemd-analyze blame`; decided from the first CI boot |
+| B4 | B | Background-effect protocol type fix (`dc7bce9c`) | adapted | taken with J7 (`const struct` interface types) |
+| B5 | B | Stage Manager re-entry guard (`96e34730`) | conditional | Grok's Stage Manager is different code; no reentry crash is known |
+| B6 | B | settingsd user service and D-Bus activation | adapted | `nexiloop-settingsd.service` (Type=dbus, Restart=on-failure) + 3 D-Bus activation files; autostart now starts the unit |
+| B7 | B | Settings in Cutefish's real files (`1f5138a6`) | adapted (with J12) | see J12 |
 | B8 | B | Live boot with systemd and local packages | conditional | |
 | B9 | B | Greetings in splash images | excluded (reference) | Grok's `f21d058d` fixes greetings differently |
-| D1 | D | Dock tooltip crash (`44d5e218`) | conditional | |
+| D1 | D | Dock tooltip crash (`44d5e218`) | excluded | `44d5e218` fixes the old Rust `shell/panel` dock; Grok's dock is C++ and has no such tooltip code |
 | D2 | D | MCP manifest and path confinement | pending | |
 | D3 | D | llvmpipe readback | conditional | |
 | I1 | I | DROPPY-NOTCH.md | migrated | P0 commit, `docs/reference/` |
