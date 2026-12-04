@@ -68,7 +68,7 @@ if [[ -f "$OUT/share/agent-ready" ]]; then
     case $s in grub|boot) continue ;; esac
     log "== $s"
     case $s in
-      fixtures) timeout 300 python3 "$HERE/vmstep.py" "$SH" aptupd 'sudo apt-get update -qq >/tmp/apt-upd.log 2>&1; tail -2 /tmp/apt-upd.log' 280
+      fixtures) timeout 300 python3 "$HERE/vmstep.py" "$SH" aptupd 'timeout 60 sudo apt-get update -qq -o Acquire::Retries=0 -o Acquire::http::Timeout=15 >/tmp/apt-upd.log 2>&1; tail -2 /tmp/apt-upd.log; true' 90
                 timeout 900 bash "$HERE/notch-fixtures.sh" ;;
       notch) SHOTS="$OUT/shots/notch" timeout 3600 bash "$HERE/notch-scenarios.sh" all ;;
       notch-upg) SHOTS="$OUT/shots/notch-upg" timeout 1800 bash "$HERE/notch-upg-scenarios.sh" all ;;
