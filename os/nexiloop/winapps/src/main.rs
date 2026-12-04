@@ -516,6 +516,17 @@ fn main() -> ExitCode {
             print_json(&serde_json::json!({ "pe": info, "outcome": assess(info.as_ref(), &core::slug(stem)) }));
             ExitCode::SUCCESS
         }
+        ("scan", _) => {
+            // Forget programs whose prefix or executable is gone (deleted by hand), with their
+            // Launchpad entries; run at login by nexiloop-compat-scan.service.
+            for e in core::load_registry(LAYER) {
+                if !Path::new(&e.path).exists() && core::forget(LAYER, &e.id).unwrap_or(false) {
+                    let _ = fs::remove_file(core::data_home().join("applications").join(format!("nexiloop-win-{}.desktop", e.id)));
+                    println!("{}\t{}\tforgotten (gone)", e.name, e.path);
+                }
+            }
+            ExitCode::SUCCESS
+        }
         ("list", _) => {
             print_json(&core::load_registry(LAYER));
             ExitCode::SUCCESS

@@ -25,6 +25,10 @@ override_dh_auto_install:
 	install -Dm644 target/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
 	install -Dm755 target/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
 	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
+	install -Dm644 settingsd/data/systemd/nexiloop-settingsd.service debian/nexiloop-settingsd/usr/lib/systemd/user/nexiloop-settingsd.service
+	install -Dm644 settingsd/data/systemd/nexiloop-compat-scan.service debian/nexiloop-settingsd/usr/lib/systemd/user/nexiloop-compat-scan.service
+	install -d debian/nexiloop-settingsd/usr/share/dbus-1/services
+	install -m644 settingsd/data/dbus/*.service debian/nexiloop-settingsd/usr/share/dbus-1/services/
 
 override_dh_dwz:
 

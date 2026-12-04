@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=nexiloop settings bridge
-Exec=/usr/bin/nexiloop-settingsd
+# Cutefish's session does not reach graphical-session.target on every path, so the session starts
+# the user units itself; systemd keeps them running (Restart=on-failure).
+Exec=systemctl --user start nexiloop-settingsd.service nexiloop-compat-scan.service
 NoDisplay=true
 X-Cutefish-Autostart-Phase=Services
