@@ -13,6 +13,36 @@
 #include "base/geometry.h"
 #include "ui/bitmap.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <sstream>
+
+// Where two frames that should match differ: the count, the first pixel and the largest channel gap.
+static std::string pixelDifference(const cutefish::ui::Bitmap &a, const cutefish::ui::Bitmap &b)
+{
+    std::ostringstream out;
+    if (a.width() != b.width() || a.height() != b.height() || a.stride() != b.stride())
+        return "sizes differ";
+    int count = 0, worst = 0, firstX = -1, firstY = -1;
+    uint32_t firstA = 0, firstB = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        const auto *ra = reinterpret_cast<const uint32_t *>(a.bits() + y * a.stride());
+        const auto *rb = reinterpret_cast<const uint32_t *>(b.bits() + y * b.stride());
+        for (int x = 0; x < a.width(); ++x) {
+            if (ra[x] == rb[x])
+                continue;
+            if (!count++) {
+                firstX = x, firstY = y, firstA = ra[x], firstB = rb[x];
+            }
+            for (int c = 0; c < 32; c += 8)
+                worst = std::max(worst, std::abs(int((ra[x] >> c) & 255) - int((rb[x] >> c) & 255)));
+        }
+    }
+    out << count << " pixels differ, largest channel gap " << worst << ", first at " << firstX << ','
+        << firstY << std::hex << ": 0x" << firstA << " vs 0x" << firstB;
+    return out.str();
+}
+
 using namespace cutefish;
 
 TEST(DamagePixels, PartialFramesMatchCompleteCaptureAcrossScaleAndRotation)
@@ -895,7 +925,8 @@ TEST(DamagePixels, ABlurOverChildrenBelowRedoneInPartMatchesTheCompleteFrame)
             const auto complete = renderer->captureFrame([&] {
                 scene.render(*renderer);
             });
-            EXPECT_EQ(partial, complete) << "scale=" << scale << " frame=" << frame;
+            EXPECT_EQ(partial, complete) << "scale=" << scale << " frame=" << frame << ' '
+                                         << (partial == complete ? std::string() : pixelDifference(partial, complete));
         }
         renderer->cancelFrame();
     }
