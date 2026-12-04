@@ -55,7 +55,6 @@ pub enum Notch {
     TaskbarClock,
     WeatherPlace,
     BigClock,
-    ScreenCorners,
 }
 
 const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
@@ -626,15 +625,6 @@ pub fn dock_layout_section(settings: &Settings) -> Section {
         row(id(Notch::BigClock), "Big clock on the desktop", switch(d.big_clock.unwrap_or(false)), key("BigClock")),
         "A large clock on the wallpaper, under the windows.",
     ));
-    rows.push(with_detail(
-        row(
-            id(Notch::ScreenCorners),
-            "Rounded screen corners",
-            switch(d.screen_corners.unwrap_or(false)),
-            key("ScreenCorners"),
-        ),
-        "Rounds the corners of the display, above every window.",
-    ));
     Section {
         header: header("Layout"),
         rows,
@@ -859,10 +849,6 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         },
         Notch::BigClock => {
             settings.dock.big_clock = Some(b());
-            dock
-        }
-        Notch::ScreenCorners => {
-            settings.dock.screen_corners = Some(b());
             dock
         }
     }

@@ -53,11 +53,11 @@ fn a_dashboard_widget_shows_in_one_place_only() {
 #[test]
 fn the_taskbar_options_show_only_with_the_taskbar() {
     let mut s = settings();
-    // the layout picker, the big clock and the screen corners switches
-    assert_eq!(dock_layout_section(&s).rows.len(), 3);
+    // the layout picker and the big clock switch
+    assert_eq!(dock_layout_section(&s).rows.len(), 2);
     change(Notch::DockLayout, Value::Index(1), &mut s);
     assert_eq!(s.dock.layout.as_deref(), Some("taskbar"));
-    assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2 + 1 + 1);
+    assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2 + 1);
     change(Notch::TaskbarWidget(1), Value::Bool(false), &mut s);
     assert_eq!(s.dock.taskbar_widgets.as_deref().unwrap(), ["weather", "media"]);
 }
@@ -70,8 +70,6 @@ fn the_weather_place_and_big_clock_are_settings() {
     assert_eq!(s.island.weather_place, "Sydney");
     change(Notch::BigClock, Value::Bool(true), &mut s);
     assert_eq!(s.dock.big_clock, Some(true));
-    change(Notch::ScreenCorners, Value::Bool(true), &mut s);
-    assert_eq!(s.dock.screen_corners, Some(true));
 }
 
 #[test]

@@ -78,6 +78,8 @@ pub enum ControlId {
     AvatarLogo,
     /// nexiloop Liquid Glass dials (compositor.json glass_rim / glass_vibrancy / glass_specular).
     GlassRim,
+    /// Rounded corners over the whole display (`dock.conf` ScreenCorners).
+    ScreenCorners,
     GlassVibrancy,
     GlassSpecular,
     RecentDocuments,
@@ -2641,6 +2643,10 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
         ControlId::TintWindows => {
             settings.appearance.tint_windows = bool_of(value);
             store(File::Appearance)
+        }
+        ControlId::ScreenCorners => {
+            settings.dock.screen_corners = Some(bool_of(value));
+            store(File::Dock)
         }
         ControlId::WallpaperColor => {
             let Some((_, color)) = pane_extras::WALLPAPER_COLORS.get(index_of(value)) else {

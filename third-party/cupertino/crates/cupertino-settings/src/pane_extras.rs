@@ -226,6 +226,14 @@ pub fn appearance_sections(settings: &Settings, dark: bool) -> Vec<Section> {
                     Control::Switch { on: a.tint_windows },
                     file("tint_windows"),
                 ),
+                row(
+                    ControlId::ScreenCorners,
+                    "Rounded screen corners",
+                    Control::Switch {
+                        on: settings.dock.screen_corners.unwrap_or(false),
+                    },
+                    Backend::Key(File::Dock, "ScreenCorners"),
+                ),
             ],
             None,
         ),
