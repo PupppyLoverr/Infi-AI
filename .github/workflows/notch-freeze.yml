@@ -1,0 +1,23 @@
+name: notch freeze
+
+# The notch stays Grok's notch, byte for byte (docs/MASTERPLAN-CONSOLIDATION.md §2.1).
+on:
+  workflow_dispatch:
+  push:
+    branches: [nexiloop-consolidation]
+  pull_request:
+    branches: [nexiloop-consolidation]
+
+permissions:
+  contents: read
+
+jobs:
+  freeze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Notch paths match grok-master-rewrite @ f8e74b32
+        run: tools/ci/notch-freeze.sh

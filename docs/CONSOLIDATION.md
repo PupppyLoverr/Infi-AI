@@ -1,0 +1,85 @@
+# nexiloopOS consolidation: ledger
+
+This branch is `nexiloop-consolidation`, cut from `grok-master-rewrite` @ `f8e74b32`.
+- The plan is [MASTERPLAN-CONSOLIDATION.md](MASTERPLAN-CONSOLIDATION.md).
+- The product specification is [MASTERPLAN-DEBIAN-CUTEFISH.md](MASTERPLAN-DEBIAN-CUTEFISH.md).
+- Every row below records where a piece came from, what happened to it, and the evidence.
+
+Status values:
+- **migrated**: copied over;
+- **adapted**: ported and changed to fit Grok's tree;
+- **re-implemented**: written again from the source as a reference;
+- **excluded**: deliberately not taken;
+- **pending**: not done yet;
+- **conditional**: taken only if a check shows it is needed.
+
+## Source revisions (frozen 4 Dec 2026)
+
+| ID | Agent | Branch | Tip |
+|---|---|---|---|
+| A | Grok Bot | [grok-master-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/grok-master-rewrite) | [`f8e74b32`](https://github.com/PupppyLoverr/Infi-AI/commit/f8e74b32208e6d05ee4cb60bfc990e3427cc8209) (**base**) |
+| B | Devin | [devin-nexiloopOS-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/devin-nexiloopOS-rewrite) | [`55ab037c`](https://github.com/PupppyLoverr/Infi-AI/commit/55ab037c) |
+| C | Devin | [reference/reused-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/reference/reused-debian-cutefish) | [`3bca47f3`](https://github.com/PupppyLoverr/Infi-AI/commit/3bca47f3) |
+| D | Cursor | [cursor-debian-cutefish-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/cursor-debian-cutefish-rewrite) | [`344a3717`](https://github.com/PupppyLoverr/Infi-AI/commit/344a3717) |
+| E | Cursor | [cursor/nexiloop-cua-isolated-e70f](https://github.com/PupppyLoverr/Infi-AI/tree/cursor/nexiloop-cua-isolated-e70f) | `344a3717` (the same commit as D) |
+| F | Cursor | [cursor/nexiloop-debian-cutefish-f1bb](https://github.com/PupppyLoverr/Infi-AI/tree/cursor/nexiloop-debian-cutefish-f1bb) | `36ec3e43` (D minus one commit) |
+| G | Antigravity | [antigravity/nexiloop-debian-cutefish-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/antigravity/nexiloop-debian-cutefish-rewrite) | `ab1e6b6a` (already in J's history) |
+| H | Antigravity | [antigravity/nexiloop-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/antigravity/nexiloop-debian-cutefish) | [`46d7e3b6`](https://github.com/PupppyLoverr/Infi-AI/commit/46d7e3b6) |
+| I | Capy | [capy-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/capy-rewrite) | [`e685b441`](https://github.com/PupppyLoverr/Infi-AI/commit/e685b441) |
+| J | Claude | [nexiloop-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/nexiloop-debian-cutefish) | [`4fe9ef1b`](https://github.com/PupppyLoverr/Infi-AI/commit/4fe9ef1b) |
+
+## Notch freeze
+
+`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from `f8e74b32`. The paths are listed in plan §2.1.
+
+## Ledger
+
+| Row | Source | What | Status | Evidence / commit |
+|---|---|---|---|---|
+| J1 | J | Hosted CI: `debs.yml`, `debian.yml` | pending | |
+| J2 | J | VM driver, report, boot-time and screenshot tools | pending | |
+| J3 | J | Rust .deb builder | pending | |
+| J4 | J | Serial boot probe `nexiloop-probe` | pending | |
+| J5 | J | ISO: skip.list A/B testing, package pin, built.list, lz4 for dev builds | pending | |
+| J6 | J | Login fix (seatd/logind) | conditional | |
+| J7 | J | ext-background-effect-v1 | pending | |
+| J8 | J | Glass keys: Rim, Vibrancy, Specular, menu bar logo | pending | |
+| J9 | J | nexiloop Notes (GPUI) as an optional component | pending | |
+| J10 | J | Terminal Agent Mode | pending | |
+| J11 | J | Agent tools: island_post/clear, agent_desktop_* | pending | |
+| J12 | J | Settings bridge keys written to Cutefish's own files | pending | |
+| J13 | J | Installer name taken from os-release | conditional | |
+| J14 | J | Masterplan, handoff, report, UPSTREAM.md | migrated (docs) | P0 commit |
+| J15 | J | Compatibility test fixtures | pending | |
+| J16 | J | Look test (the island test is not ported: notch freeze) | pending | |
+| H1 | H | UTM bundle | pending | |
+| H2 | H | nexiloop Remote PWA | pending | |
+| H3 | H | UEFI install-to-disk CI | pending | |
+| H4 | H | Wine CI track | pending | |
+| H5 | H | Licence audit | pending | |
+| H6 | H | Compatibility and bridge tests | pending | |
+| H7 | H | Forest scene | pending | |
+| B1 | B | Crash fix: nested configure scopes (`e979a85c`) | pending | |
+| B2 | B | Debian 13 security suite (`69337eac`) | pending | |
+| B3 | B | No zram wait (`7c4e620b`) | conditional | |
+| B4 | B | Background-effect protocol type fix (`dc7bce9c`) | pending | |
+| B5 | B | Stage Manager re-entry guard (`96e34730`) | conditional | |
+| B6 | B | settingsd user service and D-Bus activation | pending | |
+| B7 | B | Settings in Cutefish's real files (`1f5138a6`) | pending (done with J12) | |
+| B8 | B | Live boot with systemd and local packages | conditional | |
+| B9 | B | Greetings in splash images | excluded (reference) | Grok's `f21d058d` fixes greetings differently |
+| D1 | D | Dock tooltip crash (`44d5e218`) | conditional | |
+| D2 | D | MCP manifest and path confinement | pending | |
+| D3 | D | llvmpipe readback | conditional | |
+| I1 | I | DROPPY-NOTCH.md | migrated | P0 commit, `docs/reference/` |
+| C | C | (nothing: already in A, H or J) | excluded | |
+| F | F | (nothing: a subset of D) | excluded | |
+| G | G | (nothing: already in J) | excluded | |
+
+## Gates
+
+| Phase | Gate | Status |
+|---|---|---|
+| P0 | notch-freeze green | pending |
+| P1 | packages and ISO green on amd64 and arm64; amd64 boot reaches the desktop; unit tests | pending |
+| P2–P5 | see the plan | pending |
