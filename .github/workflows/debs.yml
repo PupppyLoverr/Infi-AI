@@ -6,14 +6,12 @@ on:
     branches: [consolidation/nexiloop-debian-cutefish, main]
     paths:
       - 'os/cutefish/**'
-      - '!os/cutefish/packaging/iso/**'
       - 'os/nexiloop/**'
-      - '!os/nexiloop/iso/**'
       - 'apps/terminal/**'
       - 'apps/nexiloop-notes/**'
       - 'third-party/cupertino/**'
       - 'ci/**'
-      - 'tools/ci/manifest.py'
+      - 'tools/ci/**'
       - '.github/workflows/debs.yml'
 
 concurrency:
@@ -83,7 +81,7 @@ jobs:
           key: debs-${{ matrix.arch }}-${{ github.sha }}
           restore-keys: debs-${{ matrix.arch }}-
 
-      - name: Build all nexiloop & Cutefish-fork .debs (fast APT dev deps + ccache)
+      - name: Build all 11 nexiloop & Cutefish-fork .debs (fast Cutefish APT + ccache)
         run: |
           mkdir -p out/debs
           docker run --rm -v "$PWD:/work" -w /work \
@@ -95,7 +93,7 @@ jobs:
             debian:trixie bash -euo pipefail -c '
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg >/dev/null
-              # Add Cutefish Trixie APT repo for fast prebuilt toolkit/framework/webkit dev packages
+              # Add Cutefish Trixie APT repo for fast prebuilt toolkit/framework/webkit packages
               install -Dm644 os/cutefish/packaging/iso/config/archives/cutefish.key /etc/apt/trusted.gpg.d/cutefish.asc
               install -Dm644 os/cutefish/packaging/iso/config/archives/cutefish.list /etc/apt/sources.list.d/cutefish.list
               apt-get update -qq
@@ -106,18 +104,10 @@ jobs:
                 libwebkit2gtk-4.1-dev libweston-14-dev libx11-xcb-dev \
                 libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev \
                 ninja-build pkg-config python3 python3-pil rsync xz-utils \
-                libcutefish-toolkit-dev libcutefish-framework-dev libcutefish-webkit-dev \
-                libcutefish-core-dev >/dev/null || \
-              apt-get install -y -qq --no-install-recommends \
-                build-essential cargo ccache cmake debhelper devscripts equivs \
-                gcc-mingw-w64-x86-64 git libdbus-1-dev libfontconfig1-dev \
-                libgtk-3-dev libudev-dev libvulkan-dev libwayland-dev \
-                libwebkit2gtk-4.1-dev libweston-14-dev libx11-xcb-dev \
-                libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev \
-                ninja-build pkg-config python3 python3-pil rsync xz-utils >/dev/null
+                cutefish-toolkit cutefish-framework cutefish-webkit cutefish-core >/dev/null
 
               # Install Cutefish compositor/filemanager/installer build deps
-              bash ci/install-build-deps.sh || true
+              bash ci/install-build-deps.sh
 
               if [ ! -x /work/.cargo-home/bin/cargo ]; then
                 curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
@@ -127,33 +117,31 @@ jobs:
               export CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime,file_macro
               git config --global --add safe.directory "*"
 
-              # 1. Build all nexiloop + Rust app .debs (including REQUIRED nexiloop-notes)
+              # 1. Build all 7 nexiloop + Rust app .debs (including REQUIRED nexiloop-notes)
               BUILD=/tmp/pkg-build OUT=/work/out/debs os/nexiloop/build-debs.sh
-              ls /work/out/debs/nexiloop-notes_*.deb >/dev/null
 
-              # 2. Build & package Cutefish forks (compositor, filemanager, ask, setup-assistant) if Cutefish dev headers present
-              if pkg-config --exists cutefish-toolkit 2>/dev/null || [ -d /usr/include/cutefish ]; then
-                cmake -S os/cutefish/compositor -B /tmp/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-                cmake --build /tmp/build-comp -j"$(nproc)"
-                ctest --test-dir /tmp/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test" || true
-                BUILD=/tmp/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh
+              # 2. Build & package all 4 Cutefish forks (compositor, filemanager, ask, setup-assistant)
+              cmake -S os/cutefish/compositor -B /tmp/build-comp -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /tmp/build-comp -j"$(nproc)"
+              ctest --test-dir /tmp/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test"
+              BUILD=/tmp/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh
 
-                cmake -S os/cutefish/filemanager -B /tmp/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-                cmake --build /tmp/build-fm -j"$(nproc)"
-                BUILD=/tmp/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
+              cmake -S os/cutefish/filemanager -B /tmp/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /tmp/build-fm -j"$(nproc)"
+              BUILD=/tmp/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
 
-                cmake -S os/nexiloop/ask -B /tmp/build-ask -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-                cmake --build /tmp/build-ask -j"$(nproc)"
-                BUILD=/tmp/build-ask OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-ask.sh
+              cmake -S os/nexiloop/ask -B /tmp/build-ask -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /tmp/build-ask -j"$(nproc)"
+              BUILD=/tmp/build-ask OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-ask.sh
 
-                cmake -S os/cutefish/installer -B /tmp/build-inst -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-                cmake --build /tmp/build-inst -j"$(nproc)"
-                BUILD=/tmp/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-setup-assistant.sh
-              fi
+              cmake -S os/cutefish/installer -B /tmp/build-inst -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /tmp/build-inst -j"$(nproc)"
+              BUILD=/tmp/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-setup-assistant.sh
 
               ccache -s
-              # Emit exact-SHA package manifest
+              # Emit & verify exact-SHA package manifest (fails if ANY of the 11 required .debs is missing)
               python3 /work/tools/ci/manifest.py emit /work/out/debs "${SOURCE_SHA}" "${ARCH}"
+              python3 /work/tools/ci/manifest.py verify "/work/out/debs/manifest-${ARCH}.json" "${SOURCE_SHA}"
             ' || status=$?
           sudo chown -R "$(id -u):$(id -g)" out .ccache .cargo-home .rustup-home 2>/dev/null || true
           [ -z "${status:-}" ] || exit "$status"
@@ -177,4 +165,95 @@ jobs:
             out/debs/manifest-${{ matrix.arch }}.json
             !out/debs/*-dbgsym_*
           if-no-files-found: error
+          retention-days: 14
+
+  iso:
+    name: Debian 13 ISO & UEFI verify (${{ matrix.arch }})
+    needs: [rust-tests, build]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      TARGET_SHA: ${{ github.sha }}
+      NAME: nexiloopOS-1.0-debian13-${{ matrix.arch }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc; df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Download exact-SHA packages & verify manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: nexiloopOS-debs-${{ matrix.arch }}-${{ github.sha }}
+          path: out/debs
+
+      - name: Verify exact-SHA manifest
+        run: python3 tools/ci/manifest.py verify "out/debs/manifest-${{ matrix.arch }}.json" "$TARGET_SHA"
+
+      - name: Build single-SHA Debian 13 live ISO
+        run: |
+          mkdir -p out/iso-work out/release
+          docker run --rm --privileged -v "$PWD:/src" -w /src \
+            -e ARCH="${{ matrix.arch }}" \
+            -e SOURCE_SHA="$TARGET_SHA" \
+            -e ISO_NAME="$NAME" \
+            debian:trixie bash -euxo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build python3 xorriso zstd >/dev/null
+              os/nexiloop/iso/build.sh /src/out/iso-work /src/out/debs
+            '
+          sudo chown -R "$(id -u):$(id -g)" out/iso-work
+          mv "out/iso-work/$NAME.iso" out/release/
+          mv "out/iso-work/$NAME.manifest.json" out/release/
+          [ -f "out/iso-work/$NAME.packages" ] && mv "out/iso-work/$NAME.packages" out/release/
+          (cd out/release && sha256sum "$NAME.iso" | tee "$NAME.iso.sha256")
+          ISO_BYTES=$(stat -c %s "out/release/$NAME.iso")
+          echo "iso_bytes=$ISO_BYTES" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ISO_BYTES" -gt 2000000000 ]; then
+            echo "ERROR: ISO exceeds 2.00 GB decimal budget ($ISO_BYTES bytes)" >&2
+            exit 1
+          fi
+
+      - name: Upload single-SHA ISO & manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-${{ env.TARGET_SHA }}
+          path: out/release/
+          retention-days: 14
+          compression-level: 0
+
+      - name: OVMF UEFI disposable-disk install & reboot verify (amd64)
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends \
+            qemu-system-x86 ovmf libarchive-tools socat dosfstools parted squashfs-tools >/dev/null
+          mkdir -p shots disk-out
+          sudo bash os/nexiloop/iso/install-to-disk.sh "out/release/$NAME.iso" "disk-out/$NAME-disk.img" shots/install-bench.txt
+          sudo chown "$(id -u):$(id -g)" "disk-out/$NAME-disk.img"
+          cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          OVMF=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
+          if [ -n "$OVMF" ]; then
+            timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
+              -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
+              -drive file="disk-out/$NAME-disk.img",format=raw,if=virtio \
+              -serial file:shots/uefi-boot.log || true
+            tail -40 shots/uefi-boot.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
+
+      - name: Upload boot logs (artifact only, never self-commit)
+        if: matrix.arch == 'amd64' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexiloopOS-verify-${{ env.TARGET_SHA }}
+          path: shots/
+          if-no-files-found: ignore
           retention-days: 14

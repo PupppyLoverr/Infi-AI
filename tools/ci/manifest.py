@@ -35,14 +35,30 @@ def emit(deb_dir: str, sha: str, arch: str) -> None:
     print(f"Wrote {out} ({len(pkgs)} packages for {sha[:8]})")
 
 
+REQUIRED_PACKAGES = {
+    "nexiloop-notes",
+    "nexiloop-terminal",
+    "nexiloop-branding",
+    "nexiloop-settingsd",
+    "cupertino-settings",
+    "nexiloop-macapps",
+    "nexiloop-winapps",
+    "nexiloop-compositor",
+    "nexiloop-filemanager",
+    "nexiloop-ask",
+    "nexiloop-setup-assistant",
+}
+
+
 def verify(manifest_path: str, expected_sha: str) -> None:
     with open(manifest_path, encoding="utf-8") as fh:
         m = json.load(fh)
     if m.get("source_sha") != expected_sha:
         sys.exit(f"SHA mismatch: {m.get('source_sha')} != {expected_sha}")
     pkgs = {p["package"] for p in m.get("packages", [])}
-    if "nexiloop-notes" not in pkgs:
-        sys.exit("required package nexiloop-notes missing from manifest")
+    missing = sorted(REQUIRED_PACKAGES - pkgs)
+    if missing:
+        sys.exit(f"required packages missing from manifest: {', '.join(missing)}")
     print(f"Verified {len(pkgs)} packages for exact SHA {expected_sha[:8]}")
 
 
