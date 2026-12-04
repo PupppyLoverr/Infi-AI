@@ -160,7 +160,7 @@ pub fn launcher(program: &str, path_dirs: &[PathBuf]) -> Option<Launcher> {
 
 /// What was found for a program, and the files read to find it with the time each was last changed.
 struct Found {
-    read: Vec<(PathBuf, Option<SystemTime>)>,
+    read: Vec<(PathBuf, Option<Stamp>)>,
     launcher: Option<Launcher>,
 }
 
@@ -172,8 +172,11 @@ impl Found {
     }
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file was last changed and its size: a rewrite within the file system's time granularity still changes one.
+type Stamp = (SystemTime, u64);
+
+fn modified(path: &Path) -> Option<Stamp> {
+    std::fs::metadata(path).and_then(|m| Ok((m.modified()?, m.len()))).ok()
 }
 
 /// `args` of `program` (a path, or a name looked for on `PATH`) as a launch gives them: a program built on Chromium gets
@@ -271,7 +274,7 @@ fn inspect(
     path: &Path,
     path_dirs: &[PathBuf],
     depth: usize,
-    read: &mut Vec<(PathBuf, Option<SystemTime>)>,
+    read: &mut Vec<(PathBuf, Option<Stamp>)>,
 ) -> Option<Launcher> {
     read.push((path.to_owned(), modified(path)));
     let size = std::fs::metadata(path)

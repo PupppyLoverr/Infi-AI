@@ -147,10 +147,18 @@ jobs:
           export RUSTUP_HOME=$PWD/.rustup-home CARGO_HOME=$PWD/.cargo-home PATH=$PWD/.cargo-home/bin:$PATH
           export CARGO_TARGET_DIR=$PWD/.build/cargo-test
           set +e; rc=0
-          for d in os/cutefish/computer-use apps/terminal third-party/cupertino; do
+          for d in os/cutefish/computer-use apps/terminal; do
             echo "::group::cargo test $d"; (cd $d && set -o pipefail && cargo test --release --locked 2>&1 | tail -60); r=$?; echo "::endgroup::"
             echo "$d: exit $r" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$r" = 0 ] || rc=1
           done
+          # Cupertino's tests expect a process per test (they set the environment and install one emitter per process),
+          # as upstream runs them, under nextest.
+          case "$(uname -m)" in aarch64) nx=linux-arm ;; *) nx=linux ;; esac
+          command -v cargo-nextest >/dev/null || curl -LsSf "https://get.nexte.st/latest/$nx" | tar zxf - -C "$CARGO_HOME/bin"
+          echo "::group::cargo nextest third-party/cupertino"
+          (cd third-party/cupertino && set -o pipefail && cargo nextest run --release --locked --workspace --no-fail-fast 2>&1 \
+            | grep -vE '^\s+PASS ' | tail -80); r=$?; echo "::endgroup::"
+          echo "third-party/cupertino: exit $r" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$r" = 0 ] || rc=1
           exit $rc
       - name: Save Rust caches
         if: always()
