@@ -117,3 +117,82 @@ refers to it.
 | P2–P4 | rows above, each with a test, probe shot or CI step | committed; CI pending |
 | P5 | every gap PASS with a test and a shot, or written up | rows P5-1…P5-9: seven done, size gated, virgl memory an owner item; CI pending |
 | P6 | CI green after the legacy tree is removed | removed in one commit (see P6); CI pending |
+
+## P7: final report
+
+### Where things stand
+
+All phases are implemented and committed on `nexiloop-consolidation`. The notch freeze passes after
+every commit. **No hosted CI run has executed this branch:** pushing from the working session was refused
+by its permission policy, so the branch is local only. Every "CI pending" row turns into a result the
+first time `debs.yml` and `debian.yml` run. Until then, the evidence is the unit tests that run without the
+CI toolchain:
+- settingsd: 22 tests;
+- Cupertino: notifications 7, settings 22;
+- Ask: `bookmarks_downloads_test`, 33 checks;
+- Files: `tags_test`;
+- compat: 6 Python tests;
+- Remote: 6;
+- UTM: 2.
+
+The C++ that needs the full Cutefish toolchain was written against its headers but compiles only in CI:
+the compositor, Ask's WebKit glue, Files' views and Settings.
+
+### Inventory: surface → implementation → test → screenshot
+
+Screenshots are produced by the probe boot in `debian.yml` (artifact `shots/surfaces-llvmpipe/`, plus
+`shots/compat/` and `shots/installed/`). They are named here and attached to the run, not committed.
+
+| Surface | Implementation | Test / CI gate | Probe shot |
+|---|---|---|---|
+| Live installer, desktop, nL menu, big clock | `os/cutefish/compositor/src/shell`, installer | boot reaches the desktop | `00-live-installer`, `01-desktop`, `02-nl-menu`, `03-desktop-big-clock` |
+| Notch (frozen) | `os/cutefish/compositor/src/shell/island` | `notch-freeze.yml` | `10-notch-idle`, `12-notch-activity`, `13-notch-hud-volume`, `14-notch-approval` |
+| Spotlight | compositor shell, `org.nexiloop.Spotlight` | `spotlight-key ok` gate | `20-spotlight`, `21-spotlight-search`, `22-spotlight-from-key` |
+| Control Center, Notification Centre, Launchpad | compositor shell | — | `23-control-center`, `24-notification-centre`, `25-launchpad` |
+| Notification reply and Focus | `notifications`, `notification_*` | `notification_service_test`; `notification-reply ok`, `focus-filter ok` | `26a`–`26c`, `27-focus-holds-banner` |
+| Files, tags | `os/cutefish/filemanager` | `tags_test`, `places_test` | `30-files`, `30b-files-tags` |
+| Snap, Stage Manager, taskbar dock | compositor | — | `31-snap-left`, `32-stage-manager`, `33-dock-taskbar` |
+| nexiloop Terminal, Agent Mode; basic Terminal | `apps/terminal`, `os/cutefish/terminal` | terminal tests | `40-nexiloop-terminal`, `40b-terminal-agent-mode`, `41-terminal-basic` |
+| Ask, bookmarks, downloads | `os/nexiloop/ask` | `bookmarks_downloads_test`; `ask-download ok` | `42-ask`, `42b-ask-bookmarks`, `72-ask-downloads` |
+| Settings panes, wheel scrolling, keyboard layout | `third-party/cupertino`, `os/nexiloop/settingsd` | settingsd and Cupertino tests; keyboard-layout gate | `43`–`47` (with `44b`, `45b`, `45c`) |
+| Setup Assistant, Agent Desktop | `os/cutefish/...setup-assistant`, `os/nexiloop/agent-desktop` | — | `48-setup-assistant`, `49-agent-desktop` |
+| Scenes, screen corners | compositor scenes, `screen_corners` | `scenes_test`, `nexiloop_look_test` | `51-scene-{winter,night,forest}`, `52-screen-corners` |
+| Ten apps (memory) | — | `nxp-report.py` 1 GB budget | `60-ten-apps` |
+| Lock layouts | compositor lock | — | `70-lock-{classic,depth,editorial,glance}` |
+| Windows and Mac apps | `os/nexiloop/{winapps,macapps,compat-core}` | `test_nexiloop_compat.py`; Wine gate | `70-wine-win32`, `71-reef-hexfiend` (compat run) |
+| Install to disk, installed boot | installer, `nexiloop-install-probe` | install and login gates | `60-installed-login` (installed run) |
+| UTM bundle (arm64) | `os/nexiloop/utm` | 2 tests | none (artifact only) |
+
+### CI jobs
+
+| Workflow | Jobs | Run |
+|---|---|---|
+| `notch-freeze.yml` | freeze check | not yet run on this branch |
+| `debs.yml` | forks and Rust packages, amd64 and arm64 | not yet run |
+| `debian.yml` | ISO amd64 and arm64; probe boot (llvmpipe; virgl when a render node exists); compat run; UEFI install and installed boot; UTM bundle | not yet run |
+
+### Measurements
+
+None are recorded yet, because they come from `debian.yml`. Each one, and where it is written:
+
+| Measurement | Where | Budget |
+|---|---|---|
+| ISO size | step summary | ≤ 2,000,000,000 B (gate) |
+| Installed size | step summary, 40 largest packages listed | ≤ 2,000,000,000 B (gate) |
+| Idle and ten-app memory, llvmpipe | `shots/measurements.md` | 200 MB / 1024 MB, PASS or MISS |
+| Idle and ten-app memory, virgl | the same, when the runner has `/dev/dri` | as above (owner item P5-8) |
+| Install time, boot time | install probe, `boot-time.py` | reported |
+
+### Remaining gaps, stated plainly
+
+1. **CI has not run.** The branch must be pushed (`git push -u origin nexiloop-consolidation`); the
+   session's policy refused it. Expect a first round of compile fixes in the C++ that could not be built here.
+2. **Installed size** was 2.07 GB in Grok's measurement. The gate will fail until a cut is made from the
+   first run's package list (P5-1).
+3. **virgl memory** needs a runner or a machine with a GPU render node (P5-8).
+4. **Screenshots not yet taken by CI:** GRUB and Plymouth beyond the boot frames (`shots/boot-*`), and the
+   notch's other pages (music, clipboard, shelf, tools, calendar, widgets, pomodoro, mixer, AI). Shooting the
+   notch pages needs only the island's existing D-Bus calls in the probe, not notch code; it is left until
+   the first run shows the current shots work.
+5. **Reef** (Mac apps) is gated only when its APT suite is reachable from the runner.
+6. Transitive crate licences are not yet enumerated (`cargo about`), as `LICENCE-AUDIT.md` §5 says.
