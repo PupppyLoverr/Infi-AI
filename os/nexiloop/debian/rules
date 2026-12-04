@@ -11,6 +11,7 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 	cargo test --release --workspace
+	NEXILOOP_COMPAT_BIN=$(CARGO_TARGET_DIR)/release python3 -m unittest discover -v -s tests -p 'test_nexiloop_compat.py'
 
 override_dh_auto_install:
 	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-macapps debian/nexiloop-macapps/usr/bin/nexiloop-macapps

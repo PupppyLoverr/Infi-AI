@@ -761,4 +761,47 @@ mod tests {
         assert!(translate("dock.conf", &map(&[("position", "top")])).is_empty());
         assert!(translate("appearance.conf", &map(&[("material", "chrome")])).is_empty());
     }
+
+    /// Adapted from H's pane_bridge_tests: every file Cupertino Settings writes drives something, and a
+    /// second pass over unchanged files does nothing.
+    #[test]
+    fn every_settings_file_reaches_the_desktop() {
+        let fixtures: &[(&str, &[(&str, &str)])] = &[
+            ("appearance.conf", &[("accent", "green"), ("mode", "dark"), ("material", "glass"), ("font", "Inter")]),
+            ("dock.conf", &[("tile_size", "52"), ("autohide", "off"), ("position", "bottom"), ("ScreenCorners", "on")]),
+            ("menubar.conf", &[("show.wifi", "on"), ("clock.show_seconds", "off")]),
+            ("accessibility.conf", &[("reduce_transparency", "on")]),
+            ("lock.conf", &[("layout", "editorial")]),
+            ("island.conf", &[("WeatherPlace", "Sydney")]),
+            ("notifications.conf", &[("do_not_disturb", "on")]),
+            ("compositor.json", &[("material_density", "0.5"), ("edge_tiling", "on")]),
+            ("keyboard.conf", &[("repeat_delay", "300"), ("repeat_interval", "30")]),
+            ("power.conf", &[("display_sleep_ac", "600")]),
+            ("control-panel.conf", &[("controls", "wifi, bluetooth, focus")]),
+            ("agents.conf", &[("computer_use", "on"), ("show_activity", "on")]),
+        ];
+        for (file, pairs) in fixtures {
+            assert!(!translate(file, &map(pairs)).is_empty(), "{file} drives nothing");
+        }
+        assert!(translate("unknown.conf", &map(&[("x", "1")])).is_empty());
+    }
+
+    #[test]
+    fn an_unchanged_file_is_not_applied_twice() {
+        let dir = std::env::temp_dir().join(format!("nexiloop-settingsd-bridge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cupertino")).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        std::fs::write(dir.join("cupertino/agents.conf"), "computer_use = on\nshow_activity = off\n").unwrap();
+        let mut last = HashMap::new();
+        apply_file(None, "agents.conf", &mut last);
+        let shell = dir.join("nexiloop/shell.conf");
+        let first = std::fs::read_to_string(&shell).unwrap();
+        assert!(first.contains("ComputerUse=true") || first.contains("ComputerUse = true"), "{first}");
+        // A change made on the desktop's side survives a pass in which Settings changed nothing.
+        std::fs::write(&shell, first.replace("ShowActivity=false", "ShowActivity=true")).unwrap();
+        apply_file(None, "agents.conf", &mut last);
+        assert!(std::fs::read_to_string(&shell).unwrap().contains("ShowActivity=true"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

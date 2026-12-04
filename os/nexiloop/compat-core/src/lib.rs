@@ -66,9 +66,20 @@ pub fn load_catalogue(paths: &[PathBuf]) -> Vec<CatalogueEntry> {
     all
 }
 
+/// The catalogue row for `key`. A download is usually named "<product>-<arch>-<version>", so when the whole
+/// key has no row, trailing "-" parts are dropped one at a time ("vscodeusersetup-x64-1-95-3" finds
+/// "vscodeusersetup").
 pub fn lookup<'a>(catalogue: &'a [CatalogueEntry], key: &str) -> Option<&'a CatalogueEntry> {
-    let key = key.to_ascii_lowercase();
-    catalogue.iter().find(|row| row.key.to_ascii_lowercase() == key)
+    let mut key = key.to_ascii_lowercase();
+    loop {
+        if let Some(row) = catalogue.iter().find(|row| row.key.to_ascii_lowercase() == key) {
+            return Some(row);
+        }
+        match key.rfind('-') {
+            Some(i) if i > 0 => key.truncate(i),
+            _ => return None,
+        }
+    }
 }
 
 pub fn home() -> PathBuf {
@@ -251,5 +262,15 @@ mod tests {
     fn catalogue_lookup_ignores_case() {
         let rows = vec![CatalogueEntry { key: "org.videolan.vlc".into(), name: "VLC".into(), linux: Some("apt:vlc".into()), status: None, notes: None }];
         assert!(lookup(&rows, "org.VideoLAN.vlc").is_some());
+    }
+
+    #[test]
+    fn lookup_drops_version_and_architecture_parts() {
+        let rows: Vec<CatalogueEntry> =
+            serde_json::from_str(r#"[{"key":"vscodeusersetup","name":"Visual Studio Code"},{"key":"com.microsoft.VSCode","name":"VS Code"}]"#).unwrap();
+        assert_eq!(lookup(&rows, &slug("VSCodeUserSetup-x64-1.95.3")).unwrap().name, "Visual Studio Code");
+        assert_eq!(lookup(&rows, "COM.MICROSOFT.VSCODE").unwrap().name, "VS Code");
+        assert!(lookup(&rows, "vscode").is_none());
+        assert!(lookup(&rows, "putty-64bit").is_none());
     }
 }
