@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <WebKit/WKBase.h>
 #include <WebKit/WKView.h>
+#include <WebKit/WKDownloadRef.h>
 
 #include <cstdint>
 #include <functional>
@@ -36,6 +37,8 @@ public:
     uint64_t framesShown() const { return m_frames; }
 
     std::function<void()> onFrame;
+    // A download finished; the file is in the download folder and listed in downloads.tsv.
+    std::function<void(const std::string& path)> onDownloadFinished;
 
     bool acceptsPointer() const override { return true; }
     bool acceptsFocus() const override { return true; }
@@ -64,10 +67,12 @@ private:
     static void bufferDestroyed(WKViewRef, uint64_t, const void*);
     static void frame(WKViewRef, uint64_t, const WKRect*, size_t, int, const void*);
     void sendMouse(int type, const cutefish::ui::PointerEvent& event);
+    void startDownload(WKDownloadRef download) const;
 
     WKContextRef m_context = nullptr;
     WKViewRef m_view = nullptr;
     std::map<uint64_t, Buffer> m_buffers;
+    std::map<WKDownloadRef, std::pair<std::string, std::string>> m_downloads; // path, source
     cutefish::ui::Image m_image;
     uint64_t m_frames = 0;
     uint16_t m_buttons = 0;

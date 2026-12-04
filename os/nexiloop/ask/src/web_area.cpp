@@ -9,6 +9,13 @@
 #include <WebKit/WKPageConfigurationRef.h>
 #include <WebKit/WKString.h>
 #include <WebKit/WKURL.h>
+#include <WebKit/WKDownloadClient.h>
+#include <WebKit/WKDownloadRef.h>
+#include <WebKit/WKFramePolicyListener.h>
+#include <WebKit/WKNavigationResponseRef.h>
+#include <WebKit/WKPageNavigationClient.h>
+#include <WebKit/WKURLRequest.h>
+#include <WebKit/WKURLResponse.h>
 
 #include <poll.h>
 #include <sys/mman.h>
@@ -19,11 +26,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <memory>
 
 #include "ui/event.h"
 #include "ui/painter.h"
 #include "ui/window.h"
+#include "library.h"
 
 using namespace cutefish;
 
@@ -107,6 +116,75 @@ WebArea::WebArea()
     WKViewSetInWindow(m_view, true);
     WKViewSetVisible(m_view, true);
     WKViewSetActive(m_view, true);
+
+    // Downloads: a response the page cannot show becomes a download into the download folder.
+    static WKPageNavigationClientV3 nav {};
+    nav.base.version = 3;
+    nav.decidePolicyForNavigationResponse = [](WKPageRef, WKNavigationResponseRef response, WKFramePolicyListenerRef listener,
+                                               WKTypeRef, const void*) {
+        if (WKNavigationResponseCanShowMIMEType(response))
+            WKFramePolicyListenerUse(listener);
+        else
+            WKFramePolicyListenerDownload(listener);
+    };
+    nav.navigationActionDidBecomeDownload = [](WKPageRef, WKNavigationActionRef, WKDownloadRef d, const void* info) {
+        static_cast<const WebArea*>(info)->startDownload(d);
+    };
+    nav.navigationResponseDidBecomeDownload = [](WKPageRef, WKNavigationResponseRef, WKDownloadRef d, const void* info) {
+        static_cast<const WebArea*>(info)->startDownload(d);
+    };
+    nav.contextMenuDidCreateDownload = [](WKPageRef, WKDownloadRef d, const void* info) {
+        static_cast<const WebArea*>(info)->startDownload(d);
+    };
+    nav.base.clientInfo = this;
+    WKPageSetPageNavigationClient(WKViewGetPage(m_view), &nav.base);
+}
+
+void WebArea::startDownload(WKDownloadRef download) const
+{
+    static WKDownloadClientV0 client {};
+    client.base.version = 0;
+    client.base.clientInfo = this;
+    client.decideDestinationWithResponse = [](WKDownloadRef d, WKURLResponseRef, WKStringRef suggested, const void* info) {
+        auto* self = const_cast<WebArea*>(static_cast<const WebArea*>(info));
+        const std::string dir = ask::downloadDir();
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        const std::string path = ask::uniquePath(dir, ask::safeFileName(toString(suggested ? WKStringRef(WKRetain(suggested)) : nullptr)));
+        std::string source;
+        if (WKURLRequestRef request = WKDownloadCopyRequest(d)) {
+            if (WKURLRef url = WKURLRequestCopyURL(request)) {
+                source = toString(WKURLCopyString(url));
+                WKRelease(url);
+            }
+            WKRelease(request);
+        }
+        self->m_downloads[d] = {path, source};
+        std::fprintf(stderr, "ask: download %s -> %s\n", source.c_str(), path.c_str());
+        return WKStringCreateWithUTF8CString(path.c_str());
+    };
+    client.didFinish = [](WKDownloadRef d, const void* info) {
+        auto* self = const_cast<WebArea*>(static_cast<const WebArea*>(info));
+        auto it = self->m_downloads.find(d);
+        if (it == self->m_downloads.end())
+            return;
+        const auto [path, source] = it->second;
+        self->m_downloads.erase(it);
+        ask::Downloads().record(path, source, int64_t(::time(nullptr)));
+        if (self->onDownloadFinished)
+            self->onDownloadFinished(path);
+    };
+    client.didFailWithError = [](WKDownloadRef d, WKErrorRef, WKDataRef, const void* info) {
+        auto* self = const_cast<WebArea*>(static_cast<const WebArea*>(info));
+        auto it = self->m_downloads.find(d);
+        if (it == self->m_downloads.end())
+            return;
+        std::fprintf(stderr, "ask: download failed: %s\n", it->second.first.c_str());
+        std::error_code ec;
+        std::filesystem::remove(it->second.first, ec);
+        self->m_downloads.erase(it);
+    };
+    WKDownloadSetClient(download, &client.base);
 }
 
 WebArea::~WebArea()

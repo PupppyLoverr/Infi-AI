@@ -22,6 +22,7 @@
 #include "base/event_loop.h"
 #include "base/process.h"
 #include "history.h"
+#include "library.h"
 #include "single_instance.h"
 #include "ui/application.h"
 #include "ui/event.h"
@@ -61,8 +62,12 @@ public:
         , reload(addChild<ui::HeaderButton>())
         , newTab(addChild<ui::HeaderButton>("add"))
         , history(addChild<ui::HeaderButton>())
+        , bookmarks(addChild<ui::HeaderButton>())
+        , downloads(addChild<ui::HeaderButton>())
         , agent(addChild<ui::HeaderButton>())
     {
+        bookmarks->setGlyph("bookmark");
+        downloads->setGlyph("download");
         field->setPlaceholder("Search, ask, or enter an address");
         reload->setGlyph("refresh");
         history->setGlyph("list");
@@ -77,7 +82,7 @@ public:
         const ui::SizeF navSize = nav->sizeHint();
         nav->setGeometry({0, (r.height - navSize.height) / 2, navSize.width, navSize.height});
         double right = r.width;
-        for (ui::HeaderButton* button : {agent, history, newTab, reload}) {
+        for (ui::HeaderButton* button : {agent, history, downloads, bookmarks, newTab, reload}) {
             right -= b + 2;
             button->setGeometry({right, y, b, b});
         }
@@ -90,6 +95,8 @@ public:
     ui::HeaderButton* reload;
     ui::HeaderButton* newTab;
     ui::HeaderButton* history;
+    ui::HeaderButton* bookmarks;
+    ui::HeaderButton* downloads;
     ui::HeaderButton* agent;
 };
 
@@ -133,7 +140,7 @@ public:
 class SidePanel : public ui::View
 {
 public:
-    enum class Mode { Agent, History };
+    enum class Mode { Agent, History, Bookmarks, Downloads };
 
     SidePanel()
         : heading(addChild<ui::Label>())
@@ -141,6 +148,7 @@ public:
         , input(addChild<ui::TextField>())
         , list(addChild<ui::ListView>())
         , clear(addChild<ui::HeaderButton>())
+        , mark(addChild<ui::HeaderButton>("add"))
     {
         heading->setWeight(700);
         transcript->setReadOnly(true);
@@ -172,11 +180,14 @@ public:
     {
         mode = m;
         const bool agent = m == Mode::Agent;
-        heading->setText(agent ? "Agent" : "History");
+        heading->setText(m == Mode::Agent ? "Agent" : m == Mode::History ? "History"
+                                                 : m == Mode::Bookmarks ? "Bookmarks" : "Downloads");
         transcript->setVisible(agent);
         input->setVisible(agent);
         list->setVisible(!agent);
-        clear->setVisible(!agent);
+        clear->setVisible(m == Mode::History || m == Mode::Downloads);
+        // Bookmarks: the button adds the page shown (or removes it when it is there).
+        mark->setVisible(m == Mode::Bookmarks);
         requestLayout();
         requestPaint();
     }
@@ -199,6 +210,7 @@ public:
         const ui::RectF r = localRect();
         heading->setGeometry({14, 10, r.width - 60, 24});
         clear->setGeometry({r.width - 44, 6, 32, 32});
+        mark->setGeometry({r.width - 44, 6, 32, 32});
         transcript->setGeometry({8, 40, r.width - 16, std::max(0.0, r.height - 40 - 52)});
         input->setGeometry({10, r.height - 44, r.width - 20, 32});
         list->setGeometry({0, 40, r.width, std::max(0.0, r.height - 40)});
@@ -217,6 +229,7 @@ public:
     ui::TextField* input;
     ui::ListView* list;
     ui::HeaderButton* clear;
+    ui::HeaderButton* mark;
     std::vector<ask::Visit> visits;
     std::string conversation;
     std::function<void(const std::string&)> onOpen;
@@ -247,12 +260,32 @@ public:
             row->field->setFocus();
         };
         row->history->onClicked = [this] { togglePanel(SidePanel::Mode::History); };
+        row->bookmarks->onClicked = [this] { togglePanel(SidePanel::Mode::Bookmarks); };
+        row->downloads->onClicked = [this] { togglePanel(SidePanel::Mode::Downloads); };
+        panel->mark->onClicked = [this] {
+            const std::string url = current()->url();
+            m_bookmarks.toggle(url, current()->title(), epochNow());
+            panel->mark->setChecked(m_bookmarks.contains(url));
+            panel->setVisits(m_bookmarks.list());
+        };
         row->agent->onClicked = [this] { togglePanel(SidePanel::Mode::Agent); };
         tabs->onCurrentChanged = [this](int index) { select(index); };
         tabs->onCloseRequested = [this](int index) { closeTab(index); };
-        panel->onOpen = [this](const std::string& url) { open(url); };
+        panel->onOpen = [this](const std::string& url) {
+            if (panel->mode == SidePanel::Mode::Downloads) {
+                // A downloaded file opens in its default app.
+                auto opener = std::make_shared<base::Process>();
+                opener->onFinished = [opener](int, bool) { base::EventLoop::current()->post([opener] {}); };
+                opener->start("xdg-open", {url});
+                return;
+            }
+            open(url);
+        };
         panel->clear->onClicked = [this] {
-            m_history.clear();
+            if (panel->mode == SidePanel::Mode::Downloads)
+                m_downloads.clear(); // the list only; the files stay in Downloads
+            else
+                m_history.clear();
             panel->setVisits({});
         };
         panel->input->onAccepted = [this] { askAgent(panel->input->text()); };
@@ -308,6 +341,13 @@ public:
         const int index = int(m_pages.size()) - 1;
         tabs->insertTab(index, "New Tab");
         web->onFrame = [this, web] { pageChanged(web); };
+        web->onDownloadFinished = [this](const std::string&) {
+            m_downloads = ask::Downloads();
+            if (panel->isVisible() && panel->mode == SidePanel::Mode::Downloads)
+                panel->setVisits(m_downloads.recent());
+            else if (!(panel->isVisible()))
+                togglePanel(SidePanel::Mode::Downloads);
+        };
         select(index);
     }
 
@@ -385,8 +425,16 @@ public:
         panel->setMode(mode);
         row->history->setChecked(show && mode == SidePanel::Mode::History);
         row->agent->setChecked(show && mode == SidePanel::Mode::Agent);
+        row->bookmarks->setChecked(show && mode == SidePanel::Mode::Bookmarks);
+        row->downloads->setChecked(show && mode == SidePanel::Mode::Downloads);
         if (show && mode == SidePanel::Mode::History)
             panel->setVisits(m_history.recent());
+        if (show && mode == SidePanel::Mode::Bookmarks) {
+            panel->mark->setChecked(m_bookmarks.contains(current()->url()));
+            panel->setVisits(m_bookmarks.list());
+        }
+        if (show && mode == SidePanel::Mode::Downloads)
+            panel->setVisits(m_downloads.recent());
         if (show && mode == SidePanel::Mode::Agent) {
             if (panel->conversation.empty()) {
                 const ask::AgentCommand agent = ask::configuredAgent();
@@ -454,6 +502,8 @@ public:
     std::vector<WebArea*> m_pages;
     int m_current = 0;
     ask::History m_history;
+    ask::Bookmarks m_bookmarks;
+    ask::Downloads m_downloads;
     std::unique_ptr<base::Process> m_agentRun;
     int m_titleTimer = -1;
     std::string pendingQuestion;  // --ask: put to the agent once the page has loaded
@@ -558,6 +608,10 @@ int main(int argc, char** argv)
             view->togglePanel(SidePanel::Mode::History);
         else if (std::string(panel) == "agent")
             view->togglePanel(SidePanel::Mode::Agent);
+        else if (std::string(panel) == "bookmarks")
+            view->togglePanel(SidePanel::Mode::Bookmarks);
+        else if (std::string(panel) == "downloads")
+            view->togglePanel(SidePanel::Mode::Downloads);
     }
     int handoffFd = -1;
     if (!newInstance && !getenv("ASK_NEW_INSTANCE"))
