@@ -256,6 +256,16 @@ conf WindowManager StageManager true; shot 32-stage-manager 3
 conf WindowManager StageManager false
 close_apps
 
+# Keyboard layout (P5): Settings writes input_sources, settingsd calls Keyboard1.setLayout.
+kbd() { as_user busctl --user get-property org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1 layout 2>/dev/null; }
+before="$(kbd)"
+as_user bash -c 'mkdir -p ~/.config/cupertino && cp -f ~/.config/cupertino/keyboard.conf ~/.config/cupertino/keyboard.conf.probe 2>/dev/null; printf "input_sources = de(nodeadkeys), us\n" >> ~/.config/cupertino/keyboard.conf'
+sleep 4
+after="$(kbd)"
+[[ "$after" == 's "de-nodeadkeys"' ]] && say keyboard-layout ok "$before -> $after" || say keyboard-layout fail "$before -> ${after:-no reply}"
+as_user bash -c 'if [ -f ~/.config/cupertino/keyboard.conf.probe ]; then mv -f ~/.config/cupertino/keyboard.conf.probe ~/.config/cupertino/keyboard.conf; else rm -f ~/.config/cupertino/keyboard.conf; fi'
+as_user busctl --user call org.cutefish.Keyboard1 /org/cutefish/Keyboard1 org.cutefish.Keyboard1 setLayout s "" >/dev/null 2>&1 || true
+
 # Dock layouts and desktop
 conf Dock Layout taskbar; shot 33-dock-taskbar 4; conf Dock Layout macos; sleep 2
 

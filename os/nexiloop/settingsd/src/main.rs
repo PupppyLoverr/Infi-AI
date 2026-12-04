@@ -346,6 +346,11 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(interval) = ms("repeat_interval").filter(|v| *v > 0) {
                 out.push(k("setRepeatInterval", Arg::I(interval)));
             }
+            // Input sources: the first system layout becomes the keyboard's layout ("fr(nodeadkeys)" is
+            // the compositor's "fr-nodeadkeys"). Decoded (.json) layouts stay Cupertino's own.
+            if let Some(first) = get("input_sources").and_then(first_xkb_source) {
+                out.push(k("setLayout", Arg::S(first)));
+            }
         }
         "power.conf" => {
             let p = |m: &'static str, a: Arg| Action::Call { dest: SERVICES, path: "/org/cutefish/Services/Power", iface: "org.cutefish.Services.Power", method: m, arg: a };
@@ -384,6 +389,37 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
         _ => {}
     }
     out
+}
+
+/// The first xkb layout of a Cupertino `input_sources` list, as the compositor names it: "layout" or
+/// "layout-variant". Commas inside a variant's parentheses do not split; `decoded:` entries are skipped.
+fn first_xkb_source(list: &str) -> Option<String> {
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut parts = Vec::new();
+    for (i, c) in list.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                parts.push(&list[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&list[start..]);
+    parts.into_iter().map(str::trim).filter(|p| !p.is_empty() && !p.starts_with("decoded:")).find_map(|p| {
+        let (layout, variant) = match p.split_once('(') {
+            Some((l, v)) => (l.trim(), v.trim_end_matches(')').trim()),
+            None => (p, ""),
+        };
+        let ok = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !ok(layout) || !(variant.is_empty() || ok(variant)) {
+            return None;
+        }
+        Some(if variant.is_empty() { layout.to_string() } else { format!("{layout}-{variant}") })
+    })
 }
 
 fn leak(s: String) -> &'static str {
@@ -803,5 +839,18 @@ mod tests {
         apply_file(None, "agents.conf", &mut last);
         assert!(std::fs::read_to_string(&shell).unwrap().contains("ShowActivity=true"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keyboard_input_sources_set_the_compositor_layout() {
+        let k = |a: &Action| matches!(a, Action::Call { method: "setLayout", .. });
+        let a = translate("keyboard.conf", &map(&[("input_sources", "fr(nodeadkeys), us")]));
+        assert!(a.iter().any(|x| k(x) && matches!(x, Action::Call { arg: Arg::S(s), .. } if s == "fr-nodeadkeys")), "{a:?}");
+        let a = translate("keyboard.conf", &map(&[("input_sources", "decoded:~/layouts/ABC.json, de")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setLayout", arg: Arg::S(s), .. } if s == "de")), "{a:?}");
+        assert_eq!(first_xkb_source("us"), Some("us".into()));
+        assert_eq!(first_xkb_source("gb(extd,x)"), None);
+        assert_eq!(first_xkb_source("decoded:a.json"), None);
+        assert!(!translate("keyboard.conf", &map(&[("input_sources", "; rm -rf")])).iter().any(k));
     }
 }

@@ -161,6 +161,7 @@ jobs:
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt $( [ -s nxp-virgl.txt ] && echo nxp-virgl.txt ) | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
           grep -q 'NXP desktop' nxp-llvmpipe.txt || { echo "the desktop was not reached"; exit 1; }
           grep -q 'NXP spotlight-key ok' nxp-llvmpipe.txt || { echo "Super+Space did not open Spotlight"; grep 'spotlight-key' nxp-llvmpipe.txt; exit 1; }
+          grep -q 'NXP keyboard-layout ok' nxp-llvmpipe.txt || { echo "the keyboard layout from Settings did not reach the compositor"; grep 'keyboard-layout' nxp-llvmpipe.txt; exit 1; }
 
       # H4/J15: a Win32 .exe and a real Mac disk image, opened on the live desktop the way Files opens
       # them (MIME default -> nexiloop-winapps / nexiloop-macapps), with Wine and Reef installed on demand.
