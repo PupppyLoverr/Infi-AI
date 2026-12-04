@@ -42,8 +42,10 @@ ShellSurface::ScopedConfigure::ScopedConfigure(ShellSurface *shellSurface, bool 
     , m_alive(shellSurface->m_self)
     , m_forceConfigure(forceConfigure)
 {
-    // Instances cannot be nested.
-    assert(!m_shellSurface->m_scopedConfigure);
+    // Window state changes can synchronously enter another scoped operation
+    // while a client callback is still on the stack. Keep the scopes linked so
+    // the outermost one coalesces the configure instead of crashing on reentry.
+    m_previous = m_shellSurface->m_scopedConfigure;
     m_shellSurface->m_scopedConfigure = this;
 }
 
@@ -53,7 +55,14 @@ ShellSurface::ScopedConfigure::~ScopedConfigure()
     if (!*m_alive)
         return;
 
-    m_shellSurface->m_scopedConfigure = nullptr;
+    m_shellSurface->m_scopedConfigure = m_previous;
+    if (m_previous) {
+        if (m_needsConfigure)
+            m_previous->setNeedsConfigure();
+        if (m_forceConfigure)
+            m_previous->m_forceConfigure = true;
+        return;
+    }
     if (m_needsConfigure || m_forceConfigure)
         m_shellSurface->configure();
     if (*m_alive && m_shellSurface->m_window) {

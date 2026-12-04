@@ -222,8 +222,9 @@ private:
         ShellSurface *m_shellSurface;
         // A configure callback can destroy the shell surface this lives inside.
         std::shared_ptr<ShellSurface *> m_alive;
-        const bool m_forceConfigure;
+        bool m_forceConfigure;
         bool m_needsConfigure = false;
+        ScopedConfigure *m_previous = nullptr;
     };
 
     struct Config {
