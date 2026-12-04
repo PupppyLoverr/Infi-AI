@@ -4,12 +4,12 @@
 # arguments nexiloop.ci (9p scenario share + guest agent in the live session) and nexiloop.probe
 # (measurements on the serial port, answered by tools/ci/vm-driver.py), then runs the scenario
 # scripts into OUTDIR/shots/<set>/, and finally lets the probe do its ten-app stage.
-#   sets: grub boot fixtures notch notch-upg lock w traffic surfaces (default: all of them)
+#   sets: grub boot fixtures notch notch-upg lock w traffic surfaces p5 (default: all of them)
 # Uses /workspace/infi-ai-vm and /workspace/infi-ai-vmshare (symlinks into OUTDIR), the paths the
 # scenario scripts default to. Never run this on a box where those paths belong to another VM.
 set -uo pipefail
 ISO="$(realpath "${1:?iso}")"; OUT="$(realpath -m "${2:?outdir}")"; shift 2
-SETS="${*:-grub boot fixtures notch notch-upg lock w traffic surfaces}"
+SETS="${*:-grub boot fixtures notch notch-upg lock w traffic surfaces p5}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 mkdir -p "$OUT/vm" "$OUT/share/bin" "$OUT/shots"
 for l in infi-ai-vm:vm infi-ai-vmshare:share; do
@@ -70,6 +70,7 @@ if [[ -f "$OUT/share/agent-ready" ]]; then
       w) SHOTS="$OUT/shots/w" timeout 1800 bash "$HERE/w-scenarios.sh" all ;;
       traffic) SHOTS="$OUT/shots/traffic" MIN=8 MAX=60 timeout 1800 bash "$HERE/traffic-lights-scenarios.sh" all ;;
       surfaces) SHOTS="$OUT/shots/surfaces" timeout 2400 bash "$HERE/surface-scenarios.sh" all ;;
+      p5) SHOTS="$OUT/shots/p5" timeout 1200 bash "$HERE/p5-scenarios.sh" ;;
       *) "$HERE/$s" ;;  # any other scenario script by name
     esac > "$OUT/scenario-$s.log" 2>&1
     log "$s exit $? ($(find "$OUT/shots" -name '*.png' | wc -l) shots so far)"
