@@ -1,0 +1,13 @@
+os/cutefish/compositor/src/shell/island
+os/nexiloop/island
+os/cutefish/compositor/tests/island_data_test.cpp
+third-party/cupertino/crates/cupertino-defaults/src/notch.rs
+third-party/cupertino/crates/cupertino-settings/src/pane_notch.rs
+third-party/cupertino/crates/cupertino-settings/tests/notch.rs
+ci/vm/notch-fixtures.sh
+ci/vm/notch-gates-vm.sh
+ci/vm/notch-scenarios.sh
+ci/vm/notch-upg-scenarios.sh
+docs/grok-handoff/NOTCH-LOCK-DESIGN-REPORT.md
+docs/grok-handoff/NOTCH-LOCK-MASTER-PLAN.md
+docs/grok-handoff/notch-lock.md

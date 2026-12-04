@@ -1,0 +1,138 @@
+# nexiloopOS consolidation: progress and report
+
+Branch: `grok-consolidation-of-branches-rewrite` (https://github.com/PupppyLoverr/Infi-AI/tree/grok-consolidation-of-branches-rewrite)
+Plan: [`docs/MASTERPLAN-CONSOLIDATION.md`](MASTERPLAN-CONSOLIDATION.md). Product spec: [`docs/MASTERPLAN-DEBIAN-CUTEFISH.md`](MASTERPLAN-DEBIAN-CUTEFISH.md).
+
+## Overrides from the owner (these win over the plan)
+
+1. **Branch:** all work is on `grok-consolidation-of-branches-rewrite`, cut from `grok-master-rewrite` at `5edf713b`. The plan's `nexiloop-consolidation` means this branch. Nothing is force-pushed.
+2. **Base:** `grok-master-rewrite` at `5edf713b` (it contains `f8e74b32` plus the 4 Dec notch and window-lights rounds). `grok-master-rewrite` is never changed.
+3. **Notch-freeze baseline:** `5edf713b`, so today's notch upgrades are frozen in. Paths: `ci/freeze/notch-paths.txt`; check: `ci/freeze/notch-freeze.sh`.
+4. **Every other branch is read-only** (main, claude, devin, cursor, capy, antigravity). Code arrives only by `git show`, cherry-pick or hand port.
+5. **All work on one box**, no cloud agents. The owner's live VM is never touched.
+6. **P6:** `xnulinux-x86/`, `web/`, `agent/` and `references/` stay in place, awaiting the owner's decision.
+7. **House rules:** no model names or emails in commit messages; no Apple, Microsoft or pearOS assets; no phone notifications.
+
+## Progress log
+
+Times are Melbourne (AEDT, UTC+11).
+
+- **P0** (4 Dec 2026): branch cut from `5edf713b`; plan, product masterplan and this file committed; `notch-freeze` workflow added.
+
+## Source branches, frozen (plan §1)
+
+| ID | Agent | Branch | Tip | Starts from | What it really is |
+|---|---|---|---|---|---|
+| **A** | Grok Bot | [grok-master-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/grok-master-rewrite) | [`f8e74b32`](https://github.com/PupppyLoverr/Infi-AI/commit/f8e74b32) | `5d6a59b3` (antigravity/macos27-droppy-liquid-glass) from `3d2abf05` | Full fork: 22 Cutefish subtrees and the nexiloop layer. **Base.** |
+| B | Devin | [devin-nexiloopOS-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/devin-nexiloopOS-rewrite) | [`55ab037c`](https://github.com/PupppyLoverr/Infi-AI/commit/55ab037c) | `47b099ca` | Scratch rewrite, old tree deleted. Last finished CI run failed (`c570d715`). |
+| C | Devin | [reference/reused-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/reference/reused-debian-cutefish) | [`3bca47f3`](https://github.com/PupppyLoverr/Infi-AI/commit/3bca47f3) | `976a2e95` | H and J merged together, plus old Arch-era Devin commits. Latest run failed. |
+| D | Cursor | [cursor-debian-cutefish-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/cursor-debian-cutefish-rewrite) | [`344a3717`](https://github.com/PupppyLoverr/Infi-AI/commit/344a3717) | Grok at `ed7fc99a` | Grok's early state plus 6 Cursor commits. |
+| E | Cursor | [cursor/nexiloop-cua-isolated-e70f](https://github.com/PupppyLoverr/Infi-AI/tree/cursor/nexiloop-cua-isolated-e70f) | `344a3717` | — | **The same commit as D** |
+| F | Cursor | [cursor/nexiloop-debian-cutefish-f1bb](https://github.com/PupppyLoverr/Infi-AI/tree/cursor/nexiloop-debian-cutefish-f1bb) | `36ec3e43` | — | D minus its last commit |
+| G | Antigravity | [antigravity/nexiloop-debian-cutefish-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/antigravity/nexiloop-debian-cutefish-rewrite) | `ab1e6b6a` | — | Already inside J's history |
+| H | Antigravity | [antigravity/nexiloop-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/antigravity/nexiloop-debian-cutefish) | [`46d7e3b6`](https://github.com/PupppyLoverr/Infi-AI/commit/46d7e3b6) | `976a2e95` | Earlier Steps 0–9 attempt, 20 commits. Green on 30 Nov. |
+| I | Capy | [capy-rewrite](https://github.com/PupppyLoverr/Infi-AI/tree/capy-rewrite) | [`e685b441`](https://github.com/PupppyLoverr/Infi-AI/commit/e685b441) | `fd0fa813` (in J's history) | One unique commit: the Droppy notch spec |
+| **J** | Claude | [nexiloop-debian-cutefish](https://github.com/PupppyLoverr/Infi-AI/tree/nexiloop-debian-cutefish) | [`4fe9ef1b`](https://github.com/PupppyLoverr/Infi-AI/commit/4fe9ef1b) | `976a2e95` | **The only branch with green hosted CI**: packages and ISO on amd64 + arm64, at `ab1e6b6a`. |
+
+The first commit on the new branch writes this table into `docs/CONSOLIDATION.md`.
+
+---
+
+## Ledger (plan §3): what we take from each branch
+
+### J: `nexiloop-debian-cutefish` (Claude). Infrastructure plus four features.
+
+| # | Take | From (J paths) | Into A | Why (checked) |
+|---|---|---|---|---|
+| J1 | **Hosted CI workflows** | `.github/workflows/debs.yml`, `debian.yml` | Same paths, rewritten (§5, P1) | A has no Debian CI; its workflows are the old Arch ones with 0 runs |
+| J2 | **VM driver and report** | `tools/ci/vm-driver.py`, `nxp-report.py`, `boot-time.py`, `measure_shot.py` | `tools/ci/` | Not in A |
+| J3 | **Rust .deb builder** | `tools/ci/build-rust-debs.sh` | `tools/ci/`, retargeted to A's packages | Not in A |
+| J4 | **Boot probe** | ISO `includes.chroot/usr/local/sbin/nexiloop-probe` and its `.service` | `os/nexiloop/iso/includes.chroot/…` | A's probes need a person or a box with a guest agent; this one reports over serial |
+| J5 | **ISO A/B and package pin** | `skip.list` (names, ALL, ALL-BUT), `Pin: origin ""` priority 1001, `ours/built.list`, lz4 unless `NEXILOOP_RELEASE=1` | Merged into A's `os/nexiloop/iso/build.sh` | A has none of these |
+| J6 | **Login fix** | 0900 hook: `LIBSEAT_BACKEND=logind`, mask `seatd` | `os/nexiloop/iso/hooks/0510-nexiloop-seat.hook.chroot` | **Only if** `seatd` is in A's `.packages` manifest. Not in A's ISO config today. **VERIFY in P1.** |
+| J7 | **Standard blur protocol** | `protocols/ext-background-effect-v1.xml`, `src/wayland/protocols/background_effect.{h,cpp}`, `protocol_globals.cpp` registration | `os/cutefish/compositor/…` | A has it only in the old niri tree (`comp/`) |
+| J8 | **Glass keys** | From `look.h`: Rim (0–1), Vibrancy, Specular, `[MenuBar] Logo=nexiloop\|avatar`, live reload | Added to A's `liquid_glass` and `nexiloop_config` as new `shell.conf` keys, plus a settingsd mapping, a computer-use schema entry and `nexiloop_look_test` | A has Material and GlassLevel only. **No second config file.** |
+| J9 | **nexiloop Notes** (Rust + GPUI Markdown editor, 1,054 lines) | `apps/nexiloop-notes/**` | `apps/nexiloop-notes/` with a new `debian/` | No editor in A. Uses GPUI 0.2.2, which renders through Vulkan on Linux, and A removed `mesa-vulkan-drivers` from the image. So Notes is an **optional component**: Setup Assistant and Launchpad install it with `mesa-vulkan-drivers` on demand. |
+| J10 | **Terminal Agent Mode** | `apps/terminal/src/agent_cli.rs` (369), `appearance.rs` (190), `ui/components/agent_mode.luau` (275); changes to `main.rs`, `session.rs`, `state.luau`, `tabs.luau`, `theme.luau`, `glass.json` | `apps/terminal` | A's terminal predates Agent Mode. **Keep A's `83f60f74`** (one start, separate state folders) and A's `debian/`. Merge `session.rs` by hand. |
+| J11 | **Agent tools A lacks** | In `cutefish-computer-use/src/nexiloop.rs`: `island_post`, `island_clear` (over `org.nexiloop.Island`), `agent_desktop_start`, `_status`, `_stop` | `os/cutefish/computer-use/src/look.rs` or a new `agent.rs` | A only reaches the Agent Desktop by CLI and has no island-post tool. The notch itself is not touched; these only call its existing D-Bus API. |
+| J12 | **Settings bridge mappings** | From `nexiloop-settingsd/src/cutefish.rs` and its 4 tests: dock (IconSize, Direction, Visibility, MagnifiedIconSize) and menu bar (ShowWiFi, ShowBattery, ShowSound, ShowBluetooth, BatteryPercentage) written to `~/.config/cutefish/shell.conf`; dark mode, accent and Reduce Transparency through `org.cutefish.Services` Appearance | `os/nexiloop/settingsd` | A's `conf.rs` writes only Cupertino and nexiloop files. **VERIFY** in A's `main.rs`; port only the missing keys. |
+| J13 | **Installer name from os-release** | `cutefish-installer/src/brand.h` | `os/cutefish/installer/src/` | Port only if A hardcodes "nexiloopOS" or "Cutefish" (**VERIFY**: `grep -rn Cutefish installer/src`) |
+| J14 | **Docs** | `docs/MASTERPLAN-DEBIAN-CUTEFISH.md`, `HANDOFF-NEXT-AGENT.md`, `REPORT-2026-11-30.md`, `os/cutefish/UPSTREAM.md` (licences), `os/nexiloop/pins/cutefish-webkit` | `docs/`, `docs/archive/`, `os/cutefish/UPSTREAM.md` (rewritten to A's subtree pins) | A has no masterplan or licence table |
+| J15 | **Compatibility test fixtures** | `winapps/samples/{win32_demo.c,NexiloopWin32Demo.exe}`, `macapps/samples/NexiloopMacSample.app` | `os/nexiloop/{winapps,macapps}/tests/fixtures/` | For the CI compatibility smoke test |
+| J16 | **Island and look tests** | `tests/shell/nexiloop_island_test.cpp`, `nexiloop_look_test.cpp` | Look test only (adapted to J8). The island test is **not** ported: it would test a different notch. | Notch freeze |
+
+**Not taken from J, because A has a fuller version:**
+- J's island, lock layouts, Downloads stack, Stage Manager and decoration scene;
+- `desktop_extras` (widgets, corners, Stage Manager strip, Spotlight, snap flyout);
+- `layouts.*`, Files columns and gallery, the Plymouth script, the greetings;
+- `os/nexiloop/{setup,ask-browser}`, bash `nexiloop-winapps` / `nexiloop-macapps`;
+- `cupertino-files` (the old Finder; Files is Cutefish Files);
+- the `nexiloop-settingsd` and `nexiloop-vpointer` crates;
+- `cutefish-sync.sh` (A uses subtrees);
+- `ai-tools.yml` (Arch);
+- `docs/consolidation/*` (moved to `docs/archive/`).
+
+**One part of `desktop_extras` A lacks:** the 14 px rounded screen corners. Port them as a small A component, default **off**.
+
+J's screenshots stay on J; `docs/CONSOLIDATION.md` links to them.
+
+### H: `antigravity/nexiloop-debian-cutefish` (Antigravity, earlier)
+
+| # | Take | From | Into A | Why |
+|---|---|---|---|---|
+| H1 | **UTM bundle** (iPhone/iPad demo in UTM SE) | `os/nexiloop/utm/build-utm-bundle.py` ([`63ca6af2`](https://github.com/PupppyLoverr/Infi-AI/commit/63ca6af2)) | `os/nexiloop/utm/`, plus an arm64 CI artifact | Not in A. The masterplan §9b lists the devices. |
+| H2 | **nexiloop Remote PWA** | `os/nexiloop/remote/{nexiloop-remote-server,nexiloop-remote.service,www/index.html,manifest.json,sw.js}` | `os/nexiloop/remote/` as an optional package | Not in A. The phone-browser path. **Security review:** binds to localhost or LAN, requires a pairing token, never serves without one. |
+| H3 | **UEFI install test in CI** | `nexiloop-debian.yml`: OVMF pflash disk install, then installed boot ([`cf3c6c0d`](https://github.com/PupppyLoverr/Infi-AI/commit/cf3c6c0d), [`3658e7b5`](https://github.com/PupppyLoverr/Infi-AI/commit/3658e7b5)), plus `install-to-disk.sh` | `debian.yml` job `install` | A tested this by hand only |
+| H4 | **Wine CI track** | Wine on Xvfb :99 ([`5e273ef1`](https://github.com/PupppyLoverr/Infi-AI/commit/5e273ef1), [`5057d2e6`](https://github.com/PupppyLoverr/Infi-AI/commit/5057d2e6)) | `debian.yml` job `compat`, using fixture J15 | No hosted compatibility test exists |
+| H5 | **Licence audit** | `docs/LICENCE-AUDIT.md` | `docs/` (updated for A's subtrees, Solar CC BY 4.0, Reef BSD-3/APSL, WPE) | Not in A |
+| H6 | **Tests** | `tests/test_nexiloop_compat.py`, `settingsd/tests/pane_bridge_tests.rs` | Adapted to A's binaries | More test coverage |
+| H7 | **Forest scene** | `branding/skins/forest/scene.json` | `os/nexiloop/scenes/forest/` (A's scene format, after `scenes_test` passes) | One more built-in scene |
+
+**Not taken from H:** its compositor, toolkit material, island, Setup, Ask, packaging and branding. A's versions supersede them.
+
+### B: `devin-nexiloopOS-rewrite` (Devin)
+
+| # | Take | Commit | Checked against A | Action |
+|---|---|---|---|---|
+| B1 | **Crash fix for nested configure scopes** | [`e979a85c`](https://github.com/PupppyLoverr/Infi-AI/commit/e979a85c) | A's `wm/shell_surface.cpp:45` still has `assert(!m_scopedConfigure)` | **Port**, with a regression test |
+| B2 | **Debian 13 security updates** | [`69337eac`](https://github.com/PupppyLoverr/Infi-AI/commit/69337eac) (`0105-debian-security` hook) | A has no trixie-security suite | **Port** to `os/nexiloop/iso/hooks/` |
+| B3 | **No zram wait at boot** | [`7c4e620b`](https://github.com/PupppyLoverr/Infi-AI/commit/7c4e620b) | A's `desktop.list.chroot:42` still installs `systemd-zram-generator` | Port **only if** the boot log shows the zram wait (the probe checks for it) |
+| B4 | **Background-effect protocol type fix** | [`dc7bce9c`](https://github.com/PupppyLoverr/Infi-AI/commit/dc7bce9c) | Applies to J7 | Merge into J7 |
+| B5 | **Stage Manager re-entry guard** | [`96e34730`](https://github.com/PupppyLoverr/Infi-AI/commit/96e34730) | A's Stage Manager is different code | Re-implement **only if** a test re-entering refresh crashes A |
+| B6 | **Settingsd as a user service** | `packaging/integration/`: `org.nexiloop.Settings.service` (D-Bus activation), `nexiloop-settingsd.service`, `nexiloop-compat-scan.service` | A starts settingsd from an autostart `.desktop` | **Port**: the systemd user unit and D-Bus activation replace the autostart, and the compat scan runs as a unit |
+| B7 | **Settings in Cutefish's real files** | [`1f5138a6`](https://github.com/PupppyLoverr/Infi-AI/commit/1f5138a6) | The same aim as J12 | Done as part of J12 |
+| B8 | **Live boot with systemd and local packages** | [`15d9c1ec`](https://github.com/PupppyLoverr/Infi-AI/commit/15d9c1ec), [`3aeb410f`](https://github.com/PupppyLoverr/Infi-AI/commit/3aeb410f) | A's ISO boots per Grok | Reference only; port if P1's boot fails the same way |
+| B9 | **Greetings in splash images** | [`bd841008`](https://github.com/PupppyLoverr/Infi-AI/commit/bd841008) | A fixed its greetings differently (`f21d058d`) | Reference |
+
+**Not taken from B:**
+- its island window, Stage Manager and widgets;
+- the separate `screenshot` app;
+- the 34k vendored `cutefish-webkit` files (A uses the package);
+- the `.pyc`-only `utm/` and `remote/` (H has the source);
+- `nexiloop-scratch.yml`, `ci/build-cutefish.sh`.
+
+Its screenshots and `REPORT-DEVIN-SCRATCH.md` are kept as links.
+
+### D / E: Cursor (`344a3717`)
+
+| # | Take | Commit / file | Action |
+|---|---|---|---|
+| D1 | **Dock tooltip crash on a narrow label** | [`44d5e218`](https://github.com/PupppyLoverr/Infi-AI/commit/44d5e218) | Cherry-pick **if** a narrow-label tooltip test fails on A |
+| D2 | **MCP server entry for the isolated agent desktop** | `os/nexiloop/cua-isolated/nexiloop-cua-isolated.mcp.json`, `computer-use/src/isolated.rs` (path confinement under a root, `../` refused) | Ship an MCP manifest `nexiloop-agent-desktop.mcp.json` for A's Agent Desktop, and port the path-confinement checks into the J11 `agent_desktop_*` tools, with tests |
+| D3 | **Shell and lock readback** | [`cb3199f1`](https://github.com/PupppyLoverr/Infi-AI/commit/cb3199f1), `ci/capture-surfaces.sh` | Use only if QMP screendump shows black lock frames in P1 |
+
+**Not taken from D/E:** `settings-ui`, setup-helper and setup-assistant, `fastcopy_test`, and Cursor's island, Spotlight and snap code. A's versions supersede them, and the notch is frozen.
+
+### I: `capy-rewrite`
+
+- **I1:** take `docs/DROPPY-NOTCH.md` ([`e685b441`](https://github.com/PupppyLoverr/Infi-AI/commit/e685b441)) into `docs/reference/`, as design reference. A's notch is not changed to match it.
+
+### C, F, G
+
+Nothing taken:
+- **C**'s Stage Manager and Spotlight-shortcut work is already in A; the rest is H, J, or Arch-era code.
+- **F** is a subset of D.
+- **G** is already inside J.
+
+---
+

@@ -1,0 +1,17 @@
+name: notch-freeze
+on:
+  push:
+    branches: [grok-consolidation-of-branches-rewrite]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  notch-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Fetch the baseline
+        run: git fetch --no-tags origin 5edf713bdb8b6139d50047870c7c357edbfcf9f5 || git fetch --no-tags origin grok-master-rewrite
+      - name: Frozen notch paths match 5edf713b
+        run: ci/freeze/notch-freeze.sh
