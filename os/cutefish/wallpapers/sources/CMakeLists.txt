@@ -14,6 +14,8 @@ set(BACKGROUNDS
 	wallpaper-9.jpg
 	wallpaper-10.jpg
 	wallpaper-11.jpg
+	wallpaper-12.jpg
+	wallpaper-13.jpg
 )
 
 install(FILES ${BACKGROUNDS} DESTINATION /usr/share/backgrounds/cutefishos)

@@ -213,3 +213,19 @@ Separate screenshots for each captured surface are in `docs/screenshots/final8/`
 The screenshot set was captured in QEMU/KVM using the hot-installed final compositor/apps package, then the Control Center, Ask, Setup, notification and Stage Manager surfaces were recaptured. Final8 itself was also booted directly in QEMU/KVM; the installer desktop appeared and the notch dashboard/Control Center screenshots were recaptured from that final ISO, validating the actual rendered compositor UI rather than compile-only success.
 
 Remaining honest gaps are unchanged: this is not yet the full deep masterplan notch inventory, Stage Manager still lacks true live thumbnails, setup preference propagation is incomplete, and the compatibility layers still need real app smoke tests.
+
+## Wallpaper-option validation preservation
+
+The two additional user-supplied wallpapers are now preserved as future selectable system wallpaper sources without rebuilding the ISO:
+
+- `os/cutefish/wallpapers/sources/wallpaper-12.jpg` — blue emperor/statue wallpaper
+- `os/cutefish/wallpapers/sources/wallpaper-13.jpg` — pastel feather wallpaper
+
+They were imported only into the live final8 session for validation, as requested, and captured across 25 individual shell/application surfaces each. Evidence is preserved in:
+
+- `docs/screenshots/wallpaper-options/emperor/`
+- `docs/screenshots/wallpaper-options/pastel/`
+- `docs/screenshots/wallpaper-options/emperor-contact-sheet.png`
+- `docs/screenshots/wallpaper-options/pastel-contact-sheet.png`
+
+The earlier centered boat-wallpaper validation is also preserved in `docs/screenshots/wallpaper-options/boat/`; the generated centered test image is preserved at `docs/wallpaper-validation/boat-center.jpg`. The lock screen still reaches `Locked` but renders black in QEMU, so those captures are evidence of that unresolved rendering issue rather than successful lock-screen visuals.
