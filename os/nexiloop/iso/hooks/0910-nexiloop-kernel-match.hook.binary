@@ -17,6 +17,6 @@ for k in live/vmlinuz-*; do
 done
 v=$(printf '%s\n' $keep | sort -V | tail -1)
 [ -n "$v" ] || { echo "kernel-match: no kernel with modules" >&2; exit 1; }
-cp -f "live/vmlinuz-$v" live/vmlinuz
-cp -f "live/initrd.img-$v" live/initrd.img
+[ "live/vmlinuz-$v" -ef live/vmlinuz ] || { rm -f live/vmlinuz; cp "live/vmlinuz-$v" live/vmlinuz; }
+[ "live/initrd.img-$v" -ef live/initrd.img ] || { rm -f live/initrd.img; cp "live/initrd.img-$v" live/initrd.img; }
 echo "kernel-match: live kernel $v"
