@@ -1,0 +1,71 @@
+#!/bin/bash
+# nexiloop-install-probe: hosted CI's install test. Runs only when the kernel command line has
+# "nexiloop.install=/dev/DISK" (nexiloop-install-probe.service). It installs the live system to that
+# disk through the real installer daemon (org.cutefish.Installer, the same Install call the
+# installer app makes), reports the result and the installed size over the serial port, leaves a
+# one-shot check that reports the installed system's first boot, and powers off.
+#   NXP install-start DISK | install-stage FRACTION NAME | install-done SECONDS ok|fail [error]
+#   NXP installed-size MB root | NXP done
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+disk="$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^nexiloop\.install=//p' | head -n1)"
+[[ -b "$disk" ]] || { say install-done 0 fail "no-disk:$disk"; say done; exit 0; }
+say install-start "$disk"
+iface=(org.cutefish.Installer /org/cutefish/Installer org.cutefish.Installer)
+for _ in $(seq 120); do busctl --system call "${iface[@]}" GetFileSystems >/dev/null 2>&1 && break; sleep 1; done
+
+log=/run/nexiloop-install.json
+busctl --system --json=short monitor org.cutefish.Installer > "$log" 2>/dev/null &
+mon=$!
+sleep 1
+t0=$(date +%s)
+if ! err="$(busctl --system call "${iface[@]}" Install 'a{sv}' 6 \
+        disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop \
+        hostName s nexiloop timeZone s Australia/Melbourne 2>&1)"; then
+    say install-done 0 fail "call: $err"; kill $mon; say done; systemctl poweroff; exit 0
+fi
+result=""
+for _ in $(seq 2400); do
+    result="$(python3 - "$log" <<'PY'
+import json, sys
+for line in open(sys.argv[1], errors="replace"):
+    try:
+        m = json.loads(line)
+    except ValueError:
+        continue
+    member, data = m.get("member"), (m.get("payload") or {}).get("data") or []
+    if member == "Progress" and len(data) == 2:
+        print(f"stage {data[1]:.2f} {data[0]}")
+    if member == "Finished" and len(data) == 2:
+        print(f"finished {'ok' if data[0] else 'fail'} {data[1]}".rstrip())
+PY
+)"
+    grep -q '^finished' <<<"$result" && break
+    sleep 1
+done
+kill $mon 2>/dev/null
+grep '^stage' <<<"$result" | sort -u -k3,3 | while read -r _ f n; do say install-stage "$f" "$n"; done
+fin="$(grep '^finished' <<<"$result" | tail -n1)"
+secs=$(( $(date +%s) - t0 ))
+if [[ "$fin" != "finished ok"* ]]; then
+    say install-done "$secs" fail "${fin#finished fail }"
+    journalctl -b --no-pager -o cat -u cutefish-installer 2>/dev/null | tail -40 | while read -r l; do say diag 0 "installer: $l"; done
+    say done; systemctl poweroff; exit 0
+fi
+say install-done "$secs" ok
+
+# The installed root: its size, and the check its first boot runs.
+udevadm settle; root="$(blkid -L Cutefish 2>/dev/null || true)"
+if [[ -n "$root" ]] && mkdir -p /mnt/installed && mount "$root" /mnt/installed; then
+    say installed-size "$(df -m --output=used /mnt/installed | tail -n1 | tr -d ' ')" root
+    install -m755 /usr/local/sbin/nexiloop-installed-check /mnt/installed/usr/local/sbin/nexiloop-installed-check
+    install -m644 /usr/local/lib/nexiloop/nexiloop-installed-check.service \
+        /mnt/installed/etc/systemd/system/nexiloop-installed-check.service
+    ln -sf /etc/systemd/system/nexiloop-installed-check.service \
+        /mnt/installed/etc/systemd/system/graphical.target.wants/nexiloop-installed-check.service
+    umount /mnt/installed
+else
+    say installed-size 0 root-not-found
+fi
+say done
+sync; systemctl poweroff

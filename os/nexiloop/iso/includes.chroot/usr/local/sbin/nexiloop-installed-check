@@ -1,0 +1,19 @@
+#!/bin/bash
+# nexiloop-installed-check: left on a CI-installed disk by nexiloop-install-probe. On the installed
+# system's first boot it reports over the serial port that the graphical login was reached, asks
+# tools/ci/vm-driver.py for a screenshot, and removes itself.
+out=/dev/ttyS0
+say() { echo "NXP $*" > "$out"; }
+say installed-boot "$(cut -d' ' -f1 /proc/uptime)" uptime_s
+for _ in $(seq 240); do pgrep -x cutefish-compos >/dev/null && break; sleep 1; done
+if pgrep -x cutefish-compos >/dev/null; then
+    say installed-login "$(cut -d' ' -f1 /proc/uptime)" uptime_s
+else
+    say error 0 installed-no-compositor
+    journalctl -b --no-pager -o cat -p warning | tail -30 | while read -r l; do say diag 0 "journal: $l"; done
+fi
+say installed-size "$(df -m --output=used / | tail -n1 | tr -d ' ')" root_booted
+sleep 20; say shot 60-installed-login; sleep 3
+systemctl disable nexiloop-installed-check.service >/dev/null 2>&1
+rm -f /etc/systemd/system/nexiloop-installed-check.service /usr/local/sbin/nexiloop-installed-check
+say done

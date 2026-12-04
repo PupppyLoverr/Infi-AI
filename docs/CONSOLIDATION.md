@@ -54,7 +54,7 @@ Status values:
 | J16 | J | Look test (the island test is not ported: notch freeze) | adapted \| `tests/nexiloop_look_test.cpp` (5 tests on the dials and logo key); the island test is not ported (notch freeze) |
 | H1 | H | UTM bundle | pending | |
 | H2 | H | nexiloop Remote PWA | pending | |
-| H3 | H | UEFI install-to-disk CI | pending | |
+| H3 | H | UEFI install test in CI | done (CI pending) | Not H's unsquashfs shortcut: `nexiloop-install-probe` (kernel `nexiloop.install=/dev/vda`) calls the real `org.cutefish.Installer` `Install` under OVMF, reports stages, time and installed size, and leaves `nexiloop-installed-check`, which reports the installed boot's login and photographs it (`shots/installed/60-installed-login`). debian.yml fails on a failed install or no login. |
 | H4 | H | Wine CI track | pending | |
 | H5 | H | Licence audit | pending | |
 | H6 | H | Compatibility and bridge tests | pending | |

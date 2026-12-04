@@ -1,0 +1,10 @@
+[Unit]
+Description=nexiloop CI check of an installed system's first boot (removes itself)
+After=graphical.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nexiloop-installed-check
+
+[Install]
+WantedBy=graphical.target

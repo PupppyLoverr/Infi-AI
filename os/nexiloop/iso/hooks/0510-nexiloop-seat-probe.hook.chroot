@@ -6,6 +6,7 @@
 set -e
 chmod 755 /usr/local/sbin/nexiloop-probe 2>/dev/null || true
 systemctl enable nexiloop-probe.service 2>/dev/null || true
+systemctl enable nexiloop-install-probe.service 2>/dev/null || true
 if dpkg-query -W -f '${Status}' seatd 2>/dev/null | grep -q 'install ok installed'; then
     grep -q '^LIBSEAT_BACKEND=' /etc/environment 2>/dev/null || echo 'LIBSEAT_BACKEND=logind' >> /etc/environment
     systemctl mask seatd.service 2>/dev/null || true

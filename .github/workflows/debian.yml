@@ -142,6 +142,46 @@ jobs:
           python3 tools/ci/nxp-report.py nxp-llvmpipe.txt $( [ -s nxp-virgl.txt ] && echo nxp-virgl.txt ) | tee -a "$GITHUB_STEP_SUMMARY" > shots/measurements.md
           grep -q 'NXP desktop' nxp-llvmpipe.txt || { echo "the desktop was not reached"; exit 1; }
 
+      # H3: the real installer (org.cutefish.Installer's Install, as the installer app calls it) puts the
+      # live system on a blank disk under UEFI (OVMF), then that disk boots on its own to the login.
+      - name: Install to disk (UEFI) and boot the installed system
+        if: matrix.arch == 'amd64'
+        timeout-minutes: 70
+        run: |
+          sudo apt-get -qq install -y ovmf qemu-utils >/dev/null
+          code=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -n1)
+          vars=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n1)
+          cp "$vars" efivars.fd; qemu-img create -f qcow2 target.qcow2 24G >/dev/null
+          fw=(-drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=efivars.fd")
+          APPEND="boot=live components quiet loglevel=3 username=nexi hostname=nexiloop nexiloop.install=/dev/vda"
+          rm -f serial-install.log
+          timeout 45m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "${fw[@]}" -device virtio-vga -display none \
+            -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" -cdrom "out/$NAME.iso" \
+            -drive file=target.qcow2,if=virtio,format=qcow2 -serial file:serial-install.log -nic user,model=virtio-net-pci \
+            || echo "install VM: exit $?"
+          grep -a '^NXP' serial-install.log | tee nxp-install.txt
+          {
+            echo "### Install to disk (UEFI)"
+            grep -a 'NXP install-done' nxp-install.txt | sed 's/^NXP /- /' || echo "- the installer did not report"
+            grep -a 'NXP installed-size' nxp-install.txt | sed 's/^NXP /- /' || true
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'NXP install-done [0-9]* ok' nxp-install.txt || { echo "the install failed"; exit 1; }
+          # The installed disk on its own: OVMF finds the boot entry the installer wrote.
+          rm -f serial-installed.log
+          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "${fw[@]}" -device virtio-vga -display none \
+            -drive file=target.qcow2,if=virtio,format=qcow2 -serial file:serial-installed.log \
+            -qmp unix:qmp-installed.sock,server,nowait -device virtio-tablet-pci -nic user,model=virtio-net-pci &
+          pid=$!
+          python3 tools/ci/vm-driver.py serial-installed.log qmp-installed.sock /tmp/surfaces-installed > driver-installed.log 2>&1 &
+          t=0; while kill -0 $pid 2>/dev/null && [ $t -lt 600 ]; do grep -q 'NXP done' serial-installed.log 2>/dev/null && break; sleep 10; t=$((t+10)); done
+          sleep 5; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true
+          mkdir -p shots/installed
+          for f in /tmp/surfaces-installed/*.ppm; do [ -s "$f" ] && convert "$f" -quality 88 "shots/installed/$(basename "${f%.ppm}").jpg"; done
+          grep -a '^NXP' serial-installed.log | tee nxp-installed.txt
+          grep -a 'NXP installed-\(boot\|login\|size\)' nxp-installed.txt | sed 's/^NXP /- /' | tee -a "$GITHUB_STEP_SUMMARY"
+          cat nxp-install.txt nxp-installed.txt > shots/install.txt
+          grep -q 'NXP installed-login' nxp-installed.txt || { echo "the installed system did not reach the login"; exit 1; }
+
       - name: Upload screenshots and logs
         if: matrix.arch == 'amd64' && always()
         uses: actions/upload-artifact@v4
