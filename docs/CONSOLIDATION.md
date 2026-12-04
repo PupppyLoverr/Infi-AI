@@ -55,6 +55,13 @@ Times are Melbourne (AEDT, UTC+11).
   - Cupertino tests [`cfc8c44a`](https://github.com/PupppyLoverr/Infi-AI/commit/cfc8c44af): its diagnostic-events tests need a process per test (they set the environment and install one emitter per process), so CI runs Cupertino under nextest as upstream does; the Chromium launcher cache now also compares file size, since a rewrite within the file system's time granularity was missed.
 - **P6** (4 Dec 2026, [`a4f30454`](https://github.com/PupppyLoverr/Infi-AI/commit/a4f304545)): the Arch/Fedora-era tree is gone: `comp/`, `shell/`, `base/`, `iso/`, `pkg/`, `demo/`, `crates/`, the Solyra apps (`apps/solyra-*`, `apps/Cargo.toml`, `apps/Cargo.lock`), the workflows `ci.yml`, `disk.yml`, `iso.yml`, `measure.yml`, `vm.yml`, and the scripts only they used (`scripts/`, `tools/measure`, `tools/vm`, `tools/live-shot.sh`, `tools/qmlcheck.sh`, `tests/drive/`, `ci/compare-old-new.py`). Nothing kept referenced them. README rewritten for the Debian + Cutefish tree.
   - **Owner's decision on the ask-first folders (4 Dec 2026):** `xnulinux-x86/`, `web/` and `agent/` removed ([`5c7c4478`](https://github.com/PupppyLoverr/Infi-AI/commit/5c7c44782)); `references/` kept. Nothing in CI, packaging or the ISO referenced them (the `web/` paths in `os/cutefish/packaging/.github/` are that subtree's own `web/`, not the root one).
+- **P5/P7 CI fixes** (4 Dec 2026, 19:16–22:58 AEDT): getting the boot and install gates to run end to end.
+  - Forks CI green on both arches ([run 47299810726](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47299810726)): compositor test runtime packages [`9a5ad230`](https://github.com/PupppyLoverr/Infi-AI/commit/9a5ad230d), [`15c38ab1`](https://github.com/PupppyLoverr/Infi-AI/commit/15c38ab1a); no fused multiply-add on aarch64; three skipped cases written up as gaps [`298b10b0`](https://github.com/PupppyLoverr/Infi-AI/commit/298b10b0d), [`fdda383d`](https://github.com/PupppyLoverr/Infi-AI/commit/fdda383d1).
+  - The VM driver held QEMU's only QMP socket, so every scenario screendump waited for hours; it now has its own socket [`3e883f7c`](https://github.com/PupppyLoverr/Infi-AI/commit/3e883f7c7). Scenario order and step timeout [`8c082547`](https://github.com/PupppyLoverr/Infi-AI/commit/8c0825477); ISO cache keeps only downloaded packages [`569841f3`](https://github.com/PupppyLoverr/Infi-AI/commit/569841f39); apt refresh for the UTM step [`4baae63b`](https://github.com/PupppyLoverr/Infi-AI/commit/4baae63b5).
+  - The live kernel was 6.12.118 while the squashfs had 6.12.117 modules (live-build upgrades the chroot after making the squashfs), so 9p and ext4 never loaded: binary hook `0910-nexiloop-kernel-match` picks the kernel whose modules are in the image [`892b404b`](https://github.com/PupppyLoverr/Infi-AI/commit/892b404b2), [`04d26f2c`](https://github.com/PupppyLoverr/Infi-AI/commit/04d26f2c0), [`80971fcd`](https://github.com/PupppyLoverr/Infi-AI/commit/80971fcdf), [`de3239d2`](https://github.com/PupppyLoverr/Infi-AI/commit/de3239d22). 9p mount retries with a diagnostic [`e46f8ca8`](https://github.com/PupppyLoverr/Infi-AI/commit/e46f8ca83).
+  - Install test: ISO as the first virtio disk (OVMF live-boot found no medium on the IDE CD), target `/dev/vdb` [`0e389ef8`](https://github.com/PupppyLoverr/Infi-AI/commit/0e389ef86); time zone as Area/Location [`734ab37f`](https://github.com/PupppyLoverr/Infi-AI/commit/734ab37f8).
+  - B3 ported [`00214093`](https://github.com/PupppyLoverr/Infi-AI/commit/002140939). `gpu=virgl` dispatch input [`37c70d6b`](https://github.com/PupppyLoverr/Infi-AI/commit/37c70d6bb); virgl runs can reuse an earlier run's ISO and publish to `ci-virgl` [`91088708`](https://github.com/PupppyLoverr/Infi-AI/commit/910887083).
+- **P7** (4 Dec 2026): final report below.
 
 ## Source branches, frozen (plan §1)
 
@@ -172,4 +179,111 @@ Nothing taken:
 - **G** is already inside J.
 
 ---
+
+---
+
+## P7: final report (4 Dec 2026)
+
+Branch `grok-consolidation-of-branches-rewrite`, cut from `grok-master-rewrite` at `5edf713b`. Tip at the time of writing: the commit that adds this section (see the branch). Times are AEDT (UTC+11).
+
+### Phases
+
+| Phase | Commits |
+|---|---|
+| P0 branch, plan, ledger, notch freeze | [`ebd784de`](https://github.com/PupppyLoverr/Infi-AI/commit/ebd784de9) |
+| P1 hosted CI | [`457d8078`](https://github.com/PupppyLoverr/Infi-AI/commit/457d8078e), [`5d5a652e`](https://github.com/PupppyLoverr/Infi-AI/commit/5d5a652eb), [`8c35763d`](https://github.com/PupppyLoverr/Infi-AI/commit/8c35763da), [`8d0ee3ee`](https://github.com/PupppyLoverr/Infi-AI/commit/8d0ee3ee5) |
+| P2 Debian/Cutefish correctness | [`07d98a39`](https://github.com/PupppyLoverr/Infi-AI/commit/07d98a399) B1, [`50be2a53`](https://github.com/PupppyLoverr/Infi-AI/commit/50be2a537) B2, [`e59e6298`](https://github.com/PupppyLoverr/Infi-AI/commit/e59e62987) J7+B4, [`fe8b14ec`](https://github.com/PupppyLoverr/Infi-AI/commit/fe8b14ecc) B6, [`48a5f192`](https://github.com/PupppyLoverr/Infi-AI/commit/48a5f1924) J12+B7, [`c4b76b5e`](https://github.com/PupppyLoverr/Infi-AI/commit/c4b76b5ee) J13 |
+| P3 feature ports | [`74a9d1ce`](https://github.com/PupppyLoverr/Infi-AI/commit/74a9d1ce7) J8+J16, [`2615624a`](https://github.com/PupppyLoverr/Infi-AI/commit/2615624a0) J11+D2, [`a033dfd8`](https://github.com/PupppyLoverr/Infi-AI/commit/a033dfd86) J10, [`980f8f19`](https://github.com/PupppyLoverr/Infi-AI/commit/980f8f190) J9, [`6ad8bfa7`](https://github.com/PupppyLoverr/Infi-AI/commit/6ad8bfa71) corners, [`568663b4`](https://github.com/PupppyLoverr/Infi-AI/commit/568663b4c) H7 |
+| P4 devices and compatibility | [`0910e74e`](https://github.com/PupppyLoverr/Infi-AI/commit/0910e74e0) H2, [`c946d0a5`](https://github.com/PupppyLoverr/Infi-AI/commit/c946d0a5d) H1, [`409ba8e7`](https://github.com/PupppyLoverr/Infi-AI/commit/409ba8e73) H3, [`f1efe34c`](https://github.com/PupppyLoverr/Infi-AI/commit/f1efe34c9) H4+J15, [`ef7fb6b0`](https://github.com/PupppyLoverr/Infi-AI/commit/ef7fb6b0d) H5, [`1b6e949f`](https://github.com/PupppyLoverr/Infi-AI/commit/1b6e949f5) / [`a20c86c3`](https://github.com/PupppyLoverr/Infi-AI/commit/a20c86c32) H6, [`3b45d5eb`](https://github.com/PupppyLoverr/Infi-AI/commit/3b45d5eb3) I1+J14 |
+| P5 unfinished gaps | [`85954e81`](https://github.com/PupppyLoverr/Infi-AI/commit/85954e81b), [`79c0f400`](https://github.com/PupppyLoverr/Infi-AI/commit/79c0f4008), [`8839d0b8`](https://github.com/PupppyLoverr/Infi-AI/commit/8839d0b8a), [`a86ce734`](https://github.com/PupppyLoverr/Infi-AI/commit/a86ce7341), [`1403b7d0`](https://github.com/PupppyLoverr/Infi-AI/commit/1403b7d06), [`6cc3837a`](https://github.com/PupppyLoverr/Infi-AI/commit/6cc3837ae), [`bc3ce274`](https://github.com/PupppyLoverr/Infi-AI/commit/bc3ce2748), [`cfc8c44a`](https://github.com/PupppyLoverr/Infi-AI/commit/cfc8c44af) |
+| P6 old tree removed | [`a4f30454`](https://github.com/PupppyLoverr/Infi-AI/commit/a4f304545), [`ac2a1ada`](https://github.com/PupppyLoverr/Infi-AI/commit/ac2a1ada7), [`5c7c4478`](https://github.com/PupppyLoverr/Infi-AI/commit/5c7c44782) (owner's decision: `xnulinux-x86/`, `web/`, `agent/` removed; `references/` kept) |
+| P7 CI gates, measurements, report | [`9a5ad230`](https://github.com/PupppyLoverr/Infi-AI/commit/9a5ad230d) … [`91088708`](https://github.com/PupppyLoverr/Infi-AI/commit/910887083) (see the log above), and this commit |
+
+### CI
+
+| Workflow | Run | Result |
+|---|---|---|
+| Packages (forks + Rust, amd64 + arm64) | [47299810726](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47299810726) at `fdda383d` | green |
+| Compatibility (Wine, Reef + Hex Fiend) | [47298002412](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47298002412) at `8c082547` | green |
+| Notch freeze | [47326978638](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978638) at `de3239d2` | green |
+| ISO amd64 + arm64 | [47326978709](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709) at `de3239d2` | green (both arches) |
+| UEFI install + installed boot | [job 145024389625](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389625) | **PASS** |
+| Boot and scenarios (llvmpipe) | [job 145024389666](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389666) | running when this was written (see the job) |
+| Boot + probe (virgl) | [47330013877](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47330013877) (reuses the ISO of 47326978709) | green; memory measured, screendumps unavailable (see gaps) |
+
+Note: `workflow_run` triggers never fire on a branch that is not the default branch, so on this branch the ISO workflow runs on push (path filters) or by dispatch.
+
+### Ledger outcomes
+| Row | Outcome |
+|---|---|
+| J1 Hosted CI | Done (P1): `debs.yml`, `debian.yml`, `compat.yml`, `notch-freeze.yml`. |
+| J2 VM driver and report | Done (P1): `tools/ci/vm-driver.py`, `nxp-report.py`. The driver now has its own QMP socket ([`3e883f7c`](https://github.com/PupppyLoverr/Infi-AI/commit/3e883f7c7)). |
+| J3 Rust .deb builder | Done (P1): `tools/ci/build-rust-debs.sh`, retargeted to A's packages. |
+| J4 Boot probe | Done (P1): `nexiloop-probe` with installed size, 40 largest packages, zram (B3), seat (J6), diverts, idle memory. |
+| J5 ISO A/B and package pin | Done (P1) in `os/nexiloop/iso/build.sh` (`skip.list`, local pin 1001, `built.list`, lz4 dev builds). |
+| J6 Login fix | **Not needed**: the probe reports `seatd` not installed and the ISO manifest has none (`seat 0 seatd: not-installed`, session on seat0, VT 2, Wayland). |
+| J7 + B4 Blur protocol | Done (P2) [`e59e6298`](https://github.com/PupppyLoverr/Infi-AI/commit/e59e62987). |
+| J8 Glass keys | Done (P3) [`74a9d1ce`](https://github.com/PupppyLoverr/Infi-AI/commit/74a9d1ce7). |
+| J9 nexiloop Notes | Done (P3) [`980f8f19`](https://github.com/PupppyLoverr/Infi-AI/commit/980f8f190), optional package, not installed by default. |
+| J10 Terminal Agent Mode | Done (P3) [`a033dfd8`](https://github.com/PupppyLoverr/Infi-AI/commit/a033dfd86). |
+| J11 + D2 Agent tools, MCP entry, path confinement | Done (P3) [`2615624a`](https://github.com/PupppyLoverr/Infi-AI/commit/2615624a0). |
+| J12 + B7 Settings bridge | Done (P2) [`48a5f192`](https://github.com/PupppyLoverr/Infi-AI/commit/48a5f1924). |
+| J13 Installer name | Done (P2) [`c4b76b5e`](https://github.com/PupppyLoverr/Infi-AI/commit/c4b76b5ee). |
+| J14 Docs | Done (P4) [`3b45d5eb`](https://github.com/PupppyLoverr/Infi-AI/commit/3b45d5eb3). |
+| J15 Compat fixtures | Done (P4) [`f1efe34c`](https://github.com/PupppyLoverr/Infi-AI/commit/f1efe34c9). |
+| J16 Look test | Done (P3), island test deliberately not ported (notch frozen). |
+| Rounded corners | Done (P3) [`6ad8bfa7`](https://github.com/PupppyLoverr/Infi-AI/commit/6ad8bfa71), default off. |
+| H1 UTM bundle | Done (P4) [`c946d0a5`](https://github.com/PupppyLoverr/Infi-AI/commit/c946d0a5d); arm64 artifact `nexiloopOS-debian13-arm64-utm` (the bundle references the ISO). |
+| H2 Remote PWA | Done (P4) [`0910e74e`](https://github.com/PupppyLoverr/Infi-AI/commit/0910e74e0), optional package, loopback by default. |
+| H3 UEFI install test | Done (P4) [`409ba8e7`](https://github.com/PupppyLoverr/Infi-AI/commit/409ba8e73); **gate passes** in [run 47326978709](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47326978709/job/145024389625): real installer service, UEFI, 27.1 s, installed disk boots to the greeter. |
+| H4 Wine track | Done (P4); `compat.yml` green. |
+| H5 Licence audit | Done (P4); owner items flagged in `docs/LICENCE-AUDIT.md`. |
+| H6 Tests | Done (P4) [`1b6e949f`](https://github.com/PupppyLoverr/Infi-AI/commit/1b6e949f5), [`a20c86c3`](https://github.com/PupppyLoverr/Infi-AI/commit/a20c86c32) (found and fixed a dead `island.conf` arm). |
+| H7 Forest scene | Done (P3) [`568663b4`](https://github.com/PupppyLoverr/Infi-AI/commit/568663b4c). |
+| B1 Nested configure crash | Done (P2) [`07d98a39`](https://github.com/PupppyLoverr/Infi-AI/commit/07d98a399). |
+| B2 Security updates | Done (P2) [`50be2a53`](https://github.com/PupppyLoverr/Infi-AI/commit/50be2a537). |
+| B3 No zram wait | **Ported** (the next boot's probe reports `zram wait: no`) [`00214093`](https://github.com/PupppyLoverr/Infi-AI/commit/002140939): the probe reported `ZRAM_WAIT` on the CI boot. |
+| B5 Stage Manager re-entry | **Not needed**: A's Stage Manager already defers its re-arrange after activation through `core::mainLoop()->post`, the same guard B added. |
+| B6 settingsd user service | Done (P2) [`fe8b14ec`](https://github.com/PupppyLoverr/Infi-AI/commit/fe8b14ecc). |
+| B8 Live boot | Reference only: A's ISO boots to the desktop in CI. |
+| B9 Greetings | Reference only. |
+| D1 Dock tooltip | Skipped: the fix is in the removed Rust shell. |
+| D3 Shell/lock readback | Not needed: QMP screendumps in CI are not black. |
+| I1 Droppy notch doc | Done (P4) as reference. |
+| C, F, G | Nothing taken (as planned). |
+
+### Measurements
+
+| Measure | Value | Budget |
+|---|---|---|
+| ISO size amd64 | 1,398,276,096 B (1333 MiB), run 47326978709 | ≤ 2 GB: PASS |
+| ISO size arm64 | 1,276,766,208 B (1218 MiB), run 47303747190 | ≤ 2 GB: PASS |
+| Installed size (du of the installed root) | 1981 MB, run 47326978709 | ≤ 2.0 GB: PASS (19 MB headroom) |
+| Installed size (sum of package Installed-Size) | 2055 MiB = 2.15 GB | (the packages' declared estimate; the `du` row is the real installed root) |
+| Install time | 27.1 s (Install call to Finished, UEFI, KVM) | — |
+| Live boot to desktop | 74 s (virgl run) | — |
+| Idle session memory, llvmpipe | 469 MB PSS (compositor 280 MB); all userspace 640 MB; `free` used 870 MB (run 47303747190) | ≤ 200 MB: MISS |
+| Idle session memory, virgl | **271 MB PSS** (compositor 132 MB); all userspace 411 MB; `free` used 670 MB (run 47330013877) | ≤ 200 MB: MISS |
+| Ten apps open, virgl | 620 MB PSS; all userspace 767 MB; `free` used 1087 MB | ≤ 1024 MB: PASS |
+
+The live installer (65–97 MB) is left out of the session figures, as it does not run on an installed system. The largest packages are `cutefish-webkit` 124 MiB, `libllvm19` 123, `firmware-iwlwifi` 111, the kernel 106 and `firmware-amd-graphics` 89; trimming firmware or webkit is an owner decision.
+
+### Gaps
+
+1. **Idle memory over budget on both GPUs**: 271 MB (virgl) and 469 MB (llvmpipe) against 200 MB. The compositor is the largest item (132/280 MB), then Files (34/72 MB). Not tuned in this consolidation.
+2. **virgl screenshots**: with `virtio-vga-gl` and `-display egl-headless` on the runner (vgem render node, host Mesa), QMP `screendump` answers `no surface`, so the virgl run has memory figures and no pictures ([log](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47330013877/job/145030995314)). The probe's `render` line only names the PCI driver, so virgl use is shown indirectly (the compositor's memory halves).
+3. **Compositor test cases skipped in CI** (pass locally): `DamagePixels.ABlurOverChildrenBelowRedoneInPartMatchesTheCompleteFrame` on aarch64 (llvmpipe pixel difference); `AuthUiTest.TheUnlockPromptSitsWhereThePasswordFieldWas` (0.5 px) and `ControlCenterTest.TheDeviceUsersTileShowsWhoUsesTheCamera` (8 px), layout differences only in the CI container; `WindowDebugServiceTest.OnARealSessionTakesInputOnlyWithRootsFile` when run as root. Files: `FileOperationsDaemonTest.*` and `*.NamesSortNumerically` (upstream, need a session bus and a collation the container lacks).
+4. **Extra kernel on the ISO**: live-build upgrades the chroot after making the squashfs, so `live/` also carries 6.12.118, which has no modules in the image. The kernel-match hook boots 6.12.117; the unused kernel and initrd cost about 70 MB, and GRUB's extra entry for 6.12.118 would not find its modules. The proper fix is to hold the kernel in the binary stage.
+5. **Branding left over from Cutefish**: the installer labels the root partition `Cutefish` (`plan.cpp:259`, `installjob.cpp:199/261`) and the greeter's session is called "Cutefish (Wayland)".
+6. **Licence**: owner items in `docs/LICENCE-AUDIT.md` (H5): original nexiloop code has no licence header and the root `LICENSE` is an unrelated Apache-2.0 text.
+7. **arm64** is built (ISO and UTM bundle) but not boot-tested in CI; only amd64 has KVM on hosted runners.
+8. **Installed size** passes with 19 MB headroom, so any new default package can push it over.
+
+### Key screenshots
+
+In `docs/shots/consolidation/final/` (kept; the CI publishers only replace `ci-latest/`, `ci-install/` and `ci-virgl/`):
+
+- `01-boot-splash.jpg`: the nexiloop boot splash (virgl run)
+- `11-installed-greeter.jpg`: the installed disk's first boot, greeter with the user made by the installer
+- `20-compat-wine-win32.jpg`: the Win32 fixture's window under Wine (compat job)
 
