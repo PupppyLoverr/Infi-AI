@@ -6,6 +6,7 @@
 
 #include "base/i18n.h"
 #include "base/strings.h"
+#include "ui/cell_layout.h"
 #include "ui/dialog_window.h"
 #include "ui/keys.h"
 #include "ui/label.h"

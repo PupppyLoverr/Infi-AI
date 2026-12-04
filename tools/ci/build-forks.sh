@@ -60,6 +60,10 @@ tester=$(stat -c %u "$REPO")
 [ "$tester" = 0 ] && tester=1001
 # dbus and the sandbox look the account up, so it needs a passwd entry.
 [ "$(id -u)" = 0 ] && { getent passwd "$tester" >/dev/null || useradd -M -d "$B/home" -u "$tester" cftest; }
+# The pixel tests draw with Mesa's llvmpipe, whose vectors are 256 bits wide on x86-64 (AVX2) and
+# 128 on arm64; the blur's partial and complete frames then differ in the last bit on arm64
+# (damage_pixel_test at scale 1.5). Both builders use the x86-64 width, so both run the same code.
+export LP_NATIVE_VECTOR_WIDTH=256
 as_tester() {
   if [ "$(id -u)" = 0 ]; then
     setpriv --reuid="$tester" --regid="$tester" --clear-groups env HOME="$B/home" XDG_RUNTIME_DIR="$B/run" "$@"
