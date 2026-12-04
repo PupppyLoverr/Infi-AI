@@ -12,6 +12,7 @@ SQ=live/filesystem.squashfs
 mods=$(unsquashfs -l "$SQ" 2>/dev/null | sed -n 's#^squashfs-root/usr/lib/modules/\([^/]*\)$#\1#p')
 [ -n "$mods" ] || mods=$(unsquashfs -l "$SQ" 2>/dev/null | sed -n 's#^squashfs-root/lib/modules/\([^/]*\)$#\1#p')
 echo "kernel-match: modules in the image: $(echo $mods)"
+[ -n "$mods" ] || { echo "kernel-match: cannot list the squashfs (unsquashfs missing?); generic names left as they are"; exit 0; }
 keep=""
 for k in live/vmlinuz-*; do
 	[ -e "$k" ] || continue
