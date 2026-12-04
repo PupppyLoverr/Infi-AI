@@ -224,9 +224,13 @@ jobs:
           fw=(-drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=efivars.fd")
           APPEND="boot=live components loglevel=4 console=tty0 console=ttyS0,115200 systemd.show_status=1 username=nexi hostname=nexiloop nexiloop.install=/dev/vda"
           rm -f serial-install.log
+          # Under OVMF live-boot did not find the ISO on the emulated IDE CD drive ("Unable to find a medium"),
+          # so the ISO is a read-only virtio disk here. The target comes first, so it is /dev/vda.
           timeout 45m qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 "${fw[@]}" -device virtio-vga -display none \
-            -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" -cdrom "out/$NAME.iso" \
-            -drive file=target.qcow2,if=virtio,format=qcow2 -serial file:serial-install.log -nic user,model=virtio-net-pci \
+            -kernel k/live/vmlinuz -initrd k/live/initrd.img -append "$APPEND" \
+            -drive file=target.qcow2,if=none,id=target,format=qcow2 -device virtio-blk-pci,drive=target \
+            -drive "file=out/$NAME.iso,if=none,id=live,format=raw,readonly=on" -device virtio-blk-pci,drive=live \
+            -serial file:serial-install.log -nic user,model=virtio-net-pci \
             || echo "install VM: exit $?"
           grep -a '^NXP' serial-install.log | tee nxp-install.txt
           {
