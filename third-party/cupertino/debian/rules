@@ -16,5 +16,6 @@ override_dh_auto_install:
 	cp -r data/theme debian/cupertino-settings/usr/share/cupertino/theme
 	cp -r data/assets/cupertino debian/cupertino-settings/usr/share/cupertino/assets
 	install -Dm644 debian/cupertino-settings.desktop debian/cupertino-settings/usr/share/applications/cupertino-settings.desktop
+	install -Dm644 crates/cupertino-assets/fonts/OFL.txt debian/cupertino-settings/usr/share/doc/cupertino-settings/Inter-OFL.txt
 override_dh_dwz:
 override_dh_strip:

@@ -1,0 +1,25 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cupertino
+Comment: Pinned in third-party/cupertino/UPSTREAM.md.
+
+Files: *
+Copyright: 2026 Cupertino contributors
+License: GPL-3.0-or-later
+ On Debian systems the full text is in /usr/share/common-licenses/GPL-3.
+
+Files: crates/cupertino-animation/* crates/cupertino-app-protocols/* crates/cupertino-apps/*
+ crates/cupertino-defaults/* crates/cupertino-diagnostic-events/* crates/cupertino-geometry/*
+ crates/cupertino-gpu/* crates/cupertino-icons/* crates/cupertino-keyboard/* crates/cupertino-kit/*
+ crates/cupertino-menu-model/* crates/cupertino-raster-math/* crates/cupertino-theme/*
+ crates/cupertino-ui-controls/* crates/cupertino-ui-core/* crates/cupertino-ui-render/*
+ crates/cupertino-ui-test/* crates/cupertino-ui-text/* crates/cupertino-ui-wayland/*
+ crates/cupertino-wayland-client/* crates/cupertino-assets/*
+Copyright: 2026 Cupertino contributors
+License: MPL-2.0
+ On Debian systems the full text is in /usr/share/common-licenses/MPL-2.0.
+
+Files: crates/cupertino-assets/fonts/*
+Copyright: 2016 The Inter Project Authors
+License: OFL-1.1
+ Embedded in the binary; the full text is installed as
+ /usr/share/doc/cupertino-settings/Inter-OFL.txt.
