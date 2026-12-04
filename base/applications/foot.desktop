@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Terminal
-Comment=Wayland terminal emulator
-Exec=foot
-Icon=utilities-terminal
-Categories=System;TerminalEmulator;

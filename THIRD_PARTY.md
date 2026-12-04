@@ -1,21 +1,11 @@
 # Third-party notices
 
-## Solar icons (UI glyphs)
+## Solar icons
 
-`shell/panel/assets/glyphs/*.png` are baked from **Solar** (Linear style) by
-[480 Design](https://www.figma.com/community/file/1166831539721848736),
-licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Changes: rasterised to 48 px alpha masks and tinted at draw time.
-`web/src/solar.ts` carries the same icons as SVG path data (unchanged
-shapes, drawn in `currentColor`).
-
-## solyra-web (Tauri + React)
-
-`web/` bundles [React](https://react.dev) (MIT), [xterm.js](https://xtermjs.org)
-and its fit add-on (MIT), and is built on [Tauri](https://tauri.app)
-(MIT / Apache-2.0); their licences ship in `node_modules` and the Cargo
-registry. The harness marks in the terminal are drawn for Solyra, not the
-vendors' logos.
+The notch and shell glyphs in `os/nexiloop/island/assets/icons/solar` come from **Solar** by
+[480 Design](https://www.figma.com/community/file/1166831539721848736), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit and changes are in
+`os/nexiloop/island/THIRD_PARTY_NOTICES.md`, with the licence text beside them.
 
 ## Design references (no code or artwork copied)
 
@@ -24,17 +14,14 @@ vendors' logos.
 - Droppy (`1of1Adam/Droppy`): notch, HUD and lock-screen layout measurements.
 - Apple's published macOS 26 screenshots: the look of Liquid Glass.
 
-## Shell stack (2026-11-26)
+## Terminal and runtime
 
-- **Hyprland** (BSD-3-Clause): the compositor; `shell/hypr/hyprland.conf` is ours.
-- **Quickshell** (LGPL-3.0): the QML shell runtime; `shell/qs/*.qml` is ours.
-- **Qt 6** (LGPL-3.0): through Quickshell.
 - **zgx** and **zgx-terminal** (MIT, zeronsh): the terminal UI and emulator
   glue (`alacritty_terminal` Apache-2.0, `portable-pty` MIT). Pinned at
   `699ae02e`. The chat engine follows zeron's (MIT) documented stream-json
   recipe; no zeron UI (GPUI) code is used.
 - **zgx terminal example** (MIT, Copyright (c) 2026 zgx contributors):
-  `apps/terminal/` (Solyra Terminal) is zgx's
+  `apps/terminal/` (nexiloop Terminal) is zgx's
   `crates/zgx-desktop/examples/terminal` at `3218e80e` (its Luau interface in
   `ui/`, session server, activity, plugins and the example plugins), adapted
   for Linux by us: XDG data directory, `/proc` in place of macOS's
@@ -46,14 +33,5 @@ vendors' logos.
   at runtime. No lyrics are stored in the repository.
 - **Droppy** (getdroppy.app): design reference for the notch and lock screen.
   No code or artwork copied.
-- **liquid-gel** (pearOS, GPL-3.0): reference for the glass plugin
-  (`plugins/solyra-glass`, GPL-3.0, kept separate from the MIT-derived
-  terminal).
 
-## Terminal icons
-
-`apps/solyra-term/assets/icons/*.svg` are copied from zeron
-(`crates/ui/assets/icons`, github.com/zeronsh/zeron @ 850238f, MIT). They are
-Solar glyphs (CC BY 4.0, 480 Design) plus the harness marks (Claude, OpenAI,
-OpenCode), which identify those products and belong to their owners.
-`split-rows.svg` is `split-columns.svg` rotated 90 degrees.
+The full licence audit is `docs/LICENCE-AUDIT.md`.

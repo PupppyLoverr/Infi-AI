@@ -94,6 +94,20 @@ the change is committed but no hosted run has executed it yet: the branch has no
 | P5-8 | Memory budgets (idle 150–200 MB, ten apps < 1 GB) | measured; virgl is an owner item | The probe reports PSS per process at `idle` and `apps` (ten apps open); `nxp-report.py` marks each PASS or MISS against 200 MB and 1024 MB. The virgl boot runs only when the runner has `/dev/dri`. GitHub's hosted runners have none, so CI reports **llvmpipe** numbers (higher, as Mesa's software renderer is in the session). **Owner item:** run `debian.yml`'s boot on a self-hosted runner with a render node, or boot the ISO in UTM or virt-manager with virgl, to get the GPU numbers. If those are over, Grok's G2 path (unload hidden island pages after 60 s) needs a notch-config change, and only the notch's own allowed config may do it. No notch code changes. |
 | P5-9 | Two pre-existing failing tests | done (CI pending) | `308e61a8`: `protocol_binding_test` knows the globals the compositor now advertises; `notification_view_test` expects nexiloop's default glass (body 0.5, saturation 1.45). |
 
+## P6: the old tree removed
+
+One commit removes the Solyra tree, after a search showed nothing in the kept tree (`os/`, `third-party/`,
+`apps/terminal`, `apps/nexiloop-notes`, `ci/`, `tools/ci/`, `debian.yml`, `debs.yml`, `notch-freeze.yml`)
+refers to it.
+
+- **Removed:** `comp/`, `shell/`, `base/`, `iso/`, `pkg/`, `demo/`, `crates/`, `scripts/`, `assets/`, `tests/drive/`,
+  `apps/solyra-*` with the `apps/` Cargo workspace, `tools/{measure,vm,live-shot.sh,qmlcheck.sh}`, `.dockerignore`,
+  and the workflows `ci.yml`, `disk.yml`, `iso.yml`, `measure.yml` and `vm.yml`.
+- **The owner's answer on the four folders:** keep `references/`; remove `xnulinux-x86/`, `web/` and `agent/`.
+- `PLAN.md`, `HANDOFF.md` and `CHANGELOG.md` (Solyra's) moved to `docs/archive/`. `README.md` and
+  `THIRD_PARTY.md` were rewritten for the tree that remains.
+- Git history keeps all of it.
+
 ## Gates
 
 | Phase | Gate | Status |
@@ -102,4 +116,4 @@ the change is committed but no hosted run has executed it yet: the branch has no
 | P1 | packages and ISO green on amd64 and arm64; amd64 boot reaches the desktop; unit tests | pending: the branch has not been pushed, so no hosted run exists |
 | P2–P4 | rows above, each with a test, probe shot or CI step | committed; CI pending |
 | P5 | every gap PASS with a test and a shot, or written up | rows P5-1…P5-9: seven done, size gated, virgl memory an owner item; CI pending |
-| P6 | CI green after the legacy tree is removed | not started: waits for the owner's answer on `xnulinux-x86/`, `web/`, `agent/`, `references/` |
+| P6 | CI green after the legacy tree is removed | removed in one commit (see P6); CI pending |
