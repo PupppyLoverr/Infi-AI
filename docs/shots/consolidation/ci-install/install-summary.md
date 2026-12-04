@@ -1,9 +1,9 @@
 ### Install test (UEFI, real installer service)
-- result: FAIL
-- install time: 1.1 s (Install call to Finished)
-- installed size: 1 MB (du of the installed root)
-- installed disk pictured: no
-- stages: prepare 
+- result: PASS
+- install time: 27.1 s (Install call to Finished)
+- installed size: 1981 MB (du of the installed root)
+- installed disk pictured: yes
+- stages: prepare copy configure bootloader finish 
 
 ```
 NAME      SIZE FSTYPE PARTLABEL
