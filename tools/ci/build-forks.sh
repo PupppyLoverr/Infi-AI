@@ -16,7 +16,7 @@ cutefish_dev=$(for c in os/cutefish/packaging/debian/*/debian/control; do
   awk '/^Build-Depends:/{f=1;sub(/^Build-Depends:/,"")} f&&/^[A-Z][A-Za-z-]*:/&&!/^Build-Depends:/{f=0} f' "$c"
 done | tr ',' '\n' | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/|.*//' | awk '{print $1}' | grep '^cutefish' | sort -u)
 tools/ci/ci-apt.sh build-essential cmake ninja-build pkg-config clang lld ccache python3 dpkg-dev \
-  file generate-ninja libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
+  file generate-ninja libgtest-dev libgmock-dev dbus xvfb xauth libweston-14-dev weston cutefish-webkit cutefish-toolkit $cutefish_dev
 # ci/install-build-deps.sh uses sudo (installed by ci-apt.sh) and leaves out the Cutefish packages.
 ci/install-build-deps.sh
 apt-get install -y -q --no-install-recommends cutefish-webkit-dev 2>/dev/null || echo "note: cutefish-webkit-dev is not in the suite"
@@ -52,19 +52,26 @@ sed -i "s/^Version: .*/Version: ${v}+nexiloop1/" "$tk/root/DEBIAN/control"
 dpkg-deb --root-owner-group -Zzstd -b "$tk/root" "$OUT/cutefish-toolkit_${v}+nexiloop1_${DEBARCH}.deb"
 rm -rf "$tk"
 
-# 2. Compositor, with its unit tests (the two known failures are tracked in plan P5).
+# ctest NAME DIR: run a build's unit tests, record the result, stop the build on a failure.
+run_tests() {
+  if ( cd "$2" && dbus-run-session -- ctest --output-on-failure -j"$(nproc)" > "$B/ctest-$1.log" 2>&1 ); then
+    echo "- $1 ctest: **pass** ($(grep -o '[0-9]* tests passed.*' "$B/ctest-$1.log" || true))" >> "$summary"
+  else
+    echo "- $1 ctest: **FAIL**" >> "$summary"; tail -80 "$B/ctest-$1.log"; tail -80 "$B/ctest-$1.log" | sed 's/^/    /' >> "$summary"; exit 1
+  fi
+}
+
+# 2. Compositor, with its unit tests (all of them: the two that failed before were fixed in P5).
 cmake -S os/cutefish/compositor -B "$B/compositor" "${CM[@]}" -DBUILD_TESTING=ON
 cmake --build "$B/compositor"
-if ( cd "$B/compositor" && ctest --output-on-failure -j"$(nproc)" -E 'protocol_binding_test|notification_view_test' > "$B/ctest.log" 2>&1 ); then
-  echo "- compositor ctest: **pass** ($(grep -o '[0-9]* tests passed' "$B/ctest.log" || true); 2 known failures excluded)" >> "$summary"
-else
-  echo "- compositor ctest: **FAIL**" >> "$summary"; tail -60 "$B/ctest.log"; tail -60 "$B/ctest.log" | sed 's/^/    /' >> "$summary"; exit 1
-fi
+run_tests compositor "$B/compositor"
 
-# 3. Files, the Setup Assistant (installer tree) and Ask.
-for p in filemanager:os/cutefish/filemanager installer:os/cutefish/installer ask:os/nexiloop/ask; do
-  cmake -S "${p#*:}" -B "$B/${p%%:*}" "${CM[@]}" -DBUILD_TESTING=OFF
-  cmake --build "$B/${p%%:*}"
+# 3. Files and Ask with their tests, and the Setup Assistant (installer tree).
+for p in filemanager:os/cutefish/filemanager:ON ask:os/nexiloop/ask:ON installer:os/cutefish/installer:OFF; do
+  IFS=: read -r name src tests <<< "$p"
+  cmake -S "$src" -B "$B/$name" "${CM[@]}" -DBUILD_TESTING="$tests"
+  cmake --build "$B/$name"
+  [ "$tests" = ON ] && run_tests "$name" "$B/$name"
 done
 
 # 4. Packages.
