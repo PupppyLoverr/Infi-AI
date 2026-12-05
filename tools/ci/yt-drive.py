@@ -64,7 +64,7 @@ done
 LOG, CMDS = [], []
 
 
-class H(http.server.BaseHTTPRequestHandler):
+class Helper(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         body = (HELPER.replace('"$URL"', "'" + url + "'") if self.path == "/t" else (CMDS.pop(0) if CMDS and self.path == "/cmd" else "")).encode()
         self.send_response(200); self.end_headers(); self.wfile.write(body)
@@ -82,7 +82,7 @@ class H(http.server.BaseHTTPRequestHandler):
         pass
 
 
-threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever, daemon=True).start()
+threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8000), Helper).serve_forever, daemon=True).start()
 q = Qmp(qmp_path)
 step = 0
 
