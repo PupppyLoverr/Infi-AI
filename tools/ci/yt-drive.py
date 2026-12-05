@@ -4,11 +4,12 @@ notch's media viewer against YouTube playing in Ask. The image is used as built:
 
 Usage: yt-drive.py QMP_SOCKET SERIAL_LOG OUT_DIR URL
 
-The terminal typed into the VM starts a loop that writes the MPRIS player state (as the notch reads
-it) to the serial port every two seconds as "MPRIS ..." lines; this script prints the latest one
-after every step, so each click on the notch is checked against what the player itself reports.
+One short line typed into the VM's terminal fetches a helper script from this host (QEMU user
+networking reaches it as 10.0.2.2:8000). The helper closes the installer, opens the URL in Ask, posts
+the MPRIS player state (as the notch reads it) back every two seconds and runs the few shell commands
+this driver queues (locking the session). The notch itself is only ever clicked.
 """
-import json, os, socket, sys, time
+import http.server, json, os, socket, sys, threading, time
 
 qmp_path, serial, out, url = sys.argv[1:5]
 W, H = 1280, 800
@@ -37,6 +38,51 @@ class Qmp:
                 return msg
 
 
+HELPER = r"""#!/bin/sh
+H=http://10.0.2.2:8000
+post() { curl -s -m 5 --data-binary "$1" "$H/log" >/dev/null 2>&1; }
+post "helper started as $(id -un)"
+pkill -f 'cutefish-installer|nexiloop-setup-assistant' 2>/dev/null
+sudo -n pkill -f 'cutefish-installer|nexiloop-setup-assistant' 2>/dev/null
+sleep 1; post "installer left: $(pgrep -fa 'cutefish-installer|setup-assistant' | head -3 | tr '\n' ' ')"
+(setsid nexiloop-ask "$URL" >/tmp/ask.log 2>&1 &)
+post "ask started"
+while sleep 2; do
+  b=$(busctl --user list --no-legend 2>/dev/null | awk '/^org[.]mpris[.]MediaPlayer2/{print $1}' | tr '\n' ' ')
+  f=${b%% *}; p=/org/mpris/MediaPlayer2; i=org.mpris.MediaPlayer2.Player
+  if [ -n "$f" ]; then
+    st=$(busctl --user get-property "$f" $p $i PlaybackStatus 2>/dev/null)
+    po=$(busctl --user get-property "$f" $p $i Position 2>/dev/null)
+    ti=$(busctl --user get-property "$f" $p $i Metadata 2>/dev/null | grep -o 'xesam:title" s "[^"]*' | head -1)
+    post "MPRIS players=[$b] $st pos=$po $ti"
+  else
+    post "MPRIS players=[] (none on the bus)"
+  fi
+  c=$(curl -s -m 3 "$H/cmd"); [ -n "$c" ] && { post "ran: $c"; sh -c "$c" >/dev/null 2>&1 & }
+done
+"""
+LOG, CMDS = [], []
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = (HELPER.replace('"$URL"', "'" + url + "'") if self.path == "/t" else (CMDS.pop(0) if CMDS and self.path == "/cmd" else "")).encode()
+        self.send_response(200); self.end_headers(); self.wfile.write(body)
+
+    def do_POST(self):
+        line = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode(errors="replace").strip()
+        LOG.append(time.strftime("%H:%M:%S ") + line)
+        with open(os.path.join(out, "mpris.log"), "a") as f:
+            f.write(LOG[-1] + "\n")
+        if not line.startswith("MPRIS"):
+            log("vm:", line)
+        self.send_response(200); self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever, daemon=True).start()
 q = Qmp(qmp_path)
 step = 0
 
@@ -46,11 +92,8 @@ def log(*a):
 
 
 def mpris():
-    try:
-        lines = [l for l in open(serial, errors="replace") if l.startswith("MPRIS ")]
-        return lines[-1].strip() if lines else "MPRIS (nothing yet)"
-    except OSError:
-        return "MPRIS (no serial log)"
+    m = [l for l in LOG if " MPRIS " in l]
+    return m[-1] if m else "MPRIS (nothing yet)"
 
 
 def shot(name, wait=2):
@@ -108,36 +151,30 @@ def type_text(text):
     log("typed", repr(text[:80]))
 
 
-# The MPRIS loop: the first player on the session bus, its status, position and title, every 2 s.
-LOOP = ("(while sleep 2; do b=$(busctl --user list --no-legend | awk '/^org.mpris.MediaPlayer2/{print $1}' | head -1); "
-        "p=/org/mpris/MediaPlayer2; i=org.mpris.MediaPlayer2.Player; "
-        "echo \"MPRIS $(date +%T) ${b:-none} $(busctl --user get-property $b $p $i PlaybackStatus 2>/dev/null) "
-        "pos=$(busctl --user get-property $b $p $i Position 2>/dev/null) "
-        "$(busctl --user get-property $b $p $i Metadata 2>/dev/null | grep -o 'xesam:title\" s \"[^\"]*' | head -1)\"; "
-        "done | sudo tee /dev/ttyS0 >/dev/null) &")
-
 log("waiting for the live desktop")
 time.sleep(150)
 shot("desktop-at-start", 0)
 # Terminal is the dock's third icon while the installer is open (00-live-installer).
 click(440, 752, pause=6)
 shot("terminal", 1)
-type_text("pkill -f cutefish-installer; " + LOOP + "\n")
-time.sleep(2)
-type_text(f"nexiloop-ask '{url}' &\n")
-shot("youtube-loading", 35)
+type_text("curl -s 10.0.2.2:8000/t | sh\n")
+shot("youtube-loading", 40)
 shot("youtube-loaded", 15)
-# Start playback: a click in the player, then YouTube's own "k" if it is still paused.
-click(640, 330, pause=4)
-shot("youtube-after-click", 6)
-shot("youtube-playing", 10)
+# YouTube often starts by itself; if the player is not playing, click the video, then its "k" key.
+if "Playing" not in mpris():
+    click(450, 330, pause=4)
+    shot("youtube-after-click", 6)
+if "Playing" not in mpris():
+    key("k", pause=4)
+    shot("youtube-after-k", 4)
+shot("youtube-playing", 6)
 
 # The notch: compact pill while something plays, then open it.
 move(200, 400)
 shot("notch-compact-while-playing", 3)
 click(640, 16, pause=2)
 shot("notch-opened", 1)
-# The media tab of the open notch (music note in the tab strip under the card).
+# The media tab of the open notch (music note in the tab strip under the card, as in 11-notch-media).
 click(675, 192, pause=2)
 shot("notch-media", 1)
 # Pause from the notch, then play again.
@@ -167,8 +204,8 @@ click(640, 16, pause=2)
 click(675, 192, pause=2)
 shot("notch-media-again", 1)
 key("esc")
-# Lock screen with the track (Super+L), then back.
-key("meta_l", "l", pause=4)
-shot("lock-screen-playing", 2)
+# Lock screen with the track, then back.
+CMDS.append("loginctl lock-session")
+shot("lock-screen-playing", 8)
 key("esc")
 log("done")
