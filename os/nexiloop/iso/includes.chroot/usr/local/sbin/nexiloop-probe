@@ -103,6 +103,8 @@ diag() {
     coredumpctl list --no-pager 2>/dev/null | tail -5 | while read -r l; do say diag 0 "core: $l"; done
     dpkg-divert --list 2>/dev/null | grep -E 'nexiloop' | while read -r l; do say diag 0 "divert: $l"; done
     dpkg-query -W -f '${Package} ${Version}\n' 'cutefish-*' 'nexiloop-*' 'cupertino-*' 2>/dev/null | while read -r l; do say diag 0 "pkg: $l"; done
+    # Scroll shots stayed unscrolled: record whether the virtio tablet offers a wheel (REL bit 8, 0x100).
+    awk '/^N: /{n=$0} /^B: REL=/{print n" "$2}' /proc/bus/input/devices 2>/dev/null | while read -r l; do say diag 0 "input: $l"; done
 }
 diag
 pss idle
@@ -110,7 +112,24 @@ pss idle
 shot() { sleep "${2:-3}"; say shot "$1"; sleep 1; }
 click() { say click "$1" "$2"; sleep 1.5; }
 key() { say key "$1"; sleep 1.2; }
-wheel() { say wheel "$1" "$2" "$3"; sleep 1.5; }  # wheel X Y NOTCHES through virtio-tablet (P5)
+wheel() { # wheel X Y NOTCHES through virtio-tablet (P5); counts the kernel's REL_WHEEL events to tell a
+    # missing wheel in the VM apart from one the desktop drops.
+    local dev; dev=$(awk '/^N: /{t=/Tablet/} t&&/^H: /{for(i=1;i<=NF;i++) if($i~/^event/) print $i}' /proc/bus/input/devices | head -n1)
+    if [[ -n "$dev" ]]; then
+        python3 -c 'import os,select,struct,sys,time
+n=0; fd=os.open(sys.argv[1],os.O_RDONLY); end=time.time()+4
+while time.time()<end:
+    if not select.select([fd],[],[],max(0,end-time.time()))[0]: break
+    for i in range(0,len(b:=os.read(fd,24*64))-23,24):
+        _,_,t,c,v=struct.unpack("llHHi",b[i:i+24])
+        if t==2 and c in (8,11): n+=1
+print(n)' "/dev/input/$dev" > /tmp/nxp-wheel.count 2>/dev/null & local pid=$!
+        sleep 0.5
+    fi
+    say wheel "$1" "$2" "$3"; sleep 3.6
+    [[ -n "$dev" ]] && { wait "$pid" 2>/dev/null; say input "$(cat /tmp/nxp-wheel.count 2>/dev/null || echo -)" "kernel-wheel-events-for-$3"; }
+    true
+}
 isl() { as_user busctl --user call org.nexiloop.Island /Island org.nexiloop.Island "$@" >/dev/null 2>&1 || true; }
 spot() { as_user busctl --user call org.nexiloop.Spotlight /Spotlight org.nexiloop.Spotlight "$@" >/dev/null 2>&1 || true; }
 conf() { # conf SECTION KEY VALUE: nexiloop shell.conf, written the way Settings writes it
