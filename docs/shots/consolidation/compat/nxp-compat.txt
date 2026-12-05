@@ -1,29 +1,33 @@
 NXP start
-NXP boot 6.35 uptime_s
-NXP compositor 1137 nexi
-NXP desktop 6.37 uptime_s
-NXP diag 0 session: 1 1000 nexi seat0 1070 user    tty2 no -
-NXP diag 0 session: 2 1000 nexi -     1074 manager -    no -
+NXP boot 7.30 uptime_s
+NXP compositor 1134 nexi
+NXP desktop 7.32 uptime_s
+NXP diag 0 session: 1 1000 nexi seat0 1067 user    tty2 no -
+NXP diag 0 session: 2 1000 nexi -     1071 manager -    no -
 NXP diag 0 user: State=active
 NXP diag 0 user: Sessions=2 1
 NXP diag 0 libseat:  seatd=unknown ok not-installed
-NXP diag 0 zram-wait:  41ms systemd-zram-setup@zram0.service; 32ms dev-zram0.swap;
-NXP diag 0 ps: avahi           1001 avahi-daemon: running [nexiloop.local]
-NXP diag 0 ps: root            1065 /usr/bin/cutefish-dm
-NXP diag 0 ps: root            1070 /usr/libexec/cutefish-dm-helper
-NXP diag 0 ps: nexi            1117 /usr/bin/cutefish-session
-NXP diag 0 ps: nexi            1137 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-vqj0os/ready.json
-NXP diag 0 ps: root            1149 /bin/bash /usr/local/sbin/nexiloop-probe
-NXP diag 0 ps: nexi            1182 cutefish-appruntime
-NXP diag 0 ps: nexi            1183 cutefish-services
-NXP diag 0 ps: nexi            1219 cutefish-filemanager --daemon --desktop-socket 3
-NXP diag 0 ps: nexi            1220 cutefish-polkit-agent
-NXP diag 0 ps: nexi            1236 cutefish-calendar-reminders
-NXP diag 0 ps: nexi            1241 cutefish-clock-alarms
-NXP diag 0 ps: nexi            1243 cutefish-installer --autostart
-NXP diag 0 ps: nexi            1252 /usr/bin/nexiloop-settingsd
-NXP diag 0 ps: root            1352 /bin/bash /usr/local/sbin/nexiloop-probe
-NXP diag 0 journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+NXP diag 0 zram-wait:  35ms dev-zram0.swap; 32ms systemd-zram-setup@zram0.service;
+NXP diag 0 ps: avahi            999 avahi-daemon: running [nexiloop.local]
+NXP diag 0 ps: root            1063 /usr/bin/cutefish-dm
+NXP diag 0 ps: root            1067 /usr/libexec/cutefish-dm-helper
+NXP diag 0 ps: nexi            1111 /usr/bin/cutefish-session
+NXP diag 0 ps: nexi            1134 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-Z41nRm/ready.json
+NXP diag 0 ps: root            1146 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 ps: nexi            1179 cutefish-appruntime
+NXP diag 0 ps: nexi            1180 cutefish-services
+NXP diag 0 ps: nexi            1216 cutefish-filemanager --daemon --desktop-socket 3
+NXP diag 0 ps: nexi            1222 cutefish-polkit-agent
+NXP diag 0 ps: nexi            1245 cutefish-calendar-reminders
+NXP diag 0 ps: nexi            1246 cutefish-clock-alarms
+NXP diag 0 ps: nexi            1249 cutefish-installer --autostart
+NXP diag 0 ps: nexi            1255 /usr/bin/nexiloop-settingsd
+NXP diag 0 ps: root            1349 /bin/bash /usr/local/sbin/nexiloop-probe
+NXP diag 0 journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
+NXP diag 0 journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
+NXP diag 0 journal: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+NXP diag 0 journal: Please enable it if your BIOS has the CPPC option.
+NXP diag 0 journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
 NXP diag 0 journal: The group `powerdev' does not exist.
 NXP diag 0 journal: The group `scanner' does not exist.
 NXP diag 0 journal: The group `debian-tor' does not exist.
@@ -36,50 +40,52 @@ NXP diag 0 divert: diversion of /usr/bin/cutefish-compositor to /usr/bin/cutefis
 NXP diag 0 divert: diversion of /usr/bin/cutefish-filemanager to /usr/bin/cutefish-filemanager.cutefish by nexiloop-filemanager
 NXP diag 0 divert: diversion of /usr/share/applications/cutefish-reef.desktop to /usr/share/nexiloop/macapps/cutefish-reef.desktop.diverted by nexiloop-macapps
 NXP diag 0 pkg: cupertino-settings 1.0~20261202.1
-NXP diag 0 pkg: cutefish-calculator 1.0~git20261203201656.e863c4f-1+ci20261204225013
-NXP diag 0 pkg: cutefish-calendar 1.0~git20261203201659.b57b824-1+ci20261204225013
-NXP diag 0 pkg: cutefish-clock 1.0~git20261203201849.9827c72-1+ci20261204225013
-NXP diag 0 pkg: cutefish-compositor 1.0~git20261204071409.78bcbb9-1+ci20261204225013
+NXP diag 0 pkg: cutefish-calculator 1.0~git20261203201656.e863c4f-1+ci20261205015224
+NXP diag 0 pkg: cutefish-calendar 1.0~git20261203201659.b57b824-1+ci20261205015224
+NXP diag 0 pkg: cutefish-clock 1.0~git20261203201849.9827c72-1+ci20261205015224
+NXP diag 0 pkg: cutefish-compositor 1.0~git20261205011254.70e167a-1+ci20261205015224
 NXP diag 0 pkg: cutefish-computer-use 1.0-1+nexiloop1
 NXP diag 0 pkg: cutefish-computer-use-dbgsym 1.0-1+nexiloop1
-NXP diag 0 pkg: cutefish-core 1.0~git20261203201910.701303e-1+ci20261204225013
-NXP diag 0 pkg: cutefish-desktop 1.0+git20261204224728.1d20f77+ci20261204225013
-NXP diag 0 pkg: cutefish-disk-utility 1.0~git20261203201929.d0f7bfe-1+ci20261204225013
-NXP diag 0 pkg: cutefish-dm 1.0~git20261203201918.8236a7e-1+ci20261204225013
-NXP diag 0 pkg: cutefish-filemanager 1.0~git20261203201932.e120824-1+ci20261204225013
-NXP diag 0 pkg: cutefish-framework 1.0~git20261203201920.a8890fd-1+ci20261204225013
-NXP diag 0 pkg: cutefish-icon-theme 1.0~git20261120125937.79e9253-1+ci20261204225013
-NXP diag 0 pkg: cutefish-installer 1.0~git20261203201923.e4eabee-1+ci20261204225013
-NXP diag 0 pkg: cutefish-plymouth-theme 1.0~git20261114134211.d7f6543-1+ci20261204225013
-NXP diag 0 pkg: cutefish-preview 1.0~git20261203201934.74e9ea9-1+ci20261204225013
-NXP diag 0 pkg: cutefish-qt-plugins 1.0~git20261101125043.8d79992-1+ci20261204225013
+NXP diag 0 pkg: cutefish-core 1.0~git20261203201910.701303e-1+ci20261205015224
+NXP diag 0 pkg: cutefish-desktop 1.0+git20261204224728.1d20f77+ci20261205015224
+NXP diag 0 pkg: cutefish-disk-utility 1.0~git20261203201929.d0f7bfe-1+ci20261205015224
+NXP diag 0 pkg: cutefish-dm 1.0~git20261203201918.8236a7e-1+ci20261205015224
+NXP diag 0 pkg: cutefish-filemanager 1.0~git20261205004612.3cef140-1+ci20261205015224
+NXP diag 0 pkg: cutefish-framework 1.0~git20261203201920.a8890fd-1+ci20261205015224
+NXP diag 0 pkg: cutefish-icon-theme 1.0~git20261120125937.79e9253-1+ci20261205015224
+NXP diag 0 pkg: cutefish-installer 1.0~git20261203201923.e4eabee-1+ci20261205015224
+NXP diag 0 pkg: cutefish-plymouth-theme 1.0~git20261114134211.d7f6543-1+ci20261205015224
+NXP diag 0 pkg: cutefish-preview 1.0~git20261203201934.74e9ea9-1+ci20261205015224
+NXP diag 0 pkg: cutefish-qt-plugins 1.0~git20261101125043.8d79992-1+ci20261205015224
 NXP diag 0 pkg: cutefish-reef
-NXP diag 0 pkg: cutefish-release 1.0+git20261204224728.1d20f77+ci20261204225013
-NXP diag 0 pkg: cutefish-settings 1.0~git20261203201937.bef9fa5-1+ci20261204225013
-NXP diag 0 pkg: cutefish-system-monitor 1.0~git20261203201940.1d8f7eb-1+ci20261204225013
-NXP diag 0 pkg: cutefish-terminal 1.0~git20261203103805.cb93f8d-1+ci20261204225013
-NXP diag 0 pkg: cutefish-text-editor 1.0~git20261203201945.55219b3-1+ci20261204225013
-NXP diag 0 pkg: cutefish-toolkit 1.0~git20261204032456.09bd80c-1+ci20261204225013+nexiloop1
-NXP diag 0 pkg: cutefish-video-player 1.0~git20261203201948.09620b8-1+ci20261204225013
-NXP diag 0 pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261204225013
+NXP diag 0 pkg: cutefish-release 1.0+git20261204224728.1d20f77+ci20261205015224
+NXP diag 0 pkg: cutefish-settings 1.0~git20261205011413.8ae1dab-1+ci20261205015224
+NXP diag 0 pkg: cutefish-system-monitor 1.0~git20261203201940.1d8f7eb-1+ci20261205015224
+NXP diag 0 pkg: cutefish-terminal 1.0~git20261203103805.cb93f8d-1+ci20261205015224
+NXP diag 0 pkg: cutefish-text-editor 1.0~git20261205003909.e11715d-1+ci20261205015224
+NXP diag 0 pkg: cutefish-toolkit 1.0~git20261205003909.b1e01a3-1+ci20261205004442+nexiloop1
+NXP diag 0 pkg: cutefish-video-player 1.0~git20261203201948.09620b8-1+ci20261205015224
+NXP diag 0 pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261205015224
 NXP diag 0 pkg: cutefish-webkit 2.54.2~git20261128121802.64dc904-1+ci20261128143603
-NXP diag 0 pkg: nexiloop-ask 1.0~202612050055
+NXP diag 0 pkg: nexiloop-ask 1.0~202612050159
 NXP diag 0 pkg: nexiloop-branding 1.0~20261203
-NXP diag 0 pkg: nexiloop-compositor 1.0~202612050055
-NXP diag 0 pkg: nexiloop-filemanager 1.0~202612050055
+NXP diag 0 pkg: nexiloop-compositor 1.0~202612050159
+NXP diag 0 pkg: nexiloop-filemanager 1.0~202612050159
 NXP diag 0 pkg: nexiloop-intelligence 1.0~20261203.2
 NXP diag 0 pkg: nexiloop-macapps 1.0~20261203.2
 NXP diag 0 pkg: nexiloop-settingsd 1.0~20261203.2
-NXP diag 0 pkg: nexiloop-setup-assistant 1.0~202612050055
+NXP diag 0 pkg: nexiloop-setup-assistant 1.0~202612050159
 NXP diag 0 pkg: nexiloop-terminal 1.0~20261203
 NXP diag 0 pkg: nexiloop-winapps 1.0~20261203.2
-NXP idle 586 TOTAL
-NXP idle 511 USER
-NXP idle 240 cutefish-compos
-NXP idle 96 cutefish-instal
+NXP diag 0 input: N: Name="VirtualPS/2 VMware VMMouse" REL=103
+NXP diag 0 input: N: Name="QEMU Virtio Tablet" REL=100
+NXP idle 591 TOTAL
+NXP idle 516 USER
+NXP idle 245 cutefish-compos
+NXP idle 95 cutefish-instal
 NXP idle 58 cutefish-filema
 NXP idle 36 cutefish-servic
-NXP idle 34 cutefish-polkit
+NXP idle 33 cutefish-polkit
 NXP idle 11 systemd
 NXP idle 11 packagekitd
 NXP idle 9 NetworkManager
@@ -89,10 +95,10 @@ NXP idle 6 pipewire
 NXP idle 6 ModemManager
 NXP idle 4 systemd-udevd
 NXP idle 4 systemd-journal
+NXP idle 4 dbus-daemon
 NXP idle 3 wpa_supplicant
 NXP idle 3 polkitd
 NXP idle 3 gnome-keyring-d
-NXP idle 3 dbus-daemon
 NXP idle 3 cutefish-sessio
 NXP idle 3 cutefish-clock-
 NXP idle 3 cutefish-calend
@@ -113,46 +119,46 @@ NXP idle 1 accounts-daemon
 NXP idle 0 sort
 NXP idle 0 rtkit-daemon
 NXP idle 0 mpris-proxy
-NXP idle 809 USED_FREE_M
-NXP compmap-idle 137 [heap]
-NXP compmap-idle 50 [anon]
+NXP idle 796 USED_FREE_M
+NXP compmap-idle 139 [heap]
+NXP compmap-idle 53 [anon]
 NXP compmap-idle 21 /usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
 NXP compmap-idle 8 /usr/bin/cutefish-compositor
 NXP compmap-idle 4 /usr/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so
 NXP compmap-idle 3 /memfd:mesa-shared
 NXP compmap-idle 2 /usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0
-NXP compstats-idle heap: arena 150.5 MiB, in use 181.9 MiB, free 13.9 MiB, mmapped 45.3 MiB, releasable at the top 0.0 MiB
-NXP compstats-idle gl textures in texels: 30 owned 36.9 MiB, 0 imported 0.0 MiB
+NXP compstats-idle heap: arena 151.1 MiB, in use 186.2 MiB, free 13.4 MiB, mmapped 48.4 MiB, releasable at the top 0.0 MiB
+NXP compstats-idle gl textures in texels: 30 owned 36.8 MiB, 0 imported 0.0 MiB
 NXP compstats-idle gl owned under 64 KiB: 0, 0.0 MiB
 NXP compstats-idle gl owned under 256 KiB: 2, 0.3 MiB
-NXP compstats-idle gl owned under 1 MiB: 23, 18.3 MiB
+NXP compstats-idle gl owned under 1 MiB: 23, 18.2 MiB
 NXP compstats-idle gl owned under 4 MiB: 4, 13.3 MiB
 NXP compstats-idle gl owned 4 MiB or more: 1, 5.0 MiB
-NXP compstats-idle gl owned by glass: 17, 15.0 MiB
+NXP compstats-idle gl owned by glass: 17, 14.9 MiB
 NXP compstats-idle gl owned by window snapshot: 3, 9.6 MiB
 NXP compstats-idle gl owned by surface: 2, 5.8 MiB
 NXP compstats-idle gl owned by wallpaper: 1, 3.9 MiB
 NXP compstats-idle gl owned by panel: 5, 2.0 MiB
 NXP compstats-idle gl owned by shadow: 2, 0.6 MiB
 NXP compstats-idle gl large: 1408x928 5.0 MiB window snapshot
-NXP compstats-idle skia: 12 resources, 0.2 MiB, purgeable 0.1 MiB
+NXP compstats-idle skia: 22 resources, 4.3 MiB, purgeable 0.2 MiB
 NXP compstats-idle wallpaper decodes: 1, 3.9 MiB
 NXP compat-fetch 0 exe
 NXP compat-mime 0 NexiloopWin32Demo.exe application/vnd.microsoft.portable-executable -> nexiloop-winapps.desktop
 NXP compat-wine-ondemand 0 not-started-by-user (pkexec); installing as root
 NXP compat-wine-version 0 wine-10.0 (Debian 10.0~repack-6)
 NXP shot 70-wine-win32
-NXP compat-wine ok 272s
+NXP compat-wine ok 273s
 NXP compat-fetch 0 dmg
 NXP compat-mime 0 HexFiend.dmg application/x-apple-diskimage -> cutefish-filemanager.desktop
 NXP diag 0 before-reef: overlay         2.0G  1.8G  219M  89% /
 NXP compat-reef-ondemand 0 not-started-by-user (pkexec); installing as root
-NXP compat-reef-version 0 0.1~git20261128101843.fe9a2b0+ci20261204234713
+NXP compat-reef-version 0 0.1~git20261205003312.3c1d151+ci20261205015220
 NXP compat-macapps-backends 0 {"backends":[{"available":true,"cpus":["x86_64"],"name":"reef"},{"available":false,"cpus":["x86_64","i386"],"name":"darling"}],"preferred":"auto"}
 NXP compat-dmg-install 0 /home/nexi/Applications/Hex Fiend.app
 NXP compat-macho 0 {"bundle":{"architectures":["x86_64","arm64"],"executable":"/home/nexi/Applications/HexFiend.app/Contents/MacOS/HexFiend","icon":"/home/nexi/Applications/HexFiend.app/Contents/Resources/hex_icon.icns","id":"com.ridiculousfish.HexFiend","minimum_macos":"10.14.6","name":"HexFiend","path":"/home/nexi/Applications/HexFiend.app","version":"2.18.1"},"outcome":{"backend":"reef","outcome":"runs"}}
 NXP shot 71-reef-hexfiend
-NXP compat-reef ok 215s
+NXP compat-reef ok 216s
 NXP shot 72-ask-downloads
 NXP ask-download ok NexiloopWin32Demo (1).exe 1 new
 NXP done
