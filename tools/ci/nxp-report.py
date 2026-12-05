@@ -60,7 +60,9 @@ for path in sys.argv[1:]:
     if diag:
         print("<details><summary>Session diagnostics</summary>\n\n```\n" + "\n".join(diag) + "\n```\n</details>\n")
     nl = {n: v for v, n in st.get("nl", [])}
-    if nl:
+    if "package-missing" in nl:
+        print("**nL Intelligence**: not in this image (the packages it was built from predate it)\n")
+    elif nl:
         num = lambda k: int(nl[k]) if nl.get(k, "").isdigit() else None
         idle, off, after = num("idle-pss-mb"), num("processes-while-off"), num("processes-after-disable")
         verdict = lambda ok: "PASS" if ok else "MISS"

@@ -258,6 +258,12 @@ impl Engine {
     }
 
     pub fn utility(&self, name: &str, arg: &str) -> Result<Value, String> {
+        // "canvas:<id>": a shown or saved canvas, which the notch page asks for when OpenCanvas expands it.
+        if let Some(id) = name.strip_prefix("canvas:") {
+            let c = self.shown(id).ok_or_else(|| format!("no canvas {id}"))?;
+            let prov = c["provenance"].as_str().unwrap_or("ai").to_string();
+            return canvas::validate(&c, &prov, &broker::registered).map_err(|e| e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("; "));
+        }
         let c = utility::build(name, &self.ctx(), if arg.is_empty() { None } else { Some(arg) })?;
         let c = canvas::validate(&c, "live", &broker::registered).map_err(|e| e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("; "))?;
         self.remember_shown(&c);
@@ -648,7 +654,7 @@ impl Engine {
         };
         self.show(0, c.clone());
         if let Some(bus) = self.calls.as_ref() {
-            let _ = bus.call_method(Some("org.nexiloop.Island"), "/Island", Some("org.nexiloop.Island"), "expand", &("intelligence",));
+            let _ = bus.call_method(Some("org.nexiloop.Island"), "/Island", Some("org.nexiloop.Island"), "expand", &(format!("intelligence:canvas:{}", c["id"].as_str().unwrap_or("")),));
         }
         Ok(c)
     }
