@@ -1,5 +1,13 @@
 #!/bin/sh
 set -e
+# divert DIVERTED PATH: divert PATH to ours unless another package already diverts it (Cutefish's
+# cutefish-release diverts os-release since 4 Dec 2026); either way PATH then becomes our link.
+divert() {
+    holder=$(dpkg-divert --listpackage "$2")
+    if [ -z "$holder" ] || [ "$holder" = nexiloop-branding ]; then
+        dpkg-divert --package nexiloop-branding --add --rename --divert "$1" "$2"
+    fi
+}
 if [ "$1" = configure ]; then
     # Cutefish reads its default wallpaper from cutefishos/default.jpg; point it at ours.
     dpkg-divert --package nexiloop-branding --add --rename \
@@ -11,11 +19,9 @@ if [ "$1" = configure ]; then
     else
         ln -sf nexiloop-wave.jpg /usr/share/backgrounds/cutefishos/default.jpg
     fi
-    dpkg-divert --package nexiloop-branding --add --rename \
-        --divert /usr/lib/os-release.debian /usr/lib/os-release
+    divert /usr/lib/os-release.debian /usr/lib/os-release
     ln -sf nexiloop/os-release /usr/lib/os-release
-    dpkg-divert --package nexiloop-branding --add --rename \
-        --divert /etc/lsb-release.debian /etc/lsb-release
+    divert /etc/lsb-release.debian /etc/lsb-release
     ln -sf /usr/lib/nexiloop/lsb-release /etc/lsb-release
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
         plymouth-set-default-theme nexiloop || true

@@ -8,6 +8,9 @@ Rules-Requires-Root: no
 
 Package: nexiloop-branding
 Architecture: all
+# cutefish-release (Cutefish nightly, since 4 Dec 2026) diverts os-release too: when it exists it is
+# configured first, and the postinst then leaves its diversion alone (see nexiloop-branding.postinst).
+Pre-Depends: cutefish-release | base-files
 Depends: ${misc:Depends}, cutefish-wallpapers, base-files
 Recommends: plymouth, plymouth-themes
 Description: nexiloopOS branding: os-release, wallpapers, boot splash, greetings
