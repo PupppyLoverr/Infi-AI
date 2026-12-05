@@ -1,2 +1,45 @@
-22:44:07 waiting for the live desktop
-22:46:37 shot 01-desktop-at-start ok | MPRIS (nothing yet)
+22:49:38 waiting for the live desktop
+22:52:08 shot 01-desktop-at-start ok | MPRIS (nothing yet)
+22:52:09 click 440 752
+22:52:16 shot 02-terminal ok | MPRIS (nothing yet)
+22:52:17 typed 'curl -s 10.0.2.2:8000/t | sh\n'
+22:52:17 vm: helper started as nexi
+22:52:18 vm: installer left:
+22:52:18 vm: ask started
+22:52:57 shot 03-youtube-loading ok | 22:52:57 MPRIS players=[] (none on the bus)
+22:53:12 shot 04-youtube-loaded ok | 22:53:11 MPRIS players=[] (none on the bus)
+22:53:12 click 450 330
+22:53:22 shot 05-youtube-after-click ok | 22:53:21 MPRIS players=[] (none on the bus)
+22:53:22 key k
+22:53:30 shot 06-youtube-after-k ok | 22:53:29 MPRIS players=[] (none on the bus)
+22:53:36 shot 07-youtube-playing ok | 22:53:35 MPRIS players=[] (none on the bus)
+22:53:39 shot 08-notch-compact-while-playing ok | 22:53:37 MPRIS players=[] (none on the bus)
+22:53:39 click 640 16
+22:53:42 shot 09-notch-opened ok | 22:53:41 MPRIS players=[] (none on the bus)
+22:53:43 click 675 192
+22:53:46 shot 10-notch-media ok | 22:53:45 MPRIS players=[] (none on the bus)
+22:53:46 click 640 135
+22:53:50 shot 11-notch-after-pause-click ok | 22:53:49 MPRIS players=[] (none on the bus)
+22:53:55 shot 12-notch-paused-5s-later ok | 22:53:53 MPRIS players=[] (none on the bus)
+22:53:55 click 640 135
+22:53:59 shot 13-notch-after-play-click ok | 22:53:58 MPRIS players=[] (none on the bus)
+22:54:00 click 679 98
+22:54:04 shot 14-notch-seek-70 ok | 22:54:04 MPRIS players=[] (none on the bus)
+22:54:04 click 581 98
+22:54:08 shot 15-notch-seek-20 ok | 22:54:08 MPRIS players=[] (none on the bus)
+22:54:09 click 690 135
+22:54:15 shot 16-notch-after-next ok | 22:54:14 MPRIS players=[] (none on the bus)
+22:54:15 click 589 135
+22:54:20 shot 17-notch-after-previous ok | 22:54:20 MPRIS players=[] (none on the bus)
+22:54:20 click 564 192
+22:54:23 shot 18-notch-home ok | 22:54:22 MPRIS players=[] (none on the bus)
+22:54:23 key esc
+22:54:27 shot 19-page-after-notch-closed ok | 22:54:26 MPRIS players=[] (none on the bus)
+22:54:28 click 640 16
+22:54:30 click 675 192
+22:54:33 shot 20-notch-media-again ok | 22:54:32 MPRIS players=[] (none on the bus)
+22:54:33 key esc
+22:54:34 vm: ran: loginctl lock-session
+22:54:42 shot 21-lock-screen-playing ok | 22:54:40 MPRIS players=[] (none on the bus)
+22:54:42 key esc
+22:54:42 done
