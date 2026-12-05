@@ -4,9 +4,10 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
     rm -f /usr/share/backgrounds/cutefishos/default.jpg /usr/lib/os-release /etc/lsb-release
     dpkg-divert --package nexiloop-branding --remove --rename \
         --divert /usr/share/backgrounds/cutefishos/default.jpg.cutefish /usr/share/backgrounds/cutefishos/default.jpg
-    dpkg-divert --package nexiloop-branding --remove --rename \
-        --divert /usr/lib/os-release.debian /usr/lib/os-release
-    dpkg-divert --package nexiloop-branding --remove --rename \
-        --divert /etc/lsb-release.debian /etc/lsb-release
+    for f in /usr/lib/os-release /etc/lsb-release; do
+        if [ "$(dpkg-divert --listpackage "$f")" = nexiloop-branding ]; then
+            dpkg-divert --package nexiloop-branding --remove --rename --divert "$f.debian" "$f"
+        fi
+    done
 fi
 #DEBHELPER#
