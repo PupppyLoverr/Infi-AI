@@ -643,7 +643,8 @@ impl Engine {
     }
 
     pub fn open(&self, id: &str) -> Result<Value, String> {
-        let c = self.shared.lock().unwrap().memory.canvas(id, None).ok_or("no saved canvas with that id")?;
+        // A saved canvas, or one shown this session (a dropped file's, a utility's).
+        let c = self.shown(id).ok_or("no canvas with that id")?;
         // Saved canvases are checked again: the file could have been edited.
         let c = canvas::validate(&c, c["provenance"].as_str().unwrap_or("ai"), &broker::registered)
             .map_err(|e| format!("the saved canvas no longer validates: {}", e.first().map(|x| x.to_string()).unwrap_or_default()))?;
