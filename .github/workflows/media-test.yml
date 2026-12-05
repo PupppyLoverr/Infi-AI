@@ -3,6 +3,9 @@ name: Notch media test (YouTube)
 # Boots an ISO that CI already built, unchanged, and plays YouTube in Ask to test the notch's media
 # viewer by keyboard, mouse and screen only (tools/ci/yt-drive.py). Screenshots go to docs/shots/youtube.
 on:
+  push:
+    branches: [claude-consolidation-rewrite-branches]
+    paths: ['.github/workflows/media-test.yml', 'tools/ci/yt-drive.py']
   workflow_dispatch:
     inputs:
       run_id:
@@ -29,13 +32,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nexiloopOS-1.0-debian13-amd64
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ inputs.run_id || '47474651398' }}
           github-token: ${{ github.token }}
           path: iso
 
       - name: Boot and drive
         env:
-          URL: ${{ inputs.url }}
+          URL: ${{ inputs.url || 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }}
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-gui libarchive-tools imagemagick >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
@@ -71,4 +74,4 @@ jobs:
 
       - name: Publish screenshots to the branch
         if: always()
-        run: tools/ci/publish-shots.sh shots docs/shots/youtube "YouTube notch media test on ISO run ${{ inputs.run_id }}"
+        run: tools/ci/publish-shots.sh shots docs/shots/youtube "YouTube notch media test on ISO run ${{ inputs.run_id || '47474651398' }}"
