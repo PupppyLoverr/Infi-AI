@@ -1,0 +1,74 @@
+name: Notch media test (YouTube)
+
+# Boots an ISO that CI already built, unchanged, and plays YouTube in Ask to test the notch's media
+# viewer by keyboard, mouse and screen only (tools/ci/yt-drive.py). Screenshots go to docs/shots/youtube.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'nexiloopOS ISO run whose amd64 ISO to boot'
+        required: true
+        default: '47474651398'
+      url:
+        description: 'YouTube URL to play'
+        required: true
+        default: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  youtube:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: nexiloopOS-1.0-debian13-amd64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: iso
+
+      - name: Boot and drive
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-system-gui libarchive-tools imagemagick >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          ISO=$(find iso -name '*.iso' | head -n1); echo "ISO: $ISO"; sha256sum "$ISO"
+          mkdir -p k raw shots
+          bsdtar -xf "$ISO" -C k live/vmlinuz live/initrd.img
+          # The same boot as the ISO workflow, without "nexiloop.probe": the image runs as a user gets it.
+          qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 4 -device virtio-vga -display none \
+            -kernel k/live/vmlinuz -initrd k/live/initrd.img \
+            -append "boot=live components quiet splash loglevel=3 plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1" \
+            -cdrom "$ISO" -serial file:serial.log -device virtio-tablet-pci \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
+            -qmp unix:qmp.sock,server,nowait -nic user,model=virtio-net-pci &
+          QPID=$!
+          timeout 20m python3 tools/ci/yt-drive.py qmp.sock serial.log raw "$URL" | tee drive.log || true
+          kill $QPID 2>/dev/null || true
+          for f in raw/*.ppm; do [ -e "$f" ] && convert "$f" -quality 85 "shots/$(basename "${f%.ppm}").jpg"; done
+          grep -a '^MPRIS ' serial.log > shots/mpris.log || true
+          cp drive.log shots/drive.log
+          { echo '### MPRIS as the notch sees it'; echo '```'; tail -n 60 shots/mpris.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls shots
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-media-test
+          path: |
+            shots/
+            serial.log
+          if-no-files-found: ignore
+
+      - name: Publish screenshots to the branch
+        if: always()
+        run: tools/ci/publish-shots.sh shots docs/shots/youtube "YouTube notch media test on ISO run ${{ inputs.run_id }}"
