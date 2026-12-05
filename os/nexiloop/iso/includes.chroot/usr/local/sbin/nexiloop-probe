@@ -293,10 +293,50 @@ shot 01-desktop
 click 22 14; shot 02-nl-menu 2; key esc
 conf Desktop BigClock true; shot 03-desktop-big-clock; conf Desktop BigClock false
 
-# Something playing (MPRIS through the video player's mpv), so the media views have a track:
-# a generated two-minute tone, never a real recording.
+# Something playing (MPRIS through the video player's mpv), so the media views have a track. A real
+# recording first: a public-domain performance found on Wikimedia Commons while the probe runs (the VM
+# has a network). If that fails, a generated two-minute tone.
+fetch_music() {
+    as_user python3 - <<'PY' 2>/dev/null
+import json, os, re, urllib.parse, urllib.request
+d = os.path.expanduser("~/Music"); os.makedirs(d, exist_ok=True)
+ua = {"User-Agent": "nexiloop-probe/1.0 (CI media test)"}
+def get(u, t=30):
+    return urllib.request.urlopen(urllib.request.Request(u, headers=ua), timeout=t).read()
+for q in ("Musopen Chopin Nocturne", "Musopen Satie Gymnopedie", "Musopen Debussy", "Musopen Beethoven"):
+    api = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
+        "gsrsearch": q + " filetype:audio", "gsrlimit": 20, "prop": "imageinfo",
+        "iiprop": "url|size|mime|extmetadata"})
+    try:
+        pages = json.loads(get(api)).get("query", {}).get("pages", {}).values()
+    except Exception:
+        continue
+    for pg in sorted(pages, key=lambda x: x.get("index", 0)):
+        ii = (pg.get("imageinfo") or [{}])[0]
+        lic = ii.get("extmetadata", {}).get("LicenseShortName", {}).get("value", "")
+        if not re.search(r"public domain|cc0|pd", lic, re.I): continue
+        if ii.get("mime") not in ("application/ogg", "audio/ogg", "audio/mpeg"): continue
+        if not 300_000 < ii.get("size", 0) < 12_000_000: continue
+        name = re.sub(r"^File:|\.(ogg|oga|mp3)$", "", pg["title"], flags=re.I)
+        path = os.path.join(d, re.sub(r"[^\w .,()'-]+", "_", name) + (".mp3" if ii["mime"] == "audio/mpeg" else ".ogg"))
+        try:
+            data = get(ii["url"], 90)
+        except Exception:
+            continue
+        open(path, "wb").write(data)
+        print(path + "\t" + lic + "\t" + ii["url"])
+        raise SystemExit
+PY
+}
 play_track() {
-    as_user python3 - <<'PY' >/dev/null 2>&1 || true
+    local got path
+    got="$(fetch_music)"; path="${got%%$'\t'*}"
+    if [[ -n "$got" && -s "$path" ]]; then
+        say music 0 "real recording: $(basename "$path") | ${got#*$'\t'}"
+    else
+        say music 0 "no recording reached; generated tone"
+        as_user python3 - <<'PY' >/dev/null 2>&1 || true
 import math, os, struct, wave
 d = os.path.expanduser("~/Music"); os.makedirs(d, exist_ok=True)
 p = os.path.join(d, "Golden Hour - nexiloop Demo.wav")
@@ -305,9 +345,28 @@ if not os.path.exists(p):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
         w.writeframes(b"".join(struct.pack("<h", int(2000 * math.sin(2 * math.pi * (220 + 110 * (i // 16000 % 3)) * i / 8000))) for i in range(8000 * 120)))
 PY
-    app cutefish-video-player "$(getent passwd "$LIVEUSER" | cut -d: -f6)/Music/Golden Hour - nexiloop Demo.wav"; sleep 6
+        path="$(getent passwd "$LIVEUSER" | cut -d: -f6)/Music/Golden Hour - nexiloop Demo.wav"
+    fi
+    app cutefish-video-player "$path"; sleep 6
     hide_player
 }
+# MPRIS as any client sees it: mpris PROPERTY prints the player's value ("" with no player).
+mpris() {
+    local bus; bus="$(as_user busctl --user list --no-legend 2>/dev/null | awk '/^org\.mpris\.MediaPlayer2\./{print $1; exit}')"
+    [[ -n "$bus" ]] || return 0
+    as_user busctl --user get-property "$bus" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$1" 2>/dev/null
+}
+mpris_meta() { # title | artist | length in s, from the player's Metadata
+    local bus; bus="$(as_user busctl --user list --no-legend 2>/dev/null | awk '/^org\.mpris\.MediaPlayer2\./{print $1; exit}')"
+    [[ -n "$bus" ]] || { echo "no player"; return 0; }
+    as_user busctl --user --json=short get-property "$bus" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Metadata 2>/dev/null |
+        python3 -c 'import json,sys
+m=json.load(sys.stdin)["data"]
+g=lambda k:(m.get(k) or {}).get("data")
+a=g("xesam:artist"); a=", ".join(a) if isinstance(a,list) else (a or "-")
+print(" | ".join([str(g("xesam:title") or "-"), a, "%d s" % ((g("mpris:length") or 0)/1e6), "art " + ("yes" if g("mpris:artUrl") else "no")]))' 2>/dev/null || echo "unreadable"
+}
+pos_s() { local v; v="$(mpris Position)"; v="${v#x }"; [[ "$v" =~ ^[0-9]+$ ]] && echo $(( v / 1000000 )) || echo -; }
 # The player plays audio only; its empty window would cover the notch and lock shots, so it is
 # minimised (MPRIS keeps the track in the notch and on the lock screen).
 hide_player() {
@@ -331,6 +390,35 @@ shot 10-notch-idle 2
 for v in home media lyrics calendar weather shelf clipboard pomodoro widgets tools system audio ai notes storage capture remover face; do
     isl expand s "$v"; shot "11-notch-$v" 3
 done
+# The media view against the player itself: every click in the notch is checked through MPRIS, the
+# way any other app sees the player. Coordinates are the expanded media card (11-notch-media):
+# play/pause at 640,135, next 690,135, previous 589,135, scrubber 542..738 at y 98.
+isl collapse; sleep 1
+say music 0 "now playing: $(mpris_meta)"
+shot 16-music-compact 2
+isl expand s media; sleep 2
+s0="$(mpris PlaybackStatus)"; p0="$(pos_s)"; shot 16-music-playing 1
+say music 0 "before clicks: status ${s0:-none}, position ${p0}s"
+click 640 135; sleep 1.5; s1="$(mpris PlaybackStatus)"; shot 16-music-paused 1
+say musiccheck "$([[ "$s1" == *Paused* ]] && echo 1 || echo 0)" "pause click -> ${s1:-none}"
+pa="$(pos_s)"; sleep 3; pb="$(pos_s)"
+say musiccheck "$([[ "$pa" == "$pb" ]] && echo 1 || echo 0)" "position holds while paused: ${pa}s -> ${pb}s"
+click 640 135; sleep 1.5; s2="$(mpris PlaybackStatus)"
+say musiccheck "$([[ "$s2" == *Playing* ]] && echo 1 || echo 0)" "play click -> ${s2:-none}"
+q0="$(pos_s)"; click 679 98; sleep 1.5; q1="$(pos_s)"; shot 16-music-seek-70 1
+say musiccheck "$([[ "$q1" =~ ^[0-9]+$ && "$q0" =~ ^[0-9]+$ && $q1 -gt $((q0 + 5)) ]] && echo 1 || echo 0)" "scrubber click at 70%: ${q0}s -> ${q1}s of $(mpris_meta | awk -F' [|] ' '{print $3}')"
+click 556 98; sleep 1.5; q2="$(pos_s)"; shot 16-music-seek-10 1
+say musiccheck "$([[ "$q2" =~ ^[0-9]+$ && "$q1" =~ ^[0-9]+$ && $q2 -lt $q1 ]] && echo 1 || echo 0)" "scrubber click at 10%: ${q1}s -> ${q2}s"
+click 589 135; sleep 1.5; q3="$(pos_s)"
+say music 0 "previous click: ${q2}s -> ${q3}s, $(mpris_meta | cut -d'|' -f1)"
+click 690 135; sleep 2; shot 16-music-after-next 1
+say music 0 "next click (one track queued): status $(mpris PlaybackStatus), $(mpris_meta | cut -d'|' -f1)"
+isl expand s home; shot 16-music-home 2
+isl expand s lyrics; shot 16-music-lyrics 2
+isl collapse; sleep 1
+if [[ "$(mpris PlaybackStatus)" != *Playing* ]]; then
+    hide_player; app cutefish-video-player "$(ls -t "$(getent passwd "$LIVEUSER" | cut -d: -f6)"/Music/* | head -n1)"; sleep 6; hide_player
+fi
 isl collapse
 isl setActivity sssu agent 'Claude' 'Refactoring' 16739166; shot 12-notch-activity 3
 isl clearActivity s agent

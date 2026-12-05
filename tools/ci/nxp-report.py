@@ -75,6 +75,15 @@ for path in sys.argv[1:]:
         for v, n in st.get("nltext", []):
             print(f"- {v}: `{n[:200]}`")
         print()
+    music, checks = st.get("music", []), st.get("musiccheck", [])
+    if music or checks:
+        ok = sum(v == "1" for v, _ in checks)
+        print(f"**Notch media viewer** ({ok} of {len(checks)} checks pass, each read back from the player over MPRIS):\n")
+        for _, n in music:
+            print(f"- {n[:240]}")
+        for v, n in checks:
+            print(f"- {'PASS' if v == '1' else 'MISS'}: {n[:240]}")
+        print()
     miss = [n for _, n in st.get("apps-missing", [])]
     if miss:
         print("Apps not found: " + ", ".join(miss) + "\n")
