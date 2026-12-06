@@ -7,6 +7,7 @@
 #include <clocale>
 #include <cstdlib>
 #include <filesystem>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -74,7 +75,8 @@ Application::Application(int argc, char** argv, Platform platform)
         m_connection = wayland::Connection::open(*m_loop);
         if (!m_connection)
             std::exit(1);
-        m_gpu = gpu::EglContext::createInBackground(m_connection->display());
+        if (!softwareRendering())
+            m_gpu = gpu::EglContext::createInBackground(m_connection->display());
         m_connection->onOutputsChanged = [this] {
             screensChanged();
         };
@@ -273,6 +275,15 @@ std::vector<Application::Screen> Application::screens() const
                            output.workArea, output.scale, output.primary});
     }
     return screens;
+}
+
+bool Application::softwareRendering()
+{
+    static const bool software = [] {
+        const char* value = std::getenv("CUTEFISH_SOFTWARE_RENDERING");
+        return value && *value && std::string_view(value) != "0";
+    }();
+    return software;
 }
 
 bool Application::isConnectionLost() const

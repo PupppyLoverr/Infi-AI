@@ -160,6 +160,7 @@ add_library(cutefish-toolkit SHARED
     wayland/main_menu.cpp
     wayland/text_input.cpp
     wayland/shell_surface.cpp
+    wayland/shm_buffers.cpp
     wayland/wayland_window.cpp
     ui/about_dialog.cpp
     ui/animated_image.cpp

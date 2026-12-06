@@ -23,6 +23,7 @@
 #include "include/gpu/ganesh/gl/GrGLTypes.h"
 
 #include "gpu/egl_context.h"
+#include "wayland/shm_buffers.h"
 #include "ui/application.h"
 #include "ui/frame_submission.h"
 #include "ui/frame_submission_private.h"
@@ -40,10 +41,10 @@ WaylandWindow::WaylandWindow(Window* window)
 {
 }
 
-WaylandWindow::WaylandWindow(Window* window, Connection& connection, gpu::EglContext& context)
+WaylandWindow::WaylandWindow(Window* window, Connection& connection, gpu::EglContext* context)
     : PlatformWindow(window)
     , m_connection(&connection)
-    , m_gpu(&context)
+    , m_gpu(context)
     , m_shell(std::make_unique<ShellSurface>(connection, static_cast<ShellSurface::Delegate*>(this)))
 {
 }
@@ -52,7 +53,7 @@ WaylandWindow::WaylandWindow(Window* window, StatusItemClient* statusItem)
     : PlatformWindow(window)
     , m_connection(&Application::instance()->connection())
     , m_statusItem(statusItem)
-    , m_gpu(&Application::instance()->gpu())
+    , m_gpu(Application::instance()->gpu())
     , m_shell(std::make_unique<ShellSurface>(*m_connection, static_cast<ShellSurface::Delegate*>(this),
                                              ShellSurface::StatusItemRole {}))
 {
@@ -62,12 +63,14 @@ WaylandWindow::~WaylandWindow()
 {
     for (SubsurfaceClient* client : std::vector<SubsurfaceClient*>(m_subsurfaces))
         client->parentGone();
-    auto& gpu = *m_gpu;
-    if (m_eglSurface != EGL_NO_SURFACE) {
-        gpu.makeCurrent(m_eglSurface);
+    if (m_gpu && m_eglSurface != EGL_NO_SURFACE) {
+        m_gpu->makeCurrent(m_eglSurface);
         m_surface.reset();
-        gpu.destroySurface(m_eglSurface);
+        m_offscreen.reset();
+        m_gpu->destroySurface(m_eglSurface);
     }
+    m_surface.reset();
+    m_offscreen.reset();
     if (m_eglWindow)
         wl_egl_window_destroy(m_eglWindow);
 }
@@ -378,9 +381,11 @@ bool WaylandWindow::present(SizeF size, double scale, bool opaque, const PaintFu
     if (!m_shell)
         return false;
     auto* application = Application::instance();
-    auto& gpu = *m_gpu;
     const int width = int(std::lround(size.width * bufferScale(scale)));
     const int height = int(std::lround(size.height * bufferScale(scale)));
+    if (!m_gpu)
+        return presentShm(size, width, height, opaque, paint);
+    auto& gpu = *m_gpu;
     if (!m_eglWindow) {
         m_eglWindow = wl_egl_window_create(m_shell->surface(), width, height);
         m_eglSurface = gpu.createSurface(m_eglWindow);
@@ -470,12 +475,95 @@ bool WaylandWindow::present(SizeF size, double scale, bool opaque, const PaintFu
     gpu.swapBuffers(m_eglSurface, damage, height);
     for (SubsurfaceClient* client : std::vector<SubsurfaceClient*>(m_subsurfaces))
         client->parentCommitted();
+    m_presentedOnce = true;
     return true;
+}
+
+bool WaylandWindow::presentShm(SizeF size, int width, int height, bool opaque, const PaintFunction& paint)
+{
+    auto* application = Application::instance();
+    if (!m_shm)
+        m_shm = std::make_unique<ShmBuffers>(m_connection->shm());
+    const SkSurfaceProps properties = application->text().surfaceProps();
+    const ShmBuffers::Frame frame = m_shm->acquire(width, height, properties);
+    if (!frame.surface)
+        return false;
+    m_bufferWidth = width;
+    m_bufferHeight = height;
+    // No GPU textures here: what reads what lies under views reads a copy
+    // of the window's own in memory, kept between frames like the GL one.
+    const bool offscreen = backdropWindowsOffscreen()
+            && (windowHasUnderlays(m_window) || windowHasBackdrop(m_window));
+    if (!offscreen) {
+        m_offscreen.reset();
+        m_offscreenDrawn = false;
+        m_offscreenDamage.clear();
+    } else if (!m_offscreen || m_offscreen->width() != width || m_offscreen->height() != height) {
+        const SkImageInfo info = SkImageInfo::Make(width, height, kBGRA_8888_SkColorType, kPremul_SkAlphaType);
+        m_offscreen = SkSurfaces::Raster(info, &properties);
+        m_offscreenDrawn = false;
+        m_offscreenDamage.clear();
+    }
+    const bool drawsOffscreen = offscreen && m_offscreen;
+    const std::vector<Rect> damage = drawsOffscreen
+            ? paint(m_offscreen->getCanvas(), m_offscreenDrawn ? 1 : 0)
+            : paint(frame.surface->getCanvas(), frame.age);
+    std::vector<Rect> bufferDamage = damage;
+    if (drawsOffscreen) {
+        m_offscreenDrawn = true;
+        m_offscreenDamage.push_front(damage);
+        const bool whole = frame.age <= 0 || size_t(frame.age) > m_offscreenDamage.size();
+        SkRegion changed;
+        if (!whole) {
+            for (int i = 0; i < frame.age; ++i) {
+                for (const Rect& rect : m_offscreenDamage[size_t(i)])
+                    changed.op(SkIRect::MakeXYWH(rect.x, rect.y, rect.width, rect.height), SkRegion::kUnion_Op);
+            }
+        }
+        while (m_offscreenDamage.size() > 4)
+            m_offscreenDamage.pop_back();
+        if (whole || !changed.isEmpty()) {
+            SkCanvas* canvas = frame.surface->getCanvas();
+            canvas->save();
+            if (!whole)
+                canvas->clipRegion(changed);
+            SkPaint copy;
+            copy.setBlendMode(SkBlendMode::kSrc);
+            m_offscreen->draw(canvas, 0, 0, SkSamplingOptions(), &copy);
+            canvas->restore();
+        }
+    }
+    noteFrameDrawn(m_window, width, height, drawsOffscreen);
+
+    for (SubsurfaceClient* client : std::vector<SubsurfaceClient*>(m_subsurfaces))
+        client->parentCommitting();
+    m_shell->prepareCommit(int(size.width), int(size.height), opaque);
+    wl_surface* surface = m_shell->surface();
+    wl_surface_attach(surface, frame.buffer, 0, 0);
+    // What changed since the frame shown last; the whole buffer when the
+    // painter says nothing (as EGL takes a swap without damage).
+    if (bufferDamage.empty() || frame.age <= 0) {
+        wl_surface_damage_buffer(surface, 0, 0, width, height);
+    } else {
+        for (const Rect& rect : bufferDamage)
+            wl_surface_damage_buffer(surface, rect.x, rect.y, rect.width, rect.height);
+    }
+    wl_surface_commit(surface);
+    m_shm->presented();
+    for (SubsurfaceClient* client : std::vector<SubsurfaceClient*>(m_subsurfaces))
+        client->parentCommitted();
+    m_presentedOnce = true;
+    return true;
+}
+
+size_t WaylandWindow::sharedMemoryBytes() const
+{
+    return m_shm ? m_shm->bytes() : 0;
 }
 
 bool WaylandWindow::presentUnchanged(SizeF size, double scale, bool opaque)
 {
-    if (!m_shell || !m_eglWindow || int(std::lround(size.width * bufferScale(scale))) != m_bufferWidth
+    if (!m_shell || !m_presentedOnce || int(std::lround(size.width * bufferScale(scale))) != m_bufferWidth
         || int(std::lround(size.height * bufferScale(scale))) != m_bufferHeight
         || !m_shell->canCommitUnchanged(int(size.width), int(size.height), opaque))
         return false;

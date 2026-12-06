@@ -86,6 +86,9 @@ void chooseRenderer(bool headless)
         // Pages are then drawn and composited with the CPU (web_area.cpp): no GL in the web
         // processes, so none of them loads a software GL driver (llvmpipe) of its own.
         setenv("HIFI_SOFTWARE", "1", 0);
+        // Nor in Hi-Fi's own: its windows are drawn with the CPU into shared memory, where
+        // llvmpipe alone (libLLVM, the gallium driver and their heap) cost over 70 MB.
+        setenv("CUTEFISH_SOFTWARE_RENDERING", "1", 0);
     }
 }
 

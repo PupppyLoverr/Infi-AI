@@ -105,7 +105,13 @@ public:
     bool isConnectionLost() const;
     // Wayland only.
     wayland::Connection& connection() const { return *m_connection; }
-    gpu::EglContext& gpu() const { return *m_gpu; }
+    // Null while windows draw with the CPU, see softwareRendering().
+    gpu::EglContext* gpu() const { return m_gpu.get(); }
+    // Whether windows draw with the CPU into shared memory instead of with
+    // OpenGL ES: CUTEFISH_SOFTWARE_RENDERING=1 asks for it, as on a machine
+    // without a GPU, where a software GL driver would cost tens of megabytes
+    // in every process. No GL driver is then loaded at all.
+    static bool softwareRendering();
     // Waits for the fonts the first time, which load on a thread of their
     // own while the application starts.
     TextContext& text() const;

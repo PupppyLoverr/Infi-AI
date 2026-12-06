@@ -22,9 +22,11 @@ std::unique_ptr<TrustedConnection> TrustedConnection::fromFd(int fd)
     connection->m_connection = wayland::Connection::openFd(application->loop(), fd);
     if (!connection->m_connection)
         return nullptr;
-    connection->m_gpu = gpu::EglContext::create(connection->m_connection->display());
-    if (!connection->m_gpu)
-        return nullptr;
+    if (!Application::softwareRendering()) {
+        connection->m_gpu = gpu::EglContext::create(connection->m_connection->display());
+        if (!connection->m_gpu)
+            return nullptr;
+    }
     TrustedConnection* self = connection.get();
     connection->m_connection->onOutputsChanged = [self] {
         if (self->onOutputsChanged)
