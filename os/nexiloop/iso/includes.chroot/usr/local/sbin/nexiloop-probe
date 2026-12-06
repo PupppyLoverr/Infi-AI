@@ -704,7 +704,7 @@ if command -v hi-fi >/dev/null && hi-fi --help 2>&1 | grep -q -- '--budget'; the
 t = sys.stdin.read(); j = json.loads(t[t.index("{"):t.rindex("}") + 1])
 print("budget", j["pss_kb"], "live=%d processes=%d tabs=%d pages=%s" % (j["live_tabs"], j["processes"], j["tabs"], j.get("page_processes", "site")))
 for p in sorted(j.get("detail", []), key=lambda p: -p["pss_kb"]):
-    print("proc", p["pss_kb"], p["name"].replace(" ", "_"))
+    print("proc", p["pss_kb"], p["name"].replace(" ", "_"), "threads=%d" % p.get("threads", 0))
     for m in p.get("maps", []):
         print("map", m["pss_kb"], p["name"].replace(" ", "_"), m["name"])' 2>/dev/null)"
         if ! grep -q '^budget ' <<<"$res"; then say hifi-budget 0 "$label" no-report; return; fi

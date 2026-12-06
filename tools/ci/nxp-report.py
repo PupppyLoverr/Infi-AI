@@ -84,7 +84,8 @@ for path in sys.argv[1:]:
             words = n.split()
             label = words[0] if words else "?"
             if label not in limits:
-                print(f"- {n}\n")
+                mb = int(v) / 1024 if v.isdigit() else 0
+                print(f"- {label}: {mb:.0f} MB ({' '.join(words[1:])}; for comparison, not a gate)")
                 continue
             mb = int(v) / 1024 if v.isdigit() else 0
             live = next((int(w[5:]) for w in words if w.startswith("live=") and w[5:].isdigit()), -1)
@@ -92,7 +93,8 @@ for path in sys.argv[1:]:
             print(f"- {label}: {mb:.0f} MB ({' '.join(words[1:])}; budget {limits[label]} MB with {want[label]} live: {'PASS' if ok else 'MISS'})")
         print()
         procs, maps = st.get("hifi-proc", []), st.get("hifi-map", [])
-        for label in limits:
+        labels = list(limits) + [w[0] for _, n in hb for w in [n.split()] if w and w[0] not in limits]
+        for label in labels:
             by = {}
             for v, n in procs:
                 w = n.split()

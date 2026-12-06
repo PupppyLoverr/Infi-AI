@@ -95,7 +95,13 @@ std::vector<std::pair<std::string, uint64_t>> pssByMapping(pid_t pid, size_t lim
         std::string range, perms, offset, dev, inode, path;
         fields >> range >> perms >> offset >> dev >> inode;
         std::getline(fields >> std::ws, path);
-        name = path.empty() ? "[anon]" : path;
+        if (path.empty()) {
+            const uint64_t start = std::strtoull(range.c_str(), nullptr, 16);
+            const uint64_t end = std::strtoull(range.c_str() + range.find('-') + 1, nullptr, 16);
+            name = anonymousKind(start, end, perms);
+        } else {
+            name = path;
+        }
     }
     std::vector<std::pair<std::string, uint64_t>> out(by.begin(), by.end());
     std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
@@ -142,6 +148,28 @@ uint64_t treePssKb(pid_t root, const std::string& proc)
     for (pid_t p : processTree(root, proc))
         sum += processPssKb(p, proc);
     return sum;
+}
+
+std::string anonymousKind(uint64_t start, uint64_t end, const std::string& perms)
+{
+    constexpr uint64_t MiB = 1024 * 1024;
+    const uint64_t size = end > start ? end - start : 0;
+    if (perms.find('x') != std::string::npos)
+        return "[anon jit]";
+    if (size >= 1024 * MiB)
+        return "[anon reserved]";
+    if (start % (64 * MiB) == 0 && size <= 64 * MiB)
+        return "[anon malloc arena]";
+    if (size >= 8 * MiB - 64 * 1024 && size <= 8 * MiB + 64 * 1024)
+        return "[anon stack]";
+    if (size < MiB)
+        return "[anon]";
+    return size < 64 * MiB ? "[anon 1-64 MiB]" : "[anon 64 MiB-1 GiB]";
+}
+
+int processThreads(pid_t pid, const std::string& proc)
+{
+    return int(field(proc + "/" + std::to_string(pid) + "/status", "Threads"));
 }
 
 double memoryPressure(const std::string& path)

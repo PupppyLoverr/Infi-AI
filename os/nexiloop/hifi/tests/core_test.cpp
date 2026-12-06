@@ -214,6 +214,32 @@ static void proc(const std::string& dir)
     std::ofstream(dir + "/meminfo") << "MemTotal: 100 kB\nMemAvailable:  4242 kB\n";
     EQ(memAvailableKb(dir + "/meminfo"), uint64_t(4242));
     EQ(memTotalKb(dir + "/meminfo"), uint64_t(100));
+
+    const uint64_t MiB = 1024 * 1024;
+    EQ(anonymousKind(0x7f0000000000, 0x7f0000001000, "r-xp"), std::string("[anon jit]"));
+    EQ(anonymousKind(0x200000000, 0x200000000 + 32768 * MiB, "rw-p"), std::string("[anon reserved]"));
+    EQ(anonymousKind(64 * MiB * 1000, 64 * MiB * 1000 + 3 * MiB, "rw-p"), std::string("[anon malloc arena]"));
+    EQ(anonymousKind(5 * MiB, 13 * MiB, "rw-p"), std::string("[anon stack]"));
+    EQ(anonymousKind(5 * MiB, 5 * MiB + 4096, "rw-p"), std::string("[anon]"));
+    EQ(anonymousKind(5 * MiB, 25 * MiB, "rw-p"), std::string("[anon 1-64 MiB]"));
+    EQ(anonymousKind(5 * MiB, 205 * MiB, "rw-p"), std::string("[anon 64 MiB-1 GiB]"));
+    // smaps: anonymous mappings are counted by kind, files by path.
+    std::ofstream(root + "/10/smaps") << "7f0000000000-7f0000001000 r-xp 00000000 00:00 0 \n"
+                                         "Pss:                 12 kB\n"
+                                         "7c000000-7c500000 rw-p 00000000 00:00 0 \n"
+                                         "Pss:                300 kB\n"
+                                         "55550000-55560000 r--p 00000000 08:01 42   /usr/lib/libx.so\n"
+                                         "Pss:                 40 kB\n"
+                                         "3e800000-3e801000 rw-p 00000000 00:00 0   [heap]\n"
+                                         "Pss:                  8 kB\n";
+    const auto maps = pssByMapping(10, 8, root);
+    EQ(maps.size(), size_t(4));
+    EQ(maps[0].first, std::string("[anon malloc arena]"));
+    EQ(maps[0].second, uint64_t(300));
+    EQ(maps[1].first, std::string("/usr/lib/libx.so"));
+    EQ(maps[2].first, std::string("[anon jit]"));
+    std::ofstream(root + "/10/status") << "Name:\tweb\nThreads:\t17\nVmRSS:\t2000 kB\n";
+    EQ(processThreads(10, root), 17);
 }
 
 static void pageProcesses()

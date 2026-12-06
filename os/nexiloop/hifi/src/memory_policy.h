@@ -43,10 +43,18 @@ std::vector<pid_t> processTree(pid_t root, const std::string& proc = "/proc");
 uint64_t treePssKb(pid_t root, const std::string& proc = "/proc");
 // The process's name (/proc/PID/comm), "" when it has gone.
 std::string processName(pid_t pid, const std::string& proc = "/proc");
-// Where a process's PSS is: KiB per mapping (a library's path, "[heap]", "[anon]" for anonymous
-// memory, "[anon:NAME]" for named regions), largest first, at most LIMIT of them.
+// Where a process's PSS is: KiB per mapping (a library's path, "[heap]", "[anon:NAME]" for named
+// regions, and anonymous memory by kind, anonymousKind), largest first, at most LIMIT of them.
 std::vector<std::pair<std::string, uint64_t>> pssByMapping(pid_t pid, size_t limit = 8,
                                                            const std::string& proc = "/proc");
+// What an unnamed anonymous mapping most likely is, from its place, size and permissions:
+// "[anon jit]" (executable: compiled JavaScript), "[anon reserved]" (1 GiB or more: an engine's
+// address-space reservation, such as JavaScriptCore's), "[anon malloc arena]" (at a 64 MiB
+// boundary and no larger: a glibc arena of another thread), "[anon stack]" (8 MiB: a thread's
+// stack), else "[anon]" for under 1 MiB, "[anon 1-64 MiB]" and "[anon 64 MiB-1 GiB]".
+std::string anonymousKind(uint64_t start, uint64_t end, const std::string& perms);
+// Threads of a process (/proc/PID/status), 0 when it has gone.
+int processThreads(pid_t pid, const std::string& proc = "/proc");
 // /proc/pressure/memory "some avg10", in percent; -1 when the kernel does not say.
 double memoryPressure(const std::string& path = "/proc/pressure/memory");
 // MemAvailable from /proc/meminfo, in KiB.

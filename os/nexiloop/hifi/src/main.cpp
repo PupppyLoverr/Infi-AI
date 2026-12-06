@@ -189,9 +189,10 @@ std::string budgetReport()
         one.insert("pid", int64_t(p));
         one.insert("name", hifi::processName(p));
         one.insert("pss_kb", int64_t(kb));
+        one.insert("threads", int64_t(hifi::processThreads(p)));
         if (kb >= 8 * 1024) {
             Value maps = Value(Value::Array {});
-            for (const auto& [name, mapKb] : hifi::pssByMapping(p, 6)) {
+            for (const auto& [name, mapKb] : hifi::pssByMapping(p, 10)) {
                 Value m = Value::object();
                 m.insert("name", name);
                 m.insert("pss_kb", int64_t(mapKb));
