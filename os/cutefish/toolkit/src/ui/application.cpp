@@ -17,6 +17,7 @@
 #include "base/session_language.h"
 #include "base/thread_pool.h"
 #include "gpu/egl_context.h"
+#include "gpu/render_device.h"
 #include "ui/appearance.h"
 #include "ui/icon_loader.h"
 #include "ui/platform_window.h"
@@ -281,7 +282,9 @@ bool Application::softwareRendering()
 {
     static const bool software = [] {
         const char* value = std::getenv("CUTEFISH_SOFTWARE_RENDERING");
-        return value && *value && std::string_view(value) != "0";
+        if (value && *value)
+            return std::string_view(value) != "0";
+        return !gpu::hasHardwareRenderer();
     }();
     return software;
 }

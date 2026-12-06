@@ -152,6 +152,7 @@ add_library(cutefish-toolkit SHARED
     gpu/egl_context.cpp
     gpu/gl_interface.cpp
     gpu/program_cache.cpp
+    gpu/render_device.cpp
     wayland/connection.cpp
     wayland/data_device.cpp
     wayland/primary_selection.cpp

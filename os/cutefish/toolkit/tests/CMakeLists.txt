@@ -114,8 +114,9 @@ target_compile_definitions(cutefish-toolkit-embedded-tests
 
 gtest_discover_tests(cutefish-toolkit-embedded-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
-# The GL interface Skia gets, read with a Skia of the test's own.
-add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp)
+# The GL interface Skia gets, read with a Skia of the test's own, and whether
+# a machine's GPU draws in hardware.
+add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp gpu/render_device_test.cpp)
 target_link_libraries(cutefish-toolkit-gl-interface-tests PRIVATE cutefish-toolkit skia GTest::gtest GTest::gtest_main)
 gtest_discover_tests(cutefish-toolkit-gl-interface-tests PROPERTIES FIXTURES_REQUIRED isolation)
 

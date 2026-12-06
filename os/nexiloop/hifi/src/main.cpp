@@ -76,19 +76,14 @@ void chooseRenderer(bool headless)
 {
     if (getenv("WEBKIT_WEB_RENDER_DEVICE_FILE"))
         return;
-    char target[256] = {};
-    const ssize_t n = readlink("/sys/class/drm/renderD128/device/driver", target, sizeof target - 1);
-    const std::string driver = n > 0 ? std::string(target, size_t(n)) : std::string();
-    const std::string name = driver.substr(driver.find_last_of('/') + 1);
-    if (headless || n <= 0 || name == "virtio_gpu" || name == "virtio-pci" || name == "bochs-drm" || name == "cirrus" ||
-        name == "simpledrm" || name == "vkms" || name == "qxl") {
+    // The toolkit draws Hi-Fi's own windows with the CPU where the machine has no GPU that draws
+    // in hardware (no render node, or a virtual display without 3D): llvmpipe would cost over 70 MB
+    // in Hi-Fi's process alone. The pages follow the same choice.
+    if (headless || ui::Application::softwareRendering()) {
         setenv("WEBKIT_WEB_RENDER_DEVICE_FILE", "/dev/null", 1);
         // Pages are then drawn and composited with the CPU (web_area.cpp): no GL in the web
         // processes, so none of them loads a software GL driver (llvmpipe) of its own.
         setenv("HIFI_SOFTWARE", "1", 0);
-        // Nor in Hi-Fi's own: its windows are drawn with the CPU into shared memory, where
-        // llvmpipe alone (libLLVM, the gallium driver and their heap) cost over 70 MB.
-        setenv("CUTEFISH_SOFTWARE_RENDERING", "1", 0);
     }
 }
 

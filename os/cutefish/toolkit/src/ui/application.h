@@ -108,9 +108,10 @@ public:
     // Null while windows draw with the CPU, see softwareRendering().
     gpu::EglContext* gpu() const { return m_gpu.get(); }
     // Whether windows draw with the CPU into shared memory instead of with
-    // OpenGL ES: CUTEFISH_SOFTWARE_RENDERING=1 asks for it, as on a machine
-    // without a GPU, where a software GL driver would cost tens of megabytes
-    // in every process. No GL driver is then loaded at all.
+    // OpenGL ES: on a machine without a GPU that draws in hardware (see
+    // gpu::hasHardwareRenderer()), where GL would run in software and cost
+    // tens of megabytes in every process. No GL driver is then loaded at
+    // all. CUTEFISH_SOFTWARE_RENDERING=1 or =0 decides instead.
     static bool softwareRendering();
     // Waits for the fonts the first time, which load on a thread of their
     // own while the application starts.
