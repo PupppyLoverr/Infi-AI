@@ -88,21 +88,33 @@ float windowCoverage() {
     if (uOutputTransform == 1) p = vec2(uViewportRect.w - p.y, p.x);
     else if (uOutputTransform == 2) p = uViewportRect.zw - p;
     else if (uOutputTransform == 3) p = vec2(p.y, uViewportRect.z - p.x);
+    // The clips, then the outline's outer and inner edges, all through the one roundedCoverage()
+    // below: each call is inlined, and a driver without a GPU (llvmpipe) keeps several copies of
+    // every program, so three call sites cost about 3.5 MB more per program there.
+    int count = uClipCount + (uOutlineWidth > 0.0 ? 2 : 0);
     float coverage = 1.0;
-    for (int i = 0; i < 16; ++i) {
-        if (i >= uClipCount)
+    float outer = 0.0;
+    for (int i = 0; i < 18; ++i) {
+        if (i >= count)
             break;
-        vec4 bounds = uClips[i];
-        if (bounds.z < 0.0) {
-            bounds.z = -bounds.z;
-            coverage = min(coverage, 1.0 - roundedCoverage(p, bounds, uClipRadii[i], 0.0));
-        } else {
-            coverage = min(coverage, roundedCoverage(p, bounds, uClipRadii[i], 0.0));
+        vec4 bounds = uOutlineBounds;
+        vec2 radius = uOutlineRadius;
+        float inset = i > uClipCount ? uOutlineWidth : 0.0;
+        bool excluded = false;
+        if (i < uClipCount) {
+            // The index stays inside the arrays even where a compiler reads both sides.
+            bounds = uClips[i < 16 ? i : 15];
+            radius = uClipRadii[i < 16 ? i : 15];
+            excluded = bounds.z < 0.0;
+            bounds.z = abs(bounds.z);
         }
-    }
-    if (uOutlineWidth > 0.0) {
-        coverage = min(coverage, roundedCoverage(p, uOutlineBounds, uOutlineRadius, 0.0)
-                      - roundedCoverage(p, uOutlineBounds, uOutlineRadius, uOutlineWidth));
+        float c = roundedCoverage(p, bounds, radius, inset);
+        if (i < uClipCount)
+            coverage = min(coverage, excluded ? 1.0 - c : c);
+        else if (i == uClipCount)
+            outer = c;
+        else
+            coverage = min(coverage, outer - c);
     }
     return coverage;
 }

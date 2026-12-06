@@ -215,6 +215,34 @@ TEST_F(RenderInternals, FailedReplacementPreservesDrawingAndOptionalSamplerCanFa
     ASSERT_FALSE(image.isNull());
     EXPECT_EQ(image.pixel(16, 16), test::kRed);
     EXPECT_FALSE(renderer->importDmaBuf({}));
+    // The failure is kept: later imports do not compile the source again.
+    EXPECT_FALSE(EglRendererTestAccess::hasExternalProgram(*renderer));
+    EXPECT_FALSE(EglRendererTestAccess::ensureExternalProgram(*renderer));
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
+
+TEST_F(RenderInternals, ExternalProgramIsLinkedOnFirstUseAndKeepsTheProgramInUse)
+{
+    // Not linked up front: without a GPU no client sends a DMA-BUF, and each program costs memory.
+    EXPECT_FALSE(EglRendererTestAccess::hasExternalProgram(*renderer));
+    GLint before = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &before);
+    ASSERT_TRUE(EglRendererTestAccess::ensureExternalProgram(*renderer));
+    EXPECT_TRUE(EglRendererTestAccess::hasExternalProgram(*renderer));
+    GLint after = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &after);
+    EXPECT_EQ(after, before);
+    // Once linked it stays, and drawing is unaffected.
+    ASSERT_TRUE(EglRendererTestAccess::ensureExternalProgram(*renderer));
+    const uint8_t pixel[] = {0, 0, 255, 255};
+    auto texture = renderer->createTexture({1, 1}, pixel);
+    ASSERT_TRUE(texture);
+    const auto image = renderer->captureFrame([&] {
+        renderer->clear({0, 0, 0, 1});
+        renderer->drawTexture(texture.get(), {10, 20, 32, 32}, 1);
+    });
+    ASSERT_FALSE(image.isNull());
+    EXPECT_EQ(image.pixel(16, 16), test::kBlue);
     EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 

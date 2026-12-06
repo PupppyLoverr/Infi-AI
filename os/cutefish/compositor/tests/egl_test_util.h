@@ -60,6 +60,11 @@ public:
         return renderer.m_externalProgram;
     }
 
+    static bool ensureExternalProgram(EglRenderer &renderer)
+    {
+        return renderer.ensureExternalProgram();
+    }
+
     static bool hasBackdrop(const EglRenderer &renderer) { return bool(renderer.m_backdrop); }
 
     static BackdropFilter::Holding backdropHolding(const EglRenderer &renderer)

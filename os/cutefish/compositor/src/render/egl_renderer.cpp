@@ -87,15 +87,11 @@ bool EglRenderer::initPrograms(const char *fragmentOverride, const char *externa
                                        clippedFragment(shaders::crossfade_fragment_shader).c_str());
     if (!color || !texture || !crossFade)
         return false;
-    auto external =
-            GlProgram::create(shaders::texture_vertex_shader,
-                              (externalOverride ? std::string(externalOverride)
-                                                : clippedFragment(shaders::external_fragment_shader,
-                                                                  shaders::external_extension))
-                                      .c_str());
-    if (!external)
-        CF_WARNING(cfRender)
-                << "GL_OES_EGL_image_external is unavailable; DMA-BUF buffers cannot be composited";
+    // Linked on the first DMA-BUF import (ensureExternalProgram()): without a GPU no client
+    // sends one, and a driver without a GPU keeps about 3.5 MB for each program it links.
+    std::string externalSource = externalOverride
+            ? std::string(externalOverride)
+            : clippedFragment(shaders::external_fragment_shader, shaders::external_extension);
     // A driver that cannot build blur and glass still gets a desktop without
     // them.
     auto backdrop = std::make_unique<BackdropFilter>(m_context);
@@ -111,7 +107,9 @@ bool EglRenderer::initPrograms(const char *fragmentOverride, const char *externa
     m_colorProgram = std::move(color);
     m_textureProgram = std::move(texture);
     m_crossFadeProgram = std::move(crossFade);
-    m_externalProgram = std::move(external);
+    m_externalProgram.reset();
+    m_externalSource = std::move(externalSource);
+    m_externalFailed = false;
     // A deleted program's name can come back on a new one.
     m_clipUniforms.clear();
     m_colorUniform = m_colorProgram.uniform("uColor");
@@ -129,8 +127,27 @@ bool EglRenderer::initPrograms(const char *fragmentOverride, const char *externa
     glUseProgram(m_crossFadeProgram);
     glUniform1i(m_crossFadeUniforms.fromTexture, 0);
     glUniform1i(m_crossFadeUniforms.toTexture, 1);
+    return true;
+}
+
+bool EglRenderer::ensureExternalProgram()
+{
     if (m_externalProgram)
-        resolveTextureUniforms(m_externalUniforms, m_externalProgram);
+        return true;
+    if (m_externalFailed || m_externalSource.empty())
+        return false;
+    // Callers may be between draws: the program in use is left as it was.
+    GLint previous = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &previous);
+    m_externalProgram = GlProgram::create(shaders::texture_vertex_shader, m_externalSource.c_str());
+    if (!m_externalProgram) {
+        m_externalFailed = true;
+        CF_WARNING(cfRender)
+                << "GL_OES_EGL_image_external is unavailable; DMA-BUF buffers cannot be composited";
+        return false;
+    }
+    resolveTextureUniforms(m_externalUniforms, m_externalProgram);
+    glUseProgram(GLuint(previous));
     return true;
 }
 
@@ -250,7 +267,7 @@ bool EglRenderer::updateTexture(Texture *texture, const uint8_t *pixels, int str
 
 std::shared_ptr<Texture> EglRenderer::importDmaBuf(const DmaBufAttributes &attributes)
 {
-    if (!makeContextCurrent() || !m_externalProgram)
+    if (!makeContextCurrent() || !ensureExternalProgram())
         return nullptr;
     return m_importer.import(attributes);
 }

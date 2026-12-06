@@ -13,6 +13,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "render/backdrop_filter.h"
@@ -155,6 +156,8 @@ private:
     bool initPrograms(const char *fragmentOverride = nullptr,
                       const char *externalOverride = nullptr,
                       const char *backdropOverride = nullptr);
+    // The program for external (DMA-BUF) textures, linked on first use; false when it cannot be.
+    bool ensureExternalProgram();
     bool makeCurrent(EglRenderTarget *target);
     bool makeContextCurrent();
     void applyRepaint(const base::Rect &repaint);
@@ -248,6 +251,9 @@ private:
     GlProgram m_textureProgram;
     GlProgram m_crossFadeProgram;
     GlProgram m_externalProgram;
+    // Its source, kept until ensureExternalProgram() links it, and whether that failed.
+    std::string m_externalSource;
+    bool m_externalFailed = false;
     std::vector<ClipUniforms> m_clipUniforms;
     GLint m_colorUniform = -1;
     TextureUniforms m_textureUniforms;

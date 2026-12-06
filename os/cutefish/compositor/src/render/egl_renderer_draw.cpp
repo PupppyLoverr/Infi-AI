@@ -447,7 +447,7 @@ void EglRenderer::drawTextureQuads(GlTexture *glTexture, const TextureQuad *quad
     if (!count)
         return;
     const bool external = glTexture->target() == GL_TEXTURE_EXTERNAL_OES;
-    if (external && !m_externalProgram)
+    if (external && !ensureExternalProgram())
         return;
 
     // Each quad as two triangles, the same two a strip of its corners makes.
