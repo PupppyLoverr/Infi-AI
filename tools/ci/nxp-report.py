@@ -91,6 +91,26 @@ for path in sys.argv[1:]:
             ok = v.isdigit() and int(v) > 0 and mb <= limits[label] and live == want[label]
             print(f"- {label}: {mb:.0f} MB ({' '.join(words[1:])}; budget {limits[label]} MB with {want[label]} live: {'PASS' if ok else 'MISS'})")
         print()
+        procs, maps = st.get("hifi-proc", []), st.get("hifi-map", [])
+        for label in limits:
+            by = {}
+            for v, n in procs:
+                w = n.split()
+                if len(w) >= 2 and w[0] == label and v.isdigit():
+                    c = by.setdefault(w[1], [0, 0])
+                    c[0] += int(v); c[1] += 1
+            if not by:
+                continue
+            print(f"<details><summary>Hi-Fi {label}: where the memory is</summary>\n\n| MB | process | count |\n|---:|---|---:|")
+            for name, (kb, count) in sorted(by.items(), key=lambda x: -x[1][0]):
+                print(f"| {kb / 1024:.1f} | {name} | {count} |")
+            rows = [(int(v), n.split(None, 2)) for v, n in maps if v.isdigit()]
+            rows = [(kb, w[1], w[2]) for kb, w in rows if len(w) == 3 and w[0] == label]
+            if rows:
+                print("\n| MB | process | mapping |\n|---:|---|---|")
+                for kb, proc, mapping in sorted(rows, key=lambda r: -r[0])[:30]:
+                    print(f"| {kb / 1024:.1f} | {proc} | `{mapping}` |")
+            print("</details>\n")
     music, checks = st.get("music", []), st.get("musiccheck", [])
     if music or checks:
         ok = sum(v == "1" for v, _ in checks)

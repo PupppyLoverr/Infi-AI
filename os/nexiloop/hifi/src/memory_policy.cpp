@@ -68,6 +68,42 @@ uint64_t processRssKb(pid_t pid, const std::string& proc)
     return field(proc + "/" + std::to_string(pid) + "/status", "VmRSS");
 }
 
+std::string processName(pid_t pid, const std::string& proc)
+{
+    std::ifstream in(proc + "/" + std::to_string(pid) + "/comm");
+    std::string name;
+    std::getline(in, name);
+    return name;
+}
+
+std::vector<std::pair<std::string, uint64_t>> pssByMapping(pid_t pid, size_t limit, const std::string& proc)
+{
+    // smaps: a header line per mapping ("start-end perms offset dev inode [path]"), then its fields.
+    std::ifstream in(proc + "/" + std::to_string(pid) + "/smaps");
+    std::map<std::string, uint64_t> by;
+    std::string line, name = "[anon]";
+    while (std::getline(in, line)) {
+        if (line.compare(0, 4, "Pss:") == 0) {
+            by[name] += std::strtoull(line.c_str() + 4, nullptr, 10);
+            continue;
+        }
+        // A header starts with a hexadecimal range; field lines start with a capital name and ':'.
+        const size_t dash = line.find('-');
+        if (dash == 0 || dash == std::string::npos || line.find(':') < dash)
+            continue;
+        std::istringstream fields(line);
+        std::string range, perms, offset, dev, inode, path;
+        fields >> range >> perms >> offset >> dev >> inode;
+        std::getline(fields >> std::ws, path);
+        name = path.empty() ? "[anon]" : path;
+    }
+    std::vector<std::pair<std::string, uint64_t>> out(by.begin(), by.end());
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    if (out.size() > limit)
+        out.resize(limit);
+    return out;
+}
+
 std::vector<pid_t> processTree(pid_t root, const std::string& proc)
 {
     std::multimap<pid_t, pid_t> children;

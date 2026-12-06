@@ -322,10 +322,19 @@ exists only when `~/.config/nexiloop/intelligence.conf` has `enabled=true`, so w
   - the VM probe serves five light pages from five local sites and gates the result in
     `debian.yml`: one shown with four asleep must stay under 100 MB, all five awake under 250 MB;
   - `tools/ci/hifi-budget.sh` runs the same measurement on any desktop or VM.
-- **Not verified yet:** pages loading and the memory figures. The build container can't start
-  WebKit's sandboxed web processes, because bubblewrap needs user namespaces and the container's
-  seccomp profile blocks them. The sandbox stays on, so the first real numbers come from the next
-  ISO run's probe.
+- **Where it was measured:** in the VM, not here. The build container can't start WebKit's
+  sandboxed web processes, because bubblewrap needs user namespaces and the container's seccomp
+  profile blocks them. The sandbox stays on.
+- **First measurement, ISO run 47636816826 (llvmpipe VM): both budgets missed.**
+  - one shown with four asleep: 294 MB in 8 processes, against 100 MB;
+  - all five awake: 591 MB in 32 processes, against 250 MB.
+- **Fixes since that run:**
+  - The rename had broken the no-GPU switch: `main.cpp` set `ASK_SOFTWARE` but the page code
+    read `HIFI_SOFTWARE`. So every web process composited with GL through a software driver.
+  - WebKit no longer prewarms a spare web process or caches closed ones.
+  - The measured run now reports each process and its largest mappings, and the CI summary
+    shows them.
+- The gates stay red until the figures fit.
 
 ### Remaining gaps, stated plainly
 

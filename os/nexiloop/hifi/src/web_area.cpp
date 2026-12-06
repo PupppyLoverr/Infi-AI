@@ -135,6 +135,10 @@ WKContextRef sharedContext()
 {
     static WKContextRef context = [] {
         WKContextConfigurationRef configuration = WKContextConfigurationCreate();
+        // No spare web processes: one started ahead for the next page (prewarming) and ones kept
+        // after their pages closed (the process cache) each cost a whole web process.
+        WKContextConfigurationSetPrewarmsProcessesAutomatically(configuration, false);
+        WKContextConfigurationSetUsesWebProcessCache(configuration, false);
         WKContextRef c = WKContextCreateWithConfiguration(configuration);
         WKRelease(configuration);
         WKContextSetProcessModel(c, kWKProcessModelMultipleSecondaryProcesses);
@@ -385,7 +389,10 @@ void WebArea::createView()
 
     // Without a GPU (a VM's virtio-gpu, llvmpipe) GBM cannot allocate: draw with the CPU.
     WKPreferencesRef preferences = WKPreferencesCreate();
-    if (const char* software = getenv("HIFI_SOFTWARE"); software && *software == '1') {
+    const char* software = getenv("HIFI_SOFTWARE");
+    if (!software)
+        software = getenv("ASK_SOFTWARE");  // the name before Hi-Fi
+    if (software && *software == '1') {
         WKPreferencesSetAcceleratedCompositingEnabled(preferences, false);
         WKPreferencesSetAcceleratedDrawingEnabled(preferences, false);
         WKPreferencesSetCanvasUsesAcceleratedDrawing(preferences, false);

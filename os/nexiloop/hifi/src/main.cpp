@@ -83,7 +83,9 @@ void chooseRenderer(bool headless)
     if (headless || n <= 0 || name == "virtio_gpu" || name == "virtio-pci" || name == "bochs-drm" || name == "cirrus" ||
         name == "simpledrm" || name == "vkms" || name == "qxl") {
         setenv("WEBKIT_WEB_RENDER_DEVICE_FILE", "/dev/null", 1);
-        setenv("ASK_SOFTWARE", "1", 0);
+        // Pages are then drawn and composited with the CPU (web_area.cpp): no GL in the web
+        // processes, so none of them loads a software GL driver (llvmpipe) of its own.
+        setenv("HIFI_SOFTWARE", "1", 0);
     }
 }
 
@@ -177,9 +179,28 @@ std::string budgetReport()
 {
     const pid_t self = getpid();
     uint64_t pss = 0, rss = 0;
+    // Each process with its own PSS, and where the larger ones keep it (by mapping), so a run
+    // that misses its budget says what to cut.
+    Value detail = Value(Value::Array {});
     for (pid_t p : hifi::processTree(self)) {
-        pss += hifi::processPssKb(p);
+        const uint64_t kb = hifi::processPssKb(p);
+        pss += kb;
         rss += hifi::processRssKb(p);
+        Value one = Value::object();
+        one.insert("pid", int64_t(p));
+        one.insert("name", hifi::processName(p));
+        one.insert("pss_kb", int64_t(kb));
+        if (kb >= 8 * 1024) {
+            Value maps = Value(Value::Array {});
+            for (const auto& [name, mapKb] : hifi::pssByMapping(p, 6)) {
+                Value m = Value::object();
+                m.insert("name", name);
+                m.insert("pss_kb", int64_t(mapKb));
+                maps.append(m);
+            }
+            one.insert("maps", maps);
+        }
+        detail.append(one);
     }
     int tabs = 0;
     for (const hifi::Tab& t : hifi::App::get().session.tabs())
@@ -191,6 +212,7 @@ std::string budgetReport()
     v.insert("processes", int64_t(hifi::processTree(self).size()));
     v.insert("live_tabs", hifi::App::get().liveTabs());
     v.insert("tabs", tabs);
+    v.insert("detail", detail);
     return v.serialize(true);
 }
 

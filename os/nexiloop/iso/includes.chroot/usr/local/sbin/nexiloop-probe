@@ -692,13 +692,26 @@ if command -v hi-fi >/dev/null && hi-fi --help 2>&1 | grep -q -- '--budget'; the
     python3 -m http.server 8790 --bind 0.0.0.0 --directory "$site" >/dev/null 2>&1 & srv=$!
     sleep 1
     budget_urls=(); for i in 1 2 3 4 5; do budget_urls+=("http://127.0.0.$i:8790/p$i.html"); done
-    budget_run() { # budget_run LABEL [--live]: "NXP hifi-budget PSS_KB LABEL live=N processes=N tabs=N"
-        local label="$1" r; shift
-        r="$(as_user env HIFI_NEW_INSTANCE=1 timeout 120 hi-fi --budget "$@" --report 25 "${budget_urls[@]}" 2>/dev/null \
+    budget_run() { # budget_run LABEL [--live]: "NXP hifi-budget PSS_KB LABEL live=N processes=N tabs=N",
+        # then where it went: "NXP hifi-proc KB LABEL NAME" per process and "NXP hifi-map KB LABEL
+        # NAME MAPPING" for the larger ones' biggest mappings.
+        local label="$1" out; shift
+        out="$(as_user env HIFI_NEW_INSTANCE=1 timeout 120 hi-fi --budget "$@" --report 25 "${budget_urls[@]}" 2>/dev/null \
             | python3 -c 'import json, sys
 t = sys.stdin.read(); j = json.loads(t[t.index("{"):t.rindex("}") + 1])
-print(j["pss_kb"], "live=%d processes=%d tabs=%d" % (j["live_tabs"], j["processes"], j["tabs"]))' 2>/dev/null)"
-        if [[ -n "$r" ]]; then say hifi-budget "${r%% *}" "$label" "${r#* }"; else say hifi-budget 0 "$label" no-report; fi
+print("budget", j["pss_kb"], "live=%d processes=%d tabs=%d" % (j["live_tabs"], j["processes"], j["tabs"]))
+for p in sorted(j.get("detail", []), key=lambda p: -p["pss_kb"]):
+    print("proc", p["pss_kb"], p["name"].replace(" ", "_"))
+    for m in p.get("maps", []):
+        print("map", m["pss_kb"], p["name"].replace(" ", "_"), m["name"])' 2>/dev/null)"
+        if ! grep -q '^budget ' <<<"$out"; then say hifi-budget 0 "$label" no-report; return; fi
+        while read -r kind kb rest; do
+            case "$kind" in
+                budget) say hifi-budget "$kb" "$label" "$rest" ;;
+                proc) say hifi-proc "$kb" "$label" "$rest" ;;
+                map) say hifi-map "$kb" "$label" "$rest" ;;
+            esac
+        done <<<"$out"
     }
     budget_run one-active
     budget_run all-live --live
