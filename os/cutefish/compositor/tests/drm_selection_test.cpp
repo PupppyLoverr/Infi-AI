@@ -205,3 +205,67 @@ TEST(DrmSelection, NamesConnectors)
     EXPECT_EQ(connectorName(DRM_MODE_CONNECTOR_VIRTUAL, 1), std::string("Virtual-1"));
     EXPECT_EQ(connectorName(DRM_MODE_CONNECTOR_HDMIA, 2), std::string("HDMI-A-2"));
 }
+
+TEST(DrmSelection, ParsesTheRendererPreference)
+{
+    EXPECT_EQ(parseRendererPreference("gl"), RendererPreference::Gl);
+    EXPECT_EQ(parseRendererPreference("cpu"), RendererPreference::Cpu);
+    EXPECT_EQ(parseRendererPreference("auto"), RendererPreference::Auto);
+    EXPECT_EQ(parseRendererPreference("GL"), RendererPreference::Auto);
+    EXPECT_EQ(parseRendererPreference(""), RendererPreference::Auto);
+    EXPECT_EQ(parseRendererPreference(nullptr), RendererPreference::Auto);
+}
+
+TEST(DrmSelection, DisplayOnlyDevicesAreDrawnWithTheCpu)
+{
+    for (const char *driver : {"simpledrm", "bochs-drm", "cirrus", "ast", "mgag200", "vkms"}) {
+        RenderHardware hardware;
+        hardware.driver = driver;
+        EXPECT_FALSE(hasGpu(hardware)) << driver;
+        EXPECT_EQ(chooseRenderer(RendererPreference::Auto, hardware), RendererKind::Cpu) << driver;
+    }
+}
+
+TEST(DrmSelection, AGpuWithARenderNodeIsDrawnWithGl)
+{
+    for (const char *driver : {"i915", "amdgpu", "nouveau", "xe", "msm", "vmwgfx"}) {
+        RenderHardware hardware;
+        hardware.driver = driver;
+        hardware.renderNode = true;
+        EXPECT_TRUE(hasGpu(hardware)) << driver;
+        EXPECT_EQ(chooseRenderer(RendererPreference::Auto, hardware), RendererKind::Gl) << driver;
+    }
+}
+
+TEST(DrmSelection, AVirtualGpuWithoutHost3dIsDrawnWithTheCpu)
+{
+    RenderHardware hardware;
+    hardware.driver = "virtio_gpu";
+    hardware.renderNode = true;
+    EXPECT_TRUE(hasGpu(hardware)) << "3D unknown: GL decides";
+    hardware.virtio3d = true;
+    EXPECT_EQ(chooseRenderer(RendererPreference::Auto, hardware), RendererKind::Gl);
+    hardware.virtio3d = false;
+    EXPECT_EQ(chooseRenderer(RendererPreference::Auto, hardware), RendererKind::Cpu);
+}
+
+TEST(DrmSelection, APreferenceOverridesWhatTheHardwareSuggests)
+{
+    RenderHardware display;
+    display.driver = "simpledrm";
+    EXPECT_EQ(chooseRenderer(RendererPreference::Gl, display), RendererKind::Gl);
+    RenderHardware gpu;
+    gpu.driver = "i915";
+    gpu.renderNode = true;
+    EXPECT_EQ(chooseRenderer(RendererPreference::Cpu, gpu), RendererKind::Cpu);
+}
+
+TEST(DrmSelection, RecognisesSoftwareRasterizers)
+{
+    EXPECT_TRUE(isSoftwareRasterizer("llvmpipe (LLVM 19.1.7, 256 bits)"));
+    EXPECT_TRUE(isSoftwareRasterizer("softpipe"));
+    EXPECT_TRUE(isSoftwareRasterizer("Mesa SWRAST"));
+    EXPECT_FALSE(isSoftwareRasterizer("Mesa Intel(R) UHD Graphics 620 (KBL GT2)"));
+    EXPECT_FALSE(isSoftwareRasterizer("AMD Radeon RX 6600 (radeonsi, navi23, LLVM 19.1.7, DRM 3.59)"));
+    EXPECT_FALSE(isSoftwareRasterizer(""));
+}

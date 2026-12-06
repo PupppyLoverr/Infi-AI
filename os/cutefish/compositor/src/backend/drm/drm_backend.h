@@ -6,7 +6,9 @@
 #define CUTEFISH_BACKEND_DRM_DRM_BACKEND_H_
 
 #include "backend/drm/drm_output.h"
+#include "backend/drm/drm_selection.h"
 #include "base/signal.h"
+#include "render/output_renderer.h"
 
 #include <cstdint>
 #include <memory>
@@ -14,10 +16,6 @@
 #include <vector>
 
 struct gbm_device;
-
-namespace cutefish::render {
-class EglRenderer;
-}
 
 namespace cutefish::backend {
 
@@ -46,6 +44,7 @@ public:
     void retainFlipEvent(std::unique_ptr<DrmOutput::FlipEvent> event);
 
     bool initRenderer();
+    std::unique_ptr<render::OutputRenderer> createRenderer();
     bool refreshDevices();
     std::vector<DrmOutput *> allOutputs(bool retiring = false) const;
 
@@ -69,10 +68,14 @@ public:
 
     Session *session() const { return m_session; }
 
-    render::EglRenderer *renderer() const
+    render::OutputRenderer *renderer() const
     {
         return m_renderBackend ? m_renderBackend->renderer() : m_renderer.get();
     }
+
+    // Whether frames are drawn with GL or with the CPU; known once open() has
+    // looked at the device.
+    RendererKind rendererKind() const { return m_renderBackend ? m_renderBackend->rendererKind() : m_rendererKind; }
 
     // Valid between open() and destruction.
     DrmDeviceApi *device() const;
@@ -130,7 +133,9 @@ private:
     base::Subscription m_forwardInvalidation;
     std::vector<base::Subscription> m_hotplugSubscriptions;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
-    std::unique_ptr<render::EglRenderer> m_renderer;
+    std::unique_ptr<render::OutputRenderer> m_renderer;
+    RendererKind m_rendererKind = RendererKind::Gl;
+    RendererPreference m_rendererPreference = RendererPreference::Auto;
     std::vector<std::unique_ptr<DrmOutput>> m_outputs;
     std::vector<std::unique_ptr<DrmOutput>> m_retiringOutputs;
     std::unique_ptr<DrmHotplugMonitor> m_hotplugMonitor;

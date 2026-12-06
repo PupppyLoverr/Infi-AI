@@ -106,6 +106,8 @@
 #include "wayland/protocol_globals.h"
 #include "wayland/protocols/image_capture.h"
 #include "wayland/protocols/input_method.h"
+#include "backend/drm/drm_cpu_target.h"
+#include "render/cpu_texture.h"
 #include "wayland/protocols/dmabuf_feedback_manager.h"
 #include "wayland/protocols/dmabuf_scanout_policy.h"
 #include "wayland/protocols/linux_dmabuf.h"
@@ -201,6 +203,24 @@ std::vector<std::string> memoryStats(shell::Wallpaper *wallpaper)
         lines.push_back(formatted("gl large: %dx%d%s %.1f MiB %s", large.size.width(), large.size.height(),
                                   large.mipmapped ? " mipmapped" : "", mib(large.bytes),
                                   large.label ? large.label : "(unlabelled)"));
+    }
+    // What the CPU renderer holds: textures, the shadow buffers it draws into, and the
+    // dumb buffers the display scans out.
+    const render::CpuTexture::Usage cpuTextures = render::CpuTexture::usage();
+    const render::CpuRenderTarget::MemoryUsage shadows = render::CpuRenderTarget::memoryUsage();
+    const backend::DrmCpuTarget::Usage scanouts = backend::DrmCpuTarget::usage();
+    if (cpuTextures.owned.textures || shadows.buffers || scanouts.buffers) {
+        lines.push_back(formatted("cpu textures in texels: %zu owned %.1f MiB", cpuTextures.owned.textures,
+                                  mib(cpuTextures.owned.bytes)));
+        lines.push_back(formatted("cpu render buffers: %zu, %.1f MiB", shadows.buffers, mib(shadows.bytes)));
+        lines.push_back(formatted("cpu scanout buffers: %zu, %.1f MiB", scanouts.buffers, mib(scanouts.bytes)));
+        auto cpuByLabel = cpuTextures.byLabel;
+        std::sort(cpuByLabel.begin(), cpuByLabel.end(),
+                  [](const auto &a, const auto &b) { return a.second.bytes > b.second.bytes; });
+        for (const auto &[label, count] : cpuByLabel) {
+            lines.push_back(formatted("cpu owned by %s: %zu, %.1f MiB", label ? label : "(unlabelled)",
+                                      count.textures, mib(count.bytes)));
+        }
     }
     const ui::EmbeddedGpu::CacheUsage skia = toolkit::gpuCacheUsage();
     lines.push_back(formatted("skia: %d resources, %.1f MiB, purgeable %.1f MiB", skia.resources, mib(skia.bytes),
@@ -1422,13 +1442,17 @@ bool CompositorShell::initDrm()
         return false;
 
     // linux-dmabuf can only be advertised once the renderer exists: what it
-    // advertises is exactly what this EGL/GBM stack can import.
-    m_compositor.setDmaBufDevice(m_backend->renderer());
+    // advertises is exactly what this EGL/GBM stack can import. The CPU
+    // renderer reads no DMA-BUFs, so clients there fall back to wl_shm.
+    render::DmaBufDevice *dmaBufDevice = m_backend->renderer()->dmaBufDevice();
+    m_compositor.setDmaBufDevice(dmaBufDevice);
     m_globals->imageCapture()->setRenderer(m_backend->renderer());
-    m_dmabufGlobal = wayland::LinuxDmabufGlobal::create(m_server->display(), &m_compositor,
-                                                        m_backend->renderer());
+    m_dmabufGlobal = wayland::LinuxDmabufGlobal::create(m_server->display(), &m_compositor, dmaBufDevice);
     if (!m_dmabufGlobal) {
-        CF_WARNING(cfWayland) << "linux-dmabuf is unavailable on this device";
+        if (dmaBufDevice)
+            CF_WARNING(cfWayland) << "linux-dmabuf is unavailable on this device";
+        else
+            CF_INFO(cfWayland) << "linux-dmabuf is not offered: the CPU renderer reads shared memory only";
     } else {
         auto *feedback = m_dmabufGlobal->feedbackManager();
         feedback->setScanoutFormats([this]() -> wayland::ScanoutFormats {

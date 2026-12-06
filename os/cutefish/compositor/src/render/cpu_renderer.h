@@ -47,6 +47,16 @@ public:
     CpuRenderTarget(const base::Size &size, Allocate allocate, size_t maxBuffers = 3, bool opaque = true);
     ~CpuRenderTarget() override;
 
+    // Allocates buffers of plain memory.
+    static Allocate memoryBuffers();
+
+    // The plain-memory buffers alive: render targets' shadows.
+    struct MemoryUsage {
+        size_t buffers = 0;
+        uint64_t bytes = 0;
+    };
+    static MemoryUsage memoryUsage();
+
     // Buffers of plain memory.
     static std::unique_ptr<CpuRenderTarget> inMemory(const base::Size &size, size_t maxBuffers = 3,
                                                      bool opaque = true);
@@ -65,6 +75,13 @@ public:
     int age() const;
 
     bool damagePrepared() const { return m_damagePrepared; }
+
+    // What the frame last swapped changed, in target pixels: the damage given
+    // to prepareDamage(), or all of it when none was.
+    base::Rect frameDamage() const
+    {
+        return m_damagePrepared ? m_frameDamage : base::Rect(base::Point(), m_size);
+    }
 
     base::Rect prepareDamage(const base::Region &damage, const std::vector<base::Rect> &samples,
                              const OutputRenderContext &context);

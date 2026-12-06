@@ -843,6 +843,8 @@ add_library(cutefish-backend STATIC
     src/backend/drm/drm_cursor.h
     src/backend/drm/scanout_controller.cpp
     src/backend/drm/scanout_controller.h
+    src/backend/drm/drm_cpu_target.cpp
+    src/backend/drm/drm_cpu_target.h
     src/backend/drm/drm_framebuffer.cpp
     src/backend/drm/drm_framebuffer.h
     src/backend/drm/drm_output.cpp

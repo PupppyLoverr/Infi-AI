@@ -10,7 +10,7 @@ isl() { echo "busctl --user call org.nexiloop.Island /Island org.nexiloop.Island
 P='C=$(pgrep -o cutefish-compos)'
 pss() { echo "$P; for i in 1 2 3; do awk '/^Pss:/{print \$2}' /proc/\$C/smaps_rollup; sleep 5; done | sort -n | sed -n 2p; $MEM"; }
 # The compositor's own account (org.cutefish.WindowDebug1 MemoryStats): heap, GL textures, Skia.
-MEM='busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 org.cutefish.WindowDebug1 MemoryStats 2>/dev/null | tr "\"" "\n" | grep -E "^(heap|gl textures|gl owned by (panel|glass)|skia)" | sed "s/^/    /"'
+MEM='busctl --user call org.cutefish.WindowDebug1 /org/cutefish/WindowDebug1 org.cutefish.WindowDebug1 MemoryStats 2>/dev/null | tr "\"" "\n" | grep -E "^(heap|gl textures|gl owned by (panel|glass)|cpu (textures|render buffers|scanout buffers|owned by (panel|glass))|skia)" | sed "s/^/    /"'
 {
 echo "== notch gates, VM half ($(date '+%Y-%m-%d %H:%M %Z'))"
 echo "-- G2 idle: island collapsed, media paused, 60 s idle; compositor PSS kB (median of 3)"

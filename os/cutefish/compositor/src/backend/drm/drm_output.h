@@ -39,7 +39,9 @@ struct gbm_surface;
 namespace cutefish::render {
 
 class EglRenderer;
-class EglRenderTarget;
+class OutputRenderer;
+class CpuRenderer;
+class RenderTarget;
 class Renderer;
 } // namespace cutefish::render
 
@@ -97,9 +99,13 @@ public:
     };
 
     using AcquireBuffer = std::function<std::unique_ptr<CompositedBuffer>()>;
-    using CreateTarget = std::function<std::unique_ptr<render::EglRenderTarget>(base::Size)>;
-    bool init(render::EglRenderer *renderer, std::unique_ptr<render::EglRenderTarget> target,
-              AcquireBuffer acquire, CreateTarget createTarget = {});
+    using CreateTarget = std::function<std::unique_ptr<render::RenderTarget>(base::Size)>;
+    // The composited buffer for a frame just ended on `target`: a target that
+    // owns its scanout buffers hands out the ones belonging to it, which
+    // `AcquireBuffer` cannot say while a mode change prepares a new target.
+    using AcquireFrom = std::function<std::unique_ptr<CompositedBuffer>(render::RenderTarget &)>;
+    bool init(render::OutputRenderer *renderer, std::unique_ptr<render::RenderTarget> target,
+              AcquireBuffer acquire, CreateTarget createTarget = {}, AcquireFrom acquireFrom = {});
 
     uint32_t connectorId() const { return m_config.connectorId; }
 
@@ -143,7 +149,8 @@ public:
 
     const std::vector<drmModeModeInfo> &modes() const { return m_config.modes; }
 
-    bool init(render::EglRenderer *renderer);
+    // Draws with GL into GBM buffers, or with the CPU into dumb buffers.
+    bool init(render::OutputRenderer *renderer);
 
     bool enable();
 
@@ -298,7 +305,10 @@ private:
         SubmittedFrame submitted;
     };
 
+    bool initGbm(render::EglRenderer *renderer);
+    bool initDumb(render::CpuRenderer *renderer);
     std::unique_ptr<CompositedBuffer> acquireComposited(gbm_surface *surface);
+    std::unique_ptr<CompositedBuffer> acquireFor(render::RenderTarget *target);
     void commitQueued();
     // Returns their tokens for frameDiscarded once the caller's state is
     // consistent.
@@ -319,7 +329,7 @@ private:
     bool commit(const std::vector<PlaneContent> &planes, bool modeset, uint64_t frame = 0);
     // Copies the CRTC's current framebuffer when the sizes match and clears it
     // black otherwise.
-    bool fillModesetBuffer(render::EglRenderTarget *target, const base::Size &size, bool copyScanout);
+    bool fillModesetBuffer(render::RenderTarget *target, const base::Size &size, bool copyScanout);
     bool createModeBlob();
     void destroyModeBlob();
     void releaseScanoutBuffers();
@@ -334,11 +344,12 @@ private:
     std::function<bool()> m_sessionActive;
     bool m_monotonicClock = false;
     AcquireBuffer m_acquireBuffer;
+    AcquireFrom m_acquireFrom;
     CreateTarget m_createTarget;
 
-    render::EglRenderer *m_renderer = nullptr;
+    render::OutputRenderer *m_renderer = nullptr;
     gbm_surface *m_gbmSurface = nullptr;
-    std::unique_ptr<render::EglRenderTarget> m_target;
+    std::unique_ptr<render::RenderTarget> m_target;
 
     uint32_t m_modeBlobId = 0;
 

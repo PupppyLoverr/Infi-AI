@@ -53,6 +53,35 @@ struct DrmDeviceCandidate {
 // The boot display first, then the preferred drivers, then enumeration order.
 std::vector<std::string> orderDisplayDevices(const std::vector<DrmDeviceCandidate>& candidates);
 
+// Which renderer draws the desktop: CUTEFISH_RENDERER=gl|cpu|auto.
+enum class RendererPreference { Auto, Gl, Cpu };
+
+// Anything but "gl" or "cpu", and no value, is auto.
+RendererPreference parseRendererPreference(const char* value);
+
+// What a KMS device offers beyond scanning buffers out.
+struct RenderHardware {
+    std::string driver;
+    // A render node: the device can run GPU work, not only display.
+    bool renderNode = false;
+    // virtio-gpu only: the host provides 3D (virgl or Venus). Unknown when empty.
+    std::optional<bool> virtio3d;
+};
+
+// False for a display-only device (simpledrm, bochs, cirrus, ...) and for a
+// virtual GPU the host gave no 3D, where GL would only run a software
+// rasterizer.
+bool hasGpu(const RenderHardware& hardware);
+
+// GL_RENDERER naming a rasterizer that runs on the CPU (llvmpipe, softpipe,
+// swrast): GL there costs a shader compiler and a context per output and
+// draws no faster than the CPU renderer.
+bool isSoftwareRasterizer(const std::string& glRenderer);
+
+enum class RendererKind { Gl, Cpu };
+
+RendererKind chooseRenderer(RendererPreference preference, const RenderHardware& hardware);
+
 double refreshRate(const drmModeModeInfo& mode);
 
 std::string connectorName(uint32_t type, uint32_t typeId);

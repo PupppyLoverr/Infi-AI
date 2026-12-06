@@ -4,6 +4,8 @@
 
 #include "render/cpu_renderer.h"
 
+#include <atomic>
+
 #include <drm_fourcc.h>
 #include <linux/dma-buf.h>
 #include <sys/ioctl.h>
@@ -102,26 +104,61 @@ CpuRenderTarget::CpuRenderTarget(const base::Size &size, Allocate allocate, size
 
 CpuRenderTarget::~CpuRenderTarget() = default;
 
+namespace {
+
+std::atomic<size_t> g_memoryBuffers {0};
+std::atomic<uint64_t> g_memoryBytes {0};
+
+// A buffer's pixels, counted while they live.
+struct CountedPixels {
+    explicit CountedPixels(size_t count)
+        : pixels(count)
+    {
+        ++g_memoryBuffers;
+        g_memoryBytes += count * sizeof(uint32_t);
+    }
+
+    ~CountedPixels()
+    {
+        --g_memoryBuffers;
+        g_memoryBytes -= pixels.size() * sizeof(uint32_t);
+    }
+
+    std::vector<uint32_t> pixels;
+};
+
+} // namespace
+
+CpuRenderTarget::MemoryUsage CpuRenderTarget::memoryUsage()
+{
+    return {g_memoryBuffers.load(), g_memoryBytes.load()};
+}
+
+CpuRenderTarget::Allocate CpuRenderTarget::memoryBuffers()
+{
+    return [](const base::Size &bufferSize) {
+        auto memory = std::make_shared<CountedPixels>(size_t(std::max(0, bufferSize.width()))
+                                                       * size_t(std::max(0, bufferSize.height())));
+        auto buffer = std::make_shared<Buffer>();
+        buffer->pixels = memory->pixels.data();
+        buffer->stride = size_t(bufferSize.width());
+        buffer->resource = memory;
+        return buffer;
+    };
+}
+
 std::unique_ptr<CpuRenderTarget> CpuRenderTarget::inMemory(const base::Size &size, size_t maxBuffers, bool opaque)
 {
-    return std::make_unique<CpuRenderTarget>(
-            size,
-            [](const base::Size &bufferSize) {
-                auto memory = std::make_shared<std::vector<uint32_t>>(size_t(std::max(0, bufferSize.width()))
-                                                                       * size_t(std::max(0, bufferSize.height())));
-                auto buffer = std::make_shared<Buffer>();
-                buffer->pixels = memory->data();
-                buffer->stride = size_t(bufferSize.width());
-                buffer->resource = memory;
-                return buffer;
-            },
-            maxBuffers, opaque);
+    return std::make_unique<CpuRenderTarget>(size, memoryBuffers(), maxBuffers, opaque);
 }
 
 bool CpuRenderTarget::beginFrame()
 {
     m_damagePrepared = false;
     m_current.reset();
+    // A frame that ended without anyone acquiring it would hold its buffer for good.
+    if (m_front && !m_frontTaken)
+        m_front->held = false;
     std::shared_ptr<Buffer> best;
     // The free buffer drawn most recently needs the least repainting.
     for (const auto &buffer : m_buffers) {

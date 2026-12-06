@@ -28,6 +28,8 @@
 #include "base/strings.h"
 #include "backend/session/session.h"
 #include "core/logging.h"
+#include "backend/drm/drm_cpu_target.h"
+#include "render/cpu_renderer.h"
 #include "render/egl_renderer.h"
 #include "scene/surface_node.h"
 
@@ -339,7 +341,17 @@ gbm_surface *DrmOutput::createSurface(const base::Size &size) const
     return surface;
 }
 
-bool DrmOutput::init(render::EglRenderer *renderer)
+bool DrmOutput::init(render::OutputRenderer *renderer)
+{
+    if (auto *gl = dynamic_cast<render::EglRenderer *>(renderer))
+        return initGbm(gl);
+    if (auto *cpu = dynamic_cast<render::CpuRenderer *>(renderer))
+        return initDumb(cpu);
+    CF_CRITICAL(cfDrm) << "No scanout path for the renderer of" << m_config.name;
+    return false;
+}
+
+bool DrmOutput::initGbm(render::EglRenderer *renderer)
 {
     m_renderer = renderer;
 
@@ -349,7 +361,7 @@ bool DrmOutput::init(render::EglRenderer *renderer)
         return false;
     }
 
-    m_target = m_renderer->createTarget(m_gbmSurface, size());
+    m_target = renderer->createTarget(m_gbmSurface, size());
     if (!m_target)
         return false;
 
@@ -359,12 +371,38 @@ bool DrmOutput::init(render::EglRenderer *renderer)
     return init(renderer, std::move(m_target), std::move(acquire));
 }
 
-bool DrmOutput::init(render::EglRenderer *renderer, std::unique_ptr<render::EglRenderTarget> target,
-                     AcquireBuffer acquire, CreateTarget createTarget)
+bool DrmOutput::initDumb(render::CpuRenderer *renderer)
+{
+    CF_INFO(cfDrm) << "Drawing" << m_config.name << "with the CPU";
+    auto createTarget = [this](base::Size size) -> std::unique_ptr<render::RenderTarget> {
+        return std::make_unique<DrmCpuTarget>(m_device, size);
+    };
+    auto acquireFrom = [this](render::RenderTarget &target) -> std::unique_ptr<CompositedBuffer> {
+        auto scanout = static_cast<DrmCpuTarget &>(target).acquire();
+        if (!scanout)
+            return nullptr;
+        auto buffer = std::make_unique<CompositedBuffer>();
+        buffer->primary = {m_config.planeId, scanout->framebuffer, scanout->format, scanout->modifier,
+                           base::Rect(target.size()), base::Rect(target.size())};
+        buffer->release = std::move(scanout->release);
+        return buffer;
+    };
+    auto target = createTarget(size());
+    return init(
+            renderer, std::move(target),
+            [this, acquireFrom] {
+                return acquireFrom(*m_target);
+            },
+            std::move(createTarget), std::move(acquireFrom));
+}
+
+bool DrmOutput::init(render::OutputRenderer *renderer, std::unique_ptr<render::RenderTarget> target,
+                     AcquireBuffer acquire, CreateTarget createTarget, AcquireFrom acquireFrom)
 {
     m_renderer = renderer;
     m_target = std::move(target);
     m_acquireBuffer = std::move(acquire);
+    m_acquireFrom = std::move(acquireFrom);
     m_createTarget = std::move(createTarget);
     if (!m_renderer || !m_target || !m_acquireBuffer)
         return false;
@@ -452,7 +490,7 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
         bool enabled = false;
         bool blanked = false;
         gbm_surface *surface = nullptr;
-        std::unique_ptr<render::EglRenderTarget> target;
+        std::unique_ptr<render::RenderTarget> target;
         std::unique_ptr<CompositedBuffer> buffer;
         uint32_t blob = 0;
 
@@ -511,14 +549,15 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
                 item->surface = output->createSurface(size);
                 if (!item->surface)
                     return false;
-                item->target = output->m_renderer->createTarget(item->surface, size);
+                item->target = static_cast<render::EglRenderer *>(output->m_renderer)
+                                       ->createTarget(item->surface, size);
             }
             if (!item->target
                 || !output->fillModesetBuffer(item->target.get(), size,
                                               !item->blanked && !testOnly))
                 return false;
             if (output->m_createTarget) {
-                item->buffer = output->m_acquireBuffer();
+                item->buffer = output->acquireFor(item->target.get());
                 if (!item->buffer)
                     return false;
                 item->buffer->primary.planeId = output->m_config.planeId;
@@ -660,7 +699,12 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
     return report(outcome);
 }
 
-bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::Size &size,
+std::unique_ptr<DrmOutput::CompositedBuffer> DrmOutput::acquireFor(render::RenderTarget *target)
+{
+    return m_acquireFrom && target ? m_acquireFrom(*target) : m_acquireBuffer();
+}
+
+bool DrmOutput::fillModesetBuffer(render::RenderTarget *target, const base::Size &size,
                                   bool copyScanout)
 {
     // The CRTC's current frame carries over into the new mode; a blocked
@@ -674,7 +718,7 @@ bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::S
         return false;
     m_renderer->clear({0, 0, 0, 1});
     // Imported once the target is current, and kept until the frame has ended.
-    std::shared_ptr<render::Texture> texture = copy ? m_renderer->importDmaBuf(current) : nullptr;
+    std::shared_ptr<render::Texture> texture = copy ? m_renderer->importFrame(current) : nullptr;
     const base::Rect viewport(size);
     if (texture && m_keepCarriedFrame) {
         // A copy, not the import: the other master may still draw into its buffer.
@@ -1061,7 +1105,7 @@ bool DrmOutput::renderAttempt(uint64_t frame, bool modeset, bool allowPromotion,
             m_untintedRepaints = 0;
         else if (m_untintedRepaints > 0)
             --m_untintedRepaints;
-        compositedBuffer = m_acquireBuffer();
+        compositedBuffer = acquireFor(m_target.get());
         if (!compositedBuffer) {
             CF_WARNING(cfDrm) << "Failed to obtain a framebuffer for the composited frame";
             clearPromotions();
