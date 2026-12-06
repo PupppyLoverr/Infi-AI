@@ -139,6 +139,8 @@ public:
     ui::SizeF targetSize() const;
     bool flush() const;          // flush with the top edge, with ears
     std::string idleShape() const;
+    // How much larger or smaller than 1x the open page draws (the theme's size, within the window).
+    double pageScale() const;
     std::string material() const;
     bool lightTone() const;
     double animationValue() const { return m_anim; }

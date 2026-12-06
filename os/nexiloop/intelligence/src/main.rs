@@ -4,6 +4,7 @@
 //!                                      leaves at once when nL Intelligence is off
 //!   nl-intelligenced status|harnesses|packs|canvases|memories|audit
 //!   nl-intelligenced ask TEXT          ask, streaming the answer
+//!   nl-intelligenced translate --to LANG [--json] [--] TEXT   translate on this device (a local model)
 //!   nl-intelligenced utility NAME [ARG] | drop PATH | open CANVAS-ID
 //!   nl-intelligenced enable|disable    turn it on or off (starts or stops the user unit)
 //!   nl-intelligenced provision PACK    download and check a pack (lite, balanced, voice, runtime, voice-runtime)
@@ -72,6 +73,52 @@ fn proxy_call(method: &str, body: &(impl serde::Serialize + zbus::zvariant::Dyna
 
 fn call_text(method: &str, body: &(impl serde::Serialize + zbus::zvariant::DynamicType)) -> Result<String, String> {
     proxy_call(method, body)?.body().deserialize::<String>().map_err(|e| e.to_string())
+}
+
+/// translate --to LANG [--json] [--] TEXT: the translation, or with --json the service's answer
+/// ({"text", "source", "to", "harness"} or {"error"}) as one line.
+fn translate_cli(args: &[String]) -> Result<(), String> {
+    let (mut to, mut as_json, mut words, mut rest) = (String::from("en"), false, vec![], false);
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if rest {
+            words.push(a.clone());
+        } else if a == "--" {
+            rest = true;
+        } else if a == "--json" {
+            as_json = true;
+        } else if a == "--to" {
+            i += 1;
+            to = args.get(i).cloned().ok_or("--to needs a language code")?;
+        } else if let Some(v) = a.strip_prefix("--to=") {
+            to = v.to_string();
+        } else {
+            words.push(a.clone());
+        }
+        i += 1;
+    }
+    let text = words.join(" ");
+    let reply = match call_text("Translate", &(text.as_str(), to.as_str())) {
+        Ok(r) => r,
+        Err(e) => serde_json::json!({"error": e}).to_string(),
+    };
+    let v: Value = serde_json::from_str(&reply).unwrap_or_default();
+    if as_json {
+        println!("{}", serde_json::to_string(&v).unwrap_or(reply));
+        if v.get("error").is_some() {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    match (v["text"].as_str(), v["error"].as_str()) {
+        (Some(t), _) => {
+            println!("{t}");
+            Ok(())
+        }
+        (_, Some(e)) => Err(e.to_string()),
+        _ => Err("no answer".into()),
+    }
 }
 
 fn pretty(text: &str) -> String {
@@ -273,6 +320,7 @@ fn main() {
         },
         "capabilities" => call_text("Capabilities", &()).map(|t| println!("{}", pretty(&t))),
         "ask" => ask(&args[1..].join(" ")),
+        "translate" => translate_cli(&args[1..]),
         "utility" => call_text("Utility", &(a(1).as_str(), a(2).as_str())).map(|t| println!("{}", pretty(&t))),
         "drop" => call_text("Drop", &(a(1).as_str(),)).map(|t| println!("{}", pretty(&t))),
         "open" => {

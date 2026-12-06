@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "shell/island/island_data.h"
+#include "shell/island/island_widget_data.h"
 #include "ui/geometry.h"
 #include "ui/painter.h"
 
@@ -233,6 +234,16 @@ const std::vector<CatalogEntry> &catalog();
 // Draws a dashboard card for the widget (ref-05 columns) into r.
 void paintCard(const std::string &id, ui::Painter &p, const ui::RectF &r, Island &island);
 bool pressCard(const std::string &id, ui::PointF pt, const ui::RectF &r, Island &island);
+
+// The newer widgets (island_widgets.cpp): their pages, dashboard cards (false for an id they do
+// not draw), and the once-a-second work behind their live activities (timers, alarms, reminders,
+// downloads, agent spaces).
+std::unique_ptr<Page> makeWidgetPage(const std::string &name);
+bool paintWidgetCard(const std::string &id, ui::Painter &p, const ui::RectF &r, Island &island);
+bool pressWidgetCard(const std::string &id, ui::PointF pt, const ui::RectF &r, Island &island);
+void tickWidgets(Island &island);
+// The home row (Island/Dashboard, "media:m,calendar,weather"): known widgets within four units.
+std::vector<DashSlot> dashboardSlots();
 
 // Shared pieces.
 void paintEqualiser(ui::Painter &p, const ui::RectF &r, bool playing, ui::Color color);

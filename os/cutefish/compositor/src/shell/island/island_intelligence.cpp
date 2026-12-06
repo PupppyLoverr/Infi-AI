@@ -623,7 +623,7 @@ private:
             const double frac = view.height / m_contentHeight;
             const double th = std::max(18.0, view.height * frac);
             const double ty = view.y + (view.height - th) * (m_scroll / std::max(1.0, m_contentHeight - view.height));
-            p.fillRoundedRect({view.right() - 3, ty, 3, th}, 1.5, tok::white.withAlpha(0.25));
+            p.fillRoundedRect({view.right() - 3, ty, 3, th}, 1.5, tok::ink.withAlpha(0.25));
         }
         if (m_canvas.isObject())
             drawCanvasBar(p, {area.x, area.bottom() - 24, area.width, 24});
@@ -805,7 +805,7 @@ private:
                 text(p, label, b.adjusted(11, 0, -(qw ? qw + 10 : 11), 0), 12, 600, on ? kViolet : tok::text);
                 if (qw) {
                     const RectF qb {b.right() - qw - 6, b.y + 6, qw, 14};
-                    p.fillRoundedRect(qb, 4, tok::white.withAlpha(0.12));
+                    p.fillRoundedRect(qb, 4, tok::ink.withAlpha(0.12));
                     text(p, quant, qb, 9.5, 800, dim(0.85), Align::Center);
                 }
                 const std::string hid = (*harness)["id"].toString();
@@ -928,7 +928,7 @@ private:
         if (type == "card") {
             const double inner = (n["title"].isString() ? 22 : 0) + measureChildren(n, W - 24, 8);
             if (!measure) {
-                p.fillRoundedRect({X, Y, W, inner + 20}, 12, tok::white.withAlpha(0.06));
+                p.fillRoundedRect({X, Y, W, inner + 20}, 12, tok::ink.withAlpha(0.06));
                 if (n["title"].isString())
                     text(p, n["title"].toString(), {X + 12, Y + 10, W - 24, 16}, 12.5, 700, tok::text);
                 children(8, X + 12, W - 24, Y + 10 + (n["title"].isString() ? 22 : 0));
@@ -947,7 +947,7 @@ private:
                     break;
                 if (!measure) {
                     const RectF b {x, Y, w, 22};
-                    pill(p, b, i == sel ? tok::white.withAlpha(0.9) : tok::control);
+                    pill(p, b, i == sel ? tok::ink.withAlpha(0.9) : tok::control);
                     text(p, l, b, 11.5, 650, i == sel ? tok::black : tok::text, Align::Center);
                     hit(b, [this, id, i] { m_local[id] = double(i); });
                 }
@@ -984,7 +984,7 @@ private:
         if (type == "metric") {
             const double h = n["sparkline"].size() > 1 ? 66 : 50;
             if (!measure) {
-                p.fillRoundedRect({X, Y, W, h}, 10, tok::white.withAlpha(0.06));
+                p.fillRoundedRect({X, Y, W, h}, 10, tok::ink.withAlpha(0.06));
                 text(p, n["label"].toString(), {X + 10, Y + 7, W - 20, 14}, 11, 600, dim(0.6));
                 const std::string v = numberText(n["value"]);
                 const double vw = text(p, v, {X + 10, Y + 22, W - 20, 22}, 19, 750, toneColor(n["tone"].toString()), Align::Left, true);
@@ -1001,7 +1001,7 @@ private:
             if (!measure) {
                 const double v = std::clamp(n["value"].toDouble(), 0.0, 1.0);
                 const PointF c {X + W / 2, Y + 34};
-                ringArc(p, c, 28, 6, v, toneColor(n["tone"].toString(), tok::ring), tok::white.withAlpha(0.12));
+                ringArc(p, c, 28, 6, v, toneColor(n["tone"].toString(), tok::ring), tok::ink.withAlpha(0.12));
                 const std::string d = n["display"].toString(std::to_string(int(std::lround(v * 100))) + "%");
                 text(p, d, {c.x - 26, c.y - 8, 52, 16}, 12, 750, tok::text, Align::Center, true);
                 text(p, n["label"].toString(), {X, Y + 70, W, 14}, 11.5, 600, dim(0.7), Align::Center);
@@ -1014,7 +1014,7 @@ private:
                 text(p, n["label"].toString(), {X, Y, W - 50, 15}, 11.5, 600, dim(0.75));
                 text(p, n["display"].toString(std::to_string(int(std::lround(v * 100))) + "%"), {X, Y, W, 15}, 11.5, 700,
                      tok::text, Align::Right, true);
-                p.fillRoundedRect({X, Y + 20, W, 6}, 3, tok::white.withAlpha(0.12));
+                p.fillRoundedRect({X, Y + 20, W, 6}, 3, tok::ink.withAlpha(0.12));
                 p.fillRoundedRect({X, Y + 20, std::max(6.0, W * v), 6}, 3, toneColor(n["tone"].toString(), tok::selectBlue));
             }
             return 30;
@@ -1040,7 +1040,7 @@ private:
                 }
                 for (size_t r = 0; r < shown; ++r) {
                     if (r % 2 == 0)
-                        p.fillRoundedRect({X - 4, y - 1, W + 8, 19}, 5, tok::white.withAlpha(0.035));
+                        p.fillRoundedRect({X - 4, y - 1, W + 8, 19}, 5, tok::ink.withAlpha(0.035));
                     for (size_t c = 0; c < cols.size(); ++c)
                         text(p, numberText(rows[r][c]), {X + double(c) * cw, y + 1, cw - 6, 16}, 12, c == 0 ? 600 : 500,
                              c == 0 ? tok::text : dim(0.8), c == 0 ? Align::Left : (k == 2 ? Align::Right : Align::Left), true);
@@ -1139,7 +1139,7 @@ private:
                     drawCover(p, *img, r);
                     p.restore();
                 } else {
-                    p.fillRoundedRect(r, 10, tok::white.withAlpha(0.06));
+                    p.fillRoundedRect(r, 10, tok::ink.withAlpha(0.06));
                 }
                 if (n["caption"].isString())
                     text(p, n["caption"].toString(), {X, r.bottom() + 3, W, 14}, 11, 600, dim(0.6));
@@ -1191,7 +1191,7 @@ private:
                 text(p, n["label"].toString(), {X, Y, W - 60, 16}, 12, 600, tok::text);
                 text(p, shown, {X, Y, W, 16}, 12, 700, dim(0.8), Align::Right, true);
                 const RectF track {X, Y + 24, W, 6};
-                p.fillRoundedRect(track, 3, tok::white.withAlpha(0.14));
+                p.fillRoundedRect(track, 3, tok::ink.withAlpha(0.14));
                 p.fillRoundedRect({X, Y + 24, std::max(6.0, W * frac), 6}, 3, kViolet);
                 p.fillEllipse({X + W * frac - 8, Y + 19, 16, 16}, tok::white);
                 const double step = n["step"].toDouble(0);
@@ -1250,7 +1250,7 @@ private:
                 }
                 if (!measure) {
                     const RectF b {x, y, w, 24};
-                    pill(p, b, i == sel ? tok::white.withAlpha(0.9) : tok::control);
+                    pill(p, b, i == sel ? tok::ink.withAlpha(0.9) : tok::control);
                     text(p, l, b, 11.5, 650, i == sel ? tok::black : tok::text, Align::Center);
                     hit(b, [this, cid, id, i] {
                         m_local[id] = double(i);
@@ -1332,7 +1332,7 @@ private:
         static const Color palette[] = {kViolet, tok::tileBlue, tok::green, tok::amber, tok::coral, tok::teal, tok::purple, tok::red};
         const std::string kind = n["kind"].toString("bar");
         const Value &series = n["series"], &labels = n["labels"];
-        p.fillRoundedRect(r, 10, tok::white.withAlpha(0.04));
+        p.fillRoundedRect(r, 10, tok::ink.withAlpha(0.04));
         const RectF plot = r.adjusted(10, 10, -10, labels.size() ? -24 : -10);
         if (kind == "donut") {
             const Value &vals = series[size_t(0)]["values"];
@@ -1340,7 +1340,7 @@ private:
             for (size_t i = 0; i < vals.size(); ++i)
                 total += std::max(0.0, vals[i].toDouble());
             const PointF c {plot.x + plot.height / 2 + 4, plot.y + plot.height / 2 + 6};
-            ringArc(p, c, plot.height / 2, 12, 0, tok::white, tok::white.withAlpha(0.08));
+            ringArc(p, c, plot.height / 2, 12, 0, tok::white, tok::ink.withAlpha(0.08));
             // Cumulative arcs from the last slice back: each earlier, shorter arc covers the start
             // of the next, so every slice shows in its own colour.
             std::vector<double> cum;

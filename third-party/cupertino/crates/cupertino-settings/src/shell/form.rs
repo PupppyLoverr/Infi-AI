@@ -665,6 +665,19 @@ fn swatch_row(
                 SwatchKind::Color(c) => SwatchFill::Color(*c),
                 SwatchKind::Multicolor => SwatchFill::Multicolor,
                 SwatchKind::Scale(step) => SwatchFill::Scale(*step),
+                SwatchKind::Notch(m) => SwatchFill::Notch(cupertino_kit::controls::NotchMock {
+                    body: m.body,
+                    ink: m.ink,
+                    accent: m.accent,
+                    roundness: m.roundness,
+                    capsule: m.capsule,
+                    idle: m.idle,
+                    expanded: m.expanded,
+                    tabs: m.tabs,
+                    split: m.split,
+                    large: m.large,
+                    scale: m.scale,
+                }),
             };
             Element::new(Swatch {
                 label: label.clone(),

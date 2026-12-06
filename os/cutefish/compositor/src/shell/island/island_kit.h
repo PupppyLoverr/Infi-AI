@@ -25,22 +25,26 @@
 namespace cutefish::shell::island {
 
 namespace tok {
+// The notch theme (island_theme.h) sets the non-constant ones while the notch paints and puts
+// them back after, so the lock screen and the taskbar keep the dark defaults.
+// The colour drawn over the body for text and hairlines: white on dark bodies, black on light.
+inline ui::Color ink = ui::Color::rgb(0xFFFFFF);
 inline constexpr ui::Color black = ui::Color::rgb(0x000000);
 inline constexpr ui::Color white = ui::Color::rgb(0xFFFFFF);
-inline constexpr ui::Color text = ui::Color::rgb(0xF5F5F7);
+inline ui::Color text = ui::Color::rgb(0xF5F5F7);
 inline constexpr ui::Color textLight = ui::Color::rgb(0x1D1D1F);
-inline constexpr ui::Color control = ui::Color::rgb(0x2C2C2E);
-inline constexpr ui::Color controlActive = ui::Color::rgb(0x3A3A3C);
-inline constexpr ui::Color pillTrack = ui::Color::rgb(0x1D1D1F);
-inline constexpr ui::Color scrubTrack = ui::Color::rgb(0x2A2A2A);
-inline constexpr ui::Color scrubFill = ui::Color::rgb(0x8B8B8B);
+inline ui::Color control = ui::Color::rgb(0x2C2C2E);
+inline ui::Color controlActive = ui::Color::rgb(0x3A3A3C);
+inline ui::Color pillTrack = ui::Color::rgb(0x1D1D1F);
+inline ui::Color scrubTrack = ui::Color::rgb(0x2A2A2A);
+inline ui::Color scrubFill = ui::Color::rgb(0x8B8B8B);
 inline constexpr ui::Color red = ui::Color::rgb(0xF93E42);
 inline constexpr ui::Color redMuted = ui::Color::rgb(0x8A252D);
 inline constexpr ui::Color indigo = ui::Color::rgb(0x797BF9);
 inline constexpr ui::Color orange = ui::Color::rgb(0xFB8A02);
 inline constexpr ui::Color blue = ui::Color::rgb(0x006FFA);
 inline constexpr ui::Color purple = ui::Color::rgb(0xBF5AF2);
-inline constexpr ui::Color selectBlue = ui::Color::rgb(0x0A84FF);
+inline ui::Color selectBlue = ui::Color::rgb(0x0A84FF);
 inline constexpr ui::Color tileBlue = ui::Color::rgb(0x0091FF);
 inline constexpr ui::Color green = ui::Color::rgb(0x30D158);
 inline constexpr ui::Color ring = ui::Color::rgb(0x26CE53);
@@ -49,7 +53,7 @@ inline constexpr ui::Color teal = ui::Color::rgb(0x66E1C4);
 inline constexpr ui::Color tealBg = ui::Color::rgb(0x1E4541);
 inline constexpr ui::Color coral = ui::Color::rgb(0xFF6B5E);
 inline constexpr ui::Color toastBg = ui::Color {41, 46, 53, 235};
-inline constexpr ui::Color rim = ui::Color {255, 255, 255, 20};
+inline ui::Color rim = ui::Color {255, 255, 255, 20};
 } // namespace tok
 
 enum class Align { Left, Center, Right };

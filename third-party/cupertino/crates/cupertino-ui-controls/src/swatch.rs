@@ -34,7 +34,36 @@ pub enum SwatchFill {
     /// A mock of a window whose text and controls get smaller as the step grows, from 0 (the largest text) up: a
     /// choice of how much room the display gives its content.
     Scale(u8),
+    /// A mock of the notch over a desktop, in a look (the Notch pane's theme swatches and its live preview).
+    Notch(NotchMock),
 }
+
+/// How [`SwatchFill::Notch`] draws the notch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotchMock {
+    /// The body's colour and opacity.
+    pub body: [u8; 4],
+    /// Text and controls on the body.
+    pub ink: [u8; 3],
+    pub accent: [u8; 3],
+    /// Corner roundness, 0 (square) to 100 (round); `capsule` makes the open notch a full capsule.
+    pub roundness: u8,
+    pub capsule: bool,
+    /// 0 pill, 1 notch flush with the top, 2 dot, 3 hidden until hover.
+    pub idle: u8,
+    /// Open (a page under its tab strip) or idle.
+    pub expanded: bool,
+    pub tabs: bool,
+    /// Half light, half dark (the automatic look).
+    pub split: bool,
+    /// The large size of the live preview, rather than a swatch.
+    pub large: bool,
+    /// 90 compact, 100 regular, 112 large: how much of the screen the open notch takes.
+    pub scale: u8,
+}
+
+const NOTCH_SIZE: Size = Size::new(66.0, 45.0);
+const NOTCH_PREVIEW_SIZE: Size = Size::new(196.0, 110.0);
 
 /// One choice of a row of choices drawn as pictures. `label` is its name, shown under a look's mock and read to
 /// assistive technology for every kind. Build its element with `Element::new`.
@@ -85,7 +114,7 @@ fn rgb(c: [u8; 3]) -> Color {
 
 impl<M> Swatch<M> {
     fn is_look(&self) -> bool {
-        matches!(self.fill, SwatchFill::Look(_) | SwatchFill::Scale(_))
+        matches!(self.fill, SwatchFill::Look(_) | SwatchFill::Scale(_) | SwatchFill::Notch(_))
     }
 
     /// The room the ring takes on each side.
@@ -102,6 +131,10 @@ impl<M> Swatch<M> {
         match self.fill {
             SwatchFill::Look(_) | SwatchFill::Scale(_) => {
                 Rect::new(room, room, LOOK_SIZE.width, LOOK_SIZE.height)
+            }
+            SwatchFill::Notch(m) => {
+                let size = if m.large { NOTCH_PREVIEW_SIZE } else { NOTCH_SIZE };
+                Rect::new(room, room, size.width, size.height)
             }
             _ => Rect::new(room, room, DOT, DOT),
         }
@@ -218,6 +251,109 @@ fn scale_mock(cx: &mut PaintCx<'_>, rect: Rect, step: u8, colors: &[[u8; 3]; 4])
     );
 }
 
+fn rgba(c: [u8; 4]) -> Color {
+    Color::from_rgba8(c)
+}
+
+fn faded(c: [u8; 3], alpha: f32) -> Color {
+    Color::from_rgba8([c[0], c[1], c[2], (alpha.clamp(0.0, 1.0) * 255.0).round() as u8])
+}
+
+/// The notch over a desktop filling `rect`: a wallpaper, a menu bar, and the notch open or idle in the mock's look.
+fn notch_mock(cx: &mut PaintCx<'_>, rect: Rect, m: &NotchMock) {
+    let fill = |cx: &mut PaintCx<'_>, r: Rect, radius: f64, c: Color| {
+        cx.push(PaintOp::Fill {
+            shape: Shape::RoundedRect { rect: r, radius },
+            paint: Paint::Solid(c),
+        });
+    };
+    // a wallpaper, so glass and light looks read against something
+    cx.push(PaintOp::Fill {
+        shape: Shape::Rect(rect),
+        paint: Paint::Linear {
+            start: Point::new(rect.min_x(), rect.min_y()),
+            end: Point::new(rect.max_x(), rect.max_y()),
+            stops: vec![
+                GradientStop { offset: 0.0, color: rgb([46, 72, 128]) },
+                GradientStop { offset: 0.55, color: rgb([122, 92, 160]) },
+                GradientStop { offset: 1.0, color: rgb([232, 150, 120]) },
+            ],
+        },
+    });
+    let k = rect.width() / NOTCH_SIZE.width;
+    let bar = Rect::new(rect.min_x(), rect.min_y(), rect.width(), 4.0 * k);
+    fill(cx, bar, 0.0, Color::from_rgba8([255, 255, 255, 60]));
+    let cx_mid = rect.min_x() + rect.width() / 2.0;
+    let round = f64::from(m.roundness.min(100)) / 100.0;
+    let scale = f64::from(m.scale.clamp(80, 120)) / 100.0;
+    let bodies: Vec<([u8; 4], [u8; 3])> = if m.split {
+        vec![([242, 242, 247, 255], [0, 0, 0]), ([0, 0, 0, 255], [255, 255, 255])]
+    } else {
+        vec![(m.body, m.ink)]
+    };
+    for (i, (body, ink)) in bodies.iter().enumerate() {
+        if m.split {
+            let half = rect.width() / 2.0;
+            let side = Rect::new(rect.min_x() + half * i as f64, rect.min_y(), half, rect.height());
+            cx.push(PaintOp::PushClip(Shape::Rect(side)));
+        }
+        if m.expanded {
+            let w = (rect.width() * 0.78 * scale).min(rect.width() - 4.0 * k);
+            let h = (rect.height() * 0.66 * scale).min(rect.height() - 6.0 * k);
+            let shape = Rect::new(cx_mid - w / 2.0, rect.min_y() + 2.0 * k, w, h);
+            let radius = if m.capsule { h / 2.0 } else { (4.0 + 6.0 * round) * k };
+            fill(cx, shape, radius, rgba(*body));
+            let inner = shape.inset(Insets::uniform(3.0 * k));
+            let mut top = inner.min_y();
+            if m.tabs {
+                // the tab strip: three icons, the first on the accent
+                let d = 4.0 * k;
+                let strip_w = 3.0 * d + 4.0 * k;
+                let x0 = shape.min_x() + (shape.width() - strip_w) / 2.0;
+                for t in 0..3 {
+                    let dot = Rect::new(x0 + (d + 2.0 * k) * f64::from(t), top, d, d);
+                    let c = if t == 0 { rgb(m.accent) } else { faded(*ink, 0.35) };
+                    fill(cx, dot, d / 2.0, c);
+                }
+                top += d + 2.5 * k;
+            }
+            // art, two lines of text, a scrubber in the accent
+            let art = Rect::new(inner.min_x(), top, 9.0 * k, 9.0 * k);
+            fill(cx, art, 2.0 * k * (0.5 + round), faded(*ink, 0.22));
+            let tx = art.max_x() + 3.0 * k;
+            let tw = inner.max_x() - tx;
+            fill(cx, Rect::new(tx, top + 1.0 * k, tw * 0.8, 2.2 * k), 1.1 * k, faded(*ink, 0.9));
+            fill(cx, Rect::new(tx, top + 5.0 * k, tw * 0.55, 1.8 * k), 0.9 * k, faded(*ink, 0.5));
+            let sy = (art.max_y() + 3.0 * k).min(inner.max_y() - 2.0 * k);
+            fill(cx, Rect::new(inner.min_x(), sy, inner.width(), 1.6 * k), 0.8 * k, faded(*ink, 0.18));
+            fill(cx, Rect::new(inner.min_x(), sy, inner.width() * 0.42, 1.6 * k), 0.8 * k, rgb(m.accent));
+        } else {
+            let top = rect.min_y() + 1.5 * k;
+            match m.idle {
+                1 => {
+                    let r = Rect::new(cx_mid - 11.0 * k, rect.min_y(), 22.0 * k, 6.0 * k);
+                    fill(cx, r, 3.0 * k * (0.4 + round), rgba(*body));
+                }
+                2 => {
+                    let d = 5.5 * k;
+                    fill(cx, Rect::new(cx_mid - d / 2.0, top, d, d), d / 2.0, rgba(*body));
+                }
+                3 => {
+                    // hidden until hover: only a hint of where it waits
+                    fill(cx, Rect::new(cx_mid - 9.0 * k, top, 18.0 * k, 1.2 * k), 0.6 * k, faded(*ink, 0.35));
+                }
+                _ => {
+                    let r = Rect::new(cx_mid - 12.0 * k, top, 24.0 * k, 6.5 * k);
+                    fill(cx, r, 3.25 * k * (if m.capsule { 1.0 } else { 0.45 + 0.55 * round }), rgba(*body));
+                }
+            }
+        }
+        if m.split {
+            cx.push(PaintOp::PopClip);
+        }
+    }
+}
+
 impl<M: Clone + 'static> Widget<M> for Swatch<M> {
     type State = Press;
 
@@ -282,7 +418,7 @@ impl<M: Clone + 'static> Widget<M> for Swatch<M> {
         let picture = self.picture();
         let text = theme.colors.get(ColorRole::Text, StateVariant::NORMAL);
         let radius = match self.fill {
-            SwatchFill::Look(_) | SwatchFill::Scale(_) => LOOK_RADIUS,
+            SwatchFill::Look(_) | SwatchFill::Scale(_) | SwatchFill::Notch(_) => LOOK_RADIUS,
             _ => DOT / 2.0,
         };
         cx.push(PaintOp::PushClip(Shape::RoundedRect {
@@ -316,6 +452,7 @@ impl<M: Clone + 'static> Widget<M> for Swatch<M> {
                     if dark { &MOCK_DARK } else { &MOCK_LIGHT },
                 );
             }
+            SwatchFill::Notch(m) => notch_mock(cx, picture, &m),
             SwatchFill::Color(c) => look::fill(cx, picture, radius, Some(rgb(c))),
             SwatchFill::Multicolor => {
                 let last = (SPECTRUM.len() - 1) as f32;

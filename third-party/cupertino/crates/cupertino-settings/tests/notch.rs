@@ -18,14 +18,24 @@ fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
     for section in notch_sections(&s.clone()) {
         for r in section.rows {
             let ControlId::Notch(n) = r.id else { continue };
-            if matches!(n, Notch::OnDemand(_)) {
+            // the buttons run a helper; the preview is only shown
+            if matches!(n, Notch::OnDemand(_) | Notch::Preview) {
                 continue;
             }
             let v = match r.control {
                 Control::Switch { on } => Value::Bool(!on),
                 _ => Value::Index(1),
             };
-            assert_eq!(change(n, v, &mut s), vec![Effect::Store(File::Island)], "{n:?}");
+            let effects = change(n, v, &mut s);
+            // widening a place of a full row of narrow widgets has no room, and a place emptied by an
+            // earlier row of this loop has no widget: nothing to store
+            if let Notch::DashboardMedium(place) = n {
+                if effects.is_empty() {
+                    assert!(s.island.dashboard_units() == 4 || place >= s.island.dashboard.len(), "{:?}", s.island.dashboard);
+                    continue;
+                }
+            }
+            assert_eq!(effects, vec![Effect::Store(File::Island)], "{n:?}");
         }
     }
 }
@@ -44,10 +54,49 @@ fn the_music_layout_segments_write_the_plan_names() {
 #[test]
 fn a_dashboard_widget_shows_in_one_place_only() {
     let mut s = settings();
-    assert_eq!(s.island.dashboard, ["media", "calendar", "weather"]);
-    // place 3 gets Now Playing: it leaves place 1
+    assert_eq!(s.island.dashboard, ["media:m", "calendar", "weather"]);
+    // place 3 gets Now Playing: it leaves place 1 (and takes place 3's size)
     change(Notch::Dashboard(2), Value::Index(1), &mut s);
     assert_eq!(s.island.dashboard, ["calendar", "media"]);
+}
+
+#[test]
+fn the_home_row_keeps_to_four_units() {
+    let mut s = settings();
+    // the row is full (a wide Now Playing and two more): a fourth place narrows the wide one
+    change(Notch::Dashboard(3), Value::Index(14), &mut s);
+    assert_eq!(s.island.dashboard, ["media", "calendar", "weather", "battery"]);
+    // wide does not fit now
+    assert!(change(Notch::DashboardMedium(1), Value::Bool(true), &mut s).is_empty());
+    change(Notch::Dashboard(3), Value::Index(0), &mut s);
+    assert_eq!(change(Notch::DashboardMedium(1), Value::Bool(true), &mut s), vec![Effect::Store(File::Island)]);
+    assert_eq!(s.island.dashboard, ["media", "calendar:m", "weather"]);
+}
+
+#[test]
+fn the_theme_rows_write_island_conf_and_the_preview_follows() {
+    let mut s = settings();
+    // Liquid Glass on a black notch also makes the material glass
+    change(Notch::Theme, Value::Index(4), &mut s);
+    assert_eq!((s.island.theme.as_str(), s.island.material.as_str()), ("glass", "glass"));
+    change(Notch::Theme, Value::Index(2), &mut s);
+    change(Notch::Accent, Value::Index(6), &mut s);
+    change(Notch::Roundness, Value::Index(3), &mut s);
+    change(Notch::IdleShape, Value::Index(3), &mut s);
+    assert_eq!(
+        (s.island.theme.as_str(), s.island.accent.as_str(), s.island.roundness.as_str(), s.island.idle_shape.as_str()),
+        ("light", "green", "full", "hidden")
+    );
+    let open = notch_mock(&s.island, "light", true, true);
+    assert_eq!(open.body, [242, 242, 247, 255]);
+    assert_eq!(open.ink, [0, 0, 0]);
+    assert_eq!(open.accent, [48, 209, 88]);
+    assert!(open.capsule && open.idle == 3 && open.large);
+    // the tab names row goes with the tab strip
+    let rows = |s: &Settings| notch_sections(s).iter().flat_map(|x| x.rows.clone()).filter(|r| r.id == ControlId::Notch(Notch::TabLabels)).count();
+    assert_eq!(rows(&s), 1);
+    change(Notch::ShowTabs, Value::Bool(false), &mut s);
+    assert_eq!(rows(&s), 0);
 }
 
 #[test]

@@ -1,18 +1,32 @@
 # Solar icon names used by the notch, the lock media scene and the taskbar (style suffix included).
-home-2-linear home-2-bold inbox-archive-linear inbox-archive-bold archive-minimalistic-linear widget-4-linear widget-4-bold
-calendar-linear calendar-bold calendar-add-linear maximize-square-minimalistic-linear minimize-square-minimalistic-linear
-play-bold pause-bold rewind-forward-bold rewind-back-bold play-circle-bold playlist-minimalistic-linear laptop-minimalistic-linear
-headphones-round-sound-linear headphones-round-sound-bold music-note-2-linear music-note-2-bold microphone-2-linear microphone-2-bold
-volume-loud-linear volume-loud-bold volume-cross-linear restart-linear trash-bin-minimalistic-linear trash-bin-minimalistic-bold
-folder-with-files-linear folder-linear add-folder-linear zip-file-linear check-circle-bold check-circle-linear close-circle-linear
 add-circle-linear minus-circle-bold star-linear star-bold menu-dots-linear menu-dots-bold shuffle-linear repeat-linear
-chat-round-line-linear chat-round-line-bold list-linear sun-linear sun-bold sun-2-bold cloud-sun-linear cloud-sun-bold cloud-rain-bold
-cloud-bold snowflake-bold cloud-bolt-bold fog-bold moon-bold moon-stars-bold snowflake-linear stopwatch-linear stopwatch-bold alarm-linear
-magic-stick-3-linear magic-stick-3-bold cpu-linear cpu-bold text-selection-linear scanner-linear eraser-linear eraser-bold notes-linear notes-bold
-clipboard-text-linear clipboard-text-bold bluetooth-linear battery-charge-linear battery-full-linear display-linear keyboard-linear bell-linear
-bell-off-linear chart-2-linear pin-linear pin-bold eye-linear eye-closed-linear tag-linear tag-bold magnifer-linear cart-large-minimalistic-linear
-cart-large-minimalistic-bold smartphone-linear ghost-linear lock-keyhole-linear lock-keyhole-bold settings-linear videocamera-record-linear
-videocamera-record-bold camera-linear rocket-linear cup-hot-linear moon-sleep-linear programming-linear alt-arrow-left-linear
+alarm-play-linear hourglass-linear battery-low-linear battery-half-linear mouse-linear gamepad-linear ruler-linear
 alt-arrow-right-linear alt-arrow-down-linear graph-up-linear temperature-linear ssd-round-linear document-linear gallery-linear
+alt-arrow-up-linear
+arrow-down-linear arrow-up-linear transfer-vertical-linear videocamera-linear flip-horizontal-linear history-linear
+bell-off-linear chart-2-linear pin-linear pin-bold eye-linear eye-closed-linear tag-linear tag-bold magnifer-linear cart-large-minimalistic-linear
+bluetooth-wave-linear tuning-2-linear palette-linear map-point-linear
+calendar-linear calendar-bold calendar-add-linear maximize-square-minimalistic-linear minimize-square-minimalistic-linear
+cart-large-minimalistic-bold smartphone-linear ghost-linear lock-keyhole-linear lock-keyhole-bold settings-linear videocamera-record-linear
+chat-round-line-linear chat-round-line-bold list-linear sun-linear sun-bold sun-2-bold cloud-sun-linear cloud-sun-bold cloud-rain-bold
+clipboard-text-linear clipboard-text-bold bluetooth-linear battery-charge-linear battery-full-linear display-linear keyboard-linear bell-linear
+cloud-bold snowflake-bold cloud-bolt-bold fog-bold moon-bold moon-stars-bold snowflake-linear stopwatch-linear stopwatch-bold alarm-linear
+copy-linear
+cursor-square-linear user-hand-up-linear stop-circle-linear pause-circle-linear play-circle-linear refresh-linear
+danger-triangle-linear
+download-minimalistic-linear calculator-minimalistic-linear translation-linear global-linear checklist-minimalistic-linear
 file-text-linear danger-triangle-bold wi-fi-router-minimalistic-linear plain-bold heart-linear heart-bold layers-linear
+folder-open-linear
+folder-with-files-linear folder-linear add-folder-linear zip-file-linear check-circle-bold check-circle-linear close-circle-linear
+headphones-round-sound-linear headphones-round-sound-bold music-note-2-linear music-note-2-bold microphone-2-linear microphone-2-bold
+home-2-linear home-2-bold inbox-archive-linear inbox-archive-bold archive-minimalistic-linear widget-4-linear widget-4-bold
+magic-stick-3-linear magic-stick-3-bold cpu-linear cpu-bold text-selection-linear scanner-linear eraser-linear eraser-bold notes-linear notes-bold
+minus-circle-linear
+pause-linear
+pen-linear soundwave-linear speedometer-middle-linear moon-linear stopwatch-play-linear stopwatch-pause-linear flag-linear
+play-bold pause-bold rewind-forward-bold rewind-back-bold play-circle-bold playlist-minimalistic-linear laptop-minimalistic-linear
+play-linear
+square-arrow-right-up-linear
+videocamera-record-bold camera-linear rocket-linear cup-hot-linear moon-sleep-linear programming-linear alt-arrow-left-linear
+volume-loud-linear volume-loud-bold volume-cross-linear restart-linear trash-bin-minimalistic-linear trash-bin-minimalistic-bold
 window-frame-linear widget-add-linear clock-circle-linear sort-vertical-linear add-square-linear close-square-linear

@@ -14,7 +14,14 @@ use crate::conf::{self, parse_switch, switch_text, Key, Problem};
 pub const ISLAND_CONF_ENV: &str = "CUPERTINO_ISLAND_CONF";
 pub const LOCK_CONF_ENV: &str = "CUPERTINO_LOCK_CONF";
 
-pub const IDLE_SHAPES: &[&str] = &["auto", "squircle", "dot", "hardware"];
+pub const IDLE_SHAPES: &[&str] = &["auto", "squircle", "dot", "hardware", "hidden"];
+/// The notch's look: `material` follows Material alone (as before presets).
+pub const THEMES: &[&str] = &["material", "midnight", "graphite", "light", "accent", "glass", "auto"];
+pub const ACCENTS: &[&str] = &["blue", "purple", "pink", "red", "orange", "yellow", "green", "teal", "graphite", "wallpaper"];
+pub const ROUNDNESS: &[&str] = &["square", "soft", "round", "full"];
+pub const SIZES: &[&str] = &["compact", "regular", "large"];
+pub const SPEEDS: &[&str] = &["slow", "normal", "fast", "off"];
+pub const TAB_LABELS: &[&str] = &["hover", "always", "never"];
 pub const MATERIALS: &[&str] = &["black", "glass", "acrylic"];
 pub const GLASS_TONES: &[&str] = &["auto", "light", "dark"];
 pub const OPEN_ON: &[&str] = &["click", "hover"];
@@ -49,11 +56,14 @@ pub const WEATHER_PLACE_NAMES: &[&str] = &[
     "Tokyo", "Delhi", "Mumbai", "Bengaluru", "Dubai", "London", "Paris", "Berlin", "New York", "San Francisco",
     "Los Angeles", "Toronto",
 ];
-/// The 13 widgets of the notch's catalogue, in its order.
+/// The widgets of the notch's catalogue, in its order.
 pub const WIDGETS: &[&str] = &[
     "media", "calendar", "weather", "pomodoro", "shelf", "clipboard", "notes", "system", "storage", "audio", "ai",
-    "capture", "remover",
+    "capture", "remover", "battery", "network", "downloads", "timers", "worldclock", "reminders", "calc", "camera",
+    "translate", "upnext", "agents",
 ];
+/// A home row is four units wide: a small widget takes one, a medium (`id:m`) two.
+pub const DASHBOARD_UNITS: u32 = 4;
 pub const AI_PROVIDERS: &[&str] = &["claude", "codex", "cursor", "gemini", "grok"];
 pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance"];
 /// Full Art is `depth` in the file (the plan's name).
@@ -133,7 +143,14 @@ pub struct IslandSettings {
     pub hide_in_fullscreen: bool,
     pub sounds: bool,
     pub hud: bool,
-    /// The home dashboard's widgets, in order, at most 3.
+    pub theme: String,
+    pub accent: String,
+    pub roundness: String,
+    pub size: String,
+    pub animation_speed: String,
+    pub show_tabs: bool,
+    pub tab_labels: String,
+    /// The home row's widgets, in order: `id` (small) or `id:m` (medium), four units at most.
     pub dashboard: Vec<String>,
     /// The catalogue's enabled widgets.
     pub catalog: Vec<String>,
@@ -148,6 +165,10 @@ pub struct IslandSettings {
     pub ai_refresh: u32,
     /// The weather widget's place, one of [`WEATHER_PLACE_NAMES`].
     pub weather_place: String,
+    /// World Clock's zones (IANA names), in order.
+    pub world_clocks: Vec<String>,
+    /// Mirror shows the camera flipped, as a mirror does.
+    pub mirror_flip: bool,
 }
 
 const ISLAND_KEYS: &[Key<IslandSettings>] = &[
@@ -160,6 +181,13 @@ const ISLAND_KEYS: &[Key<IslandSettings>] = &[
     switch_key!("HideInFullscreen", hide_in_fullscreen),
     switch_key!("Sounds", sounds),
     switch_key!("HUD", hud),
+    choice_key!("Theme", theme, THEMES),
+    choice_key!("Accent", accent, ACCENTS),
+    choice_key!("Roundness", roundness, ROUNDNESS),
+    choice_key!("Size", size, SIZES),
+    choice_key!("AnimationSpeed", animation_speed, SPEEDS),
+    switch_key!("ShowTabs", show_tabs),
+    choice_key!("TabLabels", tab_labels, TAB_LABELS),
     list_key!("Dashboard", dashboard),
     list_key!("Catalog", catalog),
     switch_key!("LyricsOnline", lyrics_online),
@@ -172,6 +200,8 @@ const ISLAND_KEYS: &[Key<IslandSettings>] = &[
     list_key!("AI.Providers", ai_providers),
     number_key!("AI.Refresh", ai_refresh, 1, 120),
     choice_key!("WeatherPlace", weather_place, WEATHER_PLACE_NAMES),
+    list_key!("WorldClocks", world_clocks),
+    switch_key!("MirrorFlip", mirror_flip),
 ];
 
 impl IslandSettings {
@@ -187,7 +217,14 @@ impl IslandSettings {
             hide_in_fullscreen: false,
             sounds: true,
             hud: true,
-            dashboard: ["media", "calendar", "weather"].map(String::from).to_vec(),
+            theme: "material".into(),
+            accent: "blue".into(),
+            roundness: "round".into(),
+            size: "regular".into(),
+            animation_speed: "normal".into(),
+            show_tabs: true,
+            tab_labels: "hover".into(),
+            dashboard: ["media:m", "calendar", "weather"].map(String::from).to_vec(),
             catalog: WIDGETS.iter().map(|w| w.to_string()).collect(),
             lyrics_online: true,
             pomodoro_focus: 25,
@@ -199,6 +236,8 @@ impl IslandSettings {
             ai_providers: AI_PROVIDERS.iter().map(|p| p.to_string()).collect(),
             ai_refresh: 5,
             weather_place: "Melbourne".into(),
+            world_clocks: ["Europe/London", "America/New_York", "Asia/Tokyo"].map(String::from).to_vec(),
+            mirror_flip: true,
         }
     }
 
@@ -231,8 +270,47 @@ impl IslandSettings {
             }
             self.catalog = all;
         } else {
-            self.dashboard.retain(|w| w != id);
+            self.dashboard.retain(|w| dashboard_id(w) != id);
         }
+    }
+
+    /// The units the home row uses (small 1, medium 2).
+    pub fn dashboard_units(&self) -> u32 {
+        self.dashboard.iter().map(|w| if dashboard_medium(w) { 2 } else { 1 }).sum()
+    }
+
+    /// Adds a small widget at the end of the home row; false when it is there or the row is full.
+    pub fn dashboard_add(&mut self, id: &str) -> bool {
+        if self.dashboard.iter().any(|w| dashboard_id(w) == id) || self.dashboard_units() + 1 > DASHBOARD_UNITS {
+            return false;
+        }
+        self.dashboard.push(id.to_string());
+        true
+    }
+
+    /// Makes a home row widget medium or small; false when it would not fit.
+    pub fn dashboard_resize(&mut self, id: &str, medium: bool) -> bool {
+        let Some(i) = self.dashboard.iter().position(|w| dashboard_id(w) == id) else { return false };
+        let was = dashboard_medium(&self.dashboard[i]);
+        if was == medium {
+            return true;
+        }
+        if medium && self.dashboard_units() + 1 > DASHBOARD_UNITS {
+            return false;
+        }
+        self.dashboard[i] = if medium { format!("{id}:m") } else { id.to_string() };
+        true
+    }
+
+    /// Moves a home row widget one place left (-1) or right (1).
+    pub fn dashboard_move(&mut self, id: &str, by: i32) -> bool {
+        let Some(i) = self.dashboard.iter().position(|w| dashboard_id(w) == id) else { return false };
+        let j = i as i32 + by;
+        if j < 0 || j as usize >= self.dashboard.len() {
+            return false;
+        }
+        self.dashboard.swap(i, j as usize);
+        true
     }
 
     pub fn set_provider(&mut self, id: &str, on: bool) {
@@ -245,6 +323,15 @@ impl IslandSettings {
                 .collect();
         }
     }
+}
+
+/// The widget of a home row entry (`calendar`, `media:m`).
+pub fn dashboard_id(entry: &str) -> &str {
+    entry.split(':').next().unwrap_or("").trim()
+}
+
+pub fn dashboard_medium(entry: &str) -> bool {
+    entry.split(':').nth(1).is_some_and(|s| s.trim() == "m")
 }
 
 impl Default for IslandSettings {
@@ -357,12 +444,40 @@ mod tests {
         let mut s = IslandSettings::unset();
         s.set_widget("calendar", false);
         assert!(!s.catalog.iter().any(|w| w == "calendar"));
-        assert_eq!(s.dashboard, vec!["media", "weather"]);
+        assert_eq!(s.dashboard, vec!["media:m", "weather"]);
         s.set_widget("calendar", true);
         assert_eq!(s.catalog, WIDGETS.iter().map(|w| w.to_string()).collect::<Vec<_>>());
         s.set_provider("gemini", false);
         s.set_provider("gemini", true);
         assert_eq!(s.ai_providers, AI_PROVIDERS.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn theme_keys_and_home_row_units() {
+        let (s, problems) = IslandSettings::parse(
+            "Theme = light\nAccent = teal\nRoundness = full\nSize = large\nAnimationSpeed = off\nShowTabs = off\nTabLabels = always\nIdleShape = hidden\nWorldClocks = Asia/Tokyo, Europe/Paris\nTheme2 = x\nSize = huge\n",
+            None,
+        );
+        assert_eq!((s.theme.as_str(), s.accent.as_str(), s.roundness.as_str()), ("light", "teal", "full"));
+        assert_eq!(s.size, "regular", "a bad value keeps the default");
+        assert_eq!((s.animation_speed.as_str(), s.show_tabs, s.tab_labels.as_str()), ("off", false, "always"));
+        assert_eq!(s.idle_shape, "hidden");
+        assert_eq!(s.world_clocks, vec!["Asia/Tokyo", "Europe/Paris"]);
+        assert!(!problems.is_empty());
+
+        let mut d = IslandSettings::unset();
+        assert_eq!(d.dashboard_units(), 4);
+        assert!(!d.dashboard_add("battery"), "the row is full");
+        assert!(d.dashboard_resize("media", false));
+        assert!(d.dashboard_add("battery"));
+        assert_eq!(d.dashboard, vec!["media", "calendar", "weather", "battery"]);
+        assert!(!d.dashboard_resize("calendar", true));
+        assert!(d.dashboard_move("battery", -1));
+        assert_eq!(d.dashboard[2], "battery");
+        d.set_widget("battery", false);
+        assert_eq!(d.dashboard_units(), 3);
+        assert_eq!(dashboard_id("media:m"), "media");
+        assert!(dashboard_medium("media:m") && !dashboard_medium("media"));
     }
 
     #[test]

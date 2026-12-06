@@ -20,6 +20,7 @@
 #include "base/url.h"
 #include "shell/island/island.h"
 #include "shell/island/island_kit.h"
+#include "shell/island/island_page_base.h"
 #include "shell/menubar/mpris.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "ui/drag.h"
@@ -32,44 +33,6 @@ using ui::Color;
 using ui::PointF;
 using ui::RectF;
 using ui::SizeF;
-
-namespace {
-
-constexpr uint32_t kReturn = 0xff0d, kKpEnter = 0xff8d, kBackSpace = 0xff08, kEscape = 0xff1b;
-
-double nowSeconds()
-{
-    using namespace std::chrono;
-    return duration<double>(steady_clock::now().time_since_epoch()).count();
-}
-
-Color sec(double a = 0.62)
-{
-    return tok::white.withAlpha(a);
-}
-
-Color rgbOf(uint32_t c)
-{
-    return Color::rgb(c & 0xFFFFFF);
-}
-
-// The colour mixed towards white (text on a tinted card, ref-02).
-Color brighter(Color c, double t)
-{
-    return Color {uint8_t(c.r + (255 - c.r) * t), uint8_t(c.g + (255 - c.g) * t), uint8_t(c.b + (255 - c.b) * t), c.a};
-}
-
-std::string two(int v)
-{
-    return (v < 10 ? "0" : "") + std::to_string(v);
-}
-
-std::string hhmm(time_t t)
-{
-    std::tm tm {};
-    localtime_r(&t, &tm);
-    return two(tm.tm_hour) + ":" + two(tm.tm_min);
-}
 
 // Writes Section/Key=value into the nexiloop shell config (the shell reloads it on change).
 void setConfig(const std::string &key, const std::string &value)
@@ -110,99 +73,7 @@ void setConfig(const std::string &key, const std::string &value)
     writeFileAtomic(path, out);
 }
 
-std::vector<std::string> split(const std::string &s, char sep)
-{
-    std::vector<std::string> out;
-    std::string cur;
-    for (char c : s) {
-        if (c == sep) {
-            if (!cur.empty())
-                out.push_back(cur);
-            cur.clear();
-        } else if (c != ' ') {
-            cur += c;
-        }
-    }
-    if (!cur.empty())
-        out.push_back(cur);
-    return out;
-}
-
-std::string join(const std::vector<std::string> &v, char sep)
-{
-    std::string out;
-    for (const auto &s : v)
-        out += (out.empty() ? "" : std::string(1, sep)) + s;
-    return out;
-}
-
-// Drops the last UTF-8 character.
-void popUtf8(std::string &s)
-{
-    while (!s.empty()) {
-        const unsigned char c = s.back();
-        s.pop_back();
-        if ((c & 0xC0) != 0x80)
-            break;
-    }
-}
-
-void circle(ui::Painter &p, const RectF &r, const std::string &glyph, Color bg, Color fg, double iconSize = 0)
-{
-    p.fillEllipse(r, bg);
-    const double s = iconSize > 0 ? iconSize : r.width * 0.5;
-    icon(p, glyph, {r.x + (r.width - s) / 2, r.y + (r.height - s) / 2, s, s}, fg);
-}
-
-void capsule(ui::Painter &p, const RectF &r, Color bg)
-{
-    p.fillRoundedRect(r, r.height / 2, bg);
-}
-
-// Pages paint translated to the body; hits are recorded while painting.
-class Base : public Page
-{
-public:
-    void paint(ui::Painter &p, const RectF &body, Island &island) final
-    {
-        m_hits.clear();
-        m_size = {body.width, body.height};
-        p.save();
-        p.translate({body.x, body.y});
-        p.clip({0, 0, body.width, body.height});
-        draw(p, m_size, island);
-        p.restore();
-    }
-    bool press(PointF pt, Island &island) override
-    {
-        for (auto it = m_hits.rbegin(); it != m_hits.rend(); ++it) {
-            if (it->first.contains(pt)) {
-                auto fn = it->second;
-                fn();
-                island.refresh();
-                return true;
-            }
-        }
-        return false;
-    }
-
-protected:
-    virtual void draw(ui::Painter &p, SizeF size, Island &island) = 0;
-    void hit(const RectF &r, std::function<void()> fn) { m_hits.emplace_back(r, std::move(fn)); }
-    std::vector<std::pair<RectF, std::function<void()>>> m_hits;
-    SizeF m_size;
-};
-
-MprisPlayer *playerOf(Island &island)
-{
-    return island.player();
-}
-
-bool isPlaying(Island &island)
-{
-    MprisPlayer *pl = playerOf(island);
-    return pl && pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing;
-}
+namespace {
 
 // ---------------------------------------------------------------------------
 // Now Playing (ref-03): art, title + L badge, artist, equaliser, scrubber,
@@ -314,7 +185,7 @@ protected:
         text(p, title, {80, 22, tw + 1, 20}, 15, 700, tok::text);
         if (hasLyrics) {
             const RectF badge {80 + tw + 7, 25, 15, 15};
-            p.fillRoundedRect(badge, 3.5, m_drawer == Drawer::Lyrics ? tok::white : tok::white.withAlpha(0.9));
+            p.fillRoundedRect(badge, 3.5, m_drawer == Drawer::Lyrics ? tok::white : tok::ink.withAlpha(0.9));
             text(p, "L", badge, 10, 800, tok::black, Align::Center);
             hit(badge.adjusted(-6, -6, 6, 6), [this] { toggle(Drawer::Lyrics); });
         }
@@ -349,7 +220,7 @@ protected:
             });
         }
         if (m_drawer != Drawer::None)
-            p.drawHorizontalLine(16, 158, s.width - 32, tok::white.withAlpha(0.08));
+            p.drawHorizontalLine(16, 158, s.width - 32, tok::ink.withAlpha(0.08));
         TimingScope tDrawer("m.drawer");
         switch (m_drawer) {
         case Drawer::Lyrics:
@@ -394,18 +265,18 @@ protected:
                 const double h = active ? 24 : 21;
                 if (active) {
                     const double prog = lyricLineProgress(lines, i, posMs, lenMs);
-                    text(p, w, {r.x, y, r.width, h}, 17, 700, tok::white.withAlpha(0.35));
+                    text(p, w, {r.x, y, r.width, h}, 17, 700, tok::ink.withAlpha(0.35));
                     const size_t sung = lyricSungBytes(lines[size_t(i)], prog);
                     // The sung part of the line, brighter (only for the first wrapped row's span).
                     if (&w == &wrapped.front()) {
                         const std::string part = w.substr(0, std::min(sung, w.size()));
-                        text(p, part, {r.x, y, r.width, h}, 17, 700, tok::white);
+                        text(p, part, {r.x, y, r.width, h}, 17, 700, tok::text);
                     } else if (sung >= wrapped.front().size()) {
                         const std::string part = w.substr(0, std::min(sung - wrapped.front().size() - 1, w.size()));
-                        text(p, part, {r.x, y, r.width, h}, 17, 700, tok::white);
+                        text(p, part, {r.x, y, r.width, h}, 17, 700, tok::text);
                     }
                 } else {
-                    text(p, w, {r.x, y, r.width, h}, 15, 700, tok::white.withAlpha(i < cur ? 0.22 : 0.4));
+                    text(p, w, {r.x, y, r.width, h}, 15, 700, tok::ink.withAlpha(i < cur ? 0.22 : 0.4));
                 }
                 y += h;
             }
@@ -438,7 +309,7 @@ protected:
         for (const auto &row : rows) {
             const RectF rr {r.x, y, r.width, rowH - 4};
             if (row.current)
-                p.fillRoundedRect(rr, 10, tok::white.withAlpha(0.08));
+                p.fillRoundedRect(rr, 10, tok::ink.withAlpha(0.08));
             const RectF art {rr.x + 6, rr.y + 5, 32, 32};
             if (const ui::RasterImage *img = row.art.empty() ? nullptr : picture(row.art, 96)) {
                 p.save();
@@ -473,7 +344,7 @@ protected:
             ++n;
             const RectF row {r.x, y, r.width, 36};
             if (node.isDefault)
-                p.fillRoundedRect(row, 10, tok::white.withAlpha(0.08));
+                p.fillRoundedRect(row, 10, tok::ink.withAlpha(0.08));
             icon(p, node.bluetooth ? "headphones-round-sound-linear" : "laptop-minimalistic-linear",
                  {row.x + 10, row.y + 8, 20, 20}, tok::text);
             text(p, node.name, {row.x + 40, row.y + 9, row.width - 80, 18}, 13, 600, tok::text);
@@ -829,7 +700,7 @@ protected:
             const bool major = m % 5 == 0;
             p.fillRoundedRect({x - 1, 68 + (major ? 0 : 5), 2, major ? 20.0 : 12.0}, 1, accent.withAlpha(fade));
             if (major)
-                text(p, std::to_string(m), {x - 16, 48, 32, 14}, 11, 700, tok::white.withAlpha(fade * 0.8), Align::Center,
+                text(p, std::to_string(m), {x - 16, 48, 32, 14}, 11, 700, tok::ink.withAlpha(fade * 0.8), Align::Center,
                      true);
         }
         p.restore();
@@ -950,7 +821,7 @@ protected:
         text(p, sv.busy ? sv.busyWhat : none ? "" : std::to_string(items.size()) + (items.size() == 1 ? " item" : " items"),
              {180, 22, s.width - 240, 18}, 12, 600, sec(0.5), Align::Right);
         if (none) {
-            dashedRoundedRect(p, {16, 60, s.width - 32, s.height - 76}, 16, tok::white.withAlpha(0.25));
+            dashedRoundedRect(p, {16, 60, s.width - 32, s.height - 76}, 16, tok::ink.withAlpha(0.25));
             icon(p, "inbox-archive-linear", {s.width / 2 - 14, 86, 28, 28}, sec(0.55));
             text(p, "Drop files here to keep them handy", {16, 122, s.width - 32, 18}, 13, 700, tok::text, Align::Center);
             text(p, "Drag them out again into any app", {16, 140, s.width - 32, 16}, 11.5, 500, sec(0.5), Align::Center);
@@ -999,7 +870,7 @@ protected:
             text(p, fs::path(it.path).filename().string(), {card.x + 8, card.y + 76, cw - 16, 18}, 12.5, 700, tok::text,
                  Align::Center);
             const std::string meta = it.folder ? "Folder" : humanBytes(double(it.size)) + (pic ? " · " + it.dims : "");
-            text(p, meta, {card.x + 6, card.y + 95, cw - 12, 15}, 10.5, 500, sel ? tok::white.withAlpha(0.85) : sec(0.55),
+            text(p, meta, {card.x + 6, card.y + 95, cw - 12, 15}, 10.5, 500, sel ? tok::ink.withAlpha(0.85) : sec(0.55),
                  Align::Center, true);
             m_cards.emplace_back(card, it.path);
             hit(card, [this, path = it.path] {
@@ -1101,7 +972,7 @@ protected:
         }
         const RectF area {16, 54, s.width - 32, s.height - 68};
         if (entries.empty()) {
-            dashedRoundedRect(p, area, 16, tok::white.withAlpha(0.2));
+            dashedRoundedRect(p, area, 16, tok::ink.withAlpha(0.2));
             const std::string msg = sv.incognito      ? "Incognito: the history is hidden"
                                     : m_filter == 4  ? "Nothing pinned yet"
                                     : history.empty() ? "Copy something and it shows up here"
@@ -1199,7 +1070,7 @@ protected:
             m_editing = !m_editing;
         });
         const RectF area {16, 48, s.width - 32, s.height - 62};
-        p.fillRoundedRect(area, 12, m_editing ? tok::control : tok::white.withAlpha(0.05));
+        p.fillRoundedRect(area, 12, m_editing ? tok::control : tok::ink.withAlpha(0.05));
         if (sv.noteText.empty() && !m_editing) {
             text(p, "Click Edit and start typing", {area.x, area.y + area.height / 2 - 9, area.width, 18}, 13, 600, sec(0.5),
                  Align::Center);
@@ -1346,13 +1217,13 @@ protected:
         const int usedN = int(std::round(st.used / st.total * n));
         for (int i = 0; i < n; ++i) {
             const int col = i / rows, row = i % rows;
-            Color c = tok::white.withAlpha(0.14);
+            Color c = tok::ink.withAlpha(0.14);
             if (i < appsN)
                 c = tok::tileBlue;
             else if (i < appsN + reclaimN)
                 c = tok::orange;
             else if (i < usedN)
-                c = tok::white.withAlpha(0.72);
+                c = tok::ink.withAlpha(0.72);
             p.fillRoundedRect({18 + col * (dot + gap), 74 + row * (dot + gap), dot, dot}, 1.5, c);
         }
         // Legend.
@@ -1363,7 +1234,7 @@ protected:
         };
         const Item legend[] = {{"widget-4-linear", tok::tileBlue, "Apps " + humanBytes(st.apps)},
                                {"layers-linear", tok::orange, "Reclaimable " + humanBytes(reclaim)},
-                               {"settings-linear", tok::white.withAlpha(0.72),
+                               {"settings-linear", tok::ink.withAlpha(0.72),
                                 "Other " + humanBytes(std::max(0.0, st.used - st.apps - reclaim))}};
         double x = 18;
         for (const auto &it : legend) {
@@ -1506,9 +1377,9 @@ protected:
             p.fillRoundedRect(row, 20, tok::pillTrack);
             const double f = std::clamp(n.volume / kMax, 0.0, 1.0);
             p.fillRoundedRect({row.x, row.y, std::max(40.0, row.width * f), row.height}, 20,
-                              tok::white.withAlpha(n.running ? 0.28 : 0.14));
+                              tok::ink.withAlpha(n.running ? 0.28 : 0.14));
             const double unity = row.x + row.width / kMax;
-            p.fillRect({unity - 0.75, row.y + 10, 1.5, 20}, tok::white.withAlpha(0.35));
+            p.fillRect({unity - 0.75, row.y + 10, 1.5, 20}, tok::ink.withAlpha(0.35));
             icon(p, n.muted ? "volume-cross-linear" : "music-note-2-linear", {row.x + 12, row.y + 10, 20, 20},
                  n.running ? tok::text : sec(0.45));
             text(p, n.name, {row.x + 42, row.y + 10, row.width - 120, 20}, 14, 700, n.running ? tok::text : sec(0.45));
@@ -1566,7 +1437,7 @@ protected:
         icon(p, "clock-circle-linear", {16, 15, 18, 18}, tok::text);
         text(p, m_list ? "Usage · details" : "Usage", {40, 15, 200, 18}, 14, 700, tok::text);
         const RectF list {s.width - 88, 10, 30, 30}, refresh {s.width - 50, 10, 30, 30};
-        circle(p, list, "list-linear", m_list ? tok::white.withAlpha(0.2) : tok::control, tok::text, 15);
+        circle(p, list, "list-linear", m_list ? tok::ink.withAlpha(0.2) : tok::control, tok::text, 15);
         hit(list, [this] { m_list = !m_list; });
         p.fillEllipse(refresh, tok::control);
         if (sv.aiRunning)
@@ -1677,7 +1548,7 @@ protected:
         text(p, "Capture text", go, 13, 700, tok::tileBlue, Align::Center);
         hit(go, [this, &island] { start(island); });
         const RectF area {16, 92, s.width - 32, s.height - 106};
-        p.fillRoundedRect(area, 12, tok::white.withAlpha(0.05));
+        p.fillRoundedRect(area, 12, tok::ink.withAlpha(0.05));
         if (sv.lastCapture.empty()) {
             text(p, "The text you capture shows here and is copied", {area.x, area.y + area.height / 2 - 9, area.width, 18},
                  12, 500, sec(0.5), Align::Center);
@@ -1808,14 +1679,14 @@ protected:
                 hit(install, [&sv] { sv.installComponent("segment"); });
             return;
         }
-        dashedRoundedRect(p, zone, 14, tok::white.withAlpha(0.25));
+        dashedRoundedRect(p, zone, 14, tok::ink.withAlpha(0.25));
         if (sv.busy) {
             spinner(p, {s.width / 2, zone.y + zone.height / 2 - 6}, 10, std::fmod(nowSeconds(), 1.0), sec(0.7));
             text(p, sv.busyWhat, {zone.x, zone.y + zone.height / 2 + 12, zone.width, 18}, 12.5, 600, sec(0.7), Align::Center);
         } else if (!sv.lastCutout.empty()) {
             if (const ui::RasterImage *img = picture(sv.lastCutout, 256)) {
                 const RectF th {zone.x + 14, zone.y + 12, zone.height - 24, zone.height - 24};
-                p.fillRoundedRect(th, 8, tok::white.withAlpha(0.08));
+                p.fillRoundedRect(th, 8, tok::ink.withAlpha(0.08));
                 drawCover(p, *img, th);
             }
             text(p, fs::path(sv.lastCutout).filename().string(), {zone.x + zone.height, zone.y + 30, zone.width - zone.height - 12, 18},
@@ -1851,7 +1722,7 @@ void paintLyricsCard(ui::Painter &p, const RectF &r, Island &island)
         for (const auto &w : wrap(lines[size_t(i)].text, r.width - 16, i == cur ? 15 : 13, 700, 2)) {
             if (y > r.bottom() - 16)
                 return;
-            text(p, w, {r.x + 8, y, r.width - 16, 20}, i == cur ? 15 : 13, 700, i == cur ? tok::white : sec(0.35));
+            text(p, w, {r.x + 8, y, r.width - 16, 20}, i == cur ? 15 : 13, 700, i == cur ? tok::text : sec(0.35));
             y += i == cur ? 20 : 17;
         }
         y += 4;
@@ -1937,63 +1808,26 @@ protected:
 };
 
 // ---------------------------------------------------------------------------
-// Widgets catalogue (the third tab): every widget, opened with a click.
-
-class WidgetsPage : public Base
-{
-public:
-    SizeF size(Island &) override { return {600, 206}; }
-
-protected:
-    void draw(ui::Painter &p, SizeF s, Island &island) override
-    {
-        const auto &cat = catalog();
-        const int perRow = 7;
-        const double cw = (s.width - 24) / perRow;
-        for (size_t i = 0; i < cat.size(); ++i) {
-            const double x = 12 + cw * (i % perRow), y = 16 + 92 * double(i / perRow);
-            const RectF tile {x + cw / 2 - 26, y, 52, 52};
-            p.fillRoundedRect(tile, 14, rgbOf(cat[i].tint).withAlpha(0.22));
-            icon(p, cat[i].icon, tile.adjusted(14, 14, -14, -14), rgbOf(cat[i].tint));
-            text(p, cat[i].name, {x + 2, y + 58, cw - 4, 16}, 11.5, 600, sec(0.8), Align::Center);
-            hit({x, y, cw, 80}, [&island, page = cat[i].page] { island.expand(page); });
-        }
-    }
-};
-
-// ---------------------------------------------------------------------------
 // Home (ref-05): three widget columns; right click (or "edit") opens the
 // tray of ref-06 to swap them.
-
-std::vector<std::string> dashboardIds()
-{
-    auto ids = split(nexiloop::Config::instance().value("Island/Dashboard", "media,calendar,weather"), ',');
-    std::vector<std::string> valid;
-    for (const auto &id : ids)
-        for (const auto &c : catalog())
-            if (c.id == id && valid.size() < 3)
-                valid.push_back(id);
-    if (valid.empty())
-        valid = {"media", "calendar", "weather"};
-    return valid;
-}
 
 class HomePage : public Base
 {
 public:
-    SizeF size(Island &island) override { return {760, island.editing() ? 238.0 : 146.0}; }
-    bool animating(Island &island) override { return isPlaying(island); }
+    SizeF size(Island &) override { return {760, 146.0}; }
+    bool animating(Island &island) override { return isPlaying(island) || !m_live.empty(); }
     std::vector<RectF> liveRects(Island &island) override
     {
-        if (island.editing() || m_columns.size() != m_ids.size())
+        if (m_columns.size() != m_slots.size())
             return {};
         std::vector<RectF> out;
-        for (size_t i = 0; i < m_ids.size(); ++i) {
+        for (size_t i = 0; i < m_slots.size(); ++i) {
             const RectF &r = m_columns[i];
-            if (m_ids[i] == "media") {
+            const std::string &id = m_slots[i].id;
+            if (id == "media" && isPlaying(island)) {
                 out.push_back({r.right() - 30, r.y + 10, 28, 19}); // equaliser
                 out.push_back({r.x, r.y + 57, r.width, 18});      // times and scrubber
-            } else if (m_ids[i] == "lyrics" || m_ids[i] == "pomodoro" || m_ids[i] == "system") {
+            } else if (m_live.count(id)) {
                 out.push_back(r);
             }
         }
@@ -2001,102 +1835,58 @@ public:
             out.push_back({0, 0, 1, 1}); // nothing on the page moves
         return out;
     }
+    // Right click: the gallery adds, removes, orders and sizes the row.
     bool rightPress(PointF, Island &island) override
     {
-        startEdit(island);
+        island.expand("widgets");
         return true;
     }
     bool press(PointF pt, Island &island) override
     {
         if (Base::press(pt, island))
             return true;
-        if (island.editing())
-            return false;
         for (size_t i = 0; i < m_columns.size(); ++i)
             if (m_columns[i].contains(pt))
-                return pressCard(m_ids[i], pt, m_columns[i], island);
+                return pressCard(m_slots[i].id, pt, m_columns[i], island);
         return false;
     }
 
 protected:
-    void startEdit(Island &island)
-    {
-        m_draft = dashboardIds();
-        island.setEditing(true);
-    }
-
     void draw(ui::Painter &p, SizeF s, Island &island) override
     {
-        const bool editing = island.editing();
-        if (!editing)
-            m_draft = dashboardIds();
-        m_ids = m_draft;
+        m_slots = dashboardSlots();
         m_columns.clear();
+        m_live.clear();
+        // Four units across; a medium widget takes two. A row with spare units stretches to fill.
         const double pad = 12, gap = 10;
-        const size_t n = std::max<size_t>(1, m_ids.size());
-        const double cw = (s.width - 2 * pad - gap * (n - 1)) / n;
-        for (size_t i = 0; i < m_ids.size(); ++i) {
-            const RectF col {pad + i * (cw + gap), 10, cw, 126};
+        const int units = std::max(1, dashUnits(m_slots));
+        const double unit = (s.width - 2 * pad - gap * (m_slots.size() - 1)) / units;
+        double x = pad;
+        for (size_t i = 0; i < m_slots.size(); ++i) {
+            const double w = unit * (m_slots[i].medium ? 2 : 1);
+            const RectF col {x, 10, w, 126};
             m_columns.push_back(col);
-            if (i > 0 && !editing)
-                p.drawVerticalLine(col.x - gap / 2, col.y + 12, col.height - 24, tok::white.withAlpha(0.08));
+            if (i > 0)
+                p.drawVerticalLine(col.x - gap / 2, col.y + 12, col.height - 24, tok::ink.withAlpha(0.08));
             {
-                static const char *names[] = {"card0", "card1", "card2"};
-                TimingScope t(names[std::min<size_t>(i, 2)]);
-                paintCard(m_ids[i], p, col, island);
+                static const char *names[] = {"card0", "card1", "card2", "card3"};
+                TimingScope t(names[std::min<size_t>(i, 3)]);
+                paintCard(m_slots[i].id, p, col, island);
             }
-            if (editing) {
-                dashedRoundedRect(p, col.adjusted(-3, -3, 3, 3), 16, tok::white.withAlpha(0.45));
-                const RectF minus {col.x - 9, col.y - 7, 20, 20};
-                p.fillEllipse(minus, tok::white);
-                icon(p, "minus-circle-bold", minus, tok::red);
-                hit(minus.adjusted(-4, -4, 4, 4), [this, i] {
-                    if (m_draft.size() > 1)
-                        m_draft.erase(m_draft.begin() + long(i));
-                });
-            }
+            static const std::set<std::string> moving = {"lyrics", "pomodoro", "system", "timers", "network",
+                                                         "downloads", "agents"};
+            if (moving.count(m_slots[i].id))
+                m_live.insert(m_slots[i].id);
+            x += w + gap;
         }
-        if (!editing)
-            return;
-        // Tray: tiles of the catalogue; a blue check on the ones placed.
-        const auto &cat = catalog();
-        const double trayY = 150, tw = (s.width - 2 * pad - 90) / cat.size();
-        for (size_t i = 0; i < cat.size(); ++i) {
-            const auto &c = cat[i];
-            const double x = pad + tw * i;
-            const RectF tile {x + tw / 2 - 18, trayY, 36, 36};
-            p.fillRoundedRect(tile, 10, rgbOf(c.tint).withAlpha(0.22));
-            icon(p, c.icon, tile.adjusted(9, 9, -9, -9), rgbOf(c.tint));
-            const bool placed = std::find(m_draft.begin(), m_draft.end(), c.id) != m_draft.end();
-            if (placed) {
-                const RectF badge {tile.right() - 10, tile.y - 5, 15, 15};
-                p.fillEllipse(badge, tok::selectBlue);
-                icon(p, "check-circle-bold", badge.adjusted(1, 1, -1, -1), tok::white);
-            }
-            text(p, c.name, {x, trayY + 42, tw, 14}, 9.5, 600, sec(0.7), Align::Center);
-            hit({x, trayY - 6, tw, 64}, [this, id = c.id, placed] {
-                if (placed) {
-                    if (m_draft.size() > 1)
-                        m_draft.erase(std::find(m_draft.begin(), m_draft.end(), id));
-                } else if (m_draft.size() < 3) {
-                    m_draft.push_back(id);
-                } else {
-                    m_draft.back() = id;
-                }
-            });
-        }
-        const RectF cancel {s.width - 84, trayY + 6, 30, 30}, ok {s.width - 46, trayY + 6, 30, 30};
-        circle(p, cancel, "close-circle-linear", tok::control, tok::text, 18);
-        circle(p, ok, "check-circle-bold", tok::selectBlue, tok::white, 18);
-        hit(cancel, [&island] { island.setEditing(false); });
-        hit(ok, [this, &island] {
-            setConfig("Island/Dashboard", join(m_draft, ','));
-            island.setEditing(false);
-        });
+        const RectF edit {s.width - 30, s.height - 24, 20, 20};
+        icon(p, "widget-4-linear", edit.adjusted(2, 2, -2, -2), sec(0.35));
+        hit(edit, [&island] { island.expand("widgets"); });
     }
 
-    std::vector<std::string> m_ids, m_draft;
+    std::vector<DashSlot> m_slots;
     std::vector<RectF> m_columns;
+    std::set<std::string> m_live;
 };
 
 } // namespace
@@ -2119,6 +1909,17 @@ const std::vector<CatalogEntry> &catalog()
             {"audio", "Mixer", "volume-loud-linear", "audio", 0xFB8A02},
             {"ai", "AI Usage", "chart-2-linear", "ai", 0x797BF9},
             {"capture", "Text Capture", "text-selection-linear", "capture", 0x0091FF},
+            {"battery", "Battery", "battery-full-linear", "battery", 0x30D158},
+            {"network", "Network", "wi-fi-router-minimalistic-linear", "network", 0x0A84FF},
+            {"downloads", "Downloads", "download-minimalistic-linear", "downloads", 0x0A84FF},
+            {"timers", "Clock", "alarm-linear", "timers", 0xFF9F0A},
+            {"worldclock", "World Clock", "global-linear", "worldclock", 0x66E1C4},
+            {"reminders", "Reminders", "checklist-minimalistic-linear", "reminders", 0xFB8A02},
+            {"calc", "Calculator", "calculator-minimalistic-linear", "calc", 0xFB8A02},
+            {"camera", "Mirror", "videocamera-linear", "camera", 0xFF6B5E},
+            {"translate", "Translate", "translation-linear", "translate", 0x797BF9},
+            {"upnext", "Up Next", "playlist-minimalistic-linear", "upnext", 0xFF6B5E},
+            {"agents", "Agent Spaces", "cursor-square-linear", "agents", 0xBF5AF2},
     };
     // nL Intelligence joins the catalogue only while it is turned on: off, the notch is as before.
     static const std::vector<CatalogEntry> withIntelligence = [] {
@@ -2239,6 +2040,8 @@ void paintSmall(ui::Painter &p, const RectF &r, const std::string &glyph, Color 
 
 void paintCard(const std::string &id, ui::Painter &p, const RectF &r, Island &island)
 {
+    if (paintWidgetCard(id, p, r, island))
+        return;
     Services &sv = island.services();
     if (id == "media") {
         paintMediaCard(p, r, island, nullptr);
@@ -2264,7 +2067,7 @@ void paintCard(const std::string &id, ui::Painter &p, const RectF &r, Island &is
         if (hist.empty() || sv.incognito)
             text(p, sv.incognito ? "Incognito" : "Nothing copied yet", {r.x + 8, y, r.width - 16, 16}, 12.5, 600, sec(0.6));
         for (size_t i = 0; i < hist.size() && i < 3 && !sv.incognito; ++i) {
-            p.fillRoundedRect({r.x + 4, y - 3, r.width - 8, 26}, 8, tok::white.withAlpha(0.06));
+            p.fillRoundedRect({r.x + 4, y - 3, r.width - 8, 26}, 8, tok::ink.withAlpha(0.06));
             std::string one = hist[i];
             std::replace(one.begin(), one.end(), '\n', ' ');
             text(p, one, {r.x + 12, y + 2, r.width - 24, 16}, 12, 500, tok::text);
@@ -2299,7 +2102,7 @@ void paintCard(const std::string &id, ui::Painter &p, const RectF &r, Island &is
         paintSmall(p, r, "ssd-round-linear", tok::teal, st.total > 0 ? humanBytes(st.avail) : "…", "available");
         if (st.total > 0) {
             const RectF bar {r.x + 8, r.y + 104, r.width - 16, 6};
-            p.fillRoundedRect(bar, 3, tok::white.withAlpha(0.14));
+            p.fillRoundedRect(bar, 3, tok::ink.withAlpha(0.14));
             p.fillRoundedRect({bar.x, bar.y, bar.width * st.used / st.total, 6}, 3, tok::teal);
         }
     } else if (id == "audio") {
@@ -2336,6 +2139,8 @@ void paintCard(const std::string &id, ui::Painter &p, const RectF &r, Island &is
 
 bool pressCard(const std::string &id, PointF pt, const RectF &r, Island &island)
 {
+    if (pressWidgetCard(id, pt, r, island))
+        return true;
     if (id == "media" && island.player()) {
         std::vector<RectF> hits;
         // The transport sits at a fixed place in the card; compute it without painting.
@@ -2401,11 +2206,9 @@ std::unique_ptr<Page> makePage(const std::string &name)
         return std::make_unique<FacePage>();
     if (name == "tools")
         return std::make_unique<ToolsPage>();
-    if (name == "widgets")
-        return std::make_unique<WidgetsPage>();
     if (name == "intelligence")
         return makeIntelligencePage();
-    return nullptr;
+    return makeWidgetPage(name);
 }
 
 } // namespace cutefish::shell::island

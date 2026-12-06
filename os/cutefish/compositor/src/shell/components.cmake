@@ -198,6 +198,12 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/island/island_kit.cpp
     src/shell/island/island_kit.h
     src/shell/island/island_pages.cpp
+    src/shell/island/island_page_base.h
+    src/shell/island/island_widgets.cpp
+    src/shell/island/island_widget_data.cpp
+    src/shell/island/island_widget_data.h
+    src/shell/island/island_theme.cpp
+    src/shell/island/island_theme.h
     src/shell/island/island_intelligence.cpp
     src/shell/island/island_pages.h
     src/shell/island/island_services.cpp

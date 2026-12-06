@@ -149,7 +149,7 @@ pub mod controls {
         Scroller, SearchField, SecureField, SecureHandler, SecureState, SegmentedControl,
         Selection, Separator, Sidebar, SidebarAccessory, SidebarItem, SidebarLook, SidebarSection,
         SidebarWindow, Slider, SliderState, SliderStyle, SmallToggle, SortOrder, Spacer,
-        SplitLayout, SplitPane, SplitView, Stack, Stepper, StepperState, Swatch, SwatchFill,
+        SplitLayout, SplitPane, SplitView, Stack, Stepper, StepperState, NotchMock, Swatch, SwatchFill,
         SwatchLook, SwitchState, TableView, Tabs, Text, TextBox, TextBoxState, TextChange,
         TextEditor, TextField, TextLink, TextRole, ThumbnailTile, Tile, TileColor, TileSidebar,
         TileSidebarItem, Toggle, ToolbarButton, ToolbarGlyph, ToolbarGroup, ToolbarItem,

@@ -4,11 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use cupertino_defaults::notch::{
-    AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
-    OPEN_ON, WEATHER_PLACE_NAMES, WIDGETS,
+    dashboard_id, dashboard_medium, IslandSettings, ACCENTS, AI_PROVIDERS, CLOCK_STYLES, DASHBOARD_UNITS, GLASS_TONES,
+    LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS, OPEN_ON, ROUNDNESS, SIZES, SPEEDS, TAB_LABELS,
+    WEATHER_PLACE_NAMES, WIDGETS,
 };
 
-use crate::controls::{Control, Value};
+use crate::controls::{Control, NotchMock, SwatchKind, Value};
 use crate::panes::{row, Backend, ControlId, Effect, Row, Section};
 use crate::settings::{File, Settings};
 
@@ -24,9 +25,21 @@ pub enum Notch {
     HideInFullscreen,
     Sounds,
     Hud,
+    /// The live preview: shown only.
+    Preview,
+    Theme,
+    Accent,
+    Roundness,
+    Size,
+    AnimationSpeed,
+    ShowTabs,
+    TabLabels,
+    /// A place (0–3) of the home row: its widget's size.
+    DashboardMedium(usize),
+    MirrorFlip,
     /// A widget of [`WIDGETS`] in the catalogue: on or off.
     Widget(usize),
-    /// A slot (0–2) of the home dashboard.
+    /// A place (0–3) of the home row.
     Dashboard(usize),
     LyricsOnline,
     PomodoroFocus,
@@ -57,7 +70,29 @@ pub enum Notch {
     BigClock,
 }
 
-const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
+/// The idle shapes as segments: pill, notch, dot, hidden (Automatic shows as Pill).
+const IDLE_SEGMENTS: &[&str] = &["squircle", "hardware", "dot", "hidden"];
+const IDLE_SEGMENT_NAMES: &[&str] = &["Pill", "Notch", "Dot", "Hidden"];
+/// The theme swatches, in the order shown: the looks after "material" (which shows as Midnight or Liquid Glass).
+const THEME_SWATCHES: &[&str] = &["midnight", "graphite", "light", "accent", "glass", "auto"];
+const THEME_NAMES: &[&str] = &["Midnight", "Graphite", "Light", "Accent Tint", "Liquid Glass", "Automatic"];
+const ACCENT_NAMES: &[&str] =
+    &["Blue", "Purple", "Pink", "Red", "Orange", "Yellow", "Green", "Teal", "Graphite", "From the wallpaper"];
+const ACCENT_RGB: &[[u8; 3]] = &[
+    [10, 132, 255],
+    [191, 90, 242],
+    [255, 55, 95],
+    [255, 69, 58],
+    [255, 159, 10],
+    [255, 214, 10],
+    [48, 209, 88],
+    [64, 200, 224],
+    [152, 152, 157],
+];
+const ROUNDNESS_NAMES: &[&str] = &["Square", "Soft", "Round", "Capsule"];
+const SIZE_NAMES: &[&str] = &["Compact", "Regular", "Large"];
+const SPEED_NAMES: &[&str] = &["Slow", "Normal", "Fast", "Off"];
+const TAB_LABEL_NAMES: &[&str] = &["On hover", "Always", "Never"];
 const MATERIAL_NAMES: &[&str] = &["Black", "Liquid Glass", "Acrylic"];
 const TONE_NAMES: &[&str] = &["Automatic", "Light", "Dark"];
 const OPEN_NAMES: &[&str] = &["Click", "Hover"];
@@ -75,6 +110,17 @@ const WIDGET_NAMES: &[&str] = &[
     "AI Usage",
     "Text Capture",
     "Remover",
+    "Battery & Devices",
+    "Network",
+    "Downloads",
+    "Clock (timers, stopwatch, alarms)",
+    "World Clock",
+    "Reminders",
+    "Calculator & Units",
+    "Mirror (camera)",
+    "Translate",
+    "Up Next",
+    "Agent Spaces (Hi-Fi)",
 ];
 const PROVIDER_NAMES: &[&str] = &["Claude", "Codex", "Cursor", "Gemini", "Grok"];
 const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance"];
@@ -194,6 +240,80 @@ pub fn installed(c: &Component) -> bool {
     Path::new(c.marker).exists()
 }
 
+fn mix(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
+    let m = |x: u8, y: u8| (f64::from(x) + (f64::from(y) - f64::from(x)) * t).round() as u8;
+    [m(a[0], b[0]), m(a[1], b[1]), m(a[2], b[2])]
+}
+
+/// The accent the notch draws with (the wallpaper's shows as blue here: the notch picks it from the picture).
+fn accent_rgb(accent: &str) -> [u8; 3] {
+    ACCENTS.iter().position(|a| *a == accent).and_then(|i| ACCENT_RGB.get(i)).copied().unwrap_or(ACCENT_RGB[0])
+}
+
+/// The theme the notch shows: a preset, or for `material` the material's own look.
+fn effective_theme(s: &IslandSettings) -> &str {
+    match s.theme.as_str() {
+        "material" => {
+            if s.material == "black" {
+                "midnight"
+            } else {
+                "glass"
+            }
+        }
+        t => t,
+    }
+}
+
+/// A mock of the notch in a theme, with the pane's other choices (accent, roundness, idle shape, tabs, size).
+pub fn notch_mock(s: &IslandSettings, theme: &str, expanded: bool, large: bool) -> NotchMock {
+    let accent = accent_rgb(&s.accent);
+    let light_glass = s.glass_tone == "light";
+    let (body, ink): ([u8; 4], [u8; 3]) = match theme {
+        "graphite" => ([44, 44, 46, 255], [255, 255, 255]),
+        "light" => ([242, 242, 247, 255], [0, 0, 0]),
+        "accent" => {
+            let c = mix([11, 11, 13], accent, 0.30);
+            ([c[0], c[1], c[2], 255], [255, 255, 255])
+        }
+        "glass" => {
+            let acrylic = s.material == "acrylic";
+            if light_glass {
+                ([255, 255, 255, if acrylic { 199 } else { 117 }], [0, 0, 0])
+            } else {
+                ([0, 0, 0, if acrylic { 184 } else { 107 }], [255, 255, 255])
+            }
+        }
+        _ => ([0, 0, 0, 255], [255, 255, 255]),
+    };
+    let idle = match s.idle_shape.as_str() {
+        "hardware" => 1,
+        "dot" => 2,
+        "hidden" => 3,
+        _ => 0,
+    };
+    NotchMock {
+        body,
+        ink,
+        accent,
+        roundness: match s.roundness.as_str() {
+            "square" => 35,
+            "soft" => 65,
+            _ => 100,
+        },
+        capsule: s.roundness == "full",
+        idle,
+        expanded,
+        tabs: s.show_tabs,
+        split: theme == "auto",
+        large,
+        scale: match s.size.as_str() {
+            "compact" => 90,
+            "large" => 112,
+            _ => 100,
+        },
+    }
+}
+
 /// The Notch pane.
 pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     let s = &settings.island;
@@ -205,12 +325,6 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             header: None,
             rows: vec![
                 row(id(Notch::Enabled), "Show the notch", switch(s.enabled), key("Enabled")),
-                row(
-                    id(Notch::IdleShape),
-                    "Shape when idle",
-                    popup(SHAPE_NAMES, pos(IDLE_SHAPES, &s.idle_shape)),
-                    key("IdleShape"),
-                ),
                 row(
                     id(Notch::Material),
                     "Material",
@@ -258,7 +372,7 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             footer: footer.clone(),
         },
     ];
-    // the dashboard: three slots, each any enabled widget or none
+    // the home row: four places, each any enabled widget or none
     let mut dash_names: Vec<String> = vec!["None".to_string()];
     dash_names.extend(WIDGET_NAMES.iter().map(|n| n.to_string()));
     out.push(Section {
@@ -274,24 +388,116 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
         )],
         footer: Some("The weather widget's forecast comes from Open-Meteo for this place, every 30 minutes.".to_string()),
     });
-    let mut rows: Vec<Row> = (0..3)
-        .map(|slot| {
-            let selected = s
-                .dashboard
-                .get(slot)
-                .map(|w| pos(WIDGETS, w) + 1)
-                .unwrap_or(0);
-            row(
-                id(Notch::Dashboard(slot)),
-                format!("Home, place {}", slot + 1),
-                Control::Popup {
-                    choices: dash_names.clone(),
-                    selected,
-                },
-                key("Dashboard"),
-            )
-        })
+    // Appearance: the preview first, then everything it shows.
+    let theme = effective_theme(s);
+    let selected_theme = THEME_SWATCHES.iter().position(|t| *t == theme).unwrap_or(0);
+    let mut accents: Vec<(String, SwatchKind)> = ACCENT_RGB
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (ACCENT_NAMES[i].to_string(), SwatchKind::Color(*c)))
         .collect();
+    accents.push((ACCENT_NAMES[9].to_string(), SwatchKind::Multicolor));
+    let idle_segment = IDLE_SEGMENTS.iter().position(|v| *v == s.idle_shape).unwrap_or(0);
+    let mut look = vec![
+        with_detail(
+            row(
+                id(Notch::Preview),
+                "Preview",
+                Control::Swatches {
+                    items: vec![
+                        ("Open".to_string(), SwatchKind::Notch(notch_mock(s, theme, true, true))),
+                        ("Idle".to_string(), SwatchKind::Notch(notch_mock(s, theme, false, true))),
+                    ],
+                    selected: usize::MAX,
+                },
+                key("Theme"),
+            ),
+            "The notch with the choices below, open and idle.",
+        ),
+        row(
+            id(Notch::Theme),
+            "Theme",
+            Control::Swatches {
+                items: THEME_SWATCHES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| (THEME_NAMES[i].to_string(), SwatchKind::Notch(notch_mock(s, t, true, false))))
+                    .collect(),
+                selected: selected_theme,
+            },
+            key("Theme"),
+        ),
+        row(
+            id(Notch::Accent),
+            "Accent colour",
+            Control::Swatches {
+                items: accents,
+                selected: pos(ACCENTS, &s.accent),
+            },
+            key("Accent"),
+        ),
+        row(
+            id(Notch::Roundness),
+            "Corners",
+            Control::Segmented { segments: ROUNDNESS_NAMES.to_vec(), selected: pos(ROUNDNESS, &s.roundness) },
+            key("Roundness"),
+        ),
+        row(
+            id(Notch::Size),
+            "Size",
+            Control::Segmented { segments: SIZE_NAMES.to_vec(), selected: pos(SIZES, &s.size) },
+            key("Size"),
+        ),
+        row(
+            id(Notch::IdleShape),
+            "Shape when idle",
+            Control::Segmented { segments: IDLE_SEGMENT_NAMES.to_vec(), selected: idle_segment },
+            key("IdleShape"),
+        ),
+        row(
+            id(Notch::AnimationSpeed),
+            "Animation speed",
+            Control::Segmented { segments: SPEED_NAMES.to_vec(), selected: pos(SPEEDS, &s.animation_speed) },
+            key("AnimationSpeed"),
+        ),
+        row(id(Notch::ShowTabs), "Show the tab strip", switch(s.show_tabs), key("ShowTabs")),
+    ];
+    if s.show_tabs {
+        look.push(row(
+            id(Notch::TabLabels),
+            "Tab names",
+            Control::Segmented { segments: TAB_LABEL_NAMES.to_vec(), selected: pos(TAB_LABELS, &s.tab_labels) },
+            key("TabLabels"),
+        ));
+    }
+    out.push(Section {
+        header: header("Appearance"),
+        rows: look,
+        footer: Some(
+            "Automatic follows the wallpaper: light on a bright picture, dark on a dark one. Reduce Motion in \
+             Accessibility also turns the notch's animation off."
+                .to_string(),
+        ),
+    });
+    let mut rows: Vec<Row> = Vec::new();
+    for slot in 0..DASHBOARD_UNITS as usize {
+        let entry = s.dashboard.get(slot);
+        let selected = entry.map(|w| pos(WIDGETS, dashboard_id(w)) + 1).unwrap_or(0);
+        rows.push(row(
+            id(Notch::Dashboard(slot)),
+            format!("Home, place {}", slot + 1),
+            Control::Popup { choices: dash_names.clone(), selected },
+            key("Dashboard"),
+        ));
+        if let Some(w) = entry {
+            rows.push(row(
+                id(Notch::DashboardMedium(slot)),
+                format!("Place {}: wide", slot + 1),
+                switch(dashboard_medium(w)),
+                key("Dashboard"),
+            ));
+        }
+    }
     rows.extend(WIDGETS.iter().enumerate().map(|(i, w)| {
         row(
             id(Notch::Widget(i)),
@@ -303,7 +509,31 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     out.push(Section {
         header: header("Widgets"),
         rows,
-        footer: Some("Widgets that are off leave the notch's catalogue and its home.".to_string()),
+        footer: Some(format!(
+            "The home row is {} spaces wide: a widget takes one, a wide one two ({} used). Right-click the notch to \
+             arrange it there. Widgets that are off leave the notch's catalogue and its home.",
+            DASHBOARD_UNITS,
+            s.dashboard_units()
+        )),
+    });
+    out.push(Section {
+        header: header("World Clock and Mirror"),
+        rows: vec![
+            row(
+                ControlId::Reading,
+                "Cities",
+                Control::Text {
+                    value: if s.world_clocks.is_empty() {
+                        "None".to_string()
+                    } else {
+                        s.world_clocks.iter().map(|z| z.rsplit('/').next().unwrap_or(z).replace('_', " ")).collect::<Vec<_>>().join(", ")
+                    },
+                },
+                key("WorldClocks"),
+            ),
+            row(id(Notch::MirrorFlip), "Mirror flips the camera", switch(s.mirror_flip), key("MirrorFlip")),
+        ],
+        footer: Some("Add and order cities in the notch's World Clock. Mirror opens the camera only while it shows.".to_string()),
     });
     out.push(Section {
         header: header("Now Playing"),
@@ -691,7 +921,59 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
             s.enabled = b();
             island
         }
-        Notch::IdleShape => choose!(s.idle_shape, IDLE_SHAPES, island),
+        Notch::IdleShape => choose!(s.idle_shape, IDLE_SEGMENTS, island),
+        Notch::Preview => Vec::new(),
+        Notch::Theme => match pick(THEME_SWATCHES, i()) {
+            Some(t) => {
+                // Liquid Glass needs a glass material; the others draw their own body.
+                if t == "glass" && s.material == "black" {
+                    s.material = "glass".into();
+                }
+                s.theme = t;
+                island
+            }
+            None => Vec::new(),
+        },
+        Notch::Accent => choose!(s.accent, ACCENTS, island),
+        Notch::Roundness => choose!(s.roundness, ROUNDNESS, island),
+        Notch::Size => choose!(s.size, SIZES, island),
+        Notch::AnimationSpeed => choose!(s.animation_speed, SPEEDS, island),
+        Notch::ShowTabs => {
+            s.show_tabs = b();
+            island
+        }
+        Notch::TabLabels => choose!(s.tab_labels, TAB_LABELS, island),
+        Notch::MirrorFlip => {
+            s.mirror_flip = b();
+            island
+        }
+        Notch::DashboardMedium(slot) => {
+            let Some(w) = s.dashboard.get(slot).map(|w| dashboard_id(w).to_string()) else {
+                return Vec::new();
+            };
+            let wide = b();
+            if wide && !s.dashboard_resize(&w, true) {
+                // make room: another wide widget narrows first
+                let others: Vec<String> = s
+                    .dashboard
+                    .iter()
+                    .filter(|x| dashboard_medium(x) && dashboard_id(x) != w)
+                    .map(|x| dashboard_id(x).to_string())
+                    .collect();
+                for o in others {
+                    s.dashboard_resize(&o, false);
+                    if s.dashboard_resize(&w, true) {
+                        return island;
+                    }
+                }
+                // four narrow widgets: there is no room without taking one away
+                return Vec::new();
+            }
+            if !wide {
+                s.dashboard_resize(&w, false);
+            }
+            island
+        }
         Notch::Material => choose!(s.material, MATERIALS, island),
         Notch::GlassTone => choose!(s.glass_tone, GLASS_TONES, island),
         Notch::OpenOn => choose!(s.open_on, OPEN_ON, island),
@@ -720,16 +1002,22 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         }
         Notch::Dashboard(slot) => {
             let choice = i();
-            let mut slots: Vec<Option<String>> =
-                (0..3).map(|k| s.dashboard.get(k).cloned()).collect();
-            let Some(place) = slots.get_mut(slot) else {
+            let places = DASHBOARD_UNITS as usize;
+            let mut slots: Vec<Option<String>> = (0..places).map(|k| s.dashboard.get(k).cloned()).collect();
+            if slot >= places {
                 return Vec::new();
+            }
+            // a new pick keeps the place's size
+            let medium = slots[slot].as_deref().is_some_and(dashboard_medium);
+            slots[slot] = if choice == 0 {
+                None
+            } else {
+                pick(WIDGETS, choice - 1).map(|w| if medium { format!("{w}:m") } else { w })
             };
-            *place = if choice == 0 { None } else { pick(WIDGETS, choice - 1) };
             // a widget shows once: a pick moves it out of another place
-            if let Some(w) = slots[slot].clone() {
+            if let Some(w) = slots[slot].as_deref().map(|w| dashboard_id(w).to_string()) {
                 for (k, other) in slots.iter_mut().enumerate() {
-                    if k != slot && other.as_deref() == Some(w.as_str()) {
+                    if k != slot && other.as_deref().map(dashboard_id) == Some(w.as_str()) {
                         *other = None;
                     }
                 }
@@ -737,7 +1025,17 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
                     s.set_widget(&w, true);
                 }
             }
-            s.dashboard = slots.into_iter().flatten().collect();
+            let mut row: Vec<String> = slots.into_iter().flatten().collect();
+            // four units at most: wide widgets narrow from the end, then the last ones leave
+            let units = |r: &[String]| r.iter().map(|w| if dashboard_medium(w) { 2 } else { 1 }).sum::<u32>();
+            while units(&row) > DASHBOARD_UNITS {
+                if let Some(k) = row.iter().rposition(|w| dashboard_medium(w)) {
+                    row[k] = dashboard_id(&row[k]).to_string();
+                } else {
+                    row.pop();
+                }
+            }
+            s.dashboard = row;
             island
         }
         Notch::LyricsOnline => {

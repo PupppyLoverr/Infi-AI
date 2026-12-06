@@ -104,16 +104,24 @@ fn accent_index(name: &str) -> Option<i32> {
 const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyrics", "playing-next", "full-art"];
 /// island.conf keys with a fixed set of values, kept under the same name.
 const ISLAND_CHOICES: &[(&str, &[&str])] = &[
-    ("IdleShape", &["auto", "squircle", "dot", "hardware"]),
+    ("IdleShape", &["auto", "squircle", "dot", "hardware", "hidden"]),
     ("Material", &["black", "glass", "acrylic"]),
     ("GlassTone", &["auto", "light", "dark"]),
     ("OpenOn", &["hover", "click"]),
+    // The notch's look (Settings > Notch > Appearance).
+    ("Theme", &["material", "midnight", "graphite", "light", "accent", "glass", "auto"]),
+    ("Accent", &["blue", "purple", "pink", "red", "orange", "yellow", "green", "teal", "graphite", "wallpaper"]),
+    ("Roundness", &["square", "soft", "round", "full"]),
+    ("Size", &["compact", "regular", "large"]),
+    ("AnimationSpeed", &["slow", "normal", "fast", "off"]),
+    ("TabLabels", &["hover", "always", "never"]),
 ];
 /// island.conf switches and the shell.conf name each lands under.
 const ISLAND_SWITCHES: &[(&str, &str)] = &[
     ("Enabled", "Enabled"), ("ExpandOnDrag", "ExpandOnDrag"), ("HideInFullscreen", "HideInFullscreen"),
     ("Sounds", "Sounds"), ("Haptics", "Haptics"), ("HUD", "HUD"), ("LyricsOnline", "LyricsOnline"),
     ("Pomodoro.AutoBreak", "Pomodoro.AutoBreak"), ("Pomodoro.Sound", "Pomodoro.Sound"),
+    ("ShowTabs", "ShowTabs"), ("MirrorFlip", "MirrorFlip"),
 ];
 /// island.conf numbers: key, shell.conf name, range.
 const ISLAND_NUMBERS: &[(&str, &str, f64, f64)] = &[
@@ -124,7 +132,7 @@ const ISLAND_NUMBERS: &[(&str, &str, f64, f64)] = &[
 /// island.conf comma lists.
 const ISLAND_LISTS: &[(&str, &str)] = &[
     ("Dashboard", "Dashboard"), ("Catalog", "Catalog"), ("Shelf.Tracked", "ShelfTracked"),
-    ("Shelf.Pinned", "ShelfPinned"), ("AI.Providers", "AIProviders"),
+    ("Shelf.Pinned", "ShelfPinned"), ("AI.Providers", "AIProviders"), ("WorldClocks", "WorldClocks"),
 ];
 
 /// The translation table, one Cupertino file at a time. Pure: the tests run it without a bus.

@@ -27,6 +27,7 @@
 #include "shell/island/island_kit.h"
 #include "shell/island/island_pages.h"
 #include "shell/menubar/mpris.h"
+#include "shell/island/island_theme.h"
 #include "shell/nexiloop/liquid_glass.h"
 #include "toolkit/toolkit_host.h"
 #include "shell/nexiloop/nexiloop_config.h"
@@ -53,7 +54,7 @@ static const base::LogCategory cfIsland("nexiloop.shell.island");
 namespace {
 
 constexpr double kWindowWidth = 800;
-constexpr double kPillGap = 8, kPillHeight = 32, kTab = 34;
+constexpr double kPillGap = 8, kPillHeight = 32, kTab = 36, kTabIcon = 20;
 constexpr uint32_t kReturn = 0xff0d, kKpEnter = 0xff8d, kBackSpace = 0xff08, kEscape = 0xff1b;
 
 double seconds(std::chrono::steady_clock::duration d)
@@ -73,7 +74,7 @@ std::string two(int v)
 
 Color sec(double a = 0.62)
 {
-    return tok::white.withAlpha(a);
+    return tok::ink.withAlpha(a);
 }
 
 RectF lerp(const RectF &a, const RectF &b, double t)
@@ -101,27 +102,38 @@ base::Rect snap(const RectF &r)
 std::string activityIcon(const std::string &id)
 {
     if (id == "music")
-        return "music-note-2-bold";
+        return "music-note-2-linear";
     if (id == "recording")
-        return "videocamera-record-bold";
+        return "videocamera-record-linear";
     if (id == "timer")
-        return "stopwatch-bold";
+        return "stopwatch-linear";
     if (id == "agent")
-        return "magic-stick-3-bold";
+        return "magic-stick-3-linear";
     if (id == "event")
         return "calendar-linear";
     if (id == "charging")
         return "battery-charge-linear";
     if (id == "call")
         return "smartphone-linear";
+    if (id == "clock")
+        return "hourglass-linear";
+    if (id == "alarm")
+        return "alarm-linear";
+    if (id == "reminder")
+        return "checklist-minimalistic-linear";
+    if (id == "download")
+        return "download-minimalistic-linear";
+    if (id == "web-agent")
+        return "cursor-square-linear";
     if (id == "reply")
-        return "chat-round-line-bold";
+        return "chat-round-line-linear";
     return "bell-linear";
 }
 
 int activityRank(const std::string &id)
 {
-    static const std::vector<std::string> order = {"call", "recording", "timer", "music", "agent", "event", "reply", "charging"};
+    static const std::vector<std::string> order = {"call",  "alarm",    "recording", "timer", "clock",   "web-agent",
+                                                   "music", "agent",    "reminder",  "event", "download", "reply", "charging"};
     const auto it = std::find(order.begin(), order.end(), id);
     return it == order.end() ? int(order.size()) : int(it - order.begin());
 }
@@ -167,7 +179,11 @@ public:
     }
 
     void pointerEnter() override { m_island->hoverChanged(true); }
-    void pointerLeave() override { m_island->hoverChanged(false); }
+    void pointerLeave() override
+    {
+        m_hoverTab.clear();
+        m_island->hoverChanged(false);
+    }
 
     void hoverMove(const ui::PointerEvent &event) override
     {
@@ -175,6 +191,14 @@ public:
                             m_close.contains(event.position);
         if (inside != m_island->m_hovering)
             m_island->hoverChanged(inside);
+        std::string tab;
+        for (const auto &[r, view] : m_tabs)
+            if (r.contains(event.position))
+                tab = view;
+        if (tab != m_hoverTab) {
+            m_hoverTab = tab;
+            m_island->refresh();
+        }
     }
 
     void pointerPress(const ui::PointerEvent &event) override
@@ -189,8 +213,7 @@ public:
                 if (Page *page = is.page(is.m_view); page && page->rightPress(local(pt), is))
                     is.refresh();
             } else {
-                is.expand("home");
-                is.setEditing(true);
+                is.expand("widgets");
             }
             return;
         }
@@ -222,6 +245,14 @@ public:
                 is.expand("media");
             else if (!ranked.empty() && ranked.front().id == "timer")
                 is.expand("pomodoro");
+            else if (!ranked.empty() && (ranked.front().id == "clock" || ranked.front().id == "alarm"))
+                is.expand("timers");
+            else if (!ranked.empty() && ranked.front().id == "reminder")
+                is.expand("reminders");
+            else if (!ranked.empty() && ranked.front().id == "download")
+                is.expand("downloads");
+            else if (!ranked.empty() && ranked.front().id == "web-agent")
+                is.expand("agents");
             else if (!ranked.empty() && ranked.front().id == "event")
                 is.expand("calendar");
             else
@@ -399,6 +430,7 @@ public:
     void paintIsland(ui::Painter &p)
     {
         Island &is = *m_island;
+        const ThemeScope themed;
         if (is.advance() && !is.m_frame.isActive())
             is.m_frame.start();
         m_tabs.clear();
@@ -439,13 +471,24 @@ public:
                 island::TimingScope t("page");
                 p.save();
                 p.clipRoundedRect(b, cornerRadius());
-                page->paint(p, b, is);
+                const double k = is.pageScale();
+                if (std::abs(k - 1) < 1e-3) {
+                    page->paint(p, b, is);
+                } else {
+                    // The page lays out at 1x; a painter at k times the device scale draws it at
+                    // the theme's size, its edges still on whole device pixels. The canvas keeps the
+                    // clip set above.
+                    ui::Painter scaled(p.canvas(), p.scale() * k);
+                    scaled.translate({(p.offset().x + b.x) / k, (p.offset().y + b.y) / k});
+                    scaled.multiplyOpacity(p.opacity());
+                    page->paint(scaled, {0, 0, b.width / k, b.height / k}, is);
+                }
                 p.restore();
             }
             break;
         }
         p.restore();
-        if (is.m_state == Island::State::Expanded && progress > 0.3) {
+        if (is.m_state == Island::State::Expanded && progress > 0.3 && theme().tabs) {
             island::TimingScope t("pill");
             paintPill(p, b, std::clamp((progress - 0.3) / 0.7, 0.0, 1.0));
         }
@@ -457,16 +500,18 @@ public:
     {
         const Island &is = *m_island;
         const RectF b = is.m_body;
+        const Theme &t = theme();
+        const double half = b.height / 2;
         switch (is.m_state) {
         case Island::State::Idle:
-            return is.idleShape() == "hardware" ? 10 : b.height / 2;
+            return is.idleShape() == "hardware" ? 10 * t.roundness : half;
         case Island::State::Compact:
         case Island::State::Hud:
-            return b.height / 2;
+            return t.capsule ? half : std::max(6.0, half * t.roundness);
         case Island::State::Peek:
-            return 20;
+            return t.capsule ? half : 20 * t.roundness;
         default:
-            return std::min(b.height / 2, b.width > 500 ? 32.0 : 26.0);
+            return t.capsule ? std::min(half, 48.0) : std::min(half, (b.width > 500 ? 32.0 : 26.0) * t.roundness);
         }
     }
 
@@ -478,7 +523,12 @@ public:
     std::string m_replyText;
 
 private:
-    PointF local(PointF pt) const { return {pt.x - m_island->m_body.x, pt.y - m_island->m_body.y}; }
+    // Page coordinates: from the body's corner, divided by the theme's size (pages lay out at 1x).
+    PointF local(PointF pt) const
+    {
+        const double k = m_island->m_state == Island::State::Expanded ? m_island->pageScale() : 1.0;
+        return {(pt.x - m_island->m_body.x) / k, (pt.y - m_island->m_body.y) / k};
+    }
 
     void sendReply()
     {
@@ -489,21 +539,19 @@ private:
         m_replyText.clear();
     }
 
-    Color bodyColor() const
-    {
-        const std::string mat = m_island->material();
-        if (mat == "glass")
-            return m_island->lightTone() ? tok::white.withAlpha(0.18) : tok::black.withAlpha(0.42);
-        if (mat == "acrylic")
-            return tok::black.withAlpha(0.72);
-        return tok::black;
-    }
+    Color bodyColor() const { return theme().body; }
 
     void paintBody(ui::Painter &p, const RectF &b)
     {
         Island &is = *m_island;
-        const Color fill = bodyColor();
+        Color fill = bodyColor();
         const double r = cornerRadius();
+        if (is.m_state == Island::State::Idle && theme().idle == "hidden") {
+            // Hidden until the pointer comes near: then a faint pill shows where it opens.
+            if (!is.m_hovering)
+                return;
+            fill = fill.withAlpha(fill.a / 255.0 * 0.7);
+        }
         if (is.flush()) {
             const double ears = std::min(10.0, b.height / 3);
             p.fillPath(earedBody(b, r, ears), fill);
@@ -514,7 +562,7 @@ private:
                 p.drawShadow(b, r, 14, tok::black.withAlpha(0.35), {0, 4});
             p.fillPath(squircle(b, r), fill);
         }
-        if (is.material() != "black")
+        if (is.material() != "black" || theme().light)
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), tok::rim, 1);
     }
 
@@ -703,22 +751,41 @@ private:
         icon(p, "plain-bold", m_send.adjusted(8, 8, -8, -8), tok::white);
     }
 
-    // ---- The tab pill (ref-03): home, tray (+ count), widgets, then the open widget.
+    // ---- The tab strip (ref-03): home, shelf (+ count), widgets, then the open widget. Icons only,
+    // one linear style on a 20 px grid; the name shows under the strip on hover (or always, or never).
     void paintPill(ui::Painter &p, const RectF &b, double alpha)
     {
         Island &is = *m_island;
+        const Theme &th = theme();
         struct Tab {
-            std::string view, glyph;
+            std::string view, glyph, name;
             int badge = 0;
         };
-        std::vector<Tab> tabs = {{"home", "home-2"}, {"shelf", "inbox-archive"}, {"widgets", "widget-4"}};
+        std::vector<Tab> tabs = {{"home", "home-2-linear", "Home"},
+                                 {"shelf", "inbox-archive-linear", "Shelf"},
+                                 {"widgets", "widget-4-linear", "Widgets"}};
         const int shelfCount = int(is.services().shelf().size());
         tabs[1].badge = shelfCount;
         Page *page = is.page(is.m_view);
         const std::string widget = page ? page->widgetIcon() : std::string();
         const bool widgetPage = is.m_view != "home" && is.m_view != "shelf" && is.m_view != "widgets";
-        if (widgetPage)
-            tabs.push_back({is.m_view, widget.empty() ? "music-note-2" : widget.substr(0, widget.rfind('-'))});
+        if (widgetPage) {
+            std::string name = is.m_view;
+            std::string glyph = widget.empty() ? "music-note-2-linear" : widget;
+            for (const auto &c : catalog())
+                if (c.page == is.m_view) {
+                    name = c.name;
+                    if (widget.empty())
+                        glyph = c.icon;
+                }
+            // One style: a bold glyph name falls back to its linear twin.
+            const auto dash = glyph.rfind('-');
+            if (dash != std::string::npos && glyph.substr(dash) == "-bold" && fs::exists(iconPath(glyph.substr(0, dash) + "-linear")))
+                glyph = glyph.substr(0, dash) + "-linear";
+            if (!name.empty())
+                name[0] = char(std::toupper(static_cast<unsigned char>(name[0])));
+            tabs.push_back({is.m_view, glyph, name});
+        }
         double width = 10 + kTab * tabs.size() + (shelfCount > 0 ? 16 : 0) + (widgetPage ? 9 : 0);
         const double gapClose = widgetPage ? 8 + kPillHeight : 0;
         const double x0 = b.x + b.width / 2 - (width + gapClose) / 2;
@@ -726,36 +793,48 @@ private:
         p.save();
         p.multiplyOpacity(alpha);
         p.fillRoundedRect(m_pill, kPillHeight / 2, bodyColor());
-        if (is.material() != "black")
+        if (is.material() != "black" || th.light)
             p.strokeRoundedRect(m_pill, kPillHeight / 2, tok::rim);
         double x = m_pill.x + 5;
         for (size_t i = 0; i < tabs.size(); ++i) {
             if (widgetPage && i == 3) {
-                p.fillRect({x + 4, m_pill.y + 9, 1, 14}, tok::white.withAlpha(0.2));
+                p.fillRect({x + 4, m_pill.y + 9, 1, 14}, tok::ink.withAlpha(0.2));
                 x += 9;
             }
             const auto &t = tabs[i];
             const double w = kTab + (t.badge > 0 ? 16 : 0);
             const RectF slot {x, m_pill.y + 2, w, kPillHeight - 4};
-            const bool active = is.m_view == t.view || (t.view == "home" && is.m_view == "media" && false);
+            const bool active = is.m_view == t.view;
+            const bool hovered = m_hoverTab == t.view;
             if (active)
-                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::controlActive);
-            const std::string glyph = t.glyph + (active ? "-bold" : "-linear");
-            const std::string path = iconPath(glyph);
-            icon(p, fs::exists(path) ? glyph : t.glyph + "-linear", {slot.x + (kTab - 16) / 2, slot.y + 6, 16, 16},
-                 active ? tok::white : sec(0.75));
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, th.accent.withAlpha(th.light ? 0.16 : 0.26));
+            else if (hovered)
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::ink.withAlpha(0.08));
+            const std::string glyph = fs::exists(iconPath(t.glyph)) ? t.glyph : "widget-4-linear";
+            icon(p, glyph, {slot.x + (kTab - kTabIcon) / 2, slot.y + (slot.height - kTabIcon) / 2, kTabIcon, kTabIcon},
+                 active ? (th.light ? mix(th.accent, Color::rgb(0x000000), 0.25) : mix(th.accent, Color::rgb(0xFFFFFF), 0.45))
+                        : sec(hovered ? 0.95 : 0.7));
             if (t.badge > 0) {
                 const RectF bd {slot.x + kTab - 6, slot.y + 7, 18, 14};
                 p.fillRoundedRect(bd, 7, tok::selectBlue);
                 text(p, std::to_string(std::min(t.badge, 99)), bd, 9.5, 800, tok::white, Align::Center, true);
             }
             m_tabs.emplace_back(slot, t.view);
+            // Names: under the hovered tab, or under every tab.
+            if ((th.tabLabels == "hover" && hovered) || th.tabLabels == "always") {
+                const double tw = textWidth(t.name, 11, 600) + 16;
+                const RectF tip {slot.x + slot.width / 2 - tw / 2, m_pill.bottom() + 6, tw, 20};
+                p.fillRoundedRect(tip, 10, th.light ? Color::rgb(0x1D1D1F).withAlpha(0.88) : Color {44, 44, 46, 235});
+                text(p, t.name, tip, 11, 600, tok::white, Align::Center);
+            }
             x += w;
         }
         if (widgetPage) {
             m_close = {m_pill.right() + 8, m_pill.y, kPillHeight, kPillHeight};
             p.fillEllipse(m_close, bodyColor());
-            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), sec(0.8));
+            if (is.material() != "black" || th.light)
+                p.strokeRoundedRect(m_close, kPillHeight / 2, tok::rim);
+            icon(p, "close-circle-linear", m_close.adjusted(6, 6, -6, -6), sec(0.8));
         }
         p.restore();
     }
@@ -790,6 +869,7 @@ private:
     PointF m_pressAt;
     bool m_dragOut = false;
     bool m_dropOpened = false;
+    std::string m_hoverTab;
 };
 
 // ---------------------------------------------------------------------------
@@ -799,7 +879,9 @@ const std::vector<std::string> &Island::viewNames()
     static const std::vector<std::string> names = {"home",    "media",   "calendar", "weather", "pomodoro", "shelf",
                                                    "clipboard", "notes", "lyrics",   "system",  "storage",  "audio",
                                                    "ai",      "capture", "remover",  "face",    "tools",    "widgets",
-                                                   "intelligence"};
+                                                   "intelligence", "battery", "network", "downloads", "timers",
+                                                   "worldclock", "reminders", "calc", "camera", "translate",
+                                                   "upnext", "agents"};
     return names;
 }
 
@@ -1088,18 +1170,19 @@ std::vector<Island::Activity> Island::ranked() const
 
 std::string Island::idleShape() const
 {
-    return nexiloop::Config::instance().value("Island/IdleShape", "squircle");
+    // The theme's names (pill, notch, dot, hidden) in the shapes' older names.
+    const std::string &idle = theme().idle;
+    return idle == "notch" ? "hardware" : idle == "dot" ? "dot" : idle == "hidden" ? "hidden" : "squircle";
 }
 
 std::string Island::material() const
 {
-    const std::string m = nexiloop::Config::instance().value("Island/Material", "black");
-    return m == "glass" || m == "acrylic" ? m : "black";
+    return theme().material;
 }
 
 bool Island::lightTone() const
 {
-    return nexiloop::Config::instance().value("Island/GlassTone", "dark") == "light";
+    return theme().light;
 }
 
 bool Island::flush() const
@@ -1146,10 +1229,20 @@ Island::CompactLayout Island::compactLayout() const
     return l;
 }
 
+double Island::pageScale() const
+{
+    Page *p = const_cast<Island *>(this)->page(m_view);
+    const double width = p ? p->size(*const_cast<Island *>(this)).width : 600;
+    return std::min(theme().scale, (kWindowWidth - 16) / std::max(1.0, width));
+}
+
 RectF Island::targetBody() const
 {
     const double cx = kWindowWidth / 2;
-    auto centred = [cx](double w, double h, double y) { return RectF {cx - w / 2, y, w, h}; };
+    // Every shape at the theme's size (compact, regular, large); the hardware notch keeps its own.
+    const double k = theme().scale;
+    auto centred = [cx, k](double w, double h, double y) { return RectF {cx - w * k / 2, y, w * k, h * k}; };
+    auto exact = [cx](double w, double h, double y) { return RectF {cx - w / 2, y, w, h}; };
     switch (m_state) {
     case State::Idle: {
         const std::string shape = idleShape();
@@ -1164,7 +1257,7 @@ RectF Island::targetBody() const
                 h = comma == std::string::npos ? 32 : std::stod(parts.substr(comma + 1));
             } catch (...) {
             }
-            return centred(std::clamp(w, 60.0, 400.0), std::clamp(h, 16.0, 48.0), 0);
+            return exact(std::clamp(w, 60.0, 400.0), std::clamp(h, 16.0, 48.0), 0);
         }
         return centred(36, 12, 10);
     }
@@ -1183,7 +1276,9 @@ RectF Island::targetBody() const
     case State::Expanded: {
         Page *p = const_cast<Island *>(this)->page(m_view);
         const SizeF s = p ? p->size(*const_cast<Island *>(this)) : SizeF {600, 190};
-        return centred(s.width, s.height, flush() ? 0 : 6);
+        // Wider than the window allows at a large size: the page keeps the window's width.
+        const double fit = pageScale();
+        return RectF {cx - s.width * fit / 2, flush() ? 0.0 : 6.0, s.width * fit, s.height * fit};
     }
     }
     return centred(36, 12, 10);
@@ -1197,7 +1292,7 @@ void Island::startMorph()
     m_morphAt = std::chrono::steady_clock::now();
     m_anim = 0;
     m_settle = 4;
-    if (reduceMotion()) {
+    if (reduceMotion() || theme().speed <= 0) {
         m_body = m_to;
         m_anim = 1;
     }
@@ -1226,7 +1321,8 @@ bool Island::advance()
     if (m_anim >= 1)
         return false;
     const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
-    const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
+    const double speed = std::max(0.2, theme().speed);
+    const double response = (m_opening ? 0.38 : 0.30) * speed, damping = m_opening ? 0.80 : 1.0;
     const double v = spring(t, response, damping);
     m_body = lerp(m_from, m_to, v);
     m_body.width = std::max(1.0, m_body.width);
@@ -1315,9 +1411,10 @@ void Island::updateWindow()
         for (const RectF &c : compactLayout().circles)
             rects.push_back(snap(c));
     if (m_view_) {
-        if (m_state == State::Expanded) {
-            // The pill sits under the body; reserve its row across the window's middle.
-            rects.push_back(snap({body.x + body.width / 2 - 140, body.bottom(), 280, kPillGap + kPillHeight}));
+        if (m_state == State::Expanded && theme().tabs) {
+            // The pill sits under the body; reserve its row across the window's middle (and the
+            // name shown under a hovered tab).
+            rects.push_back(snap({body.x + body.width / 2 - 150, body.bottom(), 300, kPillGap + kPillHeight}));
         }
         if (toastVisible() && m_view_->toastRect().width > 0)
             rects.push_back(snap(m_view_->toastRect()));
@@ -1451,6 +1548,7 @@ void Island::tick()
 {
     ++m_ticks;
     Services &sv = *m_services;
+    island::tickWidgets(*this);
     if (m_recording) {
         const auto s = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - m_recordingSince)
                                .count();

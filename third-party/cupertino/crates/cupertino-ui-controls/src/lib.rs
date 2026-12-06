@@ -50,7 +50,7 @@ mod text;
 mod text_box;
 mod text_menu;
 pub use bar_chart::{BarChart, ChartBar, ChartColor};
-pub use swatch::{Swatch, SwatchFill, SwatchLook};
+pub use swatch::{NotchMock, Swatch, SwatchFill, SwatchLook};
 mod thumbnail;
 mod tile_sidebar;
 mod toggle;

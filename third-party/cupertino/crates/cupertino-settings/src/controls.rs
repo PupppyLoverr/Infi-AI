@@ -118,6 +118,29 @@ pub enum SwatchKind {
     Multicolor,
     /// A mock window of one step of a row from larger text (0) to more room.
     Scale(u8),
+    /// The notch in a look (the Notch pane's themes and live preview).
+    Notch(NotchMock),
+}
+
+/// How a [`SwatchKind::Notch`] draws the notch (the same fields as the swatch control's own mock).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotchMock {
+    pub body: [u8; 4],
+    pub ink: [u8; 3],
+    pub accent: [u8; 3],
+    /// 0 (square) to 100 (round).
+    pub roundness: u8,
+    pub capsule: bool,
+    /// 0 pill, 1 notch, 2 dot, 3 hidden until hover.
+    pub idle: u8,
+    pub expanded: bool,
+    pub tabs: bool,
+    /// Half light, half dark (the automatic look).
+    pub split: bool,
+    /// The live preview's size rather than a swatch's.
+    pub large: bool,
+    /// 90 compact, 100 regular, 112 large.
+    pub scale: u8,
 }
 
 /// A picture of a [`Control::Tiles`] grid.
