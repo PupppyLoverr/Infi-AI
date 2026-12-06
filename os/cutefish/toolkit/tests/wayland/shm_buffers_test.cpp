@@ -165,6 +165,11 @@ public:
         }
         switch (release.load()) {
         case Release::AtOnce:
+            // A copy is made of every buffer, so none is kept, the one held
+            // before included.
+            if (surface->current && surface->current != buffer)
+                wl_buffer_send_release(surface->current);
+            surface->current = nullptr;
             wl_buffer_send_release(buffer);
             break;
         case Release::PreviousOnCommit:
