@@ -41,10 +41,10 @@ public:
     std::vector<Download> list() const;
     // Forget finished and failed downloads (the files stay).
     void clearFinished();
+    void save() const;  // progress is kept in memory until this
 
 private:
     void load();
-    void save() const;
     std::string m_path;
     std::vector<Download> m_items;
 };

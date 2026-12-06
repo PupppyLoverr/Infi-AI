@@ -101,6 +101,14 @@ std::vector<Visit> History::search(const std::string& text, size_t limit) const
     return out;
 }
 
+void History::remove(const std::string& url)
+{
+    const size_t before = m_visits.size();
+    m_visits.erase(std::remove_if(m_visits.begin(), m_visits.end(), [&](const Visit& v) { return v.url == url; }), m_visits.end());
+    if (m_visits.size() != before)
+        save();
+}
+
 void History::clear()
 {
     m_visits.clear();

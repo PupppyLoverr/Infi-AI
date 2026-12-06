@@ -29,6 +29,8 @@ public:
     // Entries whose URL or title holds `text` (case-insensitive), newest first.
     std::vector<Visit> search(const std::string& text, size_t limit = 50) const;
     void clear();
+    // Forgets every visit to `url`.
+    void remove(const std::string& url);
     const std::string& path() const { return m_path; }
 
 private:

@@ -41,6 +41,14 @@ public:
     void forward();
     void reload();
     void stop();
+    void reloadFromOrigin();
+    // Page zoom, 1 is 100 %; kept while the tab sleeps.
+    void setZoom(double zoom);
+    double zoom() const { return m_zoom; }
+    // Find on the page: the next match (or the previous), highlighted; empty text clears it.
+    void find(const std::string& text, bool backwards = false);
+    // The page's prefers-color-scheme.
+    void setDark(bool dark);
     std::string title() const;
     std::string url() const;
     double progress() const;
@@ -73,6 +81,8 @@ public:
     void evaluate(const std::string& script, std::function<void(bool ok, std::string json)> done);
     // Runs at the start of every page of this tab, before the page's own scripts.
     void addStartScript(const std::string& source);
+    // Replaces every start script (pages loaded from now on run the new ones).
+    void setStartScripts(const std::vector<std::string>& sources);
 
     // ---- what the page asks of us
     std::function<void()> onFrame;
@@ -120,6 +130,8 @@ public:
     static void setContentRules(const std::string& json);
     // Memory: "small" keeps the least in caches.
     static void setCacheModel(const std::string& model);
+    // Empties a profile's caches, or with siteData its cookies and stored site data as well.
+    static void clearData(const std::string& profile, bool siteData);
     // Every page there is, awake or asleep.
     static const std::set<WebArea*>& all();
     // Cookies of `site` (and below) from one profile to another: an agent space signed in as
@@ -180,6 +192,8 @@ private:
     bool m_shown = true;
     bool m_muted = false;
     bool m_filterApplied = false;
+    bool m_dark = false;
+    double m_zoom = 1;
     std::string m_sleptUrl, m_sleptTitle;
     // Where the pointer last was: wheel events are hit-tested there.
     WKPoint m_pointer {0, 0};

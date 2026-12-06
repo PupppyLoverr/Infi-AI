@@ -6,14 +6,15 @@ include(GNUInstallDirs)
 find_package(CutefishToolkit REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET cutefish-webkit)
+pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
 
 # Everything that runs without the engine or a window, and its tests.
 add_library(hifi-core STATIC
     src/ask_query.cpp src/history.cpp src/bookmarks.cpp src/downloads.cpp src/agent.cpp src/single_instance.cpp
     src/paths.cpp src/settings.cpp src/session.cpp src/memory_policy.cpp src/blocker.cpp
-    src/agents.cpp src/safeguards.cpp src/ai.cpp)
+    src/agents.cpp src/safeguards.cpp src/ai.cpp src/shortcuts.cpp src/boosts.cpp src/importers.cpp src/pages.cpp)
 target_include_directories(hifi-core PUBLIC src)
-target_link_libraries(hifi-core PUBLIC Cutefish::ToolkitBase)
+target_link_libraries(hifi-core PUBLIC Cutefish::ToolkitBase PRIVATE PkgConfig::SQLITE)
 
 add_executable(hi-fi src/main.cpp src/web_area.cpp)
 target_link_libraries(hi-fi PRIVATE hifi-core Cutefish::Toolkit PkgConfig::WEBKIT)
@@ -25,9 +26,9 @@ install(FILES data/hi-fi.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(t ask_query_test history_agent_test single_instance_test bookmarks_downloads_test core_test ai_agents_test)
+    foreach(t ask_query_test history_agent_test single_instance_test bookmarks_downloads_test core_test ai_agents_test browser_core_test)
         add_executable(${t} tests/${t}.cpp)
-        target_link_libraries(${t} PRIVATE hifi-core)
+        target_link_libraries(${t} PRIVATE hifi-core PkgConfig::SQLITE)
         add_test(NAME ${t} COMMAND ${t})
     endforeach()
 endif()

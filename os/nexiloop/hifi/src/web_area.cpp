@@ -629,6 +629,11 @@ void WebArea::createView()
     WKViewSetActive(m_view, m_shown);
     if (window())
         WKViewSetDeviceScaleFactor(m_view, window()->scale());
+    WKViewSetDarkAppearance(m_view, m_dark);
+    if (m_zoom != 1)
+        WKPageSetPageZoomFactor(WKViewGetPage(m_view), m_zoom);
+    WKViewSetVisible(m_view, m_shown);
+    WKViewSetActive(m_view, m_shown);
 }
 
 void WebArea::destroyView()
@@ -685,6 +690,31 @@ void WebArea::setMuted(bool muted)
     m_muted = muted;
     if (m_view)
         WKPageSetMuted(WKViewGetPage(m_view), muted ? kWKMediaAudioMuted : kWKMediaNoneMuted);
+}
+
+void WebArea::clearData(const std::string& profile, bool siteData)
+{
+    WKWebsiteDataStoreRef store = dataStore(profile);
+    if (!store)
+        return;
+    WKWebsiteDataStoreRemoveNetworkCache(store, nullptr, [](void*) {});
+    WKWebsiteDataStoreRemoveMemoryCaches(store, nullptr, [](void*) {});
+    WKWebsiteDataStoreRemoveAllFetchCaches(store, nullptr, [](void*) {});
+    if (!siteData)
+        return;
+    WKHTTPCookieStoreDeleteAllCookies(WKWebsiteDataStoreGetHTTPCookieStore(store), nullptr, [](void*) {});
+    WKWebsiteDataStoreRemoveLocalStorage(store, nullptr, [](void*) {});
+    WKWebsiteDataStoreRemoveAllIndexedDatabases(store, nullptr, [](void*) {});
+    WKWebsiteDataStoreRemoveAllServiceWorkerRegistrations(store, nullptr, [](void*) {});
+}
+
+void WebArea::setStartScripts(const std::vector<std::string>& sources)
+{
+    m_startScripts.clear();
+    if (m_content)
+        WKUserContentControllerRemoveAllUserScripts(m_content);
+    for (const std::string& s : sources)
+        addStartScript(s);
 }
 
 void WebArea::addStartScript(const std::string& source)
@@ -922,6 +952,45 @@ void WebArea::stop()
     if (m_view)
         WKPageStopLoading(WKViewGetPage(m_view));
 }
+void WebArea::reloadFromOrigin()
+{
+    if (!m_view)
+        return wake();
+    WKPageReloadFromOrigin(WKViewGetPage(m_view));
+}
+
+void WebArea::setZoom(double zoom)
+{
+    m_zoom = std::clamp(zoom, 0.3, 5.0);
+    if (m_view)
+        WKPageSetPageZoomFactor(WKViewGetPage(m_view), m_zoom);
+}
+
+void WebArea::find(const std::string& text, bool backwards)
+{
+    if (!m_view)
+        return;
+    WKPageRef page = WKViewGetPage(m_view);
+    if (text.empty()) {
+        WKPageHideFindUI(page);
+        return;
+    }
+    WKStringRef s = WKStringCreateWithUTF8CString(text.c_str());
+    WKFindOptions options = kWKFindOptionsCaseInsensitive | kWKFindOptionsWrapAround | kWKFindOptionsShowHighlight |
+                            kWKFindOptionsShowFindIndicator;
+    if (backwards)
+        options |= kWKFindOptionsBackwards;
+    WKPageFindString(page, s, options, 1000);
+    WKRelease(s);
+}
+
+void WebArea::setDark(bool dark)
+{
+    m_dark = dark;
+    if (m_view)
+        WKViewSetDarkAppearance(m_view, dark);
+}
+
 double WebArea::progress() const { return m_view ? WKPageGetEstimatedProgress(WKViewGetPage(m_view)) : 1.0; }
 bool WebArea::canGoBack() const { return m_view && WKPageCanGoBack(WKViewGetPage(m_view)); }
 bool WebArea::canGoForward() const { return m_view && WKPageCanGoForward(WKViewGetPage(m_view)); }
