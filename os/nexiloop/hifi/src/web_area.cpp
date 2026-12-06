@@ -431,6 +431,12 @@ void WebArea::createView()
         WKPreferencesSetCanvasUsesAcceleratedDrawing(preferences, false);
         WKPreferencesSetAccelerated2DCanvasEnabled(preferences, false);
         WKPreferencesSetWebGLEnabled(preferences, false);
+        // Without this the page process still makes a GL context (llvmpipe here) to draw each
+        // frame and reads it back to shared memory, so each page process holds a context, its
+        // shaders and LLVM. Off, the page draws with the CPU straight into shared memory.
+        WKStringRef hardware = WKStringCreateWithUTF8CString("HardwareAccelerationEnabled");
+        WKPreferencesSetInternalDebugFeatureForKey(preferences, false, hardware);
+        WKRelease(hardware);
     }
     WKPageConfigurationSetPreferences(page, preferences);
     WKRelease(preferences);
