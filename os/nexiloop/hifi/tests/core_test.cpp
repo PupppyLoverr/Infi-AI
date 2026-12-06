@@ -231,6 +231,29 @@ static void pageProcesses()
     CHECK(!sharesPageProcesses("bogus", 32 * gib));
 }
 
+static void pictures()
+{
+    // 5x3: one 2x2 block of opaque colours, one where a transparent pixel adds no colour; the odd
+    // column and row go.
+    const uint32_t in[15] = {
+        0xFF000000, 0xFF0000FF, 0xFFFF0000, 0x00FFFFFF, 0xFF123456,
+        0xFF00FF00, 0xFFFFFFFF, 0xFFFF0000, 0xFFFF0000, 0xFF123456,
+        0xFF123456, 0xFF123456, 0xFF123456, 0xFF123456, 0xFF123456,
+    };
+    const Pixels half = halvePicture(in, 5, 3);
+    EQ(half.width, 2);
+    EQ(half.height, 1);
+    EQ(half.argb.size(), size_t(2));
+    // (0+0+0+255)/4 = 64 red, (0+0+255+255)/4 = 128 green, (0+255+0+255)/4 = 128 blue.
+    EQ(half.argb[0], uint32_t(0xFF408080));
+    // Three red pixels and one transparent white: red, at three quarters alpha.
+    EQ(half.argb[1], uint32_t(0xBFFF0000));
+    const uint32_t one[1] = {0x80ABCDEF};
+    const Pixels same = halvePicture(one, 1, 1);
+    EQ(same.width, 1);
+    EQ(same.argb[0], uint32_t(0x80ABCDEF));
+}
+
 static void blocking()
 {
     BlockRule r;
@@ -271,6 +294,7 @@ int main()
     session();
     sleeping();
     pageProcesses();
+    pictures();
     proc(dir);
     blocking();
     fs::remove_all(dir);

@@ -61,4 +61,16 @@ uint64_t memTotalKb(const std::string& path = "/proc/meminfo");
 // process with the user's tabs.
 bool sharesPageProcesses(const std::string& mode, uint64_t memTotalKb);
 
+// A picture at half the size each way, each pixel the mean of four (0xAARRGGBB, not
+// premultiplied; colours weighted by their alpha). A sleeping tab keeps its last picture this way:
+// a quarter of the memory, and the hover preview and the switcher show it smaller anyway. An odd
+// last row or column is dropped; a picture under 2x2 stays as it is.
+struct Pixels
+{
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> argb;
+};
+Pixels halvePicture(const uint32_t* argb, int width, int height);
+
 } // namespace hifi

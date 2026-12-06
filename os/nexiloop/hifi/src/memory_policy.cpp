@@ -162,6 +162,43 @@ uint64_t memAvailableKb(const std::string& path) { return field(path, "MemAvaila
 
 uint64_t memTotalKb(const std::string& path) { return field(path, "MemTotal"); }
 
+Pixels halvePicture(const uint32_t* argb, int width, int height)
+{
+    Pixels out;
+    if (width < 2 || height < 2) {
+        out.width = std::max(width, 0);
+        out.height = std::max(height, 0);
+        out.argb.assign(argb, argb + size_t(out.width) * out.height);
+        return out;
+    }
+    out.width = width / 2;
+    out.height = height / 2;
+    out.argb.resize(size_t(out.width) * out.height);
+    for (int y = 0; y < out.height; ++y) {
+        const uint32_t* row0 = argb + size_t(2 * y) * width;
+        const uint32_t* row1 = row0 + width;
+        uint32_t* dst = out.argb.data() + size_t(y) * out.width;
+        for (int x = 0; x < out.width; ++x) {
+            const uint32_t p[4] = {row0[2 * x], row0[2 * x + 1], row1[2 * x], row1[2 * x + 1]};
+            uint32_t a = 0, r = 0, g = 0, b = 0;
+            for (uint32_t q : p) {
+                const uint32_t qa = q >> 24;
+                a += qa;
+                r += ((q >> 16) & 0xFF) * qa;
+                g += ((q >> 8) & 0xFF) * qa;
+                b += (q & 0xFF) * qa;
+            }
+            if (a == 0) {
+                dst[x] = 0;
+                continue;
+            }
+            const auto mean = [a](uint32_t sum) { return std::min<uint32_t>(255, (sum + a / 2) / a); };
+            dst[x] = (a + 2) / 4 << 24 | mean(r) << 16 | mean(g) << 8 | mean(b);
+        }
+    }
+    return out;
+}
+
 bool sharesPageProcesses(const std::string& mode, uint64_t totalKb)
 {
     if (mode == "shared")

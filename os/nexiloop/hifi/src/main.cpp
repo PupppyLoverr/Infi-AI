@@ -14,6 +14,7 @@
 #include <WebKit/WKMainRunLoop.h>
 #include <WebKit/WKRunLoop.h>
 
+#include <malloc.h>
 #include <sys/epoll.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -219,6 +220,11 @@ std::string budgetReport()
 
 int main(int argc, char** argv)
 {
+    // Pictures of pages are megabytes each and come and go with tabs and window sizes. With a
+    // fixed threshold glibc maps every block from 256 KiB up on its own and gives it back when it
+    // is freed; its default raises the threshold after the first such free, after which these
+    // blocks stay in the heap.
+    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
     std::vector<std::string> args(argv + 1, argv + argc);
     if (!args.empty() && args[0] == "agent")
         return agentClient(std::vector<std::string>(args.begin() + 1, args.end()), argv[0]);

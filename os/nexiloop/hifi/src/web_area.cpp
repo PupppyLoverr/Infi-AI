@@ -52,6 +52,7 @@
 #include "base/event_loop.h"
 #include "base/json.h"
 #include "blocker.h"
+#include "memory_policy.h"
 #include "paths.h"
 #include "ui/event.h"
 #include "ui/painter.h"
@@ -729,6 +730,14 @@ void WebArea::sleep()
     m_sleptUrl = url();
     m_sleptTitle = title();
     destroyView();
+    // The last picture stays, at half the size each way: a quarter of the memory.
+    if (m_imageScale == 1 && m_image.width() >= 2 && m_image.height() >= 2) {
+        hifi::Pixels half = hifi::halvePicture(m_image.bits(), m_image.width(), m_image.height());
+        ui::Image smaller(half.width, half.height);
+        std::copy(half.argb.begin(), half.argb.end(), smaller.bits());
+        m_image = std::move(smaller);
+        m_imageScale = 0.5;
+    }
     requestPaint();
 }
 
@@ -880,6 +889,7 @@ void WebArea::frame(WKViewRef view, uint64_t id, const WKRect*, size_t, int fenc
         const Buffer& b = it->second;
         if (self->m_image.width() != int(b.width) || self->m_image.height() != int(b.height))
             self->m_image = ui::Image(int(b.width), int(b.height));
+        self->m_imageScale = 1;
         const bool opaque = b.fourcc == kXrgb8888;
         for (uint32_t y = 0; y < b.height; ++y) {
             const uint32_t* in = reinterpret_cast<const uint32_t*>(b.data + size_t(y) * b.stride);
@@ -1139,7 +1149,8 @@ void WebArea::paint(ui::Painter& painter)
         const double scale = window() ? window()->scale() : 1.0;
         painter.save();
         painter.clip(r);  // a frame drawn for a wider area can still arrive after a resize
-        painter.drawImage(m_image, {0, 0, m_image.width() / scale, m_image.height() / scale});
+        const double pixels = scale * m_imageScale;
+        painter.drawImage(m_image, {0, 0, m_image.width() / pixels, m_image.height() / pixels});
         if (!m_view)  // asleep: the last picture, dimmed until it wakes
             painter.fillRect(r, ui::Color {255, 255, 255, 90});
         painter.restore();

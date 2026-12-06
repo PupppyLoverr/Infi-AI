@@ -721,6 +721,9 @@ for p in sorted(j.get("detail", []), key=lambda p: -p["pss_kb"]):
     # For comparison, not a gate: each site in a page process of its own (settings
     # "page_processes" = site, the default on machines with 8 GiB or more).
     budget_env=HIFI_PAGE_PROCESSES=site budget_run all-live-site --live
+    # Also for comparison: glibc with two arenas at most in Hi-Fi and its page processes (painting
+    # threads otherwise get one each, and freed memory stays in them).
+    budget_env=MALLOC_ARENA_MAX=2 budget_run all-live-arenas --live
     kill "$srv" 2>/dev/null || true
     close_apps
 else

@@ -193,6 +193,8 @@ private:
     std::vector<std::string> m_startScripts;
     std::map<uint64_t, Buffer> m_buffers;
     cutefish::ui::Image m_image;
+    // Pixels of m_image per pixel of the page: 1, or 0.5 for a sleeping tab's halved picture.
+    double m_imageScale = 1;
     uint64_t m_frames = 0;
     uint16_t m_buttons = 0;
     bool m_shown = true;

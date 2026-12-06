@@ -178,6 +178,11 @@ void acceptClient(const std::string &program, std::vector<std::string> arguments
         chromium = chromium || arg.find("@PROFILE@") != std::string::npos;
         arg = base::strings::replaceAll(arg, "@PROFILE@", runtime.path() + "/profile");
     }
+    // Subsurfaces are drawn with GL. On a machine without a GPU that draws in hardware the toolkit
+    // draws with the CPU, and then paints a subsurface's content into its window: GL (llvmpipe
+    // here) is asked for, so the subsurface path is the one tested.
+    if (subsurface)
+        env["CUTEFISH_SOFTWARE_RENDERING"] = "0";
     // The browser starts a11y, secret, portal and gvfs services on any session bus it reaches, with the bus's environment.
     if (chromium)
         env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + runtime.path() + "/no-bus";
