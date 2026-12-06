@@ -52,11 +52,12 @@ CTL
 mkdir -p "$OUT"; rm -f "$OUT"/hi-fi_*.deb "$OUT"/nexiloop-ask_*.deb
 dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/hi-fi_${VER}_${DEBARCH}.deb"
 
-# The transitional package: installing or upgrading nexiloop-ask brings hi-fi.
+# The transitional package: installing or upgrading nexiloop-ask brings hi-fi. Its version is
+# 2.0 exactly, so it is not one of the versions hi-fi Breaks (<< 2.0); "2.0~x" would sort below.
 alias=$(mktemp -d); mkdir -p "$alias/DEBIAN"
 cat > "$alias/DEBIAN/control" <<CTL
 Package: nexiloop-ask
-Version: 2.0~transitional
+Version: 2.0
 Architecture: all
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: hi-fi
@@ -65,7 +66,7 @@ Priority: optional
 Description: transitional package: Ask is now Hi-Fi
  This package can be removed.
 CTL
-dpkg-deb --root-owner-group -b "$alias" "$OUT/nexiloop-ask_2.0~transitional_all.deb"
+dpkg-deb --root-owner-group -b "$alias" "$OUT/nexiloop-ask_2.0_all.deb"
 
 # Size gate: what a user downloads for Hi-Fi, the hi-fi package plus its engine
 # (cutefish-webkit), stays under HIFI_MAX_MB. The engine's own package is measured when it is in
