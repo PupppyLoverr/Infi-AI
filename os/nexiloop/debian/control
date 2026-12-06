@@ -36,3 +36,13 @@ Description: nexiloop settings bridge: Cupertino Settings on Cutefish
  Serves org.cupertino.Session1 and org.cupertino.NotificationCenter1 on the
  session bus and watches ~/.config/cupertino, translating every pane's
  settings into Cutefish's D-Bus services and ~/.config/cutefish files.
+
+Package: nexiloop-intelligence
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3, python3-gi, gir1.2-gtk-4.0
+Suggests: espeak-ng, curl
+Description: nL Intelligence: optional local-first AI add-on for nexiloopOS
+ Provides nl-intelligenced (org.nexiloop.Intelligence), Universal Harness
+ Bridge, nL Canvas interactive local UI workspace, capability broker with
+ atomic undo, and categorized offline memory. Disabled by default and strictly
+ under 50 MB installed; model and voice weights are provisioned separately.

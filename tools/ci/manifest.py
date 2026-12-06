@@ -45,7 +45,7 @@ REQUIRED_PACKAGES = {
     "nexiloop-winapps",
     "nexiloop-compositor",
     "nexiloop-filemanager",
-    "nexiloop-ask",
+    "nexiloop-hifi",
     "nexiloop-setup-assistant",
 }
 

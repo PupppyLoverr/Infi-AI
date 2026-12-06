@@ -24,7 +24,7 @@
 5. `cupertino-settings` (`third-party/cupertino`) — `12,411,764` bytes
 6. `nexiloop-terminal` (`apps/terminal`) — `14,275,156` bytes
 7. `nexiloop-notes` (`apps/nexiloop-notes` — **required**, build failure fails CI) — `3,470,788` bytes
-8. `nexiloop-ask` (`os/nexiloop/ask`) — `111,068` bytes
+8. `nexiloop-hifi` (`os/nexiloop/hifi`) — 384 KB packed, 1,028 KB installed (replaces `nexiloop-ask`)
 9. `nexiloop-setup-assistant` (`ci/pack-setup-assistant.sh`) — `269,992` bytes
 10. `nexiloop-macapps` (`os/nexiloop/macapps`) — `339,432` bytes
 11. `nexiloop-winapps` (`os/nexiloop/winapps`) — `416,432` bytes

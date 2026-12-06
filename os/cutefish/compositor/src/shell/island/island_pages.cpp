@@ -1925,23 +1925,54 @@ protected:
 class WidgetsPage : public Base
 {
 public:
-    SizeF size(Island &) override { return {600, 206}; }
+    static constexpr int kPerRow = 8;
+    SizeF size(Island &) override
+    {
+        const int rows = int((catalog().size() + kPerRow - 1) / kPerRow);
+        return {680, 22.0 + 92 * rows};
+    }
+    // A right click on a tile steps its colour through the palette, then back to its own.
+    bool rightPress(PointF pt, Island &island) override
+    {
+        static const uint32_t palette[] = {0xF93E42, 0xFB8A02, 0xFFD60A, 0x30D158, 0x66E1C4, 0x0A84FF, 0x797BF9, 0xBF5AF2, 0xF5F5F7};
+        for (const auto &[r, id] : m_tiles) {
+            if (!r.contains(pt))
+                continue;
+            const std::string now = nexiloop::Config::instance().value("Island/Tint." + id, "");
+            size_t next = 0;
+            char buf[16];
+            for (size_t i = 0; i < std::size(palette); ++i) {
+                snprintf(buf, sizeof buf, "#%06X", palette[i]);
+                if (now == buf)
+                    next = i + 1;
+            }
+            if (next < std::size(palette))
+                snprintf(buf, sizeof buf, "#%06X", palette[next]);
+            setConfig("Island/Tint." + id, next < std::size(palette) ? buf : "");
+            island.refresh();
+            return true;
+        }
+        return false;
+    }
 
 protected:
     void draw(ui::Painter &p, SizeF s, Island &island) override
     {
         const auto &cat = catalog();
-        const int perRow = 7;
-        const double cw = (s.width - 24) / perRow;
+        const double cw = (s.width - 24) / kPerRow;
+        m_tiles.clear();
         for (size_t i = 0; i < cat.size(); ++i) {
-            const double x = 12 + cw * (i % perRow), y = 16 + 92 * double(i / perRow);
+            const double x = 12 + cw * (i % kPerRow), y = 16 + 92 * double(i / kPerRow);
             const RectF tile {x + cw / 2 - 26, y, 52, 52};
-            p.fillRoundedRect(tile, 14, rgbOf(cat[i].tint).withAlpha(0.22));
-            icon(p, cat[i].icon, tile.adjusted(14, 14, -14, -14), rgbOf(cat[i].tint));
+            const Color tint = rgbOf(widgetTint(cat[i].id, cat[i].tint));
+            p.fillRoundedRect(tile, 14, tint.withAlpha(0.22));
+            icon(p, cat[i].icon, tile.adjusted(14, 14, -14, -14), tint);
             text(p, cat[i].name, {x + 2, y + 58, cw - 4, 16}, 11.5, 600, sec(0.8), Align::Center);
             hit({x, y, cw, 80}, [&island, page = cat[i].page] { island.expand(page); });
+            m_tiles.emplace_back(RectF {x, y, cw, 80}, cat[i].id);
         }
     }
+    std::vector<std::pair<RectF, std::string>> m_tiles;
 };
 
 // ---------------------------------------------------------------------------
@@ -1964,7 +1995,7 @@ std::vector<std::string> dashboardIds()
 class HomePage : public Base
 {
 public:
-    SizeF size(Island &island) override { return {760, island.editing() ? 238.0 : 146.0}; }
+    SizeF size(Island &island) override { return {760, island.editing() ? 304.0 : 146.0}; }
     bool animating(Island &island) override { return isPlaying(island); }
     std::vector<RectF> liveRects(Island &island) override
     {
@@ -1976,7 +2007,7 @@ public:
             if (m_ids[i] == "media") {
                 out.push_back({r.right() - 30, r.y + 10, 28, 19}); // equaliser
                 out.push_back({r.x, r.y + 57, r.width, 18});      // times and scrubber
-            } else if (m_ids[i] == "lyrics" || m_ids[i] == "pomodoro" || m_ids[i] == "system") {
+            } else if (m_ids[i] == "lyrics" || m_ids[i] == "pomodoro" || m_ids[i] == "system" || widgetCardAnimates(m_ids[i])) {
                 out.push_back(r);
             }
         }
@@ -2043,21 +2074,23 @@ protected:
             return;
         // Tray: tiles of the catalogue; a blue check on the ones placed.
         const auto &cat = catalog();
-        const double trayY = 150, tw = (s.width - 2 * pad - 90) / cat.size();
+        const size_t perRow = (cat.size() + 1) / 2;
+        const double trayY = 150, tw = (s.width - 2 * pad - 90) / perRow;
         for (size_t i = 0; i < cat.size(); ++i) {
             const auto &c = cat[i];
-            const double x = pad + tw * i;
-            const RectF tile {x + tw / 2 - 18, trayY, 36, 36};
-            p.fillRoundedRect(tile, 10, rgbOf(c.tint).withAlpha(0.22));
-            icon(p, c.icon, tile.adjusted(9, 9, -9, -9), rgbOf(c.tint));
+            const double x = pad + tw * (i % perRow), ty = trayY + 68 * double(i / perRow);
+            const RectF tile {x + tw / 2 - 18, ty, 36, 36};
+            const Color tint = rgbOf(widgetTint(c.id, c.tint));
+            p.fillRoundedRect(tile, 10, tint.withAlpha(0.22));
+            icon(p, c.icon, tile.adjusted(9, 9, -9, -9), tint);
             const bool placed = std::find(m_draft.begin(), m_draft.end(), c.id) != m_draft.end();
             if (placed) {
                 const RectF badge {tile.right() - 10, tile.y - 5, 15, 15};
                 p.fillEllipse(badge, tok::selectBlue);
                 icon(p, "check-circle-bold", badge.adjusted(1, 1, -1, -1), tok::white);
             }
-            text(p, c.name, {x, trayY + 42, tw, 14}, 9.5, 600, sec(0.7), Align::Center);
-            hit({x, trayY - 6, tw, 64}, [this, id = c.id, placed] {
+            text(p, c.name, {x, ty + 42, tw, 14}, 9.5, 600, sec(0.7), Align::Center);
+            hit({x, ty - 6, tw, 64}, [this, id = c.id, placed] {
                 if (placed) {
                     if (m_draft.size() > 1)
                         m_draft.erase(std::find(m_draft.begin(), m_draft.end(), id));
@@ -2089,7 +2122,7 @@ protected:
 const std::vector<CatalogEntry> &catalog()
 {
     static const std::vector<CatalogEntry> entries = {
-            {"media", "Now Playing", "music-note-2-bold", "media", 0xFF6B5E},
+            {"media", "Now Playing", "music-note-2-linear", "media", 0xFF6B5E},
             {"calendar", "Calendar", "calendar-linear", "calendar", 0xF93E42},
             {"weather", "Weather", "cloud-sun-linear", "weather", 0x0091FF},
             {"pomodoro", "Focus", "stopwatch-linear", "pomodoro", 0xFF9F0A},
@@ -2101,7 +2134,18 @@ const std::vector<CatalogEntry> &catalog()
             {"storage", "Storage", "ssd-round-linear", "storage", 0x66E1C4},
             {"audio", "Mixer", "volume-loud-linear", "audio", 0xFB8A02},
             {"ai", "AI Usage", "chart-2-linear", "ai", 0x797BF9},
+            {"intelligence", "nL Intelligence", "magic-stick-3-linear", "intelligence", 0x797BF9},
             {"capture", "Text Capture", "text-selection-linear", "capture", 0x0091FF},
+            {"battery", "Battery", "battery-full-linear", "battery", 0x30D158},
+            {"network", "Network", "wi-fi-router-minimalistic-linear", "network", 0x0091FF},
+            {"timer", "Timer", "alarm-linear", "timer", 0xFF9F0A},
+            {"worldclock", "World Clock", "global-linear", "worldclock", 0x66E1C4},
+            {"reminders", "Reminders", "checklist-minimalistic-linear", "reminders", 0xFB8A02},
+            {"downloads", "Downloads", "download-minimalistic-linear", "downloads", 0x0A84FF},
+            {"controls", "Controls", "tuning-2-linear", "controls", 0x797BF9},
+            {"markets", "Markets", "graph-up-linear", "markets", 0x30D158},
+            {"calculator", "Calculator", "calculator-linear", "calculator", 0xFB8A02},
+            {"hifi", "Hi-Fi", "global-linear", "hifi", 0x797BF9},
     };
     return entries;
 }
@@ -2217,6 +2261,8 @@ void paintSmall(ui::Painter &p, const RectF &r, const std::string &glyph, Color 
 void paintCard(const std::string &id, ui::Painter &p, const RectF &r, Island &island)
 {
     Services &sv = island.services();
+    if (paintWidgetCard(id, p, r, island))
+        return;
     if (id == "media") {
         paintMediaCard(p, r, island, nullptr);
     } else if (id == "calendar") {
@@ -2342,6 +2388,31 @@ bool pressCard(const std::string &id, PointF pt, const RectF &r, Island &island)
     return false;
 }
 
+void setIslandConfig(const std::string &key, const std::string &value)
+{
+    setConfig(key, value);
+}
+
+uint32_t widgetTint(const std::string &id, uint32_t fallback)
+{
+    auto &config = nexiloop::Config::instance();
+    const std::string own = config.value("Island/Tint." + id, "");
+    if (own.size() == 7 && own[0] == '#') {
+        char *end = nullptr;
+        const unsigned long v = strtoul(own.c_str() + 1, &end, 16);
+        if (end && !*end)
+            return uint32_t(v);
+    }
+    const std::string mode = config.value("Island/WidgetColors", "colour");
+    if (mode == "mono")
+        return 0xF5F5F7;
+    if (mode == "accent") {
+        const Color a = theme().accent;
+        return uint32_t(a.r) << 16 | uint32_t(a.g) << 8 | a.b;
+    }
+    return fallback;
+}
+
 std::unique_ptr<Page> makePage(const std::string &name)
 {
     if (name == "home")
@@ -2380,7 +2451,9 @@ std::unique_ptr<Page> makePage(const std::string &name)
         return std::make_unique<ToolsPage>();
     if (name == "widgets")
         return std::make_unique<WidgetsPage>();
-    return nullptr;
+    if (name == "intelligence")
+        return makeIntelligencePage();
+    return makeWidgetPage(name);
 }
 
 } // namespace cutefish::shell::island

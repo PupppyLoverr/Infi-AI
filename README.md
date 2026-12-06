@@ -11,7 +11,7 @@ Debian 13 (Trixie) + Cutefish desktop operating system, consolidated on `consoli
   - **Files:** Cutefish Files (`os/cutefish/filemanager`) with Columns, Gallery, colour & named sidebar tags, Drag & Collect (`shelf.json`), and Mac/Windows Apps places.
   - **Terminals (both kept distinct):** `nexiloop-terminal` (`apps/terminal`, Rust + zgx + Luau, default) and Cutefish Terminal Basic (`os/cutefish/terminal`).
   - **Notes:** Native Rust + GPUI Markdown editor (`apps/nexiloop-notes`, required `.deb`).
-  - **Ask Browser:** Embedded WPE WebKit (`os/nexiloop/ask`: tabs, history, agent side panel, single instance).
+  - **Hi-Fi Browser:** WPE WebKit as a shared library (`os/nexiloop/hifi`: Spaces, vertical and pinned tabs, sleeping tabs, agent panel with approvals and undo, agent Spaces via `hifi-browser`, Firefox/Chromium import).
   - **Settings:** Cupertino Settings (`third-party/cupertino`, default) + Cutefish Settings (`os/cutefish/settings`, stock) unified through one Rust bridge (`os/nexiloop/settingsd`).
   - **Compatibility Layers:** Reef + Darling (`os/nexiloop/macapps`) and Wine/DXVK/Proton (`os/nexiloop/winapps`), sharing `os/nexiloop/compat-core`.
   - **Agents:** Opt-in isolated Agent Desktop (`os/nexiloop/agent-desktop`: nested Weston + bubblewrap) + `os/cutefish/computer-use` (click-only Island approvals).

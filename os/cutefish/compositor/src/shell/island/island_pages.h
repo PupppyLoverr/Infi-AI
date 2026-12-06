@@ -221,6 +221,18 @@ public:
 };
 
 std::unique_ptr<Page> makePage(const std::string &name);
+std::unique_ptr<Page> makeIntelligencePage();
+// island_widgets.cpp: battery, network, timer, worldclock, reminders, downloads, controls, markets,
+// calculator. Null / false for any other name.
+std::unique_ptr<Page> makeWidgetPage(const std::string &name);
+bool paintWidgetCard(const std::string &id, ui::Painter &p, const ui::RectF &r, Island &island);
+bool widgetCardAnimates(const std::string &id);
+// Once a second from the island's tick: the countdown runs with its page closed.
+void tickWidgets(Island &island);
+// Writes Section/Key=value into the nexiloop shell config.
+void setIslandConfig(const std::string &key, const std::string &value);
+// The colour a widget's tile is drawn in (Island/WidgetColors, Island/Tint.<id>).
+uint32_t widgetTint(const std::string &id, uint32_t fallback);
 // The widgets a dashboard column can hold and the catalogue (ref-06's 11 + ours).
 struct CatalogEntry {
     std::string id, name, icon, page;

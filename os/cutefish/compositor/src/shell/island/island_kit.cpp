@@ -4,6 +4,7 @@
 
 #include "shell/island/island_kit.h"
 
+#include <chrono>
 #include <sys/stat.h>
 
 #include <algorithm>
@@ -177,11 +178,95 @@ std::string iconPath(const std::string &name)
     return dir + "/" + name + ".svg";
 }
 
+static bool parseColor(const std::string &v, ui::Color &out)
+{
+    static const std::pair<const char *, uint32_t> names[] = {
+            {"blue", 0x0A84FF},   {"indigo", 0x797BF9}, {"purple", 0xBF5AF2}, {"pink", 0xFF5C8A},  {"red", 0xF93E42},
+            {"orange", 0xFB8A02}, {"yellow", 0xFFD60A}, {"green", 0x30D158},  {"teal", 0x66E1C4},  {"white", 0xF5F5F7},
+            {"black", 0x000000},  {"graphite", 0x1C1C1E}, {"midnight", 0x0A1024}, {"plum", 0x1C0F24}, {"forest", 0x0B1C13},
+            {"espresso", 0x1E1510}, {"ocean", 0x061C26}};
+    for (const auto &[name, rgb] : names) {
+        if (v == name) {
+            out = ui::Color::rgb(rgb);
+            return true;
+        }
+    }
+    if (v.size() == 7 && v[0] == '#') {
+        char *end = nullptr;
+        const unsigned long rgb = strtoul(v.c_str() + 1, &end, 16);
+        if (end && !*end) {
+            out = ui::Color::rgb(uint32_t(rgb));
+            return true;
+        }
+    }
+    return false;
+}
+
+static Theme readTheme();
+
+// Read at most four times a second: every icon asks, and the config stats its file per read.
+Theme theme()
+{
+    static Theme cached;
+    static std::chrono::steady_clock::time_point at;
+    static bool loaded = false;
+    const auto now = std::chrono::steady_clock::now();
+    if (!loaded || now - at > std::chrono::milliseconds(250)) {
+        cached = readTheme();
+        at = now;
+        loaded = true;
+    }
+    return cached;
+}
+
+static Theme readTheme()
+{
+    auto &config = nexiloop::Config::instance();
+    Theme t;
+    t.accented = parseColor(config.value("Island/Accent", ""), t.accent);
+    parseColor(config.value("Island/Tint", "black"), t.tint);
+    t.glow = config.flag("Island/Glow", false);
+    const std::string corners = config.value("Island/Corners", "squircle");
+    t.corners = corners == "soft" || corners == "sharp" ? corners : "squircle";
+    const std::string icons = config.value("Island/Icons", "auto");
+    t.icons = icons == "linear" || icons == "bold" ? icons : "auto";
+    const std::string size = config.value("Island/IdleSize", "regular");
+    t.idleSize = size == "small" || size == "large" ? size : "regular";
+    return t;
+}
+
+// The icon in the theme's weight when the set has it; otherwise as asked for.
+static const std::string &styled(const std::string &name)
+{
+    static std::string style;
+    static std::unordered_map<std::string, std::string> cache;
+    const std::string want = theme().icons;
+    if (want != style) {
+        style = want;
+        cache.clear();
+    }
+    if (want == "auto")
+        return name;
+    auto it = cache.find(name);
+    if (it != cache.end())
+        return it->second;
+    std::string out = name;
+    const auto dash = name.rfind('-');
+    if (dash != std::string::npos && (name.compare(dash, std::string::npos, "-linear") == 0 ||
+                                      name.compare(dash, std::string::npos, "-bold") == 0)) {
+        const std::string other = name.substr(0, dash) + "-" + want;
+        struct stat st {};
+        if (stat(iconPath(other).c_str(), &st) == 0)
+            out = other;
+    }
+    return cache.emplace(name, out).first->second;
+}
+
 void icon(ui::Painter &p, const std::string &name, const ui::RectF &rect, ui::Color color)
 {
     if (!visible(p, rect))
         return;
-    p.drawSvg(iconPath(name), rect, color);
+    p.drawSvg(iconPath(styled(name)), rect, color);
 }
 
 // ---- Shapes ----------------------------------------------------------------

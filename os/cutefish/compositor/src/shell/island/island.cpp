@@ -457,6 +457,7 @@ public:
     {
         const Island &is = *m_island;
         const RectF b = is.m_body;
+        const std::string corners = island::theme().corners;
         switch (is.m_state) {
         case Island::State::Idle:
             return is.idleShape() == "hardware" ? 10 : b.height / 2;
@@ -464,8 +465,12 @@ public:
         case Island::State::Hud:
             return b.height / 2;
         case Island::State::Peek:
-            return 20;
+            return corners == "sharp" ? 10 : corners == "soft" ? 16 : 20;
         default:
+            if (corners == "sharp")
+                return std::min(b.height / 2, 12.0);
+            if (corners == "soft")
+                return std::min(b.height / 2, 20.0);
             return std::min(b.height / 2, b.width > 500 ? 32.0 : 26.0);
         }
     }
@@ -492,11 +497,12 @@ private:
     Color bodyColor() const
     {
         const std::string mat = m_island->material();
+        const Color tint = island::theme().tint;
         if (mat == "glass")
-            return m_island->lightTone() ? tok::white.withAlpha(0.18) : tok::black.withAlpha(0.42);
+            return m_island->lightTone() ? tok::white.withAlpha(0.18) : tint.withAlpha(0.42);
         if (mat == "acrylic")
-            return tok::black.withAlpha(0.72);
-        return tok::black;
+            return tint.withAlpha(0.72);
+        return tint;
     }
 
     void paintBody(ui::Painter &p, const RectF &b)
@@ -512,6 +518,8 @@ private:
         } else {
             if (is.m_state != Island::State::Idle && is.material() == "black")
                 p.drawShadow(b, r, 14, tok::black.withAlpha(0.35), {0, 4});
+            if (const auto th = island::theme(); th.glow && is.m_state != Island::State::Idle && is.m_state != Island::State::Compact)
+                p.drawShadow(b, r, 18, th.accent.withAlpha(0.55), {0, 2});
             p.fillPath(squircle(b, r), fill);
         }
         if (is.material() != "black")
@@ -736,8 +744,11 @@ private:
             const double w = kTab + (t.badge > 0 ? 16 : 0);
             const RectF slot {x, m_pill.y + 2, w, kPillHeight - 4};
             const bool active = is.m_view == t.view || (t.view == "home" && is.m_view == "media" && false);
-            if (active)
-                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::controlActive);
+            if (active) {
+                const auto th = island::theme();
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2,
+                                  th.accented ? th.accent.withAlpha(0.45) : tok::controlActive);
+            }
             const std::string glyph = t.glyph + (active ? "-bold" : "-linear");
             const std::string path = iconPath(glyph);
             icon(p, fs::exists(path) ? glyph : t.glyph + "-linear", {slot.x + (kTab - 16) / 2, slot.y + 6, 16, 16},
@@ -796,7 +807,9 @@ const std::vector<std::string> &Island::viewNames()
 {
     static const std::vector<std::string> names = {"home",    "media",   "calendar", "weather", "pomodoro", "shelf",
                                                    "clipboard", "notes", "lyrics",   "system",  "storage",  "audio",
-                                                   "ai",      "capture", "remover",  "face",    "tools",    "widgets"};
+                                                   "ai",      "intelligence", "capture", "remover", "face", "tools", "widgets",
+                                                   "battery", "network", "timer", "worldclock", "reminders", "downloads",
+                                                   "controls", "markets", "calculator", "hifi"};
     return names;
 }
 
@@ -1163,6 +1176,11 @@ RectF Island::targetBody() const
             }
             return centred(std::clamp(w, 60.0, 400.0), std::clamp(h, 16.0, 48.0), 0);
         }
+        const std::string size = island::theme().idleSize;
+        if (size == "small")
+            return centred(28, 10, 10);
+        if (size == "large")
+            return centred(52, 14, 10);
         return centred(36, 12, 10);
     }
     case State::Compact:
@@ -1457,6 +1475,7 @@ void Island::tick()
     }
     // Focus timer.
     sv.tickPomodoro();
+    island::tickWidgets(*this);
     if (sv.pomodoro.running) {
         const int left = sv.pomodoro.remaining();
         Activity a {"timer", mmss(left), sv.pomodoro.breakMode ? "Break" : "Focus",

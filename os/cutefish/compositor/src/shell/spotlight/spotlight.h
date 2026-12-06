@@ -24,7 +24,7 @@ class SpotlightView;
 
 // "Search or Ask": the nexiloop Spotlight capsule. Filters All, Apps, Files,
 // Actions, Clipboard and Ask (Ctrl+1..6, Tab cycles), ranked results, Return
-// opens the selection; Ask hands the query to the Ask browser / agent.
+// opens the selection; Ask hands the query to Hi-Fi and its agent.
 // Serves org.nexiloop.Spotlight.
 class Spotlight : public Component
 {

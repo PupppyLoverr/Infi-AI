@@ -13,9 +13,10 @@ libnotify-bin
 plymouth
 plymouth-themes
 nexiloop-setup-assistant
-nexiloop-ask
+nexiloop-hifi
 weston
 bubblewrap
 xdg-utils
 nexiloop-notes
 cutefish-computer-use
+nexiloop-intelligence

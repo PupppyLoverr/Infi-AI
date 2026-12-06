@@ -18,7 +18,14 @@ fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
     for section in notch_sections(&s.clone()) {
         for r in section.rows {
             let ControlId::Notch(n) = r.id else { continue };
-            if matches!(n, Notch::OnDemand(_)) {
+            // On-demand and nL Intelligence rows act on a service, not on island.conf.
+            if matches!(
+                n,
+                Notch::OnDemand(_)
+                    | Notch::IntelligenceEnabled
+                    | Notch::IntelligenceLaunchCanvas
+                    | Notch::IntelligenceClearMemory
+            ) {
                 continue;
             }
             let v = match r.control {

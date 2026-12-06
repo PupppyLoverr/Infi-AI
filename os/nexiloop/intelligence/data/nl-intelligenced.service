@@ -1,0 +1,14 @@
+[Unit]
+Description=nL Intelligence Local Daemon (optional nexiloopOS AI add-on)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nl-intelligenced
+Restart=on-failure
+RestartSec=3
+MemoryMax=512M
+CPUQuota=80%
+
+[Install]
+WantedBy=graphical-session.target

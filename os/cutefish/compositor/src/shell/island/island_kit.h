@@ -54,6 +54,19 @@ inline constexpr ui::Color rim = ui::Color {255, 255, 255, 20};
 
 enum class Align { Left, Center, Right };
 
+// The notch's look on top of its material (Settings > Notch > Theme). The defaults draw the notch
+// exactly as it was before there were themes.
+struct Theme {
+    ui::Color accent = tok::selectBlue; // Island/Accent: a name or #RRGGBB
+    bool accented = false;              // an accent was chosen
+    ui::Color tint = tok::black;        // Island/Tint: the body colour under the material
+    bool glow = false;                  // Island/Glow: an accent glow around the open notch
+    std::string corners = "squircle";   // Island/Corners: squircle, soft, sharp
+    std::string icons = "auto";         // Island/Icons: auto (as drawn), linear, bold
+    std::string idleSize = "regular";   // Island/IdleSize: small, regular, large
+};
+Theme theme();
+
 // Text in the interface font (Appearance/Font, Inter) at a weight (100-900)
 // with optional tabular figures; one line, elided at the box's right.
 // Returns the drawn width.

@@ -98,11 +98,17 @@ const ISLAND_CHOICES: &[(&str, &[&str])] = &[
     ("Material", &["black", "glass", "acrylic"]),
     ("GlassTone", &["auto", "light", "dark"]),
     ("OpenOn", &["hover", "click"]),
+    ("Accent", &["none", "blue", "indigo", "purple", "pink", "red", "orange", "yellow", "green", "teal"]),
+    ("Tint", &["black", "graphite", "midnight", "plum", "forest", "espresso", "ocean"]),
+    ("Corners", &["squircle", "soft", "sharp"]),
+    ("Icons", &["auto", "linear", "bold"]),
+    ("IdleSize", &["small", "regular", "large"]),
+    ("WidgetColors", &["colour", "accent", "mono"]),
 ];
 /// island.conf switches and the shell.conf name each lands under.
 const ISLAND_SWITCHES: &[(&str, &str)] = &[
     ("Enabled", "Enabled"), ("ExpandOnDrag", "ExpandOnDrag"), ("HideInFullscreen", "HideInFullscreen"),
-    ("Sounds", "Sounds"), ("Haptics", "Haptics"), ("HUD", "HUD"), ("LyricsOnline", "LyricsOnline"),
+    ("Sounds", "Sounds"), ("Glow", "Glow"), ("Haptics", "Haptics"), ("HUD", "HUD"), ("LyricsOnline", "LyricsOnline"),
     ("Pomodoro.AutoBreak", "Pomodoro.AutoBreak"), ("Pomodoro.Sound", "Pomodoro.Sound"),
 ];
 /// island.conf numbers: key, shell.conf name, range.
@@ -677,6 +683,13 @@ mod tests {
             ("NotchRect", "860,0,200,32")] {
             assert!(a.iter().any(|x| matches!(x, Action::Shell { section: "Island", key, value } if *key == k && value == v)), "{k}={v} in {a:?}");
         }
+        let t = translate("island.conf", &map(&[("Accent", "teal"), ("Tint", "midnight"), ("Glow", "on"), ("Corners", "soft"),
+            ("Icons", "linear"), ("IdleSize", "large"), ("WidgetColors", "mono")]));
+        for (k, v) in [("Accent", "teal"), ("Tint", "midnight"), ("Glow", "true"), ("Corners", "soft"), ("Icons", "linear"),
+            ("IdleSize", "large"), ("WidgetColors", "mono")] {
+            assert!(t.iter().any(|x| matches!(x, Action::Shell { section: "Island", key, value } if *key == k && value == v)), "{k}={v} in {t:?}");
+        }
+        assert!(translate("island.conf", &map(&[("Accent", "#zzz"), ("Corners", "round")])).is_empty());
         assert!(translate("island.conf", &map(&[("IdleShape", "star"), ("Pomodoro.Focus", "999"), ("NotchRect", "a,b")])).is_empty());
     }
 

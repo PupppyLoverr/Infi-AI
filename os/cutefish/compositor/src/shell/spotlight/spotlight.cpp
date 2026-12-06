@@ -502,7 +502,7 @@ void Spotlight::search()
     if (m_results.size() > size_t(kMaxRows - 1))
         m_results.resize(kMaxRows - 1);
     if ((all || m_filter == Filter::Ask) && !m_query.empty())
-        m_results.push_back({Kind::Ask, "Ask “" + m_query + "”", "Hand off to the Ask browser and agent", "",
+        m_results.push_back({Kind::Ask, "Ask “" + m_query + "”", "Hand off to Hi-Fi and its agent", "",
                              m_query, 0});
     m_view->updateIcons();
     if (isShown()) {
@@ -541,7 +541,7 @@ void Spotlight::activate(int index)
         break;
     case Kind::Ask:
         if (m_sources.run)
-            m_sources.run({"nexiloop-ask", result.target});
+            m_sources.run({"hifi", result.target});
         break;
     }
 }

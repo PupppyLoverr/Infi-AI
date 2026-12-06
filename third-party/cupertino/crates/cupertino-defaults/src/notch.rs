@@ -17,6 +17,17 @@ pub const LOCK_CONF_ENV: &str = "CUPERTINO_LOCK_CONF";
 pub const IDLE_SHAPES: &[&str] = &["auto", "squircle", "dot", "hardware"];
 pub const MATERIALS: &[&str] = &["black", "glass", "acrylic"];
 pub const GLASS_TONES: &[&str] = &["auto", "light", "dark"];
+/// Notch theme (the compositor's island theme): "none" keeps the stock colours.
+pub const NOTCH_ACCENTS: &[&str] = &[
+    "none", "blue", "indigo", "purple", "pink", "red", "orange", "yellow", "green", "teal",
+];
+pub const NOTCH_TINTS: &[&str] = &[
+    "black", "graphite", "midnight", "plum", "forest", "espresso", "ocean",
+];
+pub const NOTCH_CORNERS: &[&str] = &["squircle", "soft", "sharp"];
+pub const NOTCH_ICONS: &[&str] = &["auto", "linear", "bold"];
+pub const NOTCH_IDLE_SIZES: &[&str] = &["small", "regular", "large"];
+pub const NOTCH_WIDGET_COLORS: &[&str] = &["colour", "accent", "mono"];
 pub const OPEN_ON: &[&str] = &["click", "hover"];
 /// The places the weather widget can follow (Settings > Notch > Weather), with their coordinates:
 /// written to ~/.config/nexiloop/weather.conf by settingsd for `nexiloop-weather` (Open-Meteo).
@@ -49,10 +60,11 @@ pub const WEATHER_PLACE_NAMES: &[&str] = &[
     "Tokyo", "Delhi", "Mumbai", "Bengaluru", "Dubai", "London", "Paris", "Berlin", "New York", "San Francisco",
     "Los Angeles", "Toronto",
 ];
-/// The 13 widgets of the notch's catalogue, in its order.
+/// The widgets of the notch's catalogue, in its order.
 pub const WIDGETS: &[&str] = &[
     "media", "calendar", "weather", "pomodoro", "shelf", "clipboard", "notes", "system", "storage", "audio", "ai",
-    "capture", "remover",
+    "capture", "remover", "battery", "network", "timer", "worldclock", "reminders", "downloads", "controls", "markets",
+    "calculator", "hifi",
 ];
 pub const AI_PROVIDERS: &[&str] = &["claude", "codex", "cursor", "gemini", "grok"];
 pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance"];
@@ -128,6 +140,13 @@ pub struct IslandSettings {
     pub idle_shape: String,
     pub material: String,
     pub glass_tone: String,
+    pub accent: String,
+    pub tint: String,
+    pub glow: bool,
+    pub corners: String,
+    pub icons: String,
+    pub idle_size: String,
+    pub widget_colors: String,
     pub open_on: String,
     pub expand_on_drag: bool,
     pub hide_in_fullscreen: bool,
@@ -155,6 +174,13 @@ const ISLAND_KEYS: &[Key<IslandSettings>] = &[
     choice_key!("IdleShape", idle_shape, IDLE_SHAPES),
     choice_key!("Material", material, MATERIALS),
     choice_key!("GlassTone", glass_tone, GLASS_TONES),
+    choice_key!("Accent", accent, NOTCH_ACCENTS),
+    choice_key!("Tint", tint, NOTCH_TINTS),
+    switch_key!("Glow", glow),
+    choice_key!("Corners", corners, NOTCH_CORNERS),
+    choice_key!("Icons", icons, NOTCH_ICONS),
+    choice_key!("IdleSize", idle_size, NOTCH_IDLE_SIZES),
+    choice_key!("WidgetColors", widget_colors, NOTCH_WIDGET_COLORS),
     choice_key!("OpenOn", open_on, OPEN_ON),
     switch_key!("ExpandOnDrag", expand_on_drag),
     switch_key!("HideInFullscreen", hide_in_fullscreen),
@@ -182,6 +208,13 @@ impl IslandSettings {
             idle_shape: "auto".into(),
             material: "black".into(),
             glass_tone: "auto".into(),
+            accent: "none".into(),
+            tint: "black".into(),
+            glow: false,
+            corners: "squircle".into(),
+            icons: "auto".into(),
+            idle_size: "regular".into(),
+            widget_colors: "colour".into(),
             open_on: "click".into(),
             expand_on_drag: true,
             hide_in_fullscreen: false,

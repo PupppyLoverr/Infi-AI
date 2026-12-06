@@ -454,6 +454,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexiloop-intelligence"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
 name = "nexiloop-macapps"
 version = "1.0.0"
 dependencies = [

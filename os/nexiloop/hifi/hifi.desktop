@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Hi-Fi
+GenericName=Web Browser
+Comment=nexiloop's browser: Spaces, sleeping tabs, and agents that ask before they act
+Exec=hifi %u
+Icon=hifi
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=hifi
+Actions=new-tab;
+
+[Desktop Action new-tab]
+Name=New Tab
+Exec=hifi

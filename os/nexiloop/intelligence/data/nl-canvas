@@ -1,0 +1,856 @@
+#!/usr/bin/env python3
+"""nL Canvas — native GTK4/Cairo workspace for nL Intelligence (nl.canvas.v1).
+
+Apple / Linear / Raycast inspired dark-glass design with integrated dark CSD
+headerbar (no light titlebar clash), live Cairo ring gauges with subtle glow,
+real sliders, toggles, segmented controls, searchable tables, live Canvas
+switcher, Save / Pin as App / Export JSON, and 100% offline reopening.
+"""
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+from collections import deque
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gio, GLib, Gtk, Gdk, Pango
+
+CSS = """
+window {
+    background-color: #0B0D12;
+    color: #F4F6FA;
+    font-family: "Inter", "SF Pro Display", "Cantarell", sans-serif;
+}
+headerbar {
+    background-color: #10131A;
+    background-image: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    min-height: 44px;
+    padding: 0 16px;
+}
+headerbar windowcontrols button {
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.78);
+    border-radius: 999px;
+    min-width: 26px;
+    min-height: 26px;
+    margin: 0 3px;
+}
+headerbar windowcontrols button:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+.nl-brand-orb {
+    background-color: #27213A;
+    color: #DDD0FF;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 4px 8px;
+}
+.nl-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+.nl-sub {
+    font-size: 12px;
+    color: #A8ABBA;
+}
+.nl-section {
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.8px;
+    color: #A8ABBA;
+}
+.nl-hero {
+    background-image: linear-gradient(125deg, #1B172A, #12141C);
+    border-radius: 16px;
+    padding: 16px;
+}
+.nl-gauge {
+    background-color: #151820;
+    border-radius: 12px;
+    padding: 0 8px 12px;
+}
+.nl-actions {
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+    padding-top: 12px;
+}
+.nl-history {
+    background-color: #151820;
+    border-radius: 12px;
+    padding: 8px 12px;
+}
+.nl-nav-track {
+    background-color: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 3px;
+}
+.nl-nav-btn {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.62);
+    border: none;
+    border-radius: 7px;
+    padding: 4px 11px;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-height: 24px;
+}
+.nl-nav-btn:hover {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.06);
+}
+.nl-nav-active {
+    background-color: #332A47;
+    color: #F3E9FF;
+}
+.nl-card {
+    background-color: #151820;
+    border-radius: 12px;
+    padding: 12px 16px;
+}
+.nl-hero-card {
+    background-image: linear-gradient(135deg, rgba(121, 123, 249, 0.12), rgba(10, 132, 255, 0.06));
+    border: 1px solid rgba(121, 123, 249, 0.24);
+    border-radius: 16px;
+    padding: 8px 16px;
+}
+.nl-badge-live {
+    background-color: rgba(48, 209, 88, 0.16);
+    color: #32D75B;
+    border: 1px solid rgba(48, 209, 88, 0.32);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.nl-badge-ai {
+    background-color: rgba(121, 123, 249, 0.18);
+    color: #A5A7FF;
+    border: 1px solid rgba(121, 123, 249, 0.35);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.nl-metric-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.56);
+}
+.nl-metric-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+.nl-btn, button.nl-btn {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.085);
+    color: #F4F6FA;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 10px;
+    padding: 6px 13px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: none;
+}
+.nl-btn:hover, button.nl-btn:hover {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.15);
+}
+.nl-btn-primary, button.nl-btn-primary {
+    background-image: none;
+    background-color: #D9C9FA;
+    color: #261B39;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 6px 15px;
+    font-size: 12px;
+    font-weight: 650;
+    box-shadow: none;
+}
+.nl-btn-primary:hover, button.nl-btn-primary:hover {
+    background-image: none;
+    background-color: #EEE1FF;
+}
+.nl-btn-amber, button.nl-btn-amber {
+    background-image: none;
+    background-color: rgba(255, 159, 10, 0.16);
+    color: #FFB340;
+    border: 1px solid rgba(255, 159, 10, 0.34);
+    border-radius: 10px;
+    padding: 6px 13px;
+    font-size: 12px;
+    font-weight: 650;
+    box-shadow: none;
+}
+.nl-btn-amber:hover, button.nl-btn-amber:hover {
+    background-image: none;
+    background-color: rgba(255, 159, 10, 0.24);
+}
+.nl-seg-track {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 3px;
+}
+.nl-seg {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    border: none;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.nl-seg-active {
+    background-image: none;
+    background-color: #403455;
+    color: #F3E9FF;
+}
+.nl-code {
+    background-color: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 11.5px;
+    color: #DCE6F7;
+}
+.nl-footer {
+    background-color: rgba(255, 255, 255, 0.025);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding: 8px 24px;
+}
+.nl-status {
+    font-size: 11px;
+    color: #A8ABBA;
+}
+scale trough {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    min-height: 6px;
+}
+scale highlight {
+    background-image: linear-gradient(90deg, #8771D0, #C2A7F5);
+    border-radius: 999px;
+    min-height: 6px;
+}
+scale slider {
+    background-image: none;
+    background-color: #FFFFFF;
+    border-radius: 999px;
+    min-width: 18px;
+    min-height: 18px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+switch {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+}
+switch:checked {
+    background-color: #8771D0;
+}
+switch slider {
+    background-image: none;
+    background-color: #F3ECFF;
+}
+entry {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 7px 12px;
+}
+"""
+
+COLORS = {
+    "green": (0.19, 0.84, 0.36),
+    "blue": (0.08, 0.55, 1.0),
+    "teal": (0.36, 0.88, 0.78),
+    "amber": (1.0, 0.65, 0.08),
+    "red": (1.0, 0.28, 0.25),
+    "indigo": (0.48, 0.49, 0.98),
+}
+
+
+def call_daemon(method, *args):
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        proxy = Gio.DBusProxy.new_sync(
+            bus, Gio.DBusProxyFlags.NONE, None,
+            "org.nexiloop.Intelligence", "/Intelligence",
+            "org.nexiloop.Intelligence", None,
+        )
+        sig = "(" + "s" * len(args) + ")"
+        res = proxy.call_sync(
+            method, GLib.Variant(sig, args) if args else None,
+            Gio.DBusCallFlags.NONE, 10000, None,
+        )
+        return json.loads(res.unpack()[0])
+    except Exception:
+        return None
+
+
+def fallback_cli(*args):
+    try:
+        out = subprocess.check_output(["nl-intel", *args], text=True, timeout=15)
+        return json.loads(out)
+    except Exception:
+        return None
+
+
+def make_ring_gauge(label, value, sub, color_name="blue", maximum=None):
+    area = Gtk.DrawingArea()
+    area.set_content_width(120)
+    area.set_content_height(104)
+    rgb = COLORS.get(color_name, COLORS["blue"])
+    if isinstance(color_name, str) and len(color_name) == 7 and color_name.startswith("#"):
+        try:
+            rgb = tuple(int(color_name[i:i+2], 16) / 255 for i in (1, 3, 5))
+        except ValueError:
+            pass
+    raw = float(value)
+    maximum = float(maximum or (100 if raw > 1 else 1))
+
+    def update(new_value):
+        nonlocal raw
+        raw = new_value
+        area.queue_draw()
+
+    def draw(_a, cr, w, h):
+        val = max(0.0, min(1.0, raw / maximum))
+        cx, cy = w / 2, h / 2 + 2
+        r = min(w, h) * 0.34
+        cr.set_line_cap(1)
+        cr.set_line_width(6)
+        cr.set_source_rgba(*rgb, 0.20)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
+        if val > 0:
+            for width, alpha in ((20, .065), (14, .12), (10, .23), (6, 1)):
+                cr.set_line_width(width)
+                cr.set_source_rgba(*rgb, alpha)
+                cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * val)
+                cr.stroke()
+        cr.select_font_face("Inter", 0, 1)
+        cr.set_font_size(21)
+        cr.set_source_rgb(0.96, 0.97, 1.0)
+        pct = f"{int(round(val * 100))}%"
+        ext = cr.text_extents(pct)
+        cr.move_to(cx - ext.width / 2 - ext.x_bearing, cy + ext.height / 2)
+        cr.show_text(pct)
+
+    area.set_draw_func(draw)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    box.add_css_class("nl-gauge")
+    box.set_hexpand(True)
+    box.append(area)
+    lbl = Gtk.Label(label=label)
+    lbl.set_markup(f"<b>{GLib.markup_escape_text(label)}</b>")
+    box.append(lbl)
+    if sub:
+        s = Gtk.Label(label=sub)
+        s.add_css_class("nl-sub")
+        box.append(s)
+    return box, update
+
+
+class CanvasWindow(Gtk.ApplicationWindow):
+    NAV_ITEMS = [
+        ("Diagnostics", "system diagnostics"),
+        ("OS Tuner", "appearance tuner"),
+        ("Storage", "storage"),
+        ("Git", "git diff"),
+        ("Processes", "processes"),
+    ]
+
+    def __init__(self, app, spec, initial_prompt="system diagnostics"):
+        super().__init__(application=app, title=f"nL Canvas — {spec.get('title', 'Workspace')}")
+        self.set_default_size(720, -1)
+        self.spec = spec
+        self.active_prompt = initial_prompt
+        self.nav_buttons = {}
+        self.gauges = {}
+        self.history = {key: deque(maxlen=60) for key in ("cpu-ring", "mem-ring")}
+        self.last_cpu = None
+        self.plots = {}
+
+        hb = Gtk.HeaderBar()
+        hb.set_show_title_buttons(True)
+        self.set_titlebar(hb)
+
+        brand_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        orb = Gtk.Label(label="nL")
+        orb.add_css_class("nl-brand-orb")
+        brand_box.append(orb)
+        brand_box.append(Gtk.Label(label="Canvas"))
+        hb.pack_start(brand_box)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.set_child(outer)
+
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_propagate_natural_height(True)
+        self.scroll.set_max_content_height(520)
+        self.scroll.set_vexpand(True)
+        outer.append(self.scroll)
+
+        self.hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.hero.add_css_class("nl-hero")
+        tbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        self.title_lbl = Gtk.Label(xalign=0)
+        self.title_lbl.add_css_class("nl-title")
+        self.title_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.sub_lbl = Gtk.Label(xalign=0)
+        self.sub_lbl.add_css_class("nl-sub")
+        self.sub_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        tbox.append(self.title_lbl)
+        tbox.append(self.sub_lbl)
+        self.hero.append(tbox)
+        self.prov_lbl = Gtk.Label(valign=Gtk.Align.CENTER)
+        self.hero.append(self.prov_lbl)
+
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        nav.add_css_class("nl-nav-track")
+        for label, prompt in self.NAV_ITEMS:
+            b = Gtk.Button(label=label)
+            b.add_css_class("nl-nav-btn")
+            if prompt == self.active_prompt:
+                b.add_css_class("nl-nav-active")
+            b.connect("clicked", lambda _b, p=prompt: self.load_prompt(p))
+            nav.append(b)
+            self.nav_buttons[prompt] = b
+        hb.set_title_widget(nav)
+
+        menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text="Canvas actions")
+        popover = Gtk.Popover()
+        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for label, callback in (("Save Canvas", self.on_save), ("Pin as App", self.on_pin),
+                                ("Export JSON", self.on_export)):
+            button = Gtk.Button(label=label)
+            button.add_css_class("flat")
+            button.connect("clicked", lambda btn, cb=callback: (popover.popdown(), cb(btn)))
+            actions.append(button)
+        popover.set_child(actions)
+        menu.set_popover(popover)
+        hb.pack_end(menu)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        footer.add_css_class("nl-footer")
+        self.status = Gtk.Label(
+            label="Local workspace",
+            xalign=0,
+        )
+        self.status.add_css_class("nl-status")
+        self.status.set_hexpand(True)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        footer.append(self.status)
+        outer.append(footer)
+
+        self.render_spec()
+        self.sample_metrics()
+        timer = GLib.timeout_add_seconds(1, self.sample_metrics)
+        self.connect("close-request", lambda _window: (GLib.source_remove(timer), False)[1])
+
+    def load_prompt(self, prompt):
+        self.active_prompt = prompt
+        for p, btn in self.nav_buttons.items():
+            if p == prompt:
+                btn.add_css_class("nl-nav-active")
+            else:
+                btn.remove_css_class("nl-nav-active")
+        res = call_daemon("Ask", prompt) or fallback_cli("ask", prompt)
+        if res and res.get("canvas"):
+            self.spec = res["canvas"]
+            self.render_spec()
+            self.status.set_text(f"Loaded {self.spec.get('title', 'Canvas')} locally (0 cloud)")
+
+    def render_spec(self):
+        self.gauges.clear()
+        self.plots.clear()
+        self.last_cpu = None
+        for history in self.history.values():
+            history.clear()
+        self.title_lbl.set_text(self.spec.get("title", "nL Canvas"))
+        self.sub_lbl.set_text(self.spec.get("subtitle", "100% local workspace"))
+        prov = self.spec.get("provenance", "live")
+        self.prov_lbl.remove_css_class("nl-badge-live")
+        self.prov_lbl.remove_css_class("nl-badge-ai")
+        if prov == "live":
+            self.prov_lbl.set_text("● LIVE")
+            self.prov_lbl.add_css_class("nl-badge-live")
+        else:
+            self.prov_lbl.set_text("✦ AI")
+            self.prov_lbl.add_css_class("nl-badge-ai")
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        body.set_margin_top(16)
+        body.set_margin_bottom(16)
+        body.set_margin_start(24)
+        body.set_margin_end(24)
+        if self.hero.get_parent() is not None:
+            self.hero.get_parent().remove(self.hero)
+        body.append(self.hero)
+        if self.active_prompt == "system diagnostics" and self.spec.get("id") == "instant-system-cockpit":
+            body.append(self.section("SYSTEM HEALTH"))
+        elif self.spec.get("id") == "instant-appearance-tuner":
+            body.append(self.section("DESKTOP CONTROLS"))
+        body.append(self.render_node(self.spec.get("root", {})))
+        self.scroll.set_child(body)
+        self.set_default_size(max(self.get_width(), 720), -1)
+
+    @staticmethod
+    def section(title):
+        label = Gtk.Label(label=title, xalign=0)
+        label.add_css_class("nl-section")
+        return label
+
+    def history_panel(self):
+        panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16, homogeneous=True)
+        for key, label, color in (("cpu-ring", "CPU", "green"), ("mem-ring", "Memory", "blue")):
+            tile = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            tile.add_css_class("nl-history")
+            tile.append(Gtk.Label(label=label, xalign=0, width_chars=7))
+            plot = Gtk.DrawingArea(hexpand=True, content_height=32)
+
+            def draw(_area, cr, width, height, series=self.history[key], rgb=COLORS[color]):
+                cr.set_line_width(1)
+                cr.set_source_rgba(*rgb, .18)
+                for y in (4, height / 2, height - 4):
+                    cr.move_to(0, y)
+                    cr.line_to(width, y)
+                cr.stroke()
+                for i, pct in enumerate(series, start=60 - len(series)):
+                    x, y = i * (width - 4) / 59 + 2, height - 4 - pct * (height - 8) / 100
+                    if i == 60 - len(series):
+                        cr.move_to(x, y)
+                    else:
+                        cr.line_to(x, y)
+                cr.set_line_width(2)
+                cr.set_source_rgb(*rgb)
+                cr.stroke()
+                if series:
+                    marker_y = height - 4 - series[-1] * (height - 8) / 100
+                    cr.arc(width - 3, marker_y, 2.5, 0, 2 * math.pi)
+                    cr.fill()
+
+            plot.set_draw_func(draw)
+            tile.append(plot)
+            panel.append(tile)
+            self.plots[key] = plot
+        return panel
+
+    def sample_metrics(self):
+        if not self.plots:
+            return GLib.SOURCE_CONTINUE
+        try:
+            with open("/proc/stat") as stat:
+                ticks = [int(x) for x in stat.readline().split()[1:9]]
+            with open("/proc/meminfo") as mem:
+                info = {k: int(v.split()[0]) for k, v in (line.split(":", 1) for line in mem)}
+            total, idle = sum(ticks), ticks[3] + ticks[4]
+            values = {"mem-ring": 100 * (1 - info["MemAvailable"] / info["MemTotal"])}
+            if self.last_cpu is not None:
+                previous_total, previous_idle = self.last_cpu
+                if total > previous_total:
+                    values["cpu-ring"] = 100 * (1 - (idle - previous_idle) / (total - previous_total))
+            self.last_cpu = total, idle
+        except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError):
+            return GLib.SOURCE_CONTINUE
+        for key, value in values.items():
+            value = max(0.0, min(100.0, value))
+            self.history[key].append(value)
+            self.plots[key].queue_draw()
+            self.gauges[key](value)
+        return GLib.SOURCE_CONTINUE
+
+    def run_action(self, action, args=None):
+        if not action:
+            return
+        payload = json.dumps(args or {})
+        res = call_daemon("ExecuteAction", action, payload) or fallback_cli("action", action, payload)
+        if res:
+            self.status.set_text(res.get("message", "Done." if res.get("ok") else "Action failed."))
+        else:
+            self.status.set_text("Intelligence is unavailable; the action could not be confirmed.")
+
+    def render_node(self, node):
+        kind = node.get("type", "stack")
+        props = node.get("props") or {}
+        action = node.get("action")
+        children = node.get("children") or []
+
+        if kind == "stack":
+            orient = Gtk.Orientation.HORIZONTAL if props.get("direction") == "horizontal" else Gtk.Orientation.VERTICAL
+            box = Gtk.Box(orientation=orient, spacing=8 if orient == Gtk.Orientation.HORIZONTAL else 12)
+            if children and orient == Gtk.Orientation.HORIZONTAL and all(ch.get("type") == "button" for ch in children):
+                box.add_css_class("nl-actions")
+                heading = self.section("ACTIONS")
+                heading.set_hexpand(True)
+                box.append(heading)
+            for ch in children:
+                if ch.get("id") == "actions" and {"cpu-ring", "mem-ring"} <= self.gauges.keys():
+                    box.append(self.section("60-SECOND HISTORY"))
+                    box.append(self.history_panel())
+                box.append(self.render_node(ch))
+            return box
+
+        if kind == "grid":
+            grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            grid.set_homogeneous(True)
+            for ch in children:
+                grid.append(self.render_node(ch))
+            return grid
+
+        if kind == "card":
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            box.add_css_class("nl-card")
+            for ch in children:
+                box.append(self.render_node(ch))
+            return box
+
+        if kind == "ring_gauge":
+            gauge, update = make_ring_gauge(
+                props.get("label", ""),
+                props.get("value", 0.0),
+                props.get("detail", props.get("sub", "")),
+                props.get("color", "blue"),
+                props.get("max"),
+            )
+            if node.get("id") in self.history:
+                self.gauges[node["id"]] = update
+            return gauge
+
+        if kind == "metric":
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.add_css_class("nl-hero-card")
+            l = Gtk.Label(label=props.get("label", ""), xalign=0)
+            l.add_css_class("nl-metric-label")
+            l.set_hexpand(True)
+            v = Gtk.Label(label=str(props.get("value", "")), xalign=1)
+            v.add_css_class("nl-metric-val")
+            row.append(l)
+            row.append(v)
+            return row
+
+        if kind == "toggle":
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.add_css_class("nl-card")
+            l = Gtk.Label(label=props.get("label", ""), xalign=0)
+            l.set_hexpand(True)
+            sw = Gtk.Switch()
+            sw.set_active(bool(props.get("value", False)))
+            sw.connect("state-set", lambda _s, st: (self.run_action(action, {"value": st}), False)[1])
+            row.append(l)
+            row.append(sw)
+            return row
+
+        if kind == "slider":
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            box.add_css_class("nl-card")
+            top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            l = Gtk.Label(label=props.get("label", ""), xalign=0)
+            l.set_hexpand(True)
+            unit = props.get("unit", "")
+            val = float(props.get("value", 50))
+            val_lbl = Gtk.Label(label=f"{int(val)}{unit}", xalign=1)
+            val_lbl.set_markup(f"<b>{int(val)}{GLib.markup_escape_text(unit)}</b>")
+            top.append(l)
+            top.append(val_lbl)
+            adj = Gtk.Adjustment(
+                value=val,
+                lower=float(props.get("min", 0)),
+                upper=float(props.get("max", 100)),
+                step_increment=1.0,
+            )
+            sc = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=adj)
+            sc.set_draw_value(False)
+
+            def on_val(s):
+                v = int(round(s.get_value()))
+                val_lbl.set_markup(f"<b>{v}{GLib.markup_escape_text(unit)}</b>")
+                self.run_action(action, {"value": v})
+
+            sc.connect("value-changed", on_val)
+            box.append(top)
+            box.append(sc)
+            return box
+
+        if kind == "segmented_control":
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.add_css_class("nl-card")
+            l = Gtk.Label(label=props.get("label", ""), xalign=0)
+            l.set_hexpand(True)
+            row.append(l)
+            track = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+            track.add_css_class("nl-seg-track")
+            cur = props.get("value", "")
+            btns = []
+            for opt in props.get("options", []):
+                b = Gtk.Button(label=str(opt))
+                b.add_css_class("nl-seg")
+                if str(opt) == str(cur):
+                    b.add_css_class("nl-seg-active")
+                btns.append((opt, b))
+                track.append(b)
+            for opt, b in btns:
+                def on_pick(_b, choice=opt):
+                    for o2, b2 in btns:
+                        if o2 == choice:
+                            b2.add_css_class("nl-seg-active")
+                        else:
+                            b2.remove_css_class("nl-seg-active")
+                    self.run_action(action, {"value": choice})
+                b.connect("clicked", on_pick)
+            row.append(track)
+            return row
+
+        if kind == "button":
+            b = Gtk.Button(label=props.get("label", "Action"))
+            style = props.get("style", "")
+            if style == "primary":
+                b.add_css_class("nl-btn-primary")
+            elif "Undo" in props.get("label", ""):
+                b.add_css_class("nl-btn-amber")
+            else:
+                b.add_css_class("nl-btn")
+            b.connect("clicked", lambda _b: self.run_action(action, props.get("args")))
+            return b
+
+        if kind == "table":
+            wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            wrap.add_css_class("nl-card")
+            search = Gtk.Entry()
+            search.set_placeholder_text("Filter rows…")
+            wrap.append(search)
+            list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            wrap.append(list_box)
+            cols = props.get("columns", [])
+            rows = props.get("rows", [])
+
+            def populate(q=""):
+                while (child := list_box.get_first_child()) is not None:
+                    list_box.remove(child)
+                hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                hdr.set_homogeneous(True)
+                for c in cols:
+                    cl = Gtk.Label(label=str(c), xalign=0)
+                    cl.add_css_class("nl-sub")
+                    hdr.append(cl)
+                list_box.append(hdr)
+                ql = q.lower()
+                for r in rows:
+                    if ql and not any(ql in str(cell).lower() for cell in r):
+                        continue
+                    rb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                    rb.set_homogeneous(True)
+                    for cell in r:
+                        rb.append(Gtk.Label(label=str(cell), xalign=0))
+                    list_box.append(rb)
+
+            populate()
+            search.connect("changed", lambda e: populate(e.get_text()))
+            return wrap
+
+        if kind in ("code_block", "diff_view"):
+            lbl = Gtk.Label(label=str(props.get("content", "")), xalign=0)
+            lbl.set_selectable(True)
+            lbl.set_wrap(True)
+            lbl.add_css_class("nl-code")
+            return lbl
+
+        if kind == "heading":
+            lbl = Gtk.Label(label=str(props.get("text", "")), xalign=0)
+            lbl.set_markup(f"<b>{GLib.markup_escape_text(str(props.get('text', '')))}</b>")
+            return lbl
+
+        lbl = Gtk.Label(label=str(props.get("text", "")), xalign=0)
+        lbl.set_wrap(True)
+        return lbl
+
+    def on_save(self, _btn):
+        cid = self.spec.get("id", "canvas-app")
+        name = self.spec.get("title", "Saved Canvas")
+        res = call_daemon("SaveCanvas", cid, name, json.dumps(self.spec))
+        if not res or not res.get("ok"):
+            self.status.set_text("Canvas could not be saved.")
+            return False
+        version = res.get("app", {}).get("current_version", 1)
+        self.status.set_text(f"Saved “{name}” · version {version}")
+        return True
+
+    def on_pin(self, _btn):
+        if not self.on_save(_btn):
+            return
+        cid = self.spec.get("id", "canvas-app")
+        res = call_daemon("PinCanvasApp", cid)
+        self.status.set_text(
+            "Pinned as a desktop app." if res and res.get("ok") else "Canvas could not be pinned."
+        )
+
+    def on_export(self, _btn):
+        name = os.path.basename(self.spec.get("id", "nl-canvas")) or "nl-canvas"
+        path = os.path.expanduser(f"~/{name}.json")
+        try:
+            with open(path, "w") as f:
+                json.dump(self.spec, f, indent=2)
+        except OSError:
+            self.status.set_text("Canvas could not be exported.")
+        else:
+            self.status.set_text(f"Exported to {path}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="nL Canvas native interactive workspace")
+    ap.add_argument("--prompt", help="Ask nL Intelligence and open the resulting Canvas")
+    ap.add_argument("--saved", help="Reopen a saved Canvas ID offline (0 LLM inference)")
+    ap.add_argument("--spec-file", help="Open a local nl.canvas.v1 JSON file")
+    args = ap.parse_args()
+
+    spec = None
+    initial_prompt = args.prompt or "system diagnostics"
+    if args.spec_file and os.path.exists(args.spec_file):
+        spec = json.load(open(args.spec_file))
+    elif args.saved:
+        saved = call_daemon("ListCanvases") or []
+        for item in saved:
+            if item.get("id") == args.saved and item.get("versions"):
+                spec = item["versions"][-1]["spec"]
+                break
+    elif args.prompt:
+        res = call_daemon("Ask", args.prompt) or fallback_cli("ask", args.prompt)
+        if res and res.get("canvas"):
+            spec = res["canvas"]
+    if spec is None:
+        res = call_daemon("LastCanvas") or fallback_cli("ask", "system diagnostics")
+        spec = res.get("canvas", res) if isinstance(res, dict) else {}
+
+    app = Gtk.Application(application_id="org.nexiloop.Canvas")
+
+    def on_activate(a):
+        settings = Gtk.Settings.get_default()
+        if settings is not None:
+            settings.set_property("gtk-application-prefer-dark-theme", True)
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS.encode())
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        win = CanvasWindow(a, spec, initial_prompt)
+        win.present()
+
+    app.connect("activate", on_activate)
+    sys.exit(app.run([]))
+
+
+if __name__ == "__main__":
+    main()

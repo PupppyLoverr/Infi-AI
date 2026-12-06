@@ -13,7 +13,7 @@ Every responsibility on `consolidation/nexiloop-debian-cutefish` has exactly one
 | Files / Finder | `os/cutefish/filemanager` | `nexiloop-filemanager` | — |
 | Default Terminal | `apps/terminal` (Rust + zgx + Luau) | `nexiloop-terminal` | Cutefish Terminal (Basic): `os/cutefish/terminal` |
 | Markdown Notes (required) | `apps/nexiloop-notes` (Rust + GPUI) | `nexiloop-notes` | — |
-| Ask Browser (WPE WebKit) | `os/nexiloop/ask` | `nexiloop-ask` | — |
+| Hi-Fi browser (shared Cutefish WebKit) | `os/nexiloop/hifi` | `nexiloop-hifi` (provides `nexiloop-ask`) | — |
 | Settings frontend & bridge | `third-party/cupertino` + `os/nexiloop/settingsd` | `cupertino-settings` + `nexiloop-settingsd` | Cutefish Settings (stock): `os/cutefish/settings` |
 | Setup Assistant & Installer | `os/nexiloop/iso/install-to-disk.sh` + `os/cutefish/installer` | `nexiloop-setup-assistant` | — |
 | Mac Apps compatibility | `os/nexiloop/macapps` + `os/nexiloop/compat-core` (Reef + Darling) | `nexiloop-macapps` | — |

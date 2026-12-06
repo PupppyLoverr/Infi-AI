@@ -25,6 +25,11 @@ override_dh_auto_install:
 	install -Dm644 target/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
 	install -Dm755 target/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
 	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
+	install -Dm755 target/release/nl-intelligenced debian/nexiloop-intelligence/usr/bin/nl-intelligenced
+	install -Dm755 target/release/nl-intel debian/nexiloop-intelligence/usr/bin/nl-intel
+	install -Dm755 intelligence/data/nl-canvas debian/nexiloop-intelligence/usr/bin/nl-canvas
+	install -Dm644 intelligence/data/nl-canvas.desktop debian/nexiloop-intelligence/usr/share/applications/nl-canvas.desktop
+	install -Dm644 intelligence/data/nl-intelligenced.service debian/nexiloop-intelligence/usr/lib/systemd/user/nl-intelligenced.service
 
 override_dh_dwz:
 

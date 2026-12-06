@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use cupertino_defaults::notch::{
-    AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
+    AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, NOTCH_ACCENTS, NOTCH_CORNERS, NOTCH_ICONS, NOTCH_IDLE_SIZES, NOTCH_TINTS,
+    NOTCH_WIDGET_COLORS, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
     OPEN_ON, WEATHER_PLACE_NAMES, WIDGETS,
 };
 
@@ -19,6 +20,13 @@ pub enum Notch {
     IdleShape,
     Material,
     GlassTone,
+    Accent,
+    Tint,
+    Glow,
+    Corners,
+    Icons,
+    IdleSize,
+    WidgetColors,
     OpenOn,
     ExpandOnDrag,
     HideInFullscreen,
@@ -55,11 +63,24 @@ pub enum Notch {
     TaskbarClock,
     WeatherPlace,
     BigClock,
+    IntelligenceEnabled,
+    IntelligenceLaunchCanvas,
+    IntelligenceClearMemory,
 }
 
 const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
 const MATERIAL_NAMES: &[&str] = &["Black", "Liquid Glass", "Acrylic"];
 const TONE_NAMES: &[&str] = &["Automatic", "Light", "Dark"];
+const ACCENT_NAMES: &[&str] = &[
+    "None", "Blue", "Indigo", "Purple", "Pink", "Red", "Orange", "Yellow", "Green", "Teal",
+];
+const TINT_NAMES: &[&str] = &[
+    "Black", "Graphite", "Midnight", "Plum", "Forest", "Espresso", "Ocean",
+];
+const CORNER_NAMES: &[&str] = &["Squircle", "Soft", "Sharp"];
+const ICON_NAMES: &[&str] = &["As designed", "Outline", "Filled"];
+const IDLE_SIZE_NAMES: &[&str] = &["Small", "Regular", "Large"];
+const WIDGET_COLOR_NAMES: &[&str] = &["Colourful", "Accent", "Monochrome"];
 const OPEN_NAMES: &[&str] = &["Click", "Hover"];
 const WIDGET_NAMES: &[&str] = &[
     "Now Playing",
@@ -75,6 +96,16 @@ const WIDGET_NAMES: &[&str] = &[
     "AI Usage",
     "Text Capture",
     "Remover",
+    "Battery",
+    "Network",
+    "Timer",
+    "World Clock",
+    "Reminders",
+    "Downloads",
+    "Controls",
+    "Markets",
+    "Calculator",
+    "Hi-Fi",
 ];
 const PROVIDER_NAMES: &[&str] = &["Claude", "Codex", "Cursor", "Gemini", "Grok"];
 const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance"];
@@ -122,6 +153,13 @@ pub const COMPONENTS: &[Component] = &[
         what: "Ghostscript",
         size: "about 20 MB",
         marker: "/usr/bin/gs",
+    },
+    Component {
+        id: "intelligence",
+        name: "nL Intelligence",
+        what: "Local-first AI daemon, Universal Harness Bridge & nL Canvas (disabled by default)",
+        size: "4.0 MB",
+        marker: "/usr/bin/nl-intelligenced",
     },
 ];
 
@@ -200,6 +238,42 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     let key = |k| Backend::Key(File::Island, k);
     let id = ControlId::Notch;
     let footer = Some("Changes apply to the notch right away.".to_string());
+    let theme = Section {
+        header: header("Theme"),
+        rows: vec![
+            row(id(Notch::Accent), "Accent colour", popup(ACCENT_NAMES, pos(NOTCH_ACCENTS, &s.accent)), key("Accent")),
+            row(id(Notch::Tint), "Body tint", popup(TINT_NAMES, pos(NOTCH_TINTS, &s.tint)), key("Tint")),
+            row(id(Notch::Glow), "Accent glow when open", switch(s.glow), key("Glow")),
+            row(
+                id(Notch::Corners),
+                "Corners",
+                Control::Segmented { segments: CORNER_NAMES.to_vec(), selected: pos(NOTCH_CORNERS, &s.corners) },
+                key("Corners"),
+            ),
+            row(
+                id(Notch::Icons),
+                "Icon style",
+                Control::Segmented { segments: ICON_NAMES.to_vec(), selected: pos(NOTCH_ICONS, &s.icons) },
+                key("Icons"),
+            ),
+            row(
+                id(Notch::IdleSize),
+                "Size when idle",
+                Control::Segmented { segments: IDLE_SIZE_NAMES.to_vec(), selected: pos(NOTCH_IDLE_SIZES, &s.idle_size) },
+                key("IdleSize"),
+            ),
+            row(
+                id(Notch::WidgetColors),
+                "Widget colours",
+                Control::Segmented {
+                    segments: WIDGET_COLOR_NAMES.to_vec(),
+                    selected: pos(NOTCH_WIDGET_COLORS, &s.widget_colors),
+                },
+                key("WidgetColors"),
+            ),
+        ],
+        footer: Some("Right-click a widget in the notch's widget grid to give it its own colour.".to_string()),
+    };
     let mut out = vec![
         Section {
             header: None,
@@ -300,6 +374,7 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             key("Catalog"),
         )
     }));
+    out.push(theme);
     out.push(Section {
         header: header("Widgets"),
         rows,
@@ -412,8 +487,70 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                 .to_string(),
         ),
     });
+    out.push(intelligence_section());
     out.push(ondemand_section());
     out
+}
+
+fn intelligence_enabled() -> bool {
+    let Some(home) = std::env::var_os("HOME") else {
+        return false;
+    };
+    let path = PathBuf::from(home).join(".config/nexiloop/intelligence.json");
+    std::fs::read_to_string(path)
+        .map(|s| s.contains("\"enabled\": true") || s.contains("\"enabled\":true"))
+        .unwrap_or(false)
+}
+
+pub fn intelligence_section() -> Section {
+    let enabled = intelligence_enabled();
+    let installed = Path::new("/usr/bin/nl-intelligenced").exists();
+    Section {
+        header: header("nL Intelligence"),
+        rows: vec![
+            with_detail(
+                row(
+                    ControlId::Notch(Notch::IntelligenceEnabled),
+                    "Enable nL Intelligence",
+                    switch(enabled),
+                    Backend::Service("nl-intel"),
+                ),
+                if enabled {
+                    "Active · Local-first daemon running · 0 cloud required".to_string()
+                } else {
+                    "Disabled · 0 MB RAM · Stock notch unchanged".to_string()
+                },
+            ),
+            with_detail(
+                row(
+                    ControlId::Notch(Notch::IntelligenceLaunchCanvas),
+                    "nL Canvas Workspace",
+                    Control::Button {
+                        title: "Open".to_string(),
+                    },
+                    Backend::Service("nl-canvas"),
+                ),
+                if installed {
+                    "Interactive local generative UI, Zeron harness picker & saved Canvases"
+                        .to_string()
+                } else {
+                    "Install nL Intelligence below to enable".to_string()
+                },
+            ),
+            row(
+                ControlId::Notch(Notch::IntelligenceClearMemory),
+                "Clear Local Memory",
+                Control::Button {
+                    title: "Clear".to_string(),
+                },
+                Backend::Service("nl-intel"),
+            ),
+        ],
+        footer: Some(
+            "Optional local-first AI add-on (~4 MB). Disabling stops nl-intelligenced immediately (0 MB RAM)."
+                .to_string(),
+        ),
+    }
 }
 
 /// The on-demand components with their install and remove buttons (S05).
@@ -694,6 +831,16 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         Notch::IdleShape => choose!(s.idle_shape, IDLE_SHAPES, island),
         Notch::Material => choose!(s.material, MATERIALS, island),
         Notch::GlassTone => choose!(s.glass_tone, GLASS_TONES, island),
+        Notch::Accent => choose!(s.accent, NOTCH_ACCENTS, island),
+        Notch::Tint => choose!(s.tint, NOTCH_TINTS, island),
+        Notch::Glow => {
+            s.glow = b();
+            island
+        }
+        Notch::Corners => choose!(s.corners, NOTCH_CORNERS, island),
+        Notch::Icons => choose!(s.icons, NOTCH_ICONS, island),
+        Notch::IdleSize => choose!(s.idle_size, NOTCH_IDLE_SIZES, island),
+        Notch::WidgetColors => choose!(s.widget_colors, NOTCH_WIDGET_COLORS, island),
         Notch::OpenOn => choose!(s.open_on, OPEN_ON, island),
         Notch::ExpandOnDrag => {
             s.expand_on_drag = b();
@@ -769,6 +916,22 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
             }],
             None => Vec::new(),
         },
+        Notch::IntelligenceEnabled => {
+            let cmd = if b() { "enable" } else { "disable" };
+            let _ = std::process::Command::new("nl-intel").arg(cmd).spawn();
+            Vec::new()
+        }
+        Notch::IntelligenceLaunchCanvas => {
+            let _ = std::process::Command::new("nl-canvas").spawn();
+            Vec::new()
+        }
+        Notch::IntelligenceClearMemory => {
+            if let Some(home) = std::env::var_os("HOME") {
+                let p = PathBuf::from(home).join(".local/share/nexiloop/intelligence/memory.json");
+                let _ = std::fs::remove_file(p);
+            }
+            Vec::new()
+        }
         Notch::LockLayout => choose!(l.layout, LOCK_LAYOUTS, lock),
         Notch::MediaLayout => choose!(l.media_layout, MEDIA_LAYOUTS, lock),
         Notch::Depth => {

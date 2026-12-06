@@ -1,0 +1,5 @@
+# nexiloop: Hi-Fi is the default browser until another is picked (Setup Assistant, Settings > Default Apps).
+[Default Applications]
+x-scheme-handler/http=hifi.desktop
+x-scheme-handler/https=hifi.desktop
+text/html=hifi.desktop

@@ -160,6 +160,14 @@ SetupWindow::SetupWindow()
                                       {"gemini", "Gemini CLI", tr("npm · @google/gemini-cli"), "utilities-terminal"},
                                       {"cursor-agent", "Cursor Agent", tr("cursor.com/install"), "utilities-terminal"}},
             true);
+    m_pages[Intelligence] = m_intelligence = p->addChild<OptionsPage>(
+            tr("nL Intelligence"),
+            tr("Optional local-first assistant, Universal Harness Bridge and nL Canvas. Disabled by default; works offline with 0 cloud required."),
+            "magic-stick-3-bold",
+            std::vector<SetupOption> {{"enable", tr("Enable nL Intelligence"), tr("Start local daemon (~4 MB add-on, instant Canvases, auto-detects local models & harnesses)"), "magic-stick-3-bold"},
+                                      {"later", tr("Set Up Later"), tr("Keep disabled for now; enable anytime in Settings > Notch"), "preferences-system"},
+                                      {"disabled", tr("Keep Disabled"), tr("0 MB RAM, daemon stopped, stock notch unchanged"), "security-high"}},
+            false, std::vector<std::string> {"disabled"});
     // Kept off the image (2 GB budget); installed from Debian and Cutefish after setup.
     m_pages[Extras] = m_extras = p->addChild<OptionsPage>(
             tr("Optional Components"), tr("Not on the install disk, to keep it small. Installed after setup."), "system-software-install",
@@ -196,7 +204,7 @@ SetupWindow::SetupWindow()
     m_pages[Done] = p->addChild<GreetingPage>(false, tr("You're all set. Enjoy nexiloopOS."));
     m_window.setContentView(std::move(root));
 
-    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_extras, m_analytics, m_focus, m_look, m_browser})
+    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_intelligence, m_extras, m_analytics, m_focus, m_look, m_browser})
         page->onChanged = [this] { updateButtons(); };
     m_timeZone->onSelectionChanged = [this] { updateButtons(); };
     m_root->primary->onClicked = [this] {
@@ -391,6 +399,7 @@ void SetupWindow::apply()
             << "  \"migrate\": \"" << join(m_migrate->selected()) << "\",\n"
             << "  \"ai_tools\": \"" << join(m_aiTools->selected()) << "\",\n"
             << "  \"agents\": \"" << join(m_agents->selected()) << "\",\n"
+            << "  \"nl_intelligence\": \"" << join(m_intelligence->selected()) << "\",\n"
             << "  \"extras\": \"" << join(m_extras->selected()) << "\",\n"
             << "  \"timezone\": \"" << (zone ? zone->id : std::string()) << "\",\n"
             << "  \"analytics\": \"" << join(m_analytics->selected()) << "\",\n"
@@ -415,6 +424,8 @@ void SetupWindow::apply()
                 + (installBrowser ? " --install " + browser.front() : std::string()) + "; ";
     if (!m_agents->selected().empty())
         command += "/usr/libexec/nexiloop-setup-helper --user-install " + join(m_agents->selected()) + "; ";
+    if (m_intelligence->selected() == std::vector<std::string> {"enable"})
+        command += "nl-intel enable; ";
     command += "true) >> ~/.local/state/nexiloop/setup.log 2>&1 &";
     std::system(command.c_str());
 }

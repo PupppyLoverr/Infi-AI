@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=nL Canvas
+Comment=Interactive local generative UI workspace for nL Intelligence
+Exec=/usr/bin/nl-canvas
+Icon=nexiloop
+Categories=Utility;System;
+StartupNotify=true
