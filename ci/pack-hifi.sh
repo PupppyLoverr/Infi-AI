@@ -4,6 +4,7 @@
 # Budget gate: the hi-fi package and the engine it runs on (cutefish-webkit) together download
 # under HIFI_MAX_MB (50 MB); the build fails past it.
 set -Eeuo pipefail
+umask 022  # dpkg-deb refuses group- or world-writable control directories
 BUILD="${BUILD:-/workspace/infi-ai-build/hifi}"
 OUT="${OUT:-/workspace/infi-ai-debs}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/hifi"
@@ -19,6 +20,15 @@ install -Dm644 "$SRC/mimeapps.list" "$root/etc/xdg/mimeapps.list"
 install -Dm644 "$SRC/data/hi-fi.svg" "$root/usr/share/icons/hicolor/scalable/apps/hi-fi.svg"
 install -Dm644 "$SRC/data/hi-fi-agent.md" "$root/usr/share/hi-fi/skills/hi-fi-agent/SKILL.md"
 install -Dm644 "$SRC/data/org.nexiloop.HiFi.service" "$root/usr/share/dbus-1/services/org.nexiloop.HiFi.service"
+# The libraries it links (sqlite, the C++ runtime, …); dpkg-shlibdeps wants a debian/control to
+# run in. The engine and toolkit are named above: their packages carry no shlibs file.
+shl=$(mktemp -d); mkdir -p "$shl/debian"; : > "$shl/debian/control"
+shlibs=$(cd "$shl" && dpkg-shlibdeps -O --ignore-missing-info -e "$root/usr/bin/hi-fi" 2>/dev/null | sed 's/^shlibs:Depends=//')
+rm -rf "$shl"
+if [[ -z "$shlibs" || "$shlibs" != *libsqlite3* ]]; then
+    echo "hi-fi: could not work out the library dependencies (got: '${shlibs}')" >&2
+    exit 1
+fi
 mkdir -p "$root/DEBIAN"
 kb=$(du -sk --exclude=DEBIAN "$root" | cut -f1)
 cat > "$root/DEBIAN/control" <<CTL
@@ -26,7 +36,7 @@ Package: hi-fi
 Version: $VER
 Architecture: $DEBARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Depends: cutefish-webkit, cutefish-toolkit, $(cd "$BUILD" && dpkg-shlibdeps -O -e hi-fi 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
+Depends: cutefish-webkit, cutefish-toolkit, $shlibs
 Recommends: nl-intelligenced
 Provides: nexiloop-ask, www-browser
 Replaces: nexiloop-ask (<< 2.0)
@@ -66,7 +76,7 @@ engine_deb=$(ls "$OUT"/cutefish-webkit_*.deb 2>/dev/null | head -1 || true)
 if [[ -n "$engine_deb" ]]; then
     engine_bytes=$(stat -c %s "$engine_deb")
 else
-    engine_bytes=$(dpkg -L cutefish-webkit 2>/dev/null | while read -r f; do [[ -f "$f" && ! -L "$f" ]] && echo "$f"; done |
+    engine_bytes=$(dpkg -L cutefish-webkit 2>/dev/null | while read -r f; do if [[ -f "$f" && ! -L "$f" ]]; then echo "$f"; fi; done |
                    tar -cf - -T - 2>/dev/null | xz -T0 -6 -c | wc -c)
 fi
 engine_kb=$(dpkg-query -W -f='${Installed-Size}' cutefish-webkit 2>/dev/null || echo 0)

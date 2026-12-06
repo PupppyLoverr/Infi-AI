@@ -167,6 +167,21 @@ jobs:
           grep -q 'NXP keyboard-layout ok' nxp-llvmpipe.txt || { echo "the keyboard layout from Settings did not reach the compositor"; grep 'keyboard-layout' nxp-llvmpipe.txt; exit 1; }
           grep -q 'NXP notification-reply ok' nxp-llvmpipe.txt || { echo "Reply did not reach the notch"; grep 'notification-reply' nxp-llvmpipe.txt; exit 1; }
           grep -q 'NXP focus-filter ok' nxp-llvmpipe.txt || { echo "the Focus filter did not read back"; grep 'focus-filter' nxp-llvmpipe.txt; exit 1; }
+          # Hi-Fi's budgets (H2): five light tabs, one shown, under 100 MB; all five awake, under 250 MB.
+          # An image built before Hi-Fi had --budget says so; the debs workflow is then the one to fix.
+          if grep -q 'NXP hifi-budget 0 unsupported' nxp-llvmpipe.txt; then
+            echo "Hi-Fi budgets not measured: the image's Hi-Fi predates --budget" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            hifi_gate() { # hifi_gate LABEL LIVE MB
+              local line kb
+              line=$(grep -a "^NXP hifi-budget [0-9]* $1 " nxp-llvmpipe.txt | tail -n1)
+              kb=$(echo "$line" | awk '{print $3}')
+              echo "$line" | grep -q " live=$2 " || { echo "Hi-Fi $1: expected $2 live tabs: ${line:-no report}"; return 1; }
+              [ "${kb:-0}" -gt 0 ] && [ "$kb" -le $(( $3 * 1024 )) ] || { echo "Hi-Fi $1: ${kb:-0} KB is over $3 MB"; return 1; }
+            }
+            hifi_gate one-active 1 100 || exit 1
+            hifi_gate all-live 5 250 || exit 1
+          fi
 
       # H4/J15: a Win32 .exe and a real Mac disk image, opened on the live desktop the way Files opens
       # them (MIME default -> nexiloop-winapps / nexiloop-macapps), with Wine and Reef installed on demand.

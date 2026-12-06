@@ -297,6 +297,36 @@ exists only when `~/.config/nexiloop/intelligence.conf` has `enabled=true`, so w
     reach the Debian archive. Provisioning checks `apt-cache policy` at run time and otherwise
     falls back to the upstream llama.cpp release.
 
+### Hi-Fi browser (asked for by the owner, 6 Dec 2026)
+
+- **Rename:** Ask is now Hi-Fi (`os/nexiloop/hifi`, binary `hi-fi`, app id `hi-fi`). The
+  `nexiloop-ask` name stays as an alias.
+- **The app core (`src/app.cpp`):**
+  - windows and spaces, sleeping tabs and auto-archive with a 30-day purge;
+  - content blocking;
+  - every `hifi://` page: new tab, settings, history, bookmarks, downloads, archive, agents,
+    automations, memory, projects, answers, undo, import, boosts and shortcuts;
+  - import from Arc, Firefox and Chromium;
+  - MPRIS and picture in picture;
+  - agent spaces with approvals in the notch, an audit log and `agents.json` for the notch's
+    live activity;
+  - the `hi-fi agent` CLI and D-Bus `org.nexiloop.HiFi` (`/HiFi`), documented in the skill
+    `share/hi-fi/skills/hi-fi-agent/SKILL.md`;
+  - AI behind the master switch, using nL Intelligence.
+- **Measured mode:** `hi-fi --budget [--live] --report SECONDS URL…` prints the whole browser's PSS
+  as JSON and quits. It counts the UI process, the network process and the web processes. Nothing
+  is saved, no services start, and the sleep policy stays off so the tabs are what is measured.
+- **Gates:**
+  - `ci/pack-hifi.sh` checks the download is under 50 MB: it measures 35 MB, Hi-Fi 874 KiB plus
+    the engine;
+  - the VM probe serves five light pages from five local sites and gates the result in
+    `debian.yml`: one shown with four asleep must stay under 100 MB, all five awake under 250 MB;
+  - `tools/ci/hifi-budget.sh` runs the same measurement on any desktop or VM.
+- **Not verified yet:** pages loading and the memory figures. The build container can't start
+  WebKit's sandboxed web processes, because bubblewrap needs user namespaces and the container's
+  seccomp profile blocks them. The sandbox stays on, so the first real numbers come from the next
+  ISO run's probe.
+
 ### Remaining gaps, stated plainly
 
 1. **Memory budgets** are missed (above); the window-snapshot cache is the next cut.

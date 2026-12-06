@@ -145,7 +145,7 @@ PY
     sleep 1.1
 }
 close_apps() {
-    pkill -u "$LIVEUSER" -f 'cutefish-(text-editor|calculator|calendar|clock|disk-utility|system-monitor|preview|filemanager|terminal|settings|installer|video-player)|nexiloop-(notes|terminal|ask|setup-assistant|agent-desktop)|cupertino-settings|weston' 2>/dev/null || true
+    pkill -u "$LIVEUSER" -f 'cutefish-(text-editor|calculator|calendar|clock|disk-utility|system-monitor|preview|filemanager|terminal|settings|installer|video-player)|nexiloop-(notes|terminal|ask|setup-assistant|agent-desktop)|cupertino-settings|weston|/usr/bin/hi-fi' 2>/dev/null || true
     sleep 1.5
 }
 app() { as_user systemd-run --user --collect --quiet "$@" >/dev/null 2>&1 || as_user "$@" >/dev/null 2>&1 & }
@@ -670,6 +670,43 @@ sleep 25
 shot 60-ten-apps 1
 pss apps
 close_apps
+
+# Hi-Fi's memory budgets (H2): five light pages from five local sites (127.0.0.1 to .5, so each is its
+# own site and web process). With one shown and four asleep, the whole browser (its UI process, the
+# network process and every web process) must stay under 100 MB PSS; with all five awake, under
+# 250 MB. Hi-Fi measures itself (--budget --report: nothing saved, no services) and quits. It opens
+# its window on the session's compositor, as a person's would.
+if command -v hi-fi >/dev/null && hi-fi --help 2>&1 | grep -q -- '--budget'; then
+    site=/tmp/hifi-budget; mkdir -p "$site"
+    for i in 1 2 3 4 5; do
+        {
+            printf '<!doctype html><meta charset=utf-8><title>Light page %s</title>' "$i"
+            printf '<style>body{font:16px/1.5 sans-serif;margin:40px auto;max-width:640px;color:#222}h1{color:#2a6}</style>'
+            printf '<h1>Light page %s</h1>' "$i"
+            for p in 1 2 3 4 5 6 7 8; do
+                printf '<p>Paragraph %s: a plain page of text and one style sheet, so the run measures the browser and not a heavy site.</p>' "$p"
+            done
+        } > "$site/p$i.html"
+    done
+    chmod -R a+rX "$site"
+    python3 -m http.server 8790 --bind 0.0.0.0 --directory "$site" >/dev/null 2>&1 & srv=$!
+    sleep 1
+    budget_urls=(); for i in 1 2 3 4 5; do budget_urls+=("http://127.0.0.$i:8790/p$i.html"); done
+    budget_run() { # budget_run LABEL [--live]: "NXP hifi-budget PSS_KB LABEL live=N processes=N tabs=N"
+        local label="$1" r; shift
+        r="$(as_user env HIFI_NEW_INSTANCE=1 timeout 120 hi-fi --budget "$@" --report 25 "${budget_urls[@]}" 2>/dev/null \
+            | python3 -c 'import json, sys
+t = sys.stdin.read(); j = json.loads(t[t.index("{"):t.rindex("}") + 1])
+print(j["pss_kb"], "live=%d processes=%d tabs=%d" % (j["live_tabs"], j["processes"], j["tabs"]))' 2>/dev/null)"
+        if [[ -n "$r" ]]; then say hifi-budget "${r%% *}" "$label" "${r#* }"; else say hifi-budget 0 "$label" no-report; fi
+    }
+    budget_run one-active
+    budget_run all-live --live
+    kill "$srv" 2>/dev/null || true
+    close_apps
+else
+    say hifi-budget 0 unsupported "the installed Hi-Fi has no --budget"
+fi
 
 # Size of the root file system and the biggest packages (the 2 GB budget)
 say root "$(df -B1 --output=used / | tail -1)" bytes_used

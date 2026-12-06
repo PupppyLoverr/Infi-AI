@@ -328,7 +328,8 @@ WebArea::WebArea(Options options)
         applyCacheModel();
         cacheSet = true;
     }
-    createView();
+    // No page yet: it is made when the tab first loads or wakes, so tabs that are only listed
+    // cost nothing.
 }
 
 WebArea::~WebArea()
@@ -470,6 +471,27 @@ void WebArea::createView()
     };
     navigation.contextMenuDidCreateDownload = [](WKPageRef, WKDownloadRef download, const void*) {
         watchDownload(download, {});
+    };
+    navigation.didFailProvisionalNavigation = [](WKPageRef page, WKNavigationRef, WKErrorRef, WKTypeRef, const void*) {
+        if (getenv("HIFI_DEBUG"))
+            std::fprintf(stderr, "hi-fi: a page did not load (%s)\n", urlString(WKPageCopyActiveURL(page)).c_str());
+    };
+    navigation.didFinishNavigation = [](WKPageRef page, WKNavigationRef, WKTypeRef, const void*) {
+        if (getenv("HIFI_DEBUG"))
+            std::fprintf(stderr, "hi-fi: loaded %s\n", urlString(WKPageCopyActiveURL(page)).c_str());
+    };
+    // The web process went (it crashed, or was killed for memory): the page loads again once,
+    // so a tab never stays blank.
+    navigation.webProcessDidTerminate = [](WKPageRef page, WKProcessTerminationReason reason, const void* info) {
+        auto* self = const_cast<WebArea*>(static_cast<const WebArea*>(info));
+        std::fprintf(stderr, "hi-fi: a web process ended (reason %d)\n", int(reason));
+        if (!registry().count(self))
+            return;
+        const int64_t now = int64_t(time(nullptr));
+        if (now - self->m_lastCrash < 30)
+            return;  // twice in a row: leave it for the user to reload
+        self->m_lastCrash = now;
+        WKPageReload(page);
     };
     WKPageSetPageNavigationClient(WKViewGetPage(m_view), &navigation.base);
 
@@ -920,6 +942,8 @@ void WebArea::watchDownload(WKDownloadRef download, const std::string& url)
 
 void WebArea::load(const std::string& url)
 {
+    if (getenv("HIFI_DEBUG"))
+        std::fprintf(stderr, "hi-fi: load %s (%gx%g)\n", url.c_str(), localRect().width, localRect().height);
     if (!m_view) {
         m_sleptUrl = url;
         createView();
@@ -1141,6 +1165,8 @@ void WebArea::typeText(const std::string& text)
 
 void WebArea::sendMouse(int type, const ui::PointerEvent& event)
 {
+    if (!m_view)
+        return;
     WKMouseEvent e {};
     e.type = type;
     e.button = event.button == ui::MouseButton::Right ? kWKEventMouseButtonRightButton
@@ -1178,6 +1204,8 @@ void WebArea::pointerRelease(const ui::PointerEvent& event)
 
 bool WebArea::scroll(const ui::ScrollEvent& event)
 {
+    if (!m_view)
+        return false;
     WKWheelEvent e {};
     // Both run as the toolkit's do: positive towards the end of the content (WKEventCutefish.h).
     e.delta = WKSize {event.deltaX, event.deltaY};
@@ -1197,6 +1225,8 @@ bool WebArea::keyPress(const ui::KeyEvent& event)
 {
     if (onShortcut && onShortcut(event))
         return true;
+    if (!m_view)
+        return false;
     WKKeyboardEvent e {};
     e.type = kWKEventKeyDown;
     e.keysym = event.key;
@@ -1212,6 +1242,8 @@ bool WebArea::keyPress(const ui::KeyEvent& event)
 
 bool WebArea::keyRelease(const ui::KeyEvent& event)
 {
+    if (!m_view)
+        return false;
     WKKeyboardEvent e {};
     e.type = kWKEventKeyUp;
     e.keysym = event.key;

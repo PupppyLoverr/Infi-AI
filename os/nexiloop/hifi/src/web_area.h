@@ -194,6 +194,7 @@ private:
     bool m_filterApplied = false;
     bool m_dark = false;
     double m_zoom = 1;
+    int64_t m_lastCrash = 0;
     std::string m_sleptUrl, m_sleptTitle;
     // Where the pointer last was: wheel events are hit-tested there.
     WKPoint m_pointer {0, 0};

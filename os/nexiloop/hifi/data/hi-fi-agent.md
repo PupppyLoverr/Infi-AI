@@ -66,3 +66,26 @@ spaces you can use.
 ```bash
 hi-fi agent close agent3     # closes the space; its audit log stays (hi-fi agent log agent3)
 ```
+
+## From D-Bus
+
+The same requests work on the session bus, for programs that do not run a shell. The service is
+`org.nexiloop.HiFi`, object `/HiFi`, interface `org.nexiloop.HiFi`; the bus starts Hi-Fi in the
+background if it is not running.
+
+| Method | In | Out | What it does |
+| --- | --- | --- | --- |
+| `Agent` | `s` request | `s` reply | One JSON request, exactly as `hi-fi agent` sends it, e.g. `{"cmd":"snapshot","space":"agent3"}`. The reply comes when the step is done (an approval waits for the user). |
+| `Spaces` | | `s` json | The agent spaces and their state (`idle`, `running`, `user`, `paused`, `done`, `failed`). |
+| `Takeover` / `Handback` / `Stop` | `s` space | `b` done | What the notch's buttons do: the user takes control, gives it back, or stops the agent. |
+| `Open` | `s` url | | Opens a tab in the user's window (words are searched). |
+| `NewWindow` | `b` private | | A new window; a private one is never visible to agents. |
+| `Show` | | | Brings Hi-Fi forward. |
+| `Ask` | `s` question | | Asks Hi-Fi's assistant, when the user has turned AI on. |
+
+The `AgentsChanged` signal fires whenever a space starts, changes state or closes. The same list is
+written to `$XDG_RUNTIME_DIR/hi-fi/agents.json`, which the notch reads for its live activity.
+
+```bash
+busctl --user call org.nexiloop.HiFi /HiFi org.nexiloop.HiFi Agent s '{"cmd":"spaces"}'
+```

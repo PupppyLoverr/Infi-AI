@@ -75,6 +75,22 @@ for path in sys.argv[1:]:
         for v, n in st.get("nltext", []):
             print(f"- {v}: `{n[:200]}`")
         print()
+    hb = st.get("hifi-budget", [])
+    if hb:
+        limits = {"one-active": 100, "all-live": 250}
+        want = {"one-active": 1, "all-live": 5}
+        print("**Hi-Fi memory** (five light pages from five local sites; the whole browser's PSS, as Hi-Fi reports it):\n")
+        for v, n in hb:
+            words = n.split()
+            label = words[0] if words else "?"
+            if label not in limits:
+                print(f"- {n}\n")
+                continue
+            mb = int(v) / 1024 if v.isdigit() else 0
+            live = next((int(w[5:]) for w in words if w.startswith("live=") and w[5:].isdigit()), -1)
+            ok = v.isdigit() and int(v) > 0 and mb <= limits[label] and live == want[label]
+            print(f"- {label}: {mb:.0f} MB ({' '.join(words[1:])}; budget {limits[label]} MB with {want[label]} live: {'PASS' if ok else 'MISS'})")
+        print()
     music, checks = st.get("music", []), st.get("musiccheck", [])
     if music or checks:
         ok = sum(v == "1" for v, _ in checks)

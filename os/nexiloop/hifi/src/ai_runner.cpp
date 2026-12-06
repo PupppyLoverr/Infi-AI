@@ -196,11 +196,13 @@ void AiRunner::startNext()
         Job& job = *m_jobs.front();
         if (job.task)
             return;
-        const dbus::Reply r = m_proxy ? m_proxy->call("Ask", job.prompt) : dbus::Proxy::noConnection();
-        if (!r.isError()) {
-            job.task = r.value<uint32_t>().value_or(0);
-            if (job.task)
-                return;
+        if (m_proxy && intelligenceRunning()) {
+            const dbus::Reply r = m_proxy->call("Ask", job.prompt);
+            if (!r.isError()) {
+                job.task = r.value<uint32_t>().value_or(0);
+                if (job.task)
+                    return;
+            }
         }
         // nL Intelligence refused (off, or gone): the agent program instead.
         m_running = false;

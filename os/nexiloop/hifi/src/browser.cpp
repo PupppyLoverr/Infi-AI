@@ -354,8 +354,10 @@ int64_t Browser::openTab(const std::string& url, bool background, int64_t after)
                 break;
             }
     }
-    const int64_t id = session().addTab(space, url.empty() ? Settings::shared().value("homepage", "hifi://newtab") : url,
-                                        App::get().now(), after);
+    std::string target = url.empty() ? Settings::shared().value("homepage", "hifi://newtab") : url;
+    if (m_private && target == "hifi://newtab")
+        target = "hifi://newtab?private=1";
+    const int64_t id = session().addTab(space, target, App::get().now(), after);
     if (background) {
         // A link opened in the background starts loading, but out of sight.
         if (WebArea* web = ensurePage(id, true))
@@ -1083,7 +1085,7 @@ void Browser::runAction(const std::string& action)
         // No other tab: a new one beside this.
         if (m_current) {
             const int64_t keep = m_current;
-            const int64_t id = session().addTab(m_space, "hifi://newtab", app.now(), keep);
+            const int64_t id = session().addTab(m_space, m_private ? "hifi://newtab?private=1" : "hifi://newtab", app.now(), keep);
             session().split(keep, id);
             activate(id);
         }

@@ -16,13 +16,17 @@ add_library(hifi-core STATIC
 target_include_directories(hifi-core PUBLIC src)
 target_link_libraries(hifi-core PUBLIC Cutefish::ToolkitBase PRIVATE PkgConfig::SQLITE)
 
-add_executable(hi-fi src/main.cpp src/web_area.cpp)
+add_executable(hi-fi src/main.cpp src/web_area.cpp src/ui_draw.cpp src/app.cpp src/browser.cpp src/sidebar.cpp
+    src/overlays.cpp src/agent_server.cpp src/ai_runner.cpp src/mpris.cpp)
 target_link_libraries(hi-fi PRIVATE hifi-core Cutefish::Toolkit PkgConfig::WEBKIT)
 install(TARGETS hi-fi RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # The old name keeps working for one release.
 install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink hi-fi \$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/nexiloop-ask)")
 install(FILES hi-fi.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/hi-fi.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+# D-Bus activation (org.nexiloop.HiFi) and the skill that teaches agents `hi-fi agent`.
+install(FILES data/org.nexiloop.HiFi.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES data/hi-fi-agent.md DESTINATION ${CMAKE_INSTALL_DATADIR}/hi-fi/skills/hi-fi-agent RENAME SKILL.md)
 
 include(CTest)
 if(BUILD_TESTING)

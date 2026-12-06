@@ -546,6 +546,9 @@ void App::applySettings()
 
 void App::memoryTick()
 {
+    // A measured run reports what the tabs cost: putting them to sleep would measure the policy.
+    if (budgetMode)
+        return;
     Settings& s = Settings::shared();
     SleepPolicy policy;
     policy.sleepAfterMinutes = s.number("sleep_after");
@@ -777,7 +780,7 @@ Value App::pageData(const std::string& page, const std::string& arg)
         const int live = liveTabs();
         int sleeping = 0;
         for (const Tab& tab : session.tabs())
-            if (!tab.archived && (tab.sleeping || !page(tab.id) || !page(tab.id)->isAwake()))
+            if (!tab.archived && (tab.sleeping || !this->page(tab.id) || !this->page(tab.id)->isAwake()))
                 ++sleeping;
         d.insert("liveTabs", live);
         d.insert("sleepingTabs", sleeping);
@@ -1629,3 +1632,517 @@ void App::importResult(const ImportResult& r, const std::string& what, std::stri
         out += (i ? (i + 1 == parts.size() ? " and " : ", ") : "") + parts[i];
     *summary = out.empty() ? "Nothing new to import." : out + ".";
 }
+
+// ---- media (MPRIS) ---------------------------------------------------------------------------------
+
+void App::mediaCommand(const std::string& command)
+{
+    if (command.rfind("open:", 0) == 0) {
+        Browser* b = mainWindow();
+        if (!b)
+            b = newWindow(false);
+        b->openTab(command.substr(5));
+        b->window().activate();
+        return;
+    }
+    if (!media.tab)
+        return;
+    WebArea* web = page(media.tab);
+    if (command == "raise") {
+        const Tab* t = session.tab(media.tab);
+        Browser* b = web ? hostOf(web) : nullptr;
+        if (!b)
+            b = mainWindow();
+        if (!b || !t)
+            return;
+        if (b->currentSpace() != t->space)
+            b->showSpace(t->space);
+        b->activate(media.tab);
+        b->window().activate();
+        return;
+    }
+    if (!web || !web->isAwake())
+        return;
+    // Agents' pages are theirs: nothing from MPRIS reaches them.
+    if (isAgentTab(media.tab))
+        return;
+    if (command.rfind("seek:", 0) == 0) {
+        try {
+            media.position = std::stod(command.substr(5));
+        } catch (...) {
+        }
+    } else if (command == "play" || command == "pause" || command == "toggle") {
+        media.playing = command == "play" ? true : command == "pause" ? false : !media.playing;
+    }
+    const int64_t tab = media.tab;
+    web->evaluate(mediaCommandScript(command), [this, tab, command](bool ok, std::string result) {
+        if (command == "pip" && (!ok || result == "false"))
+            if (const WebArea* w = page(tab))
+                if (Browser* b = hostOf(const_cast<WebArea*>(w)))
+                    b->showToast("This video cannot float in a window of its own");
+    });
+    if (m_mpris)
+        m_mpris->update();
+}
+
+// ---- agent spaces ----------------------------------------------------------------------------------
+
+void App::agentsChanged()
+{
+    // What the agents' pages show now, and whether one waits for the user.
+    for (auto& [id, a] : agents) {
+        a.needsYou = false;
+        for (const auto& [rid, r] : reviews)
+            if (r->space == id)
+                a.needsYou = true;
+        for (int64_t tab : session.recentlyUsed(id))
+            if (const Tab* t = session.tab(tab); t && !t->archived) {
+                if (WebArea* web = page(tab)) {
+                    a.url = web->url();
+                    a.title = web->title();
+                } else {
+                    a.url = t->url;
+                    a.title = t->title;
+                }
+                break;
+            }
+        if (const Space* s = session.space(id))
+            a.name = s->name;
+    }
+    std::vector<AgentSpace> list;
+    for (const auto& [id, a] : agents)
+        list.push_back(a);
+    writeAgentsFile(list);
+
+    // The notch: a live activity for each agent at work, or waiting for the user.
+    dbus::Proxy* p = (Settings::shared().flag("agent_notch") && !budgetMode) ? island() : nullptr;
+    std::set<std::string> shown;
+    if (p)
+        for (const AgentSpace& a : list) {
+            if (!(a.state == "running" || a.state == "paused" || a.state == "user" || a.needsYou))
+                continue;
+            const std::string key = "hifi-" + a.id;
+            p->send("setActivity", key, a.name, stateText(a), stateColor(a.state, a.needsYou));
+            if (a.steps > 0)
+                p->send("setProgress", key, std::clamp(double(a.step) / double(a.steps), 0.0, 1.0));
+            shown.insert(key);
+        }
+    if (dbus::Proxy* q = island())
+        for (const std::string& key : islandShown())
+            if (!shown.count(key))
+                q->send("clearActivity", key);
+    islandShown() = shown;
+    if (m_dbus)
+        m_dbus->emitSignal("AgentsChanged");
+    redrawAll();
+}
+
+std::string App::newAgentSpace(const std::string& name, const std::string& profileMode, const std::string& url)
+{
+    const std::string id = session.addSpace(name, "teal", "agent");
+    if (Space* s = session.space(id)) {
+        s->profile = profileMode == "shared" ? "default" : "agent-" + id;
+        s->icon = name.empty() ? "A" : std::string(1, char(std::toupper(static_cast<unsigned char>(name[0]))));
+        s->owner = "agent";
+    }
+    AgentSpace a;
+    a.id = id;
+    a.name = name;
+    a.state = "idle";
+    agents[id] = a;
+    // Only web addresses: an agent never opens our own pages or the user's files.
+    if (!url.empty() && url.rfind("hifi://", 0) != 0 && url.rfind("file:", 0) != 0) {
+        const std::string u = urlForInput(url, Settings::shared().value("search", configuredSearch()));
+        session.addTab(id, u, now());
+    }
+    saveSession();
+    agentsChanged();
+    return id;
+}
+
+void App::closeAgentSpace(const std::string& id)
+{
+    const Space* s = session.space(id);
+    if (!s || s->owner != "agent")
+        return;
+    const std::string profile = s->profile;
+    // What waits for the user goes unanswered: no.
+    std::vector<uint64_t> waiting;
+    for (const auto& [rid, r] : reviews)
+        if (r->space == id)
+            waiting.push_back(rid);
+    for (uint64_t rid : waiting)
+        answerReview(rid, false, {});
+    for (Browser* b : windows)
+        if (!b->isPrivate() && b->currentSpace() == id) {
+            std::string other;
+            for (const Space& x : session.spaces())
+                if (x.owner == "user" && x.id != id) {
+                    other = x.id;
+                    break;
+                }
+            if (!other.empty())
+                b->showSpace(other);
+        }
+    for (int64_t tab : session.tabsIn(id, true)) {
+        for (Browser* b : windows)
+            b->forget(tab);
+        closePage(tab);
+    }
+    session.removeSpace(id);
+    agents.erase(id);
+    // An isolated space's logins and data go with it.
+    if (profile.rfind("agent-", 0) == 0) {
+        WebArea::clearData(profile, true);
+        std::string safe;
+        for (char c : profile)
+            safe += (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_') ? c : '_';
+        std::error_code ec;
+        std::filesystem::remove_all(dataDir() + "/profiles/" + safe, ec);
+    }
+    saveSession();
+    agentsChanged();
+}
+
+void App::setAgentState(const std::string& id, const std::string& state)
+{
+    auto it = agents.find(id);
+    if (it == agents.end())
+        return;
+    const std::string was = it->second.state;
+    it->second.state = state;
+    if (state == "user")
+        it->second.lastAction = "You took over";
+    else if (state == "paused")
+        it->second.lastAction = "Stopped by you";
+    else if (state == "running" && was == "user")
+        it->second.lastAction = "Handed back";
+    if (state == "running" && (was == "user" || was == "paused")) {
+        if (m_agentServer)
+            m_agentServer->handedBack(id);
+        if (handedBack)
+            handedBack(id);
+    }
+    // While the user has the page, the agent's pending questions are moot.
+    if (state == "user" || state == "paused") {
+        std::vector<uint64_t> waiting;
+        for (const auto& [rid, r] : reviews)
+            if (r->space == id)
+                waiting.push_back(rid);
+        for (uint64_t rid : waiting)
+            answerReview(rid, false, {});
+    }
+    agentsChanged();
+}
+
+// ---- approvals -------------------------------------------------------------------------------------
+
+std::shared_ptr<PendingReview> App::addReview(PendingReview r)
+{
+    r.id = m_nextReview++;
+    auto p = std::make_shared<PendingReview>(std::move(r));
+    reviews[p->id] = p;
+    // The notch asks too: a click there answers as well as the card does.
+    if (dbus::Proxy* is = island()) {
+        std::string agent = "Agent";
+        if (auto a = agents.find(p->space); a != agents.end())
+            agent = a->second.name;
+        std::string detail = p->review.detail;
+        for (const ReviewValue& v : p->review.values)
+            detail += (detail.empty() ? "" : "\n") + v.label + ": " + v.value;
+        const dbus::Reply reply = is->call("requestApproval", agent, p->review.title, detail);
+        if (!reply.isError())
+            p->islandId = reply.value<uint32_t>().value_or(0);
+        if (p->islandId && g_islandTimer < 0)
+            g_islandTimer = base::EventLoop::current()->startTimer(std::chrono::milliseconds(600), true, [this] { pollIsland(); });
+    }
+    for (Browser* b : windows)
+        if (!b->isPrivate())
+            b->showReview(p);
+    if (windows.empty() || std::all_of(windows.begin(), windows.end(), [](Browser* b) { return b->isPrivate(); }))
+        if (Browser* b = newWindow(false))
+            b->showReview(p);
+    agentsChanged();
+    return p;
+}
+
+void App::answerReview(uint64_t id, bool allow, const std::map<std::string, std::string>& values)
+{
+    auto it = reviews.find(id);
+    if (it == reviews.end())
+        return;
+    std::shared_ptr<PendingReview> r = it->second;
+    reviews.erase(it);
+    for (Browser* b : windows)
+        b->reviewGone(id);
+    // The values the user left: the ones shown, with what was edited.
+    std::map<std::string, std::string> out;
+    for (const ReviewValue& v : r->review.values)
+        out[v.label] = v.value;
+    for (const auto& [k, v] : values)
+        out[k] = v;
+    appendAudit({now(), r->space, "approval", r->review.title, allow ? "allowed" : "denied"});
+    if (r->answer)
+        r->answer(allow, out);
+    if (reviews.empty() && g_islandTimer >= 0) {
+        base::EventLoop::current()->stopTimer(g_islandTimer);
+        g_islandTimer = -1;
+    }
+    agentsChanged();
+}
+
+void App::pollIsland()
+{
+    dbus::Proxy* is = island();
+    std::vector<std::pair<uint64_t, bool>> answered;
+    bool waiting = false;
+    for (auto& [id, r] : reviews) {
+        if (!r->islandId)
+            continue;
+        if (!is) {
+            r->islandId = 0;
+            continue;
+        }
+        const dbus::Reply reply = is->call("approvalAnswer", r->islandId);
+        if (reply.isError())
+            continue;
+        const int32_t a = reply.value<int32_t>().value_or(-2);
+        if (a == 1 || a == 0)
+            answered.push_back({id, a == 1});
+        else if (a == -2)
+            r->islandId = 0;  // the notch no longer knows it (it restarted): the card still asks
+        else
+            waiting = true;
+    }
+    for (const auto& [id, allow] : answered)
+        answerReview(id, allow, {});
+    if (!waiting && g_islandTimer >= 0) {
+        base::EventLoop::current()->stopTimer(g_islandTimer);
+        g_islandTimer = -1;
+    }
+}
+
+// ---- AI ----------------------------------------------------------------------------------------------
+
+bool App::aiOn() const { return Settings::shared().flag("ai"); }
+
+bool App::intelligenceRunning() const { return m_ai && !budgetMode && m_ai->intelligenceRunning(); }
+
+std::vector<Memory> App::memories()
+{
+    if (m_ai)
+        return m_ai->memories();
+    return memory.list();
+}
+
+void App::remember(const std::string& text)
+{
+    if (text.empty() || !Settings::shared().flag("memory"))
+        return;
+    if (m_ai)
+        m_ai->remember(text);
+    else
+        memory.add(text, now());
+}
+
+void App::runAutomations()
+{
+    static time_t since = time(nullptr);
+    const time_t t = time(nullptr);
+    if (!aiOn() || !m_ai || budgetMode) {
+        since = t;
+        return;
+    }
+    for (const std::string& id : automations.due(t, since))
+        m_ai->runAutomation(id, [this, id](bool ok, const std::string& result) {
+            reloadPages("automations");
+            const Automation* a = automations.find(id);
+            if (a && a->notify)
+                notify(a->name.empty() ? "Automation" : a->name,
+                       ok ? result.substr(0, 200) : "Did not finish: " + result.substr(0, 160));
+        });
+    since = t;
+}
+
+// ---- misc --------------------------------------------------------------------------------------------
+
+void App::openFile(const std::string& path)
+{
+    if (path.empty())
+        return;
+    spawnDetached({"xdg-open", path});
+}
+
+void App::showInFolder(const std::string& path)
+{
+    if (dbus::Connection* bus = this->bus()) {
+        dbus::Proxy fm(bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1");
+        fm.setTimeout(std::chrono::milliseconds(800));
+        const dbus::Reply r = fm.call("ShowItems", std::vector<std::string> {"file://" + path}, std::string());
+        if (!r.isError())
+            return;
+    }
+    spawnDetached({"xdg-open", std::filesystem::path(path).parent_path().string()});
+}
+
+void App::copyText(const std::string& text) { ui::Clipboard::setText(text, ui::ClipboardMode::Clipboard); }
+
+void App::toast(const std::string& text)
+{
+    for (Browser* b : windows)
+        if (b->window().isActive()) {
+            b->showToast(text);
+            return;
+        }
+    if (Browser* b = mainWindow())
+        b->showToast(text);
+}
+
+void App::notify(const std::string& title, const std::string& body)
+{
+    // The notch shows it; without the notch, the desktop's notifications do.
+    if (dbus::Proxy* p = island()) {
+        const dbus::Reply r = p->call("toast", title, body);
+        if (!r.isError())
+            return;
+    }
+    if (!budgetMode)
+        spawnDetached({"notify-send", "--app-name=Hi-Fi", "--icon=hi-fi", title, body});
+}
+
+// ---- downloads ---------------------------------------------------------------------------------------
+
+void App::watchDownloads()
+{
+    WebArea::downloadPath = [this](const std::string& url, const std::string& suggested) {
+        WebArea::DownloadTarget target;
+        int64_t id = now();
+        while (downloads.find(id))
+            ++id;
+        target.id = id;
+        target.path = uniquePath(downloadDir(), safeFileName(suggested, url));
+        downloads.start(url, target.path, id);
+        ++m_runningDownloads;
+        toast("Downloading " + fileName(target.path));
+        reloadPages("downloads");
+        return target;
+    };
+    WebArea::downloadProgress = [this](int64_t id, int64_t written, int64_t expected) {
+        downloads.progress(id, written, expected);
+        // The notch's Downloads widget reads the file: keep it current, but not on every packet.
+        const int64_t t = now();
+        if (t - m_lastDownloadSave >= 1000) {
+            m_lastDownloadSave = t;
+            downloads.save();
+        }
+    };
+    WebArea::downloadFinished = [this](int64_t id, bool ok) {
+        downloads.finish(id, ok);
+        m_runningDownloads = std::max(0, m_runningDownloads - 1);
+        if (const Download* d = downloads.find(id)) {
+            const std::string name = fileName(d->path);
+            if (ok) {
+                toast("Downloaded " + name);
+                notify("Downloaded", name);
+            } else {
+                toast("Download failed: " + name);
+            }
+        }
+        reloadPages("downloads");
+    };
+}
+
+// ---- services ----------------------------------------------------------------------------------------
+
+void App::startServices()
+{
+    m_agentServer = std::make_unique<AgentServer>();
+    if (!m_agentServer->listen())
+        std::fprintf(stderr, "hi-fi: the agent socket could not be opened (%s)\n", agentSocketPath().c_str());
+    m_mpris = std::make_unique<Mpris>();
+    publishDBus();
+}
+
+void App::publishDBus()
+{
+    dbus::Connection* bus = this->bus();
+    if (!bus)
+        return;
+    if (!bus->requestName(kBusName))
+        std::fprintf(stderr, "hi-fi: %s is taken; D-Bus control stays with the other Hi-Fi\n", kBusName);
+    m_dbus = std::make_unique<dbus::Object>(bus, kBusPath, kBusName);
+    // The same JSON requests as `hi-fi agent` sends to the socket; the answer comes when the step is done.
+    m_dbus->addMethod(
+            "Agent", "s", "s",
+            [this](dbus::MethodCall& call) {
+                std::string request;
+                if (!call.read(request)) {
+                    call.replyError("org.freedesktop.DBus.Error.InvalidArgs", "Agent takes one JSON string");
+                    return;
+                }
+                auto held = std::make_shared<dbus::MethodCall>(call);
+                if (!m_agentServer) {
+                    held->reply(std::string(R"({"ok":false,"error":"the agent server is not running"})"));
+                    return;
+                }
+                m_agentServer->handle(request, [held](const std::string& out) { held->reply(out); });
+            },
+            dbus::ArgumentNames {{"request"}, {"reply"}});
+    m_dbus->addMethod(
+            "Open",
+            [this](const std::string& url) {
+                Browser* b = mainWindow();
+                if (!b)
+                    b = newWindow(false);
+                b->openTab(urlForInput(url, Settings::shared().value("search", configuredSearch())));
+                b->window().activate();
+            },
+            dbus::ArgumentNames {{"url"}, {}});
+    m_dbus->addMethod(
+            "NewWindow", [this](bool isPrivate) { newWindow(isPrivate)->window().activate(); },
+            dbus::ArgumentNames {{"private"}, {}});
+    m_dbus->addMethod("Show", [this] {
+        Browser* b = mainWindow();
+        if (!b)
+            b = newWindow(false);
+        b->window().activate();
+    });
+    m_dbus->addMethod(
+            "Ask",
+            [this](const std::string& question) {
+                Browser* b = mainWindow();
+                if (!b)
+                    b = newWindow(false);
+                b->ask(question, false);
+                b->window().activate();
+            },
+            dbus::ArgumentNames {{"question"}, {}});
+    auto stateMethod = [this](const char* name, const char* state) {
+        m_dbus->addMethod(
+                name,
+                [this, name, state](const std::string& space) {
+                    if (!agents.count(space))
+                        return false;
+                    setAgentState(space, state);
+                    appendAudit({now(), space, name, "over D-Bus", "ok"});
+                    return true;
+                },
+                dbus::ArgumentNames {{"space"}, {"done"}});
+    };
+    stateMethod("Takeover", "user");
+    stateMethod("Handback", "running");
+    stateMethod("Stop", "paused");
+    m_dbus->addMethod(
+            "Spaces",
+            [this] {
+                std::vector<AgentSpace> list;
+                for (const auto& [id, a] : agents)
+                    list.push_back(a);
+                return agentsJson(list);
+            },
+            dbus::ArgumentNames {{}, {"json"}});
+    m_dbus->addSignal("AgentsChanged", "");
+    m_dbus->publish();
+}
+
+} // namespace hifi
