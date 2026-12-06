@@ -5,7 +5,8 @@
 // A WebArea can sleep: its page is closed (so its web process can end) and its address, title
 // and last picture stay; load() or wake() bring it back. Pages of one profile share cookies and
 // storage: "default", "private" (nothing kept, the window is locked), and one per agent space.
-// Tabs of the same site are created next to each other so they share one web process.
+// Tabs of the same site are created next to each other so they share one web process; with
+// shared page processes (settings "page_processes") every tab of a profile shares one.
 #pragma once
 
 #include <cstddef>
@@ -130,6 +131,11 @@ public:
     static void setContentRules(const std::string& json);
     // Memory: "small" keeps the least in caches.
     static void setCacheModel(const std::string& model);
+    // Whether the tabs of one profile share one web process (memory_policy.h,
+    // sharesPageProcesses). Decided once, before the first page: the engine's process swapping
+    // is set up with it.
+    static void setSharedPageProcesses(bool shared);
+    static bool sharedPageProcesses();
     // Empties a profile's caches, or with siteData its cookies and stored site data as well.
     static void clearData(const std::string& profile, bool siteData);
     // Every page there is, awake or asleep.

@@ -128,17 +128,25 @@ std::set<WebArea*>& registry()
 }
 
 std::string g_cacheModel = "small";
+bool g_sharedPageProcesses = false;
+bool g_contextCreated = false;
 
-// One web context for every tab: one network process per profile, one web process per site
-// group. Small caches unless asked otherwise (settings "cache").
+// One web context for every tab: one network process per profile, and one web process per site
+// group, or with shared page processes one per profile. Small caches unless asked otherwise
+// (settings "cache").
 WKContextRef sharedContext()
 {
     static WKContextRef context = [] {
+        g_contextCreated = true;
         WKContextConfigurationRef configuration = WKContextConfigurationCreate();
         // No spare web processes: one started ahead for the next page (prewarming) and ones kept
         // after their pages closed (the process cache) each cost a whole web process.
         WKContextConfigurationSetPrewarmsProcessesAutomatically(configuration, false);
         WKContextConfigurationSetUsesWebProcessCache(configuration, false);
+        // Shared: a page stays in its process when it goes to another site, and a new tab joins
+        // a page of its profile (createView), so one process serves every tab of the profile.
+        if (g_sharedPageProcesses)
+            WKContextConfigurationSetProcessSwapsOnNavigation(configuration, false);
         WKContextRef c = WKContextCreateWithConfiguration(configuration);
         WKRelease(configuration);
         WKContextSetProcessModel(c, kWKProcessModelMultipleSecondaryProcesses);
@@ -232,6 +240,16 @@ void WebArea::setCacheModel(const std::string& model)
     g_cacheModel = model;
     applyCacheModel();
 }
+
+void WebArea::setSharedPageProcesses(bool shared)
+{
+    // The engine's process swapping is set when the context is made: later changes wait for a
+    // restart.
+    if (!g_contextCreated)
+        g_sharedPageProcesses = shared;
+}
+
+bool WebArea::sharedPageProcesses() { return g_sharedPageProcesses; }
 
 void WebArea::setContentRules(const std::string& rules)
 {
@@ -349,10 +367,24 @@ void WebArea::createView()
     WKPageConfigurationRef page = WKPageConfigurationCreate();
     WKPageConfigurationSetContext(page, m_context);
     WKPageConfigurationSetWebsiteDataStore(page, dataStore(m_options.profile));
+    WebArea* related = nullptr;
     if (m_options.related && m_options.related != this && m_options.related->m_view &&
         registry().count(m_options.related) && m_options.related->profile() == profile())
-        WKPageConfigurationSetRelatedPage(page, WKViewGetPage(m_options.related->m_view));
+        related = m_options.related;
     m_options.related = nullptr;  // only for the first page
+    // Shared page processes: join a page of the same profile, one whose process runs if there is
+    // one. Profiles never share: a process keeps one profile's cookies and storage.
+    if (!related && g_sharedPageProcesses) {
+        for (WebArea* other : registry()) {
+            if (other == this || !other->m_view || other->profile() != profile())
+                continue;
+            related = other;
+            if (other->processId() > 0)
+                break;
+        }
+    }
+    if (related)
+        WKPageConfigurationSetRelatedPage(page, WKViewGetPage(related->m_view));
 
     m_content = WKUserContentControllerCreate();
     for (const std::string& source : m_startScripts) {

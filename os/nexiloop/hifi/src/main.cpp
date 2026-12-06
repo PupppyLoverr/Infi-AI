@@ -210,6 +210,7 @@ std::string budgetReport()
     v.insert("processes", int64_t(hifi::processTree(self).size()));
     v.insert("live_tabs", hifi::App::get().liveTabs());
     v.insert("tabs", tabs);
+    v.insert("page_processes", WebArea::sharedPageProcesses() ? "shared" : "site");
     v.insert("detail", detail);
     return v.serialize(true);
 }

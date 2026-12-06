@@ -21,6 +21,8 @@ const std::vector<SettingInfo>& settingList()
         {"archive_after", "12", "Tabs", "Archive unpinned tabs not opened for (hours, 0 never)", "#0-720"},
         {"memory_budget", "250", "Tabs", "Memory for all live tabs (MB)", "#80-4096"},
         {"max_live_tabs", "6", "Tabs", "Tabs kept awake at most", "#1-64"},
+        {"page_processes", "auto", "Tabs", "Page processes, after a restart (auto: shared under 8 GB of memory)",
+         "auto|shared|site"},
         {"hover_previews", "on", "Tabs", "Preview a tab on hover", "on|off"},
         {"peek", "on", "Tabs", "Open links from pinned tabs and Shift-click in Peek", "on|off"},
         {"blockers", "on", "Privacy", "Block ads and trackers", "on|off"},

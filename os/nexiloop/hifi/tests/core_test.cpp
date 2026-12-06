@@ -213,6 +213,22 @@ static void proc(const std::string& dir)
     EQ(memoryPressure(dir + "/pressure"), 12.5);
     std::ofstream(dir + "/meminfo") << "MemTotal: 100 kB\nMemAvailable:  4242 kB\n";
     EQ(memAvailableKb(dir + "/meminfo"), uint64_t(4242));
+    EQ(memTotalKb(dir + "/meminfo"), uint64_t(100));
+}
+
+static void pageProcesses()
+{
+    const uint64_t gib = 1024 * 1024;
+    CHECK(sharesPageProcesses("shared", 64 * gib));
+    CHECK(!sharesPageProcesses("site", 2 * gib));
+    // auto: an "8 GB" machine reports a little under 8 GiB and shares; 16 GB does not.
+    CHECK(sharesPageProcesses("auto", 7800 * 1024));
+    CHECK(!sharesPageProcesses("auto", 16 * gib));
+    CHECK(!sharesPageProcesses("auto", 8 * gib));
+    // Unknown memory, or a mode this version does not know, is auto.
+    CHECK(sharesPageProcesses("auto", 0));
+    CHECK(sharesPageProcesses("", 4 * gib));
+    CHECK(!sharesPageProcesses("bogus", 32 * gib));
 }
 
 static void blocking()
@@ -254,6 +270,7 @@ int main()
     sites();
     session();
     sleeping();
+    pageProcesses();
     proc(dir);
     blocking();
     fs::remove_all(dir);

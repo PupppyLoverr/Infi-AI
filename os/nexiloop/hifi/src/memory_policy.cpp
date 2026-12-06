@@ -160,4 +160,16 @@ double memoryPressure(const std::string& path)
 
 uint64_t memAvailableKb(const std::string& path) { return field(path, "MemAvailable"); }
 
+uint64_t memTotalKb(const std::string& path) { return field(path, "MemTotal"); }
+
+bool sharesPageProcesses(const std::string& mode, uint64_t totalKb)
+{
+    if (mode == "shared")
+        return true;
+    if (mode == "site")
+        return false;
+    // Unknown memory counts as little.
+    return totalKb < uint64_t(8) * 1024 * 1024;
+}
+
 } // namespace hifi

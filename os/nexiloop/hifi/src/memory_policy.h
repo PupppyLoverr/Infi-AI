@@ -51,5 +51,14 @@ std::vector<std::pair<std::string, uint64_t>> pssByMapping(pid_t pid, size_t lim
 double memoryPressure(const std::string& path = "/proc/pressure/memory");
 // MemAvailable from /proc/meminfo, in KiB.
 uint64_t memAvailableKb(const std::string& path = "/proc/meminfo");
+// MemTotal from /proc/meminfo, in KiB.
+uint64_t memTotalKb(const std::string& path = "/proc/meminfo");
+
+// Whether the tabs of one profile share one web process (settings "page_processes"): "shared"
+// does, "site" gives each site a process of its own (the most isolation, and each one costs some
+// 50 MB more), "auto" shares on machines with under 8 GiB of memory. An empty or unknown mode is
+// "auto". Private windows and each agent space are profiles of their own, so they never share a
+// process with the user's tabs.
+bool sharesPageProcesses(const std::string& mode, uint64_t memTotalKb);
 
 } // namespace hifi

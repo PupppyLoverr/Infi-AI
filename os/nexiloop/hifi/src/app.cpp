@@ -530,6 +530,11 @@ void App::applySettings()
         g_rules = rules;
         WebArea::setContentRules(rules);
     }
+    // Before anything makes the engine's context (setCacheModel does): decided once per run.
+    // HIFI_PAGE_PROCESSES overrides the setting, for measuring one mode against the other.
+    const char* processes = getenv("HIFI_PAGE_PROCESSES");
+    WebArea::setSharedPageProcesses(
+            sharesPageProcesses(processes && *processes ? processes : s.value("page_processes"), memTotalKb()));
     WebArea::setCacheModel(s.value("cache"));
     bindings = shortcutsFor(s.value("shortcuts"));
     const bool dark = draw::current().dark;

@@ -671,11 +671,13 @@ shot 60-ten-apps 1
 pss apps
 close_apps
 
-# Hi-Fi's memory budgets (H2): five light pages from five local sites (127.0.0.1 to .5, so each is its
-# own site and web process). With one shown and four asleep, the whole browser (its UI process, the
-# network process and every web process) must stay under 100 MB PSS; with all five awake, under
-# 250 MB. Hi-Fi measures itself (--budget --report: nothing saved, no services) and quits. It opens
-# its window on the session's compositor, as a person's would.
+# Hi-Fi's memory budgets (H2): five light pages from five local sites (127.0.0.1 to .5, five sites:
+# with a page process per site they would take five web processes). With one shown and four asleep,
+# the whole browser (its UI process, the network process and every web process) must stay under
+# 100 MB PSS; with all five awake, under 250 MB. Both run with Hi-Fi's defaults, which on this 4 GB
+# machine share one page process between the tabs. Hi-Fi measures itself (--budget --report:
+# nothing saved, no services) and quits. It opens its window on the session's compositor, as a
+# person's would.
 if command -v hi-fi >/dev/null && hi-fi --help 2>&1 | grep -q -- '--budget'; then
     site=/tmp/hifi-budget; mkdir -p "$site"
     for i in 1 2 3 4 5; do
@@ -697,10 +699,10 @@ if command -v hi-fi >/dev/null && hi-fi --help 2>&1 | grep -q -- '--budget'; the
         # NAME MAPPING" for the larger ones' biggest mappings.
         # Not "out": that is the serial port say() writes to.
         local label="$1" res; shift
-        res="$(as_user env HIFI_NEW_INSTANCE=1 timeout 120 hi-fi --budget "$@" --report 25 "${budget_urls[@]}" 2>/dev/null \
+        res="$(as_user env HIFI_NEW_INSTANCE=1 ${budget_env:-} timeout 120 hi-fi --budget "$@" --report 25 "${budget_urls[@]}" 2>/dev/null \
             | python3 -c 'import json, sys
 t = sys.stdin.read(); j = json.loads(t[t.index("{"):t.rindex("}") + 1])
-print("budget", j["pss_kb"], "live=%d processes=%d tabs=%d" % (j["live_tabs"], j["processes"], j["tabs"]))
+print("budget", j["pss_kb"], "live=%d processes=%d tabs=%d pages=%s" % (j["live_tabs"], j["processes"], j["tabs"], j.get("page_processes", "site")))
 for p in sorted(j.get("detail", []), key=lambda p: -p["pss_kb"]):
     print("proc", p["pss_kb"], p["name"].replace(" ", "_"))
     for m in p.get("maps", []):
@@ -716,6 +718,9 @@ for p in sorted(j.get("detail", []), key=lambda p: -p["pss_kb"]):
     }
     budget_run one-active
     budget_run all-live --live
+    # For comparison, not a gate: each site in a page process of its own (settings
+    # "page_processes" = site, the default on machines with 8 GiB or more).
+    budget_env=HIFI_PAGE_PROCESSES=site budget_run all-live-site --live
     kill "$srv" 2>/dev/null || true
     close_apps
 else
