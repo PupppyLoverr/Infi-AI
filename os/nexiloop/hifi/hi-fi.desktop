@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Hi-Fi
+GenericName=Web Browser
+Comment=nexiloop's browser: spaces, split view, an agent of its own, and very little memory
+Exec=hi-fi %u
+Icon=hi-fi
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/hifi;
+StartupWMClass=hi-fi
+Actions=new-window;private;agents;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=hi-fi --new-window
+
+[Desktop Action private]
+Name=New Private Window
+Exec=hi-fi --private
+
+[Desktop Action agents]
+Name=Agent Spaces
+Exec=hi-fi hifi://agents

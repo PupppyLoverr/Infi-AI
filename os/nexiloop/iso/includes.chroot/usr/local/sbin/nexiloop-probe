@@ -261,21 +261,21 @@ if [[ -n "$compat_url" ]]; then
     fi
     close_apps
 
-    # Ask's downloads (P5): a link the page cannot show is saved under ~/Downloads with a name of
+    # Hi-Fi's downloads (P5): a link the page cannot show is saved under ~/Downloads with a name of
     # its own (the .exe is there already, so this one is "NexiloopWin32Demo (1).exe") and recorded.
     before="$(ls "$home/Downloads" 2>/dev/null | wc -l)"
-    app env ASK_NEW_INSTANCE=1 ASK_PANEL=downloads nexiloop-ask "$compat_url/NexiloopWin32Demo.exe"
+    app env HIFI_NEW_INSTANCE=1 HIFI_PAGE=downloads hi-fi "$compat_url/NexiloopWin32Demo.exe"
     t=0; got=""
     while (( t < 60 )); do
         got="$(ls "$home/Downloads" 2>/dev/null | grep -F 'NexiloopWin32Demo (1).exe' || true)"
-        [[ -n "$got" ]] && grep -q $'\tdone\t' "$home/.local/share/nexiloop/ask/downloads.tsv" 2>/dev/null && break
+        [[ -n "$got" ]] && grep -q $'\tdone\t' "$home/.local/share/hi-fi/downloads.tsv" 2>/dev/null && break
         sleep 2; t=$((t + 2))
     done
     shot 72-ask-downloads 3
     if [[ -n "$got" ]] && cmp -s "$home/Downloads/NexiloopWin32Demo.exe" "$home/Downloads/$got"; then
         say ask-download ok "$got $(( $(ls "$home/Downloads" | wc -l) - before )) new"
     else
-        say ask-download fail "$(ls "$home/Downloads" | tr '\n' ' ') | $(head -c 300 "$home/.local/share/nexiloop/ask/downloads.tsv" 2>/dev/null | tr '\t\n' ' |')"
+        say ask-download fail "$(ls "$home/Downloads" | tr '\n' ' ') | $(head -c 300 "$home/.local/share/hi-fi/downloads.tsv" 2>/dev/null | tr '\t\n' ' |')"
     fi
     close_apps
     say done; exit 0
@@ -526,13 +526,13 @@ conf Dock Layout taskbar; shot 33-dock-taskbar 4; conf Dock Layout macos; sleep 
 app_shot 40-nexiloop-terminal 10 nexiloop-terminal
 app_shot 40b-terminal-agent-mode 10 env NEXILOOP_TERM_AGENT=1 nexiloop-terminal
 app_shot 41-terminal-basic 6 cutefish-terminal
-app_shot 42-ask 12 nexiloop-ask https://example.org
-# Saved pages (P5): two bookmarks in Ask's own file, shown in the library panel.
+app_shot 42-hifi 12 hi-fi https://example.org
+# Saved pages (P5): two bookmarks in Hi-Fi's own file, shown on hifi://bookmarks.
 home_dir="$(getent passwd "$LIVEUSER" | cut -d: -f6)"
-as_user mkdir -p "$home_dir/.local/share/nexiloop/ask"
+as_user mkdir -p "$home_dir/.local/share/hi-fi"
 printf '%s\t%s\t%s\n' 1764800000 https://www.debian.org/ "Debian -- The Universal Operating System" \
-    1764800100 https://example.org/ "Example Domain" | as_user tee "$home_dir/.local/share/nexiloop/ask/bookmarks.tsv" >/dev/null
-app_shot 42b-ask-bookmarks 12 env ASK_PANEL=bookmarks nexiloop-ask https://example.org
+    1764800100 https://example.org/ "Example Domain" | as_user tee "$home_dir/.local/share/hi-fi/bookmarks.tsv" >/dev/null
+app_shot 42b-hifi-bookmarks 12 env HIFI_PAGE=bookmarks hi-fi https://example.org
 app_shot 43-settings 14 cupertino-settings
 app_shot 44-settings-notch 14 cupertino-settings --pane notch
 wheel 760 460 10; shot 44b-settings-notch-scrolled 2
@@ -656,7 +656,7 @@ app_shot 89-app-preview 7 cutefish-preview "$docs/Pictures/skyblue.png"
 app_shot 89-app-video-player 7 cutefish-video-player
 app_shot 89-app-cutefish-settings 8 cutefish-settings
 app_shot 89-app-installer 8 cutefish-installer
-app_shot 89-app-ask-tabs 12 nexiloop-ask https://example.org https://www.debian.org/
+app_shot 89-app-hifi-tabs 12 hi-fi https://example.org https://www.debian.org/
 app cutefish-terminal; sleep 6; key ctrl+shift+t; shot 89-app-terminal-tabs 2
 close_apps
 

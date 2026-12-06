@@ -60,6 +60,8 @@ static void useDefaultTerminal(std::vector<std::string> &ids)
     for (std::string &id : ids) {
         if (id == "cutefish-terminal" || id == "nexiloop-terminal")
             id = defaultTerminal();
+        else if (id == "nexiloop-ask")  // the browser was renamed Hi-Fi
+            id = "hi-fi";
     }
 }
 
@@ -67,7 +69,7 @@ const std::vector<std::string> &defaults()
 {
     static std::vector<std::string> list;
     list = {
-            "cutefish-filemanager", "cutefish-terminal",     "nexiloop-ask",        "cutefish-settings",
+            "cutefish-filemanager", "cutefish-terminal",     "hi-fi",               "cutefish-settings",
             "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
     };
     useDefaultTerminal(list);

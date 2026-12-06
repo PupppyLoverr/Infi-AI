@@ -543,7 +543,7 @@ void Spotlight::activate(int index)
         break;
     case Kind::Ask:
         if (m_sources.run)
-            m_sources.run({"nexiloop-ask", result.target});
+            m_sources.run({"hi-fi", result.target});
         break;
     }
 }

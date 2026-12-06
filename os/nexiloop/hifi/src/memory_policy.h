@@ -1,0 +1,48 @@
+// Hi-Fi: keeping memory low. A tab not looked at for a while goes to sleep: its page is closed,
+// so its web process can go, and its address, title and last picture stay. It wakes, loading
+// again, when it is shown. Which tabs sleep is decided here; the budgets are in settings.h
+// (sleep_after, max_live_tabs, memory_budget) and are what CI measures (tools/ci/hifi-budget.sh).
+#pragma once
+#include <cstdint>
+#include <string>
+#include <sys/types.h>
+#include <vector>
+
+namespace hifi {
+
+struct LiveTab
+{
+    int64_t id = 0;
+    int64_t lastActive = 0;  // ms
+    bool shown = false;      // on screen (the active tab, or a pane of the split shown)
+    bool audible = false;    // playing sound: it keeps playing
+    bool agentBusy = false;  // an agent is working in it
+    bool pinned = false;
+    uint64_t pssKb = 0;      // its web process's share, 0 when not known
+};
+
+struct SleepPolicy
+{
+    int sleepAfterMinutes = 10;  // 0: never for being idle
+    int maxLive = 6;             // tabs awake at most, shown ones included
+    uint64_t budgetKb = 250 * 1024;
+    bool underPressure = false;  // the system is short of memory: sleep all that may sleep
+};
+
+// The tabs to put to sleep now, least recently used first. Shown, audible and agent-busy tabs
+// never sleep.
+std::vector<int64_t> chooseSleepers(const std::vector<LiveTab>& tabs, int64_t now, const SleepPolicy& policy,
+                                    uint64_t totalKb);
+
+// Proportional set size of one process (/proc/PID/smaps_rollup), in KiB; 0 when unreadable.
+uint64_t processPssKb(pid_t pid, const std::string& proc = "/proc");
+uint64_t processRssKb(pid_t pid, const std::string& proc = "/proc");
+// The process and all below it.
+std::vector<pid_t> processTree(pid_t root, const std::string& proc = "/proc");
+uint64_t treePssKb(pid_t root, const std::string& proc = "/proc");
+// /proc/pressure/memory "some avg10", in percent; -1 when the kernel does not say.
+double memoryPressure(const std::string& path = "/proc/pressure/memory");
+// MemAvailable from /proc/meminfo, in KiB.
+uint64_t memAvailableKb(const std::string& path = "/proc/meminfo");
+
+} // namespace hifi

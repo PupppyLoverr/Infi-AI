@@ -45,7 +45,7 @@ post "helper started as $(id -un)"
 pkill -f 'cutefish-installer|nexiloop-setup-assistant' 2>/dev/null
 sudo -n pkill -f 'cutefish-installer|nexiloop-setup-assistant' 2>/dev/null
 sleep 1; post "installer left: $(pgrep -fa 'cutefish-installer|setup-assistant' | head -3 | tr '\n' ' ')"
-(setsid nexiloop-ask "$URL" >/tmp/ask.log 2>&1 &)
+(setsid hi-fi "$URL" >/tmp/ask.log 2>&1 &)
 post "ask started"
 while sleep 2; do
   b=$(busctl --user list --no-legend 2>/dev/null | awk '/^org[.]mpris[.]MediaPlayer2/{print $1}' | tr '\n' ' ')

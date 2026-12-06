@@ -102,8 +102,8 @@ cmake -S os/cutefish/compositor -B "$B/compositor" "${CM[@]}" -DBUILD_TESTING=ON
 cmake --build "$B/compositor"
 run_tests compositor "$B/compositor"
 
-# 3. Files and Ask with their tests, and the Setup Assistant (installer tree).
-for p in filemanager:os/cutefish/filemanager:ON ask:os/nexiloop/ask:ON installer:os/cutefish/installer:OFF; do
+# 3. Files and Hi-Fi with their tests, and the Setup Assistant (installer tree).
+for p in filemanager:os/cutefish/filemanager:ON hifi:os/nexiloop/hifi:ON installer:os/cutefish/installer:OFF; do
   IFS=: read -r name src tests <<< "$p"
   cmake -S "$src" -B "$B/$name" "${CM[@]}" -DBUILD_TESTING="$tests"
   cmake --build "$B/$name"
@@ -114,6 +114,6 @@ done
 BUILD="$B/compositor" TOOLKIT_BUILD="$B/toolkit" OUT="$OUT" ci/pack-compositor.sh
 BUILD="$B/filemanager" OUT="$OUT" ci/pack-filemanager.sh
 BUILD="$B/installer" OUT="$OUT" ci/pack-setup-assistant.sh
-BUILD="$B/ask" OUT="$OUT" ci/pack-ask.sh
+BUILD="$B/hifi" OUT="$OUT" ci/pack-hifi.sh
 ccache -s | sed 's/^/    /' >> "$summary"
 ls -l "$OUT"

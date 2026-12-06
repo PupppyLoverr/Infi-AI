@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.16)
+project(hi-fi VERSION 2.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(GNUInstallDirs)
+find_package(CutefishToolkit REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET cutefish-webkit)
+
+# Everything that runs without the engine or a window, and its tests.
+add_library(hifi-core STATIC
+    src/ask_query.cpp src/history.cpp src/bookmarks.cpp src/downloads.cpp src/agent.cpp src/single_instance.cpp
+    src/paths.cpp src/settings.cpp src/session.cpp src/memory_policy.cpp src/blocker.cpp
+    src/agents.cpp src/safeguards.cpp src/ai.cpp)
+target_include_directories(hifi-core PUBLIC src)
+target_link_libraries(hifi-core PUBLIC Cutefish::ToolkitBase)
+
+add_executable(hi-fi src/main.cpp src/web_area.cpp)
+target_link_libraries(hi-fi PRIVATE hifi-core Cutefish::Toolkit PkgConfig::WEBKIT)
+install(TARGETS hi-fi RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# The old name keeps working for one release.
+install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink hi-fi \$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/nexiloop-ask)")
+install(FILES hi-fi.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES data/hi-fi.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+
+include(CTest)
+if(BUILD_TESTING)
+    foreach(t ask_query_test history_agent_test single_instance_test bookmarks_downloads_test core_test ai_agents_test)
+        add_executable(${t} tests/${t}.cpp)
+        target_link_libraries(${t} PRIVATE hifi-core)
+        add_test(NAME ${t} COMMAND ${t})
+    endforeach()
+endif()
