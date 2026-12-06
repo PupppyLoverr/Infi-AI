@@ -334,6 +334,36 @@ exists only when `~/.config/nexiloop/intelligence.conf` has `enabled=true`, so w
   - WebKit no longer prewarms a spare web process or caches closed ones.
   - The measured run now reports each process and its largest mappings, and the CI summary
     shows them.
+- **Second measurement, ISO run 47652226584 (same VM): still over.**
+  - one shown: 305 MB. The web process was 150 MB, Hi-Fi's own process 126 MB, the network
+    process 27 MB;
+  - all five awake: 605 MB in 32 processes. Each extra web process cost about 82 MB, and each
+    mapped the software GL driver (LLVM about 10 MB, gallium about 2 MB).
+- **What that showed, and what changed (6 Dec 2026):**
+  - **The engine always starts GL in a web process.** Without a GPU it opens a surfaceless EGL
+    display, so Mesa and LLVM load. That is in cutefish-webkit
+    (`WebProcess::initializePlatformDisplayIfNeeded`), and it crashes the process on purpose
+    when no display can be made. So Hi-Fi can't avoid it without changing the engine; Hi-Fi
+    only keeps those processes from compositing with GL.
+  - **The toolkit draws with the CPU where no GPU draws in hardware**
+    (`os/cutefish/toolkit`, "Drawing without a GPU" in its README). The check: no render node,
+    a display-only DRM driver, or virtio-gpu without 3D. `CUTEFISH_SOFTWARE_RENDERING`
+    overrides it. Windows are then shared-memory buffers. Hi-Fi's own process no longer loads
+    Mesa: here it went from 150–172 MB to 50–56 MB. Every toolkit app in the VM changes the same
+    way.
+  - **Tabs can share a page process** (setting `page_processes`):
+    - `shared`: one page process per profile. A new tab joins a page of its profile, and a page
+      keeps its process when it goes to another site.
+    - `site`: a process per site, the engine's default and the most isolation.
+    - `auto` (the default): `shared` on machines with under 8 GiB of memory.
+
+    Profiles never share, so private windows and each agent space keep processes of their own.
+    The trade-off is plain: sites in one process are less isolated from each other, and a crash
+    takes every tab of the profile with it. The VM has 4 GB, so the gates measure `shared`. The
+    probe also measures `all-live-site` for comparison, but doesn't gate it.
+  - **Sleeping tabs keep a half-size picture:** 1 MB instead of 4 at 1280×800.
+  - **glibc uses a fixed 256 KiB mmap threshold in Hi-Fi's process,** so freed page pictures go
+    back to the system.
 - The gates stay red until the figures fit.
 
 ### Remaining gaps, stated plainly
