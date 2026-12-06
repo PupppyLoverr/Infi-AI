@@ -359,9 +359,12 @@ int64_t Browser::openTab(const std::string& url, bool background, int64_t after)
         target = "hifi://newtab?private=1";
     const int64_t id = session().addTab(space, target, App::get().now(), after);
     if (background) {
-        // A link opened in the background starts loading, but out of sight.
-        if (WebArea* web = ensurePage(id, true))
+        // A link opened in the background starts loading, but out of sight: hidden before its page
+        // exists, so the engine never draws it at full size.
+        if (WebArea* web = ensurePage(id, false)) {
             web->setShown(false);
+            ensurePage(id, true);
+        }
         m_sidebar->rebuild();
         showToast("Opened in the background");
     } else {
