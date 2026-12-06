@@ -211,6 +211,33 @@ compositor. `MALLOC_ARENA_MAX=2` (`/etc/environment`) made no measurable differe
 next cut is releasing settled window snapshots, which needs care: they are a render cache that keeps
 static windows from being redrawn.
 
+**What the heap is (6 Dec).** `cutefish-shell-memory-bench` runs the compositor's renderer and shell on
+llvmpipe in the build container, and `heaptrack` (with Mesa's debug symbols) says who holds its heap.
+At the bench's idle point it held 117 MB, and 115 MB of that came from inside Mesa:
+
+| Held by Mesa's software driver | MB |
+|---|---:|
+| fragment programs: each kept 3 or 4 times (the driver's point-stipple and point-smoothing stages clone every shader) | 45 |
+| the context itself: Mesa compiles every blit shader when a llvmpipe context is made | 28 |
+| textures (llvmpipe keeps them in system memory) | 34 |
+
+Skia's own share was about 1 MB, plus 6 MB for the programs Skia links. A linked program costs
+0.3 to 1.1 MB of PSS in llvmpipe (measured with a small EGL program: 120 programs, 0.94 MB each in
+use). Two cuts followed:
+
+- The rounded-clip shader inlined `roundedCoverage()` three times (the clip loop, and the outline's
+  outer and inner edges). One loop now covers clips and outline with one call and the same
+  arithmetic. Per program on llvmpipe: texture 7.5 → 3.8 MB, colour 6.9 → 3.6 MB, glass 10.1 → 6.7 MB.
+  A loop bounded by the clip count instead of 16 was tried and cost more, so the bound stays.
+- The DMA-BUF (external texture) program is linked on the first import: without a GPU no client
+  sends one.
+
+On the bench (dock, its menu, Launchpad, notifications, OSD): renderer and wallpaper 140 → 116 MB,
+the shell idle 197 → 168 MB. Drawing the shell's panels with Skia on the CPU instead of on
+llvmpipe was measured too and is not a cut: the dock saves some, but Launchpad then holds both a
+bitmap and a texture, 22 MB more. What is left of llvmpipe (libLLVM, the blit shaders, a few MB
+per program) goes only with a compositor that draws on the CPU itself when there is no GPU.
+
 ### Found by the VM probe on 4 Dec
 
 - **Super+Space.** The default shortcut convention is the Mac one, placed by position
