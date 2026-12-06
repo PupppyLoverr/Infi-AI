@@ -30,7 +30,7 @@ Status values:
 
 ## Notch freeze
 
-`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from the approved baseline. The paths are listed in plan §2.1. The baseline was `f8e74b32` until 5 Dec 2026, when the owner asked for the notch fixes below; it moved to `6d60dfd0`, then to `dba95f42` when the additive nL Intelligence page landed.
+`tools/ci/notch-freeze.sh` (the `notch freeze` workflow) fails if any notch path differs from the approved baseline. The paths are listed in plan §2.1. The baseline was `f8e74b32` until 5 Dec 2026, when the owner asked for the notch fixes below; it moved to `6d60dfd0`, then to `dba95f42` when the additive nL Intelligence page landed, then to `12522441` on 6 Dec 2026 for the widgets, gallery and themes the owner asked for (below).
 
 ## Ledger
 
@@ -255,6 +255,19 @@ refined. Commit `6d60dfd0`, after which the freeze baseline moved to it:
   use reach it; no divider through the empty message.
 - **Probe:** the approval is answered by a click, as only a click can answer one. Before, it stayed
   pending and every later `expand` was refused, which is why the light-mode notch shot was the idle pill.
+
+### Notch widgets and themes (asked for by the owner, 6 Dec 2026)
+
+Baseline moved to `12522441`. All additive; with no new settings the notch looks and behaves as before (Midnight follows the old Material key).
+
+| What | Where | Test |
+|---|---|---|
+| 11 widgets: Battery & Devices, Network, Downloads, Clock (timers, stopwatch, alarms), World Clock, Reminders, Calculator & Units, Mirror, Translate, Up Next, Agent Spaces | `island_widgets.cpp` (pages, cards, the once-a-second tick behind their live activities) | `island_widgets_test` (calculator, units, timers, alarms, zones, reminder parsing, nmcli, upower, downloads TSV) |
+| Widget gallery: add, remove, order, small or wide on a four-unit home row | `GalleryPage`, `HomePage`, `dashboardSlots()`; Settings rows "Home, place N" and "wide" | `IslandDashboard.Layout`, `the_home_row_keeps_to_four_units` |
+| One icon style: linear Solar on a 20 px grid, icon-only tab strip with names on hover | `island.cpp` `paintPill`; 43 icons added to `icons.list` (170 in all) | VM shots |
+| Themes: Midnight, Graphite, Light, Accent Tint, Liquid Glass, Automatic; accent, corners, size, idle shape (pill, notch, dot, hidden until hover), animation speed, tab strip | `island_theme.{h,cpp}` (pure `resolveTheme`, `ThemeScope` swaps the tokens only while the notch paints) | `IslandTheme.Presets`, `theme_keys_and_home_row_units`, `the_theme_rows_write_island_conf_and_the_preview_follows` |
+| Settings > Notch > Appearance with a live preview (open and idle) | `pane_notch.rs`, `NotchMock` swatch in `cupertino-ui-controls` | `tests/notch.rs` |
+| Translate on this device | `nl-intelligenced translate --to LANG --json`, D-Bus `Translate` (local models only, nothing kept) | `translation_replies_parse` |
 
 ### nL Intelligence page (asked for by the owner, 4 Dec 2026)
 

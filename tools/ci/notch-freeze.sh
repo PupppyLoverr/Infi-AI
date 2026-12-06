@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # The notch is frozen (docs/MASTERPLAN-CONSOLIDATION.md §2.1): Grok's notch (grok-master-rewrite @ f8e74b32)
-# plus the fixes the owner asked for on 5 Dec 2026 (6d60dfd0, docs/CONSOLIDATION.md "Notch changes").
+# plus the fixes the owner asked for on 5 Dec 2026 (6d60dfd0, docs/CONSOLIDATION.md "Notch changes"), and the
+# widgets, gallery and themes asked for on 6 Dec 2026 (12522441, "Notch widgets and themes").
 # Fails when any notch path differs from that baseline, except in commits whose subject starts with
 # "notch-freeze-exception:" (build-only changes, no behaviour). A new approved change moves BASE.
 set -Eeuo pipefail
-BASE=dba95f42e1cf1b7f1d4a0822e0aaa2c863950168
+BASE=1252244127c2cdf5400a5d5e77471fff3c034e4c
 cd "$(git rev-parse --show-toplevel)"
 PATHS=(
   os/cutefish/compositor/src/shell/island
   os/nexiloop/island
   os/cutefish/compositor/tests/island_data_test.cpp
+  os/cutefish/compositor/tests/island_widgets_test.cpp
   third-party/cupertino/crates/cupertino-defaults/src/notch.rs
   third-party/cupertino/crates/cupertino-settings/src/pane_notch.rs
   third-party/cupertino/crates/cupertino-settings/tests/notch.rs
