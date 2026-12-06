@@ -22,7 +22,7 @@ Repo: PupppyLoverr/Infi-AI, branch `claude-consolidation-rewrite-branches`. Work
   - `DrmCpuTarget` (src/backend/drm/drm_cpu_target.*): one system-memory shadow + ring of <=3 dumb buffers, copies only damaged rows (never reads dumb memory).
   - `DrmOutput` takes `OutputRenderer`/`RenderTarget`; `init(OutputRenderer*)` dispatches to GBM (GL) or dumb (CPU) path; new `AcquireFrom` hook.
   - `DrmBackend`: renderer chosen by hardware (`chooseRenderer` in drm_selection: no render node, virtio-gpu without 3D => CPU); `CUTEFISH_RENDERER=gl|cpu|auto`; no GBM on the CPU path; auto falls back to CPU if GL is a software rasterizer or unavailable.
-  - `compositor_shell`: linux-dmabuf only when the renderer has a DMA-BUF device; memoryStats prints cpu textures / render buffers / scanout buffers; `ci/vm/notch-gates-vm.sh` probe regex updated.
+  - `compositor_shell`: linux-dmabuf only when the renderer has a DMA-BUF device; memoryStats prints cpu textures / render buffers / scanout buffers.
   - Toolkit panels already fall back to CPU upload when the renderer's textures aren't GL.
 
 ## Next steps
@@ -32,3 +32,6 @@ Repo: PupppyLoverr/Infi-AI, branch `claude-consolidation-rewrite-branches`. Work
 4. Continue #71: Hi-Fi budgets (package <50 MB; 5 tabs/1 active <100 MB PSS - infeasible so far with WebKit's 3 processes: 162 MB WebProc, 240 MB total; 5 light tabs all live <250 MB, measured 276 MB).
 5. Remaining H2-H5 Hi-Fi items per the task list (rename to hi-fi with nexiloop-ask alias, safeguards, agent spaces).
 6. Tell the user about sandbox denials and that the one-active-tab gate may be infeasible.
+
+## Note
+`ci/vm/notch-gates-vm.sh` is notch-frozen (tools/ci/notch-freeze.sh); its memory-probe regex must NOT be edited. The new `cpu ...` memoryStats lines need a separate, non-frozen probe if they are to appear in CI reports.
