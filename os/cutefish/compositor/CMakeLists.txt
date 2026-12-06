@@ -795,6 +795,17 @@ add_library(cutefish-render STATIC
     src/render/gaussian_kernel.h
     src/render/color_transform.h
     src/render/texture.h
+    src/render/output_renderer.h
+    src/render/scoped_value.h
+    src/render/cpu_texture.cpp
+    src/render/cpu_texture.h
+    src/render/cpu_raster.cpp
+    src/render/cpu_raster.h
+    src/render/cpu_renderer.cpp
+    src/render/cpu_renderer.h
+    src/render/cpu_backdrop.cpp
+    src/render/cpu_backdrop.h
+    src/render/cpu_blur.cpp
 )
 target_include_directories(cutefish-render PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(cutefish-render

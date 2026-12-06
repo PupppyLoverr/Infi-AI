@@ -274,6 +274,8 @@ cutefish_add_test(display_runtime_test cutefish-display-runtime cutefish-session
 
 cutefish_add_test(capture_pixel_test cutefish-render)
 cutefish_add_test(render_internals_test cutefish-render PkgConfig::Gbm PkgConfig::Libdrm)
+cutefish_add_test(cpu_renderer_test cutefish-render)
+set_tests_properties(cpu_renderer_test PROPERTIES ENVIRONMENT "LIBGL_ALWAYS_SOFTWARE=1;EGL_PLATFORM=surfaceless")
 set_tests_properties(render_internals_test PROPERTIES ENVIRONMENT "LIBGL_ALWAYS_SOFTWARE=1;EGL_PLATFORM=surfaceless")
 set_tests_properties(capture_pixel_test PROPERTIES ENVIRONMENT "LIBGL_ALWAYS_SOFTWARE=1;EGL_PLATFORM=surfaceless")
 cutefish_add_test(desk_switch_pixel_test cutefish-scene cutefish-render)

@@ -6,31 +6,13 @@
 
 #include "render/gl_texture.h"
 #include "render/renderer.h"
+#include "render/scoped_value.h"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include "base/geometry.h"
 
 namespace cutefish::render {
-
-template <typename T> class ScopedValue
-{
-public:
-    explicit ScopedValue(T &slot)
-        : m_slot(slot)
-        , m_saved(slot)
-    {
-    }
-
-    ~ScopedValue() { m_slot = std::move(m_saved); }
-
-    ScopedValue(const ScopedValue &) = delete;
-    ScopedValue &operator=(const ScopedValue &) = delete;
-
-private:
-    T &m_slot;
-    T m_saved;
-};
 
 struct BackdropSource {
     unsigned int framebuffer;

@@ -203,8 +203,9 @@ bool EglRenderer::makeContextCurrent()
     return m_context->makeCurrent();
 }
 
-void EglRenderer::releaseTarget(EglRenderTarget *target)
+void EglRenderer::releaseTarget(RenderTarget *renderTarget)
 {
+    auto *target = static_cast<EglRenderTarget *>(renderTarget);
     if (!target || target != m_lastTarget)
         return;
     if (!makeCurrent(target))
