@@ -16,6 +16,7 @@
 #include "wm/resize_cursor.h"
 #include "wm/snap_drag_controller.h"
 #include "wm/window.h"
+#include "wm/window_drop_target.h"
 #include "wm/window_manager.h"
 #include "wm/window_resizer.h"
 #include "wm/window_snap.h"
@@ -228,8 +229,18 @@ void ToplevelEventHandler::applyMotion(const base::PointF &location)
             return;
     }
 
-    if (!m_resizer->isResize() && m_resizer->hasMovedOrResized())
-        m_snapController->update(location);
+    if (!m_resizer->isResize() && m_resizer->hasMovedOrResized()) {
+        m_lastLocation = location;
+        WindowDropTarget *target = m_manager->windowDropTarget();
+        m_overDropTarget = target && target->windowDragMoved(window, location);
+        // A callback can end the drag.
+        if (!m_resizer)
+            return;
+        if (m_overDropTarget)
+            m_snapController->hold();
+        else
+            m_snapController->update(location);
+    }
 }
 
 bool ToplevelEventHandler::onPointerButtonReleased()
@@ -324,10 +335,16 @@ void ToplevelEventHandler::completeDrag(DragResult result)
     const base::Rect initialRestoreBounds = std::exchange(m_initialRestoreBounds, base::Rect());
     CF_DEBUG(cfInputTransitions) << "drag capture cleared";
     const SnapType snapped = m_snapController->end();
+    WindowDropTarget *dropTarget = m_manager->windowDropTarget();
+    const bool overDropTarget = std::exchange(m_overDropTarget, false);
+    // nexiloop: dropped on the notch's desktop shelf: back to where it was, and the
+    // shelf sends it to the desktop once the drag is over.
+    const bool dropped = result == DragResult::Success && overDropTarget && dropTarget
+            && !resizer->isResize() && dropTarget->windowDropped(resizer->window(), m_lastLocation);
 
     if (result != DragResult::WindowDestroyed) {
         Window *window = resizer->window();
-        if (result == DragResult::Revert) {
+        if (result == DragResult::Revert || dropped) {
             resizer->revertDrag();
             if (auto *animation = animationFor(window))
                 animation->setDragTarget(window->bounds());
@@ -342,6 +359,9 @@ void ToplevelEventHandler::completeDrag(DragResult result)
         window->setResizingInternal(false);
         window->setDraggedInternal(false);
     }
+
+    if (dropTarget && !resizer->isResize())
+        dropTarget->windowDragEnded();
 
     // Completion callbacks may already have started another drag.
     if (!m_resizer) {

@@ -24,6 +24,7 @@
 #include "core/main_loop.h"
 #include "base/url.h"
 #include "render/glass.h"
+#include "shell/island/island_desks.h"
 #include "shell/island/island_kit.h"
 #include "shell/island/island_pages.h"
 #include "shell/menubar/mpris.h"
@@ -264,6 +265,8 @@ public:
             else if (m_dismiss.contains(pt))
                 is.collapse();
             return;
+        case Island::State::Desks:
+            return;
         case Island::State::Expanded:
             break;
         }
@@ -458,6 +461,9 @@ public:
             break;
         case Island::State::Reply:
             paintReply(p, b);
+            break;
+        case Island::State::Desks:
+            paintDesks(p, b);
             break;
         case Island::State::Expanded:
             if (Page *page = is.page(is.m_view)) {
@@ -677,6 +683,28 @@ private:
     {
         Island &is = *m_island;
         const std::string kind = is.m_hudKind;
+        if (kind == "desk") {
+            // nexiloop desktops: which desktop this is, and a dot for each (this one a pill).
+            IslandDesks *d = is.desks();
+            const int n = d ? std::max(1, d->count()) : 1;
+            const int active = d ? std::clamp(d->activeIndex(), 0, n - 1) : 0;
+            icon(p, "widget-4-bold", {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
+            const double dots = (n - 1) * 12.0 + 18;
+            text(p, d ? d->activeName() : std::string("Desktop 1"),
+                 {b.x + 36, b.y, b.width - 36 - dots - 24, b.height}, 13, 700, tok::text);
+            double x = b.right() - 14 - dots;
+            const double cy = b.y + b.height / 2;
+            for (int i = 0; i < n; ++i) {
+                if (i == active) {
+                    p.fillRoundedRect({x, cy - 3, 18, 6}, 3, tok::white);
+                    x += 18 + 6;
+                } else {
+                    p.fillEllipse({x, cy - 3, 6, 6}, tok::white.withAlpha(0.38));
+                    x += 12;
+                }
+            }
+            return;
+        }
         if (kind == "airpods" || kind == "headset") {
             const auto &h = is.services().headset;
             icon(p, "headphones-round-sound-bold", {b.x + 18, b.y + 18, 28, 28}, tok::text);
@@ -712,6 +740,95 @@ private:
         char pct[8];
         snprintf(pct, sizeof pct, "%d", int(std::lround(shown * 100)));
         text(p, pct, {b.right() - 46, b.y, 34, b.height}, 12, 700, tok::text, Align::Right, true);
+    }
+
+    // ---- nexiloop desktops: the shelf a dragged window drops on. Each desktop is a little map
+    // of its windows (app icon on each) over the wallpaper; the one under the pointer lifts on a
+    // spring with a blue ring; "+" makes a new desktop for the window.
+    void paintDesks(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        IslandDesks *d = is.desks();
+        if (!d)
+            return;
+        const auto now = std::chrono::steady_clock::now();
+        const bool still = reduceMotion();
+        text(p, d->hovered() == int(d->chips().size()) ? "New desktop" : "Move to a desktop",
+             {b.x + IslandDesks::kPad, b.y + 12, b.width - 2 * IslandDesks::kPad, 16}, 12, 600, sec(0.62),
+             Align::Center);
+        const ui::RasterImage *wall = d->wallpaper().empty() ? nullptr : picture(d->wallpaper(), 320);
+        const auto &chips = d->chips();
+        const int n = int(chips.size());
+        const double grow = still ? 1 : std::clamp(spring(seconds(now - d->hoveredAt()), 0.26, 0.7), 0.0, 1.25);
+        const auto scaledAbout = [](const RectF &r, double k) {
+            const double w = r.width * k, h = r.height * k;
+            return RectF {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
+        };
+        for (int i = 0; i <= n; ++i) {
+            if (i == n && !d->canAdd())
+                break;
+            const bool hov = d->hovered() == i;
+            // A staggered entrance: each chip rises 30 ms after the one before.
+            const double inT = std::max(0.0, seconds(now - d->openedAt()) - 0.05 - i * 0.03);
+            const double in = still ? 1 : std::clamp(spring(inT, 0.3, 0.8), 0.0, 1.1);
+            const RectF slot = d->chipRect(i, b);
+            const RectF r = scaledAbout(slot, (0.88 + 0.12 * in) * (hov ? 1 + 0.07 * grow : 1.0));
+            p.save();
+            p.multiplyOpacity(std::clamp(in, 0.0, 1.0));
+            if (i == n) {
+                p.fillPath(squircle(r, 10), hov ? tok::selectBlue.withAlpha(0.28) : tok::white.withAlpha(0.06));
+                dashedRoundedRect(p, r.adjusted(0.5, 0.5, -0.5, -0.5), 10,
+                                  hov ? tok::selectBlue : tok::white.withAlpha(0.35));
+                const double s = std::min(24.0, r.height * 0.42);
+                icon(p, "add-square-linear", {r.x + (r.width - s) / 2, r.y + (r.height - s) / 2, s, s},
+                     hov ? tok::white : tok::text.withAlpha(0.8));
+                text(p, "New", {slot.x - 8, slot.bottom() + 6, slot.width + 16, 16}, 11.5, 600,
+                     hov ? tok::text : sec(0.75), Align::Center);
+                p.restore();
+                continue;
+            }
+            const IslandDesks::Chip &chip = chips[i];
+            p.drawShadow(r, 10, 10, tok::black.withAlpha(hov ? 0.45 : 0.28), {0, hov ? 5.0 : 3.0});
+            p.save();
+            p.clipRoundedRect(r, 10, ui::Corners::Continuous);
+            if (wall)
+                drawCover(p, *wall, r);
+            else
+                p.fillRect(r, Color::rgb(0x2B8ADA));
+            p.fillRect(r, tok::black.withAlpha(hov ? 0.05 : 0.16));
+            // A hairline top bar, as the desktop has.
+            p.fillRect({r.x, r.y, r.width, std::max(2.0, r.height * 0.045)}, tok::white.withAlpha(0.22));
+            for (const IslandDesks::Mini &m : chip.windows) {
+                RectF w {r.x + m.rect.x * r.width, r.y + m.rect.y * r.height, m.rect.width * r.width,
+                         m.rect.height * r.height};
+                {
+                    const RectF in = r.adjusted(1, 1, -1, -1);
+                    const double x0 = std::max(w.x, in.x), y0 = std::max(w.y, in.y);
+                    const double x1 = std::min(w.right(), in.right()), y1 = std::min(w.bottom(), in.bottom());
+                    w = {x0, y0, x1 - x0, y1 - y0};
+                }
+                if (w.width < 3 || w.height < 3)
+                    continue;
+                const double rad = std::min(3.5, std::min(w.width, w.height) / 4);
+                p.fillPath(squircle(w, rad), tok::white.withAlpha(m.active ? 0.9 : 0.72));
+                p.strokePath(squircle(w.adjusted(0.5, 0.5, -0.5, -0.5), rad), tok::black.withAlpha(0.18), 1);
+                const double s = std::min({20.0, w.width * 0.55, w.height * 0.55});
+                if (s >= 8 && !m.icon.empty()) {
+                    if (const ui::RasterImage *img = picture(m.icon, 64))
+                        p.drawImage(img->skImage(), RectF {w.x + (w.width - s) / 2, w.y + (w.height - s) / 2, s, s});
+                }
+            }
+            p.restore();
+            if (hov)
+                p.strokePath(squircle(r.adjusted(-1.5, -1.5, 1.5, 1.5), 11.5), tok::selectBlue, 2.5);
+            else
+                p.strokePath(squircle(r.adjusted(0.5, 0.5, -0.5, -0.5), 10),
+                             tok::white.withAlpha(chip.active ? 0.6 : 0.16), chip.active ? 1.5 : 1);
+            const std::string label = chip.active ? chip.name + " \xC2\xB7 here" : chip.name;
+            text(p, label, {slot.x - 8, slot.bottom() + 6, slot.width + 16, 16}, 11.5, chip.active || hov ? 700 : 600,
+                 hov ? tok::text : sec(chip.active ? 0.9 : 0.72), Align::Center);
+            p.restore();
+        }
     }
 
     // ---- Agent approval: Deny / Allow, answered by a click only.
@@ -940,12 +1057,15 @@ Island::Island(Shell *shell, IslandSources sources)
     m_tick.start();
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { apply(); }));
     m_body = m_from = m_to = targetBody();
+    if (m_shell->windowManager())
+        m_desks = std::make_unique<IslandDesks>(this, m_shell);
     if (nexiloop::Config::instance().flag("Island/Enabled", true))
         apply();
 }
 
 Island::~Island()
 {
+    m_desks.reset();
     m_subscriptions.clear();
     m_trimTimer.stop();
     m_frame.stop();
@@ -1102,6 +1222,8 @@ std::string Island::stateName() const
         return "approval";
     case State::Reply:
         return "reply";
+    case State::Desks:
+        return "desks";
     }
     return "idle";
 }
@@ -1236,6 +1358,10 @@ RectF Island::targetBody() const
         return centred(440, 132, 6);
     case State::Reply:
         return centred(432, 104, 6);
+    case State::Desks: {
+        const SizeF s = m_desks ? m_desks->size() : SizeF {300, 140};
+        return centred(s.width, s.height, 6);
+    }
     case State::Expanded: {
         Page *p = const_cast<Island *>(this)->page(m_view);
         const SizeF s = p ? p->size(*const_cast<Island *>(this)) : SizeF {600, 190};
@@ -1283,6 +1409,12 @@ bool Island::needsFrames() const
     if (m_state == State::Hud && m_hudFrom != m_hudLevel &&
         seconds(std::chrono::steady_clock::now() - m_hudAt) < 0.6)
         return true;
+    // nexiloop desktops: the shelf's entrance and the hovered chip's spring.
+    if (m_state == State::Desks && m_desks) {
+        const auto now = std::chrono::steady_clock::now();
+        if (seconds(now - m_desks->openedAt()) < 0.9 || seconds(now - m_desks->hoveredAt()) < 0.7)
+            return true;
+    }
     if (m_state == State::Expanded) {
         auto it = m_pages.find(m_view);
         if (it != m_pages.end() && it->second->animating(*const_cast<Island *>(this)))
@@ -1451,6 +1583,13 @@ void Island::apply()
         m_shown = false;
         return;
     }
+    // nexiloop desktops: an activity or HUD that comes while a window is held over the
+    // notch waits until the shelf closes.
+    if (m_desks && m_desks->isOpen() && m_state != State::Desks && m_state != State::Approval
+        && m_state != State::Reply) {
+        m_beforeDesks = m_state == State::Compact ? State::Compact : State::Idle;
+        m_state = State::Desks;
+    }
     layout();
     if (!m_shown) {
         m_body = m_to;
@@ -1468,6 +1607,35 @@ void Island::layout()
         startMorph();
     else if (needsFrames() && !m_frame.isActive())
         m_frame.start();
+}
+
+bool Island::canShowDesks() const
+{
+    return m_shown && !m_locked && m_state != State::Approval && m_state != State::Reply
+            && nexiloop::Config::instance().flag("Island/DesktopShelf", true);
+}
+
+void Island::showDesks(bool show)
+{
+    if (show) {
+        if (m_state != State::Desks) {
+            m_beforeDesks = m_state == State::Hud || m_state == State::Peek || m_state == State::Expanded
+                    ? State::Idle
+                    : m_state;
+            releaseKeyboard();
+        }
+        m_state = State::Desks;
+        apply();
+        return;
+    }
+    if (m_state != State::Desks)
+        return;
+    m_state = m_beforeDesks;
+    if (m_state == State::Idle && !ranked().empty())
+        m_state = State::Compact;
+    if (m_state == State::Compact && ranked().empty())
+        m_state = State::Idle;
+    apply();
 }
 
 void Island::refresh()

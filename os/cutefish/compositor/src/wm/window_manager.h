@@ -54,6 +54,7 @@ namespace cutefish::wm {
 class DesksController;
 class MruWindowTracker;
 class OverviewController;
+class WindowDropTarget;
 class ShowDesktopController;
 class ShellSurface;
 class StatusItems;
@@ -153,6 +154,11 @@ public:
     StatusItems *statusItems() const { return m_statusItems.get(); }
 
     ToplevelEventHandler *eventHandler() { return m_eventHandler.get(); }
+
+    // nexiloop: where a dragged window can be dropped besides the screen (the notch's
+    // desktop shelf); null for none. Not owned.
+    void setWindowDropTarget(WindowDropTarget *target) { m_windowDropTarget = target; }
+    WindowDropTarget *windowDropTarget() const { return m_windowDropTarget; }
 
     // Sizes are of the client area; an empty `init.requestedSize` uses the surface's.
     Window *createWindow(compositor::Surface *rootSurface, const WindowInit &init = {});
@@ -416,6 +422,7 @@ private:
     std::vector<scene::Node *> m_deskOverlays;
     bool m_dockTransitionsAbovePanels = true;
     std::unique_ptr<ToplevelEventHandler> m_eventHandler;
+    WindowDropTarget *m_windowDropTarget = nullptr;
     Placement m_placement;
     WindowModalityController m_modality;
     display::DisplayManager *m_displayManager = nullptr;

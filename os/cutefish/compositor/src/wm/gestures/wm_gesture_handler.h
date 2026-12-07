@@ -21,6 +21,9 @@ class WmGestureHandler : public input::GestureFilter
 {
 public:
     static constexpr uint32_t kDeskSwitchFingers = 3;
+    // nexiloop: four fingers too, as Windows trackpads do (macOS uses three, or four with
+    // three-finger drag on), so both habits switch desktops and open the overview.
+    static constexpr uint32_t kDeskSwitchFingersAlt = 4;
 
     static constexpr double kContinuousGestureMoveThresholdMm = 2;
 

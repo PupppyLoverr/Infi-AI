@@ -121,8 +121,8 @@ std::string OverviewController::deskName(int index) const
     const Desk *desk = m_manager->desks()->deskAt(index);
     if (desk && !desk->name().empty())
         return desk->name();
-    // TRANSLATORS: the name of a desk that has none of its own, such as "Desk 2".
-    return format(tr("Desk {number}"), {{"number", std::to_string(index + 1)}});
+    // TRANSLATORS: the name of a desktop that has none of its own, such as "Desktop 2".
+    return format(tr("Desktop {number}"), {{"number", std::to_string(index + 1)}});
 }
 
 bool OverviewController::canCloseDesks() const

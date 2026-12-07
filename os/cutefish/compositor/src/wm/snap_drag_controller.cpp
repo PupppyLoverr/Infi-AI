@@ -66,6 +66,13 @@ void SnapDragController::stopDwell()
     m_dwellTimer.stop();
 }
 
+void SnapDragController::hold()
+{
+    stopDwell();
+    m_dwellLocation.reset();
+    setSnapType(SnapType::None);
+}
+
 void SnapDragController::fireDwell()
 {
     if (!m_dwellPending)

@@ -86,6 +86,9 @@ private:
     std::unique_ptr<SnapDragController> m_snapController;
     // Empty unless the drag started from a tiled state.
     base::Rect m_initialRestoreBounds;
+    // nexiloop: the drag's last location, and whether a drop target is under it.
+    base::PointF m_lastLocation;
+    bool m_overDropTarget = false;
     WindowStateType m_initialStateType = WindowStateType::Normal;
 };
 

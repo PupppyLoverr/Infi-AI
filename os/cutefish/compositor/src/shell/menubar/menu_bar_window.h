@@ -122,6 +122,12 @@ private:
     StatusIcon *m_battery = nullptr;
     StatusIcon *m_control = nullptr;
     ClockItem *m_clock = nullptr;
+    // nexiloop desktops: a dot per desktop (this one filled) while there is more than
+    // one; a click opens the overview.
+    ClockItem *m_desks = nullptr;
+    class DesksWatch;
+    std::unique_ptr<DesksWatch> m_desksWatch;
+    void updateDesks();
     std::unique_ptr<ui::Menu> m_controlMenu;
     StatusIcon *m_controlMenuIcon = nullptr;
     std::vector<MenuBarPanels *> m_panels;
