@@ -191,20 +191,27 @@ SetupWindow::SetupWindow()
                                       {"dark", tr("Dark"), tr("Easier on the eyes at night"), "weather-clear-night"},
                                       {"auto", tr("Auto"), tr("Light by day, dark from sunset"), "preferences-desktop-theme"}},
             false, std::vector<std::string> {"light"});
-    m_pages[Browser] = m_browser = p->addChild<OptionsPage>(
-            tr("Default Browser"), tr("Links open here. Change it in Settings > Default Apps."), "web-browser",
-            std::vector<SetupOption> {{"ask", tr("Ask"), tr("nexiloop's browser with the agent, on WPE WebKit"), "web-browser"},
-                                      {"chromium", "Chromium", tr("Installed from Debian after setup"), "chromium"},
-                                      {"firefox", "Firefox", tr("Installed from Debian after setup"), "firefox-esr"}},
-            false, std::vector<std::string> {"ask"});
+    m_pages[Browser] = m_browser = p->addChild<BrowserPage>();
     m_pages[Finish] = m_finish = p->addChild<FinishPage>();
     m_pages[Done] = p->addChild<GreetingPage>(false, tr("You're all set. Enjoy nexiloopOS."));
     m_window.setContentView(std::move(root));
 
-    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_extras, m_analytics, m_focus, m_look, m_browser})
+    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_extras, m_analytics, m_focus, m_look})
         page->onChanged = [this] { updateButtons(); };
+    m_browser->onChanged = [this] { updateButtons(); };
     m_timeZone->onSelectionChanged = [this] { updateButtons(); };
     m_root->primary->onClicked = [this] {
+        if (m_step == Browser) {
+            if (m_browser->isWarningVisible()) {
+                go(m_step + 1);
+                return;
+            }
+            if (m_browser->selected().empty()) {
+                m_browser->setWarningVisible(true);
+                updateButtons();
+                return;
+            }
+        }
         if (m_step == Finish)
             apply();
         if (m_step == Done) {
@@ -213,8 +220,27 @@ SetupWindow::SetupWindow()
         }
         go(m_step + 1);
     };
-    m_root->back->onClicked = [this] { go(m_step - 1); };
-    m_root->other->onClicked = [this] { go(m_step + 1); };
+    m_root->back->onClicked = [this] {
+        if (m_step == Browser && m_browser->isWarningVisible()) {
+            m_browser->setWarningVisible(false);
+            updateButtons();
+            return;
+        }
+        go(m_step - 1);
+    };
+    m_root->other->onClicked = [this] {
+        if (m_step == Browser) {
+            if (m_browser->isWarningVisible()) {
+                m_browser->setWarningVisible(false);
+                updateButtons();
+                return;
+            }
+            m_browser->setWarningVisible(true);
+            updateButtons();
+            return;
+        }
+        go(m_step + 1);
+    };
     m_window.onCloseRequested = [] { Application::instance()->quit(); };
 
     m_transition = std::make_unique<Animation>(&m_window);
@@ -251,10 +277,27 @@ std::string SetupWindow::currentTimeZone()
     return at == std::string::npos ? std::string() : path.substr(at + 9);
 }
 
+static bool networkIsOnline()
+{
+    if (FILE* pipe = popen("nmcli -t -f CONNECTIVITY general 2>/dev/null", "r")) {
+        char line[64] = {};
+        if (fgets(line, sizeof line, pipe)) {
+            std::string state(line);
+            pclose(pipe);
+            return state.find("full") != std::string::npos || state.find("limited") != std::string::npos
+                    || state.find("portal") != std::string::npos;
+        }
+        pclose(pipe);
+    }
+    return false;
+}
+
 void SetupWindow::showStep(int step)
 {
     m_transition->stop();
     m_step = std::clamp(step, 0, int(StepCount) - 1);
+    if (m_step == Browser)
+        m_browser->setOffline(!networkIsOnline());
     if (m_step == Finish)
         fillFinish();
     for (size_t i = 0; i < m_pages.size(); ++i) {
@@ -274,6 +317,10 @@ void SetupWindow::go(int step)
         return;
     if (m_transition->isRunning())
         showStep(m_step);
+    if (m_step == Browser && step != Browser)
+        m_browser->setWarningVisible(false);
+    if (step == Browser)
+        m_browser->setOffline(!networkIsOnline());
     if (step == Finish)
         fillFinish();
     const double direction = step > m_step ? 1 : -1;
@@ -331,6 +378,17 @@ void SetupWindow::updateButtons()
     case TimeZone:
         primary->setEnabled(m_timeZone->selectedZone());
         break;
+    case Browser:
+        if (m_browser->isWarningVisible()) {
+            m_root->back->setVisible(false);
+            m_root->other->setVisible(true);
+            m_root->other->setText(tr("Go Back"));
+            primary->setText(tr("Continue Anyway"));
+        } else {
+            m_root->other->setVisible(true);
+            m_root->other->setText(tr("Skip"));
+        }
+        break;
     case Finish:
         primary->setText(tr("Set Up"));
         break;
@@ -348,14 +406,19 @@ void SetupWindow::updateButtons()
     m_root->requestLayout();
 }
 
-static std::string titlesOf(const OptionsPage* page)
+static std::string titlesOf(const std::vector<std::string>& ids, const std::vector<SetupOption>& options)
 {
     std::string out;
-    for (const std::string& id : page->selected())
-        for (const SetupOption& option : page->options())
+    for (const std::string& id : ids)
+        for (const SetupOption& option : options)
             if (option.id == id)
                 out += (out.empty() ? "" : ", ") + option.title;
     return out.empty() ? tr("None") : out;
+}
+
+static std::string titlesOf(const OptionsPage* page)
+{
+    return titlesOf(page->selected(), page->options());
 }
 
 void SetupWindow::fillFinish()
@@ -372,7 +435,7 @@ void SetupWindow::fillFinish()
                         {tr("Analytics"), titlesOf(m_analytics)},
                         {tr("Focus"), titlesOf(m_focus)},
                         {tr("Look"), titlesOf(m_look)},
-                        {tr("Browser"), titlesOf(m_browser)}});
+                        {tr("Browser"), titlesOf(m_browser->selected(), m_browser->options())}});
 }
 
 static void writeConf(const fs::path& path, const std::vector<std::pair<std::string, std::string>>& values)
@@ -439,14 +502,17 @@ void SetupWindow::apply()
     // after the window is gone, so a slow download never holds the first run.
     const ::TimeZone* zone = chosenZone();
     std::string command = "mkdir -p ~/.local/state/nexiloop; (";
-    // Ask ships with the system; another browser picked here is installed from Debian.
+    // Browsers are not preinstalled (Ask is the built-in exception). Chosen ones
+    // are installed in the background from Flathub or the vendor, and the first
+    // choice is set as the default and pinned to the Dock.
     const std::vector<std::string> browser = m_browser->selected();
-    const bool installBrowser = browser == std::vector<std::string> {"firefox"} || browser == std::vector<std::string> {"chromium"};
+    const bool installBrowser = !browser.empty();
     if (zone || !m_aiTools->selected().empty() || !m_extras->selected().empty() || installBrowser)
         command += "pkexec /usr/libexec/nexiloop-setup-helper" + (zone ? " --timezone '" + zone->id + "'" : std::string())
                 + (m_extras->selected().empty() ? std::string() : " --install " + join(m_extras->selected()))
                 + (m_aiTools->selected().empty() ? std::string() : " --install " + join(m_aiTools->selected()))
-                + (installBrowser ? " --install " + browser.front() : std::string()) + "; ";
+                + (installBrowser ? " --install-browsers " + join(browser) + " --default " + browser.front() : std::string())
+                + "; ";
     if (!m_agents->selected().empty())
         command += "/usr/libexec/nexiloop-setup-helper --user-install " + join(m_agents->selected()) + "; ";
     command += "true) >> ~/.local/state/nexiloop/setup.log 2>&1 &";

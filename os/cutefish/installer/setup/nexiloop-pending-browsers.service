@@ -1,0 +1,12 @@
+[Unit]
+Description=Install browsers chosen in the nexiloopOS Setup Assistant
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/nexiloop/pending-browsers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nexiloop-setup-helper --install-pending
+
+[Install]
+WantedBy=multi-user.target
