@@ -1563,6 +1563,11 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));
     m_date->setName("date");
     if (controller->mode() == AuthController::Login) {
+        m_logo = addChild<ui::ImageView>("/usr/share/nexiloop/logo/nl-logo-dark.svg");
+        m_logo->setName("nl-logo");
+        m_logo->setFillMode(ui::ImageView::FillMode::PreserveAspectFit);
+        m_logo->setSourceSize({80, 80});
+        m_logo->setSmooth(false);
         m_greetings = nexiloopGreetings();
         if (!m_greetings.empty()) {
             m_greeting = addChild<RaisedLabel>(34, 500, kWhite, kBlack.withAlpha(0.3));
@@ -2082,10 +2087,20 @@ void AuthScreen::layout()
     m_pod->setGeometry({podLeft, height - 64 - podHeight, podWidth, podHeight});
     m_scene->setPodTop(height - 64 - podHeight);
     m_scene->setPodRevealed(true);
+    double stackTop = height - 64 - podHeight;
     if (m_greeting) {
         const ui::SizeF greeting = m_greeting->sizeHint();
-        m_greeting->setGeometry({centeredStart(width, greeting.width), height - 64 - podHeight - greeting.height - 36,
+        const double greetY = stackTop - greeting.height - 36;
+        m_greeting->setGeometry({centeredStart(width, greeting.width), greetY,
                                  greeting.width, greeting.height});
+        stackTop = greetY;
+    }
+    if (m_logo) {
+        const double logoSize = 80;
+        double logoY = stackTop - logoSize - (m_greeting ? 16 : 24);
+        if (logoY < 16)
+            logoY = 16;
+        m_logo->setGeometry({centeredStart(width, logoSize), logoY, logoSize, logoSize});
     }
 
     const ui::SizeF grid = m_picker->sizeFor(width - 48);
