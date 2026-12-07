@@ -58,6 +58,7 @@ private:
     bool setUserPicture();
     bool removeLivePackages();
     bool installBootloader();
+    void ensureBootEntry();
     bool installPackagesFromMedium(const std::vector<std::string>& packages);
     void copyLog();
     void unmountAll();
