@@ -131,7 +131,7 @@ public:
         RowLayout* layoutTiles = layoutCard->addChild<RowLayout>();
         layoutTiles->setSpacing(metrics::tileSpacing);
         const char* const layoutIds[] = {"macos", "windows", "unified"};
-        const char* const layoutNames[] = {tr("macOS Dock"), tr("Windows Taskbar"), tr("Dock only")};
+        const char* const layoutNames[] = {tr("macOS Dock"), tr("Windows Taskbar"), tr("Windows 12")};
         const char* const layoutPictures[] = {"images/layout_macos.svg", "images/layout_windows.svg",
                                               "images/layout_unified.svg"};
         for (int i = 0; i < 3; ++i) {

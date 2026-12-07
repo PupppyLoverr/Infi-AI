@@ -255,6 +255,14 @@ public:
         if (!m_bar->leftAligned()) {
             double wx = kMargin;
             for (const std::string &w : m_bar->widgets()) {
+                // Dynamic sections: a section with nothing to say gives its room back.
+                if (w == "media") {
+                    MprisPlayer *pl = m_bar->sources().player ? m_bar->sources().player() : nullptr;
+                    if (!pl || pl->title().empty())
+                        continue;
+                }
+                if (w == "stocks" && !m_bar->stock().present)
+                    continue;
                 const double width = w == "media" ? 220 : w == "stocks" ? 132 : 128;
                 if (wx + width > m_centre.x - kGap)
                     break;
@@ -394,7 +402,7 @@ public:
     {
         const RectF bar {0, 0, geometry().width, kWinHeight};
         // Mica-like tint over the live glass: translucent, never opaque.
-        p.fillRect(bar, dark() ? Color::rgb(0x1C1C1E).withAlpha(0.62) : Color::rgb(0xF3F3F5).withAlpha(0.66));
+        p.fillRect(bar, dark() ? Color::rgb(0x1C1C1E).withAlpha(0.30) : Color::rgb(0xF3F3F5).withAlpha(0.34));
         p.fillRect({0, 0, bar.width, 1}, dark() ? Color::rgb(0xFFFFFF).withAlpha(0.10) : Color::rgb(0x000000).withAlpha(0.08));
         auto hoverPlate = [&](const RectF &r, bool on, double alpha = 0.08) {
             if (on)
@@ -403,8 +411,17 @@ public:
         static const char *glyphs[3] = {"widget-4-bold", "layers-linear", "magnifer-linear"};
         for (int i = 0; i < 3; ++i) {
             hoverPlate(m_system[i], m_hover == 100 + i);
+            if (i == 0) {
+                // Start: four rounded tiles in the accent, as Windows 11's.
+                const RectF g = m_system[0].adjusted(11, 11, -11, -11);
+                const double t = (g.width - 2) / 2;
+                for (int k = 0; k < 4; ++k)
+                    p.fillPath(isl::squircle({g.x + (k % 2) * (t + 2), g.y + (k / 2) * (t + 2), t, t}, 2.5),
+                               Color::rgb(0x0A84FF).withAlpha(k == 0 ? 1.0 : 0.85));
+                continue;
+            }
             const RectF g = m_system[i].adjusted(9, 9, -9, -9);
-            isl::icon(p, glyphs[i], g, i == 0 ? Color::rgb(0x0A84FF) : fg(0.88));
+            isl::icon(p, glyphs[i], g, fg(0.88));
         }
         for (size_t i = 0; i < m_apps.size() && i < m_appRects.size(); ++i) {
             const RectF r = m_appRects[i];

@@ -7,9 +7,10 @@
 //           Search, Task View and apps with underline indicators, the tray (network, sound,
 //           battery -> Control Centre), clock and date (-> Notification Centre) and Show Desktop
 //           at the far right. Windows reserve its height; the top bar and the notch are hidden.
-//   unified (also the old value "taskbar") the dock-only layout: floating glass capsules with
+//   unified (also the old value "taskbar") the "Windows 12" layout: floating glass capsules with
 //           Start, Task View, Search and the apps in the middle, widgets (weather, stocks, media)
-//           on the left and tray + clock on the right; no top bar, everything lives in the dock.
+//           on the left and tray + clock on the right; no top bar, everything lives in the bar.
+//           Its sections are dynamic: media only while something plays, stocks once a quote came.
 // The macOS Dock (DockWindow) is suppressed while either bar shows; both draw from its DockModel.
 
 #ifndef CUTEFISH_SHELL_DOCK_TASKBAR_TASKBAR_H_

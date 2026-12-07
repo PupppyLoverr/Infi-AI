@@ -307,7 +307,13 @@ DockVisibilityState DockLayoutManager::computeVisibility(const Window *dock,
         // top of it (desktop, the last such window closed or minimized) it comes back on its own.
         if (workspace == WorkspaceState::Maximized)
             return DockVisibilityState::AutoHide;
-        const base::Rect dockBounds = reachedBounds(dock, edgeFor(dock->bounds(), output));
+        // The drawn dock, not its (full-width) surface: the input insets trim it to the glass.
+        base::Rect dockBounds = reachedBounds(dock, edgeFor(dock->bounds(), output));
+        const Insets inset = dock->clientInputInsets();
+        if (inset.left + inset.right < dockBounds.width() && inset.top + inset.bottom < dockBounds.height())
+            dockBounds = base::Rect(dockBounds.x() + inset.left, dockBounds.y() + inset.top,
+                                    dockBounds.width() - inset.left - inset.right,
+                                    dockBounds.height() - inset.top - inset.bottom);
         const auto &windows = m_manager->windows();
         const bool covered = std::any_of(windows.begin(), windows.end(), [&](const Window *window) {
             return isWorkspaceWindow(window) && window->stateType() != WindowStateType::Minimized
