@@ -1,0 +1,4 @@
+# nexiloopOS: ModemManager is not started at boot (0610-nexiloop-perf); it starts when a device
+# ModemManager's own rules mark as a modem candidate appears (USB/PCIe WWAN modems, phones).
+ACTION=="add", ENV{ID_MM_CANDIDATE}=="1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ModemManager.service"
+ACTION=="add", SUBSYSTEM=="wwan", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ModemManager.service"

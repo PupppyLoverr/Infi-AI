@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <clocale>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 #include <utility>
@@ -31,6 +32,20 @@ static Application* s_instance = nullptr;
 static bool s_wholeScaleRendering = false;
 static bool s_outputScaleComposition = false;
 static bool s_headlessSessionBus = false;
+static bool s_loadOnDemand = false;
+// The locale the fonts load for when they load on demand (one application per process; kept out
+// of Application so its layout stays that of the packages built against it).
+static std::string s_textLocale;
+
+// Session daemons that show a window only now and then (an authentication dialog, a
+// notification, a crash report). They come prebuilt, so the toolkit knows them by name;
+// CUTEFISH_LOAD_ON_DEMAND=1/0 forces it either way.
+static bool loadsOnDemand(const std::string& applicationId)
+{
+    if (const char* forced = std::getenv("CUTEFISH_LOAD_ON_DEMAND"))
+        return std::strcmp(forced, "1") == 0;
+    return s_loadOnDemand || applicationId == "cutefish-polkit-agent" || applicationId == "cutefish-services";
+}
 
 Application::Application(int argc, char** argv, Platform platform)
     : m_arguments(argv, argv + argc)
@@ -41,6 +56,7 @@ Application::Application(int argc, char** argv, Platform platform)
     i18n::bindDomain(kTranslationDomain);
     std::error_code error;
     m_applicationId = std::filesystem::read_symlink("/proc/self/exe", error).filename();
+    const bool onDemand = platform == Platform::Wayland && loadsOnDemand(m_applicationId);
     // The xdg-activation contract: the token is this process's alone, not
     // its children's. Taken before the font thread starts, as unsetenv() is
     // not thread-safe.
@@ -55,7 +71,9 @@ Application::Application(int argc, char** argv, Platform platform)
     // Fontconfig reads its configuration and caches while the compositor
     // connection, the appearance settings and the application's views are
     // set up.
-    if (platform == Platform::Wayland)
+    if (onDemand)
+        s_textLocale = ctypeLocale;
+    else if (platform == Platform::Wayland)
         m_textLoader = std::thread([this, ctypeLocale] { m_text = std::make_unique<TextContext>(ctypeLocale); });
     else
         m_text = std::make_unique<TextContext>(ctypeLocale);
@@ -74,7 +92,8 @@ Application::Application(int argc, char** argv, Platform platform)
         m_connection = wayland::Connection::open(*m_loop);
         if (!m_connection)
             std::exit(1);
-        m_gpu = gpu::EglContext::createInBackground(m_connection->display());
+        if (!onDemand)
+            m_gpu = gpu::EglContext::createInBackground(m_connection->display());
         m_connection->onOutputsChanged = [this] {
             screensChanged();
         };
@@ -134,6 +153,18 @@ void Application::setHeadlessSessionBus(bool enabled)
     s_headlessSessionBus = enabled;
 }
 
+void Application::setLoadOnDemand(bool enabled)
+{
+    s_loadOnDemand = enabled;
+}
+
+gpu::EglContext& Application::gpu() const
+{
+    if (!m_gpu)
+        m_gpu = gpu::EglContext::createInBackground(m_connection->display());
+    return *m_gpu;
+}
+
 void Application::setOutputScaleComposition(bool enabled)
 {
     s_outputScaleComposition = enabled;
@@ -151,6 +182,8 @@ TextContext& Application::text() const
         if (m_fontsChangedWhileLoading)
             m_text->clearFontCaches();
     }
+    if (!m_text)
+        m_text = std::make_unique<TextContext>(s_textLocale);
     return *m_text;
 }
 
@@ -158,7 +191,7 @@ void Application::fontsChanged()
 {
     if (m_textLoader.joinable())
         m_fontsChangedWhileLoading = true;
-    else
+    else if (m_text)
         m_text->clearFontCaches();
 }
 

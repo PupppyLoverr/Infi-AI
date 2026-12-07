@@ -1,0 +1,34 @@
+#!/bin/sh
+# nexiloopOS perf: fewer daemons at boot and in the session. Everything removed here still starts
+# on demand (D-Bus activation, a socket or a udev rule), so no feature is lost; see docs/perf.md.
+set -e
+
+# Started by D-Bus or a socket when first used, not at boot. Only the target "wants" link goes:
+# the D-Bus alias links (dbus-org.freedesktop.Avahi, dbus-fi.w1.wpa_supplicant1, ...) that
+# activation needs stay.
+unwant() { # target unit
+  rm -f "/etc/systemd/system/$1.wants/$2"
+}
+unwant multi-user.target avahi-daemon.service       # avahi-daemon.socket + D-Bus start it (mDNS, .local)
+unwant multi-user.target wpa_supplicant.service     # NetworkManager starts it over D-Bus
+unwant graphical.target udisks2.service             # Files/Disks start it over D-Bus
+unwant graphical.target accounts-daemon.service     # the greeter/Settings start it over D-Bus
+# ModemManager: started by 90-nexiloop-modem-on-demand.rules when a modem is plugged in.
+if [ -e /usr/lib/systemd/system/ModemManager.service ]; then
+  unwant multi-user.target ModemManager.service
+fi
+# man pages are not installed (0600-nexiloop-slim), so the man-db cache job has nothing to do.
+rm -f /etc/systemd/system/timers.target.wants/man-db.timer
+
+# Accessibility bus: started by D-Bus (org.a11y.Bus) when an app or a screen reader asks for it,
+# instead of two idle processes in every session.
+f=/etc/xdg/autostart/at-spi-dbus-bus.desktop
+if [ -e "$f" ] && ! grep -q '^Hidden=true' "$f"; then
+  printf 'Hidden=true\n' >> "$f"
+fi
+
+# zram swap in place of a disk swap file when the generator is installed.
+if [ -e /usr/lib/systemd/system-generators/zram-generator ]; then
+  echo "nexiloop-perf: zram swap enabled (/etc/systemd/zram-generator.conf)"
+fi
+echo "nexiloop-perf: boot-time daemons trimmed"
