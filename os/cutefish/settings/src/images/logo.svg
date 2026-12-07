@@ -1,57 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg width="128" height="60" viewBox="0 0 128 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- nexiloop nL wordmark: original pixel mark, same grid as branding/tools/make-logo.py -->
-  <rect x="26.677" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="36.714" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="41.732" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="26.677" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="51.768" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="26.677" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="51.768" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="26.677" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="51.768" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="26.677" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="51.768" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="26.677" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="31.695" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="46.750" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="51.768" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="7.732" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="7.732" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="12.750" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="12.750" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="17.768" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="22.786" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="27.805" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="32.823" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="37.841" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="66.823" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="71.841" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="76.859" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="81.877" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="86.895" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="91.914" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <rect x="96.932" y="42.859" width="4.391" height="4.391" rx="0.836" fill="url(#nl)"/>
-  <defs>
-    <linearGradient id="nl" x1="64.0" y1="57.599999999999994" x2="64.0" y2="2.400000000000002" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5558FF"/>
-      <stop offset="1" stop-color="#00C0FF"/>
-    </linearGradient>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <!-- Official nL monogram, reconstructed from the woozlitofficial profile picture. -->
+  <rect width="160" height="160" fill="#000000"/>
+  <g fill="#FFFFFF">
+  <rect x="32" y="70" width="14" height="43"/>
+  <rect x="72" y="70" width="13" height="43"/>
+  <rect x="45" y="59" width="27" height="5"/>
+  <rect x="39" y="64" width="40" height="5"/>
+  <rect x="34" y="69" width="50" height="1"/>
+  <rect x="88" y="37" width="14" height="65"/>
+  <rect x="95" y="102" width="33" height="6"/>
+  <rect x="101" y="108" width="27" height="5"/>
+  </g>
 </svg>
-

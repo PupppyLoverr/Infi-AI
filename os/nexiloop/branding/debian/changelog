@@ -1,3 +1,11 @@
+nexiloop-branding (1.0~20261207.1) trixie; urgency=medium
+
+  * Official nL monogram from the woozlitofficial profile picture:
+    white-on-dark, black-on-light and transparent SVG variants, app icon,
+    menu-bar rasters, Plymouth mark and fastfetch logo.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Mon, 07 Dec 2026 14:20:00 +0800
+
 nexiloop-branding (1.0~20261207) trixie; urgency=medium
 
   * Console issue and fastfetch logo say nexiloopOS; ship the nL wordmark.

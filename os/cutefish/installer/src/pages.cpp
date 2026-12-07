@@ -29,8 +29,8 @@ using cutefish::i18n::format;
 using cutefish::i18n::tr;
 namespace strings = cutefish::base::strings;
 
-static constexpr double kLogoWidth = 168;
-static constexpr double kLogoHeight = 78;
+static constexpr double kLogoWidth = 96;
+static constexpr double kLogoHeight = 96;
 // Half a row at a list's end says that it scrolls.
 static constexpr double kLanguageRowsShown = 5.5;
 static constexpr double kTallRowsShown = 3.5;
