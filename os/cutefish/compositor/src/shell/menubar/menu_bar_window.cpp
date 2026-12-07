@@ -25,6 +25,9 @@
 #include "shell/menubar/device_usage.h"
 #include "shell/menubar/menu_bar_backdrop.h"
 #include "shell/menubar/status_icon.h"
+#include "ui/painter.h"
+#include "wm/window.h"
+#include "wm/window_manager.h"
 #include "shell/menubar/status_items_view.h"
 #include "shell/menubar/system_tray_view.h"
 #include "shell/menubar/vpn_notifier.h"
@@ -35,6 +38,7 @@
 #include "render/renderer.h"
 #include "ui/theme.h"
 #include "wm/status_items.h"
+#include "ui/painter.h"
 #include "wm/window.h"
 #include "wm/window_manager.h"
 
@@ -71,6 +75,14 @@ protected:
                     bar->updateLook();
             });
         }
+    }
+
+    void paint(ui::Painter &painter) override
+    {
+        if (m_bar->m_divider.a == 0)
+            return;
+        const ui::RectF bounds = localRect();
+        painter.fillRect({bounds.x, bounds.y + bounds.height - 1, bounds.width, 1}, m_bar->m_divider);
     }
 
     void childrenLaidOut() override
@@ -211,6 +223,13 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         setDeviceUsage(DeviceUsage::create(&m_shell->tasks()));
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { updateGeometry(); }));
     m_subscriptions.push_back(m_window->mappedChanged.connect([this] { updateLook(); }));
+    if (wm::WindowManager *wm = m_shell->windowManager()) {
+        const auto changed = [this](wm::Window *) { updateWindowsOpen(); };
+        m_subscriptions.push_back(wm->windowAdded.connect(changed));
+        m_subscriptions.push_back(wm->windowRemoved.connect(changed));
+        m_subscriptions.push_back(wm->windowVisibilityChanged.connect(changed));
+        m_subscriptions.push_back(wm->windowMoved.connect(changed));
+    }
 
     updateGeometry();
     updateBattery();
@@ -295,10 +314,20 @@ void MenuBarWindow::updateLook()
     const bool opaque = render::opaqueBackdrop().has_value();
     bool light = m_backdrop->isValid() ? m_backdrop->useLightForeground() : dark;
     m_fill = {0, 0, 0, 0};
+    m_divider = {0, 0, 0, 0};
     if (opaque) {
         m_fill = dark ? ui::Color::rgb(0x202020) : ui::Color::rgb(0xDADADA);
         light = dark;
+    } else if (m_windowsOpen) {
+        // Acrylic: a dense translucent fill over the glass, its foreground following the
+        // fill rather than the wallpaper.
+        m_fill = dark ? ui::Color::rgb(0x1E1E20) : ui::Color::rgb(0xF2F2F4);
+        m_fill.a = dark ? 0xD6 : 0xD9;
+        m_divider = dark ? ui::Color::rgb(0x000000) : ui::Color::rgb(0x000000);
+        m_divider.a = dark ? 0x80 : 0x24;
+        light = dark;
     }
+    m_root->requestPaint();
     m_window->window()->setBackgroundColor(m_fill);
     m_lightContents = light;
     if (m_appMenus)
@@ -313,6 +342,27 @@ void MenuBarWindow::updateLook()
     m_clock->updateLook();
     m_recording->updateLook();
     m_agentControl->updateLook();
+}
+
+bool MenuBarWindow::windowsOnScreen() const
+{
+    const wm::WindowManager *wm = m_shell->windowManager();
+    if (!wm)
+        return false;
+    const base::Rect bar = m_window->geometry();
+    return std::any_of(wm->windows().begin(), wm->windows().end(), [&](const wm::Window *window) {
+        return !window->isShellWindow() && !window->isPopup() && window->isVisible()
+                && window->bounds().intersects(base::Rect(bar.x(), bar.y(), bar.width(), 1 << 16));
+    });
+}
+
+void MenuBarWindow::updateWindowsOpen()
+{
+    const bool open = windowsOnScreen();
+    if (open == m_windowsOpen)
+        return;
+    m_windowsOpen = open;
+    updateLook();
 }
 
 void MenuBarWindow::platePainted()

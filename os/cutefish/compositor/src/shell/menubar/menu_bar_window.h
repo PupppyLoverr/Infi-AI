@@ -134,6 +134,12 @@ private:
     int m_clockWatch = 0;
     bool m_lightContents = false;
     ui::Color m_fill {0, 0, 0, 0};
+    // nexiloop: with an app window on screen the bar turns frosted with a hairline divider;
+    // over an empty desktop it is clear glass.
+    ui::Color m_divider {0, 0, 0, 0};
+    bool m_windowsOpen = false;
+    bool windowsOnScreen() const;
+    void updateWindowsOpen();
     // In window coordinates; empty for none.
     ui::RectF m_blurPlate;
     std::vector<base::Subscription> m_subscriptions;
