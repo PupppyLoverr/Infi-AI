@@ -5,6 +5,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <string>
 
 #include "base/paths.h"
 #include "base/settings.h"
@@ -19,11 +22,38 @@ DockSettings::DockSettings()
     const Settings shell(paths::cutefishConfig("shell"));
     m_iconSize = int(shell.intValue("Dock/IconSize"));
     m_direction = int(shell.intValue("Dock/Direction"));
-    m_visibility = int(shell.intValue("Dock/Visibility"));
+    m_visibility = int(shell.intValue("Dock/Visibility", 2));
     m_style = shell.intValue("Dock/Style", 0) == 1 ? 1 : 0;
     m_glassTint = std::clamp(shell.doubleValue("Dock/GlassTint", 0.5), 0.0, 1.0);
     m_minimizedArea = shell.boolValue("Dock/MinimizedArea", true);
     m_magnifiedIconSize = int(shell.intValue("Dock/MagnifiedIconSize", 0));
+    // shell.conf of nexiloop is a plain INI the shell reads itself.
+    const char* config = getenv("XDG_CONFIG_HOME");
+    const char* home = getenv("HOME");
+    const std::string path = (config && *config ? std::string(config) : std::string(home ? home : "/tmp") + "/.config")
+            + "/nexiloop/shell.conf";
+    std::ifstream in(path);
+    std::string line, section;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        if (!line.empty() && line.front() == '[') {
+            section = line;
+            continue;
+        }
+        if (section == "[Dock]" && line.rfind("Layout=", 0) == 0) {
+            const std::string v = line.substr(7);
+            m_layout = v == "windows" ? "windows" : (v == "unified" || v == "taskbar") ? "unified" : "macos";
+        }
+    }
+}
+
+void DockSettings::setLayout(const std::string& layout)
+{
+    if (layout == m_layout)
+        return;
+    m_dock.send("setLayout", layout);
+    m_layout = layout;
 }
 
 // Called on every slider move; none of these waits for the dock.

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <string>
+
 #include "base/dbus.h"
 
 namespace settings {
@@ -39,6 +41,11 @@ public:
     int magnifiedIconSize() const { return m_magnifiedIconSize; }
     void setMagnifiedIconSize(int size);
 
+    // nexiloop: the desktop layout, "macos", "windows" or "unified" ([Dock] Layout in
+    // ~/.config/nexiloop/shell.conf); the shell switches it live.
+    const std::string& layout() const { return m_layout; }
+    void setLayout(const std::string& layout);
+
 private:
     cutefish::base::dbus::Proxy m_dock;
     int m_iconSize = 0;
@@ -48,6 +55,7 @@ private:
     double m_glassTint = 0.5;
     bool m_minimizedArea = true;
     int m_magnifiedIconSize = 0;
+    std::string m_layout = "macos";
 };
 
 } // namespace settings

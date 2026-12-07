@@ -125,6 +125,27 @@ public:
     explicit DockPage(SettingsWindow& window)
         : Page(window, tr("Dock & Desktop"))
     {
+        // nexiloop: the three desktop layouts, applied live.
+        Section* layouts = content()->addChild<Section>(tr("Desktop layout"));
+        Card* layoutCard = layouts->addChild<Card>();
+        RowLayout* layoutTiles = layoutCard->addChild<RowLayout>();
+        layoutTiles->setSpacing(metrics::tileSpacing);
+        const char* const layoutIds[] = {"macos", "windows", "unified"};
+        const char* const layoutNames[] = {tr("macOS Dock"), tr("Windows Taskbar"), tr("Dock only")};
+        const char* const layoutPictures[] = {"images/layout_macos.svg", "images/layout_windows.svg",
+                                              "images/layout_unified.svg"};
+        for (int i = 0; i < 3; ++i) {
+            ImageSelectionItem* tile = layoutTiles->addChild<ImageSelectionItem>(
+                    dataPath(layoutPictures[i]), layoutNames[i], SizeF{112, 72});
+            tile->setName(std::string("dock:layout:") + layoutIds[i]);
+            tile->onClicked = [this, id = std::string(layoutIds[i])] {
+                m_settings.setLayout(id);
+                updateLayout();
+            };
+            m_layouts.push_back(tile);
+        }
+        updateLayout();
+
         Section* position = content()->addChild<Section>(tr("Dock"));
         Card* positions = position->addChild<Card>();
         RowLayout* tiles = positions->addChild<RowLayout>();
@@ -192,7 +213,7 @@ public:
         dockStyle->onCurrentChanged = [this](int index) { m_settings.setStyle(index); };
 
         SegmentedRow* mode = sliders->addChild<SegmentedRow>(
-                tr("Display mode"), std::vector<std::string>{tr("Always show"), tr("Always hide"), tr("Smart hide")});
+                tr("Auto-hide"), std::vector<std::string>{tr("Never hide"), tr("Always auto-hide"), tr("Hide when covered")});
         SegmentedControl* visibility = mode->control();
         visibility->setName("dock:displayMode");
         visibility->setCurrentIndex(m_settings.visibility());
@@ -214,6 +235,13 @@ public:
 private:
     void updateGlass() { m_glass->setEnabled(!m_appearance.reduceTransparency()); }
 
+    void updateLayout()
+    {
+        static const char* const ids[] = {"macos", "windows", "unified"};
+        for (size_t i = 0; i < m_layouts.size(); ++i)
+            m_layouts[i]->setChecked(m_settings.layout() == ids[i]);
+    }
+
     void updateDirection()
     {
         for (size_t i = 0; i < m_directions.size(); ++i)
@@ -224,6 +252,7 @@ private:
     Appearance m_appearance;
     cutefish::base::Subscription m_subscription;
     std::vector<ImageSelectionItem*> m_directions;
+    std::vector<ImageSelectionItem*> m_layouts;
     SliderRow* m_glass;
 };
 
