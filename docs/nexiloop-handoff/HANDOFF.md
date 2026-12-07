@@ -74,3 +74,33 @@ f28e9dae9 wip/nexiloop-spotlight
 1a7a25d67 wip/nexiloop-store
 main (grok-consolidation-of-branches-rewrite) = 60700df9d (before this docs commit)
 ```
+
+## Final state (6 Dec 2026, 8:30 PM PT)
+
+Main (`grok-consolidation-of-branches-rewrite`) now contains merges of every parked feature branch. Merge tip: `995bfed52` (merge of the ISO fixes cd31fc710 / 275f9d409 on top). Merged with plain merge commits, no force-push. Compile checks only (no VM): compositor `ninja` in the nx-dock cbuild built clean at the merged tree; filemanager built clean except `mountd/smbbackend.cpp` (missing libsmbclient.h on this box, environment, not a code error); store has no CMakeLists yet (not wired into any build), its sources were only syntax-checked (store.cpp needs base/dbus.h from the real tree).
+
+### Merged into main
+| Branch | Tip SHA merged | Notes |
+|---|---|---|
+| wip/nexiloop-agentdesk | 5f99c3305 | clean |
+| wip/nexiloop-fix | 4a7f7b4f9 | clean (compositor, builds) |
+| wip/nexiloop-perf | 4e0b9b3aa | clean; touches ISO hooks/package-lists/udev/toolkit, so watch the ISO CI |
+| wip/nexiloop-finder | ce6ff3469 | clean; bottom Tags area removed, tags in right-click menu, Copy Path |
+| wip/nexiloop-store | 1a7a25d67 | clean, additive only (os/nexiloop/store, no CMake wiring yet) |
+| wip/nexiloop-browser | ddbb55dad | conflict in installer/setup/setup_window.cpp resolved: kept `networkIsOnline()` |
+| wip/nexiloop-desktops | 11079b501 | clean |
+| wip/nexiloop-spotlight | f28e9dae9 | conflict in compositor_shell.cpp resolved: kept main's `NEXILOOP_HEADLESS_SERVICES` block (registers Spotlight + screenshot services) |
+| wip/nexiloop-gestures | 4eb5e7aa8 | conflict in wm/gestures/wm_gesture_handler.cpp resolved: took gestures' `claimGesture` (GestureOptions); desktops' 4-finger desk-switch constants (kDeskSwitchFingers/Alt) may no longer be used there, so re-check 4-finger desktop swipe |
+
+None were skipped. The wip/* branches are kept on the remote (do not delete).
+
+### Remaining work (nothing below is verified in a VM)
+1. **VM-verify every merged feature** (none were booted after merging): Finder tags/Copy Path, Spotlight, virtual desktops (Ctrl+Shift+D, notch shelf, overview), App Store, setup browser choice + skip warning, trackpad gestures (esp. 4-finger desktop swipe vs the gesture conflict resolution), perf config (measure real idle RAM), agent desktop in VM, bug-fix commit.
+2. **App Store wiring**: add CMakeLists/packaging for os/nexiloop/store and put it in the image/dock/Launchpad.
+3. **ISO**: confirm packages + ISO CI still green after these merges (perf touched iso hooks/package lists).
+4. Bugs not re-verified: Chromium, video player, Settings lag.
+5. **Traffic lights**: GTK3 group hover (only the hovered light shows its glyph); nexiloop Terminal Luau lights untested in VM; focused Settings screenshot; gtest suites; Notes (gpui).
+6. Dock modes re-verify on a fresh build (macOS / Windows 11 / Windows 12; no top bar or notch in Windows modes).
+7. Rebrand: live screenshots of About / login / Plymouth with the nL logo.
+8. **Never started** (branches wip/nexiloop-gaming, -install, -fontbatt, -gpu, -phone, -hw sit at the main base): Gaming pack with Xbox-style controller mode (Steam/Proton/FPS overlay, "will it run" badge, EAC v2 note, Valorant will not run); drop-to-install .dmg/.exe/.deb with Mac/Windows apps running smoothly (wire os/nexiloop/macapps, winapps); font presets (crisp, apply to browsers/Electron); battery mode + sleep-drain fix; NVIDIA auto-drivers + Graphics panel (FPS cap, power, hybrid GPU); Android pairing (KDE Connect protocol, send-to-phone in notch); printer/scanner auto-setup + Hardware Health page; Windows 10 migration helper (no branch yet).
+9. **Deferred by Aarav**: update snapshots with boot-menu Undo.
