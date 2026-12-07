@@ -4,6 +4,10 @@
 
 #include "render/egl_context.h"
 
+#include <cstdlib>
+
+#include "render/renderer.h"
+
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 #include <algorithm>
@@ -190,6 +194,13 @@ bool EglContext::makeCurrent(EGLSurface surface)
         m_glesVersion = glString(GL_VERSION);
         CF_INFO(cfRender).printf("GLES renderer: %s", m_glesRenderer.c_str());
         CF_INFO(cfRender).printf("GLES version: %s", m_glesVersion.c_str());
+        const bool software = m_glesRenderer.find("llvmpipe") != std::string::npos
+                || m_glesRenderer.find("softpipe") != std::string::npos
+                || m_glesRenderer.find("swrast") != std::string::npos;
+        if (software && !std::getenv("NEXILOOP_FULL_EFFECTS")) {
+            CF_INFO(cfRender) << "Software renderer: the shell's glass is drawn opaque";
+            setSoftwareRendering(true);
+        }
     }
     return true;
 }

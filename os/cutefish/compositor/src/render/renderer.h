@@ -51,6 +51,14 @@ struct ShadowLobe {
 std::optional<Color> opaqueBackdrop();
 void setOpaqueBackdrop(std::optional<Color> color);
 
+// A software rasterizer (llvmpipe, softpipe, swrast; a VM without GPU acceleration): a live
+// backdrop blur there costs whole CPU cores a frame, so the shell draws its glass opaque, as with
+// Reduce Transparency. NEXILOOP_FULL_EFFECTS=1 keeps the blur.
+bool softwareRendering();
+void setSoftwareRendering(bool software);
+// Called (on the thread that sets it) when it changes.
+void addSoftwareRenderingObserver(std::function<void()> callback);
+
 inline bool usesOpaqueBackdrop(const GlassParams &glass)
 {
     return !glass.ignoresOpaqueBackdrop && opaqueBackdrop().has_value();

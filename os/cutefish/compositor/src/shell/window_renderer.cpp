@@ -5,6 +5,11 @@
 #include "shell/window_renderer.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
 
 #include "render/renderer.h"
 #include "shell/shell_window.h"
@@ -51,6 +56,28 @@ bool WindowRenderer::hasPendingContent(const base::Rect &viewport) const
     });
 }
 
+// NEXILOOP_FRAME_TRACE=1: every 10 s, which shell windows rendered and how often (stderr).
+void WindowRenderer::traceProduced(const ShellWindow *window)
+{
+    static const bool on = std::getenv("NEXILOOP_FRAME_TRACE") != nullptr;
+    if (!on)
+        return;
+    static std::map<std::string, int> counts;
+    static auto since = std::chrono::steady_clock::now();
+    const base::Size size = window->drawnBounds().size();
+    counts["role" + std::to_string(int(window->role())) + ":" + std::to_string(size.width()) + "x"
+           + std::to_string(size.height())]++;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - since < std::chrono::seconds(10))
+        return;
+    std::string line = "nexiloop frame trace (10 s):";
+    for (const auto &[key, count] : counts)
+        line += " " + key + "=" + std::to_string(count);
+    std::fprintf(stderr, "%s\n", line.c_str());
+    counts.clear();
+    since = now;
+}
+
 void WindowRenderer::produceContent(render::Renderer &renderer)
 {
     if (m_scheduled.empty())
@@ -67,6 +94,7 @@ void WindowRenderer::produceContent(render::Renderer &renderer)
         m_pass.erase(m_pass.begin());
         m_lastPass.push_back(window);
         window->produceFrame(renderer, frameTimeNs);
+        traceProduced(window);
         // A window this render changed is drawn in this pass too, or the frame
         // shows its new state without its pixels.
         for (auto it = m_scheduled.begin(); it != m_scheduled.end();) {
