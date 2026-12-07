@@ -6,3 +6,7 @@ set -e
 # the live system. Binary hooks run in the image's directory.
 mkdir -p boot/grub/themes
 cp -r ../chroot/usr/share/grub/themes/cutefish boot/grub/themes/
+# The nexiloopOS theme (includes.binary: theme.txt and background.png) takes the
+# Cutefish theme's menu pixmaps.
+mkdir -p boot/grub/themes/nexiloop
+cp boot/grub/themes/cutefish/*.png boot/grub/themes/nexiloop/
