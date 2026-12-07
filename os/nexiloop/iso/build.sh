@@ -96,13 +96,14 @@ cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
 cp "$HERE"/hooks/*.hook.binary config/hooks/normal/ 2>/dev/null || true
 # Installer fast mode image (live/rootfs.img.zst): off by default, it roughly doubles the ISO.
 [[ "${NEXILOOP_FAST_IMAGE:-0}" == 1 ]] && cp "$HERE"/hooks-optional/9000-nexiloop-fast-image.hook.binary config/hooks/normal/
+# security on: the package build container (debian:trixie + security) links the newer libavcodec61 (7.1.6, trixie-security); the ISO must see the same archive
 lb config \
   --mode debian --distribution trixie --architecture "$ARCH" \
   --binary-image "$IMAGE" "${BOOTOPTS[@]}" \
   --archive-areas "main contrib non-free-firmware" \
   --firmware-chroot false \
   --apt-recommends false \
-  --security false \
+  --security true \
   --apt-indices false \
   --apt-source-archives false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
