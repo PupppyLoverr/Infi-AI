@@ -197,8 +197,9 @@ bool EglContext::makeCurrent(EGLSurface surface)
         const bool software = m_glesRenderer.find("llvmpipe") != std::string::npos
                 || m_glesRenderer.find("softpipe") != std::string::npos
                 || m_glesRenderer.find("swrast") != std::string::npos;
-        if (software && !std::getenv("NEXILOOP_FULL_EFFECTS")) {
-            CF_INFO(cfRender) << "Software renderer: the shell's glass is drawn opaque";
+        const char *full = std::getenv("NEXILOOP_FULL_EFFECTS");
+        if (software && !(full && *full && std::string(full) != "0")) {
+            CF_INFO(cfRender) << "Software renderer: glass stays translucent, without live blur (NEXILOOP_FULL_EFFECTS=1 for blur)";
             setSoftwareRendering(true);
         }
     }

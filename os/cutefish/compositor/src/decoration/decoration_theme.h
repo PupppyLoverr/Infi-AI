@@ -147,7 +147,6 @@ public:
     void clearTextures();
 
 private:
-    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     void notifyObservers();
     void applyOpaqueBackdrop();
 

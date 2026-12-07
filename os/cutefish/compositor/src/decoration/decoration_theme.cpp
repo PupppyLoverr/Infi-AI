@@ -39,17 +39,7 @@ Metrics::Metrics()
 {
 }
 
-Theme::Theme()
-{
-    std::weak_ptr<bool> alive = m_alive;
-    render::addSoftwareRenderingObserver([this, alive] {
-        if (alive.expired())
-            return;
-        applyOpaqueBackdrop();
-        clearTextures();
-        notifyObservers();
-    });
-}
+Theme::Theme() = default;
 
 Theme::~Theme() = default;
 
@@ -86,7 +76,7 @@ void Theme::setReduceTransparency(bool reduce)
 
 void Theme::applyOpaqueBackdrop()
 {
-    render::setOpaqueBackdrop(m_reduceTransparency || render::softwareRendering() ? std::optional(palette().opaqueBackdrop) : std::nullopt);
+    render::setOpaqueBackdrop(m_reduceTransparency ? std::optional(palette().opaqueBackdrop) : std::nullopt);
 }
 
 void Theme::setCaptionPointSize(double points)
