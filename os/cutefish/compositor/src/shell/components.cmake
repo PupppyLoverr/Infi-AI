@@ -217,6 +217,11 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/snaplayouts/snap_layouts_popover.h
     src/shell/spotlight/spotlight.cpp
     src/shell/spotlight/spotlight.h
+    src/shell/spotlight/spotlight_calc.cpp
+    src/shell/spotlight/spotlight_calc.h
+    src/shell/spotlight/spotlight_data.h
+    src/shell/spotlight/spotlight_index.cpp
+    src/shell/spotlight/spotlight_index.h
     src/shell/dock/taskbar/taskbar.cpp
     src/shell/dock/taskbar/taskbar.h
 )

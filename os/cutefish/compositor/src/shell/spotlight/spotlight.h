@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_SPOTLIGHT_SPOTLIGHT_H_
 #define CUTEFISH_SHELL_SPOTLIGHT_SPOTLIGHT_H_
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -19,33 +20,48 @@ class Object;
 
 namespace cutefish::shell {
 
+namespace spotlight {
+class FileIndex;
+}
 class ShellWindow;
 class SpotlightView;
 
-// "Search or Ask": the nexiloop Spotlight capsule. Filters All, Apps, Files,
-// Actions, Clipboard and Ask (Ctrl+1..6, Tab cycles), ranked results, Return
-// opens the selection; Ask hands the query to the Ask browser / agent.
-// Serves org.nexiloop.Spotlight.
+// nexiloop Spotlight: one resident glass panel (Super+Space) that finds apps, files, Settings
+// panes, actions, clipboard entries, sums and unit conversions. It lives in the compositor
+// process: the window and its views are built once at start and show()/hide() only flip
+// visibility, so opening is a repaint, never a launch.
+//
+// Layout: a field slab and four "keys" (Apps, Files, Actions, Clipboard) on one row; below them
+// a results card with sections on the left and a preview on the right. Serves org.nexiloop.Spotlight.
 class Spotlight : public Component
 {
 public:
-    enum class Filter { All, Apps, Files, Actions, Clipboard, Ask };
-    enum class Kind { App, File, Action, Clipboard, Ask };
+    enum class Filter { All, Apps, Files, Actions, Clipboard };
+    enum class Kind { Calc, App, Setting, File, Action, Clipboard, Ask, Web };
 
     struct Result {
         Kind kind;
         std::string title;
         std::string subtitle;
-        std::string icon;    // theme icon name or file
-        std::string target;  // desktop id, path, action id, clipboard row, query
+        std::string icon;    // theme icon name, or a K22 glyph name when `glyph`
+        std::string target;  // desktop id, path, action id, settings page, clipboard row, query
         int score = 0;
+        bool glyph = false;
+        bool directory = false;
     };
 
     struct Sources {
         std::function<std::vector<std::string>()> clipboard;
         std::function<void(int row)> copyClipboard;
+        std::function<void(const std::string &text)> copyText;
         std::function<void(const std::vector<std::string> &command)> run;
+        // `cutefish-settings -m <page>`
+        std::function<void(const std::string &page)> openSettings;
+        // Actions only the shell can do ("overview", "clipboard"); false when it cannot.
+        std::function<bool(const std::string &id)> special;
     };
+
+    struct Preview;
 
     static const std::vector<std::string> &filterNames();
 
@@ -62,33 +78,48 @@ public:
     const std::string &query() const { return m_query; }
     void setFilter(Filter filter);
     Filter filter() const { return m_filter; }
+    // Ctrl+1..4 on a key: pressing the active one again returns to All.
+    void toggleFilter(Filter filter);
     void cycleFilter(int step);
     void moveSelection(int step);
-    int selection() const { return m_selection; }
+    // Tab: the first result of the next (or previous) section.
+    void moveSection(int step);
     void activate(int index = -1);
+    // Ctrl+Enter: show the file in Files (or open the folder that holds it).
+    void reveal(int index = -1);
+    int selection() const { return m_selection; }
     const std::vector<Result> &results() const { return m_results; }
 
     // Ranking, exposed for tests: prefix > word prefix > substring > in order.
     static int match(const std::string &query, const std::string &text);
 
+    // Milliseconds from the last show() to the first frame that carried the panel (0 until one).
+    double lastOpenMs() const { return m_lastOpenMs; }
+
 private:
+    friend class SpotlightView;
     void search();
-    void indexFiles();
+    Preview buildPreview(int index) const;
     void place();
-    void applyGlass();
-    void resize();
+    void runScriptLine(const std::string &line);
+    void resizeWindow();
+    void applyGlassFromView();
 
     Shell *m_shell;
     Sources m_sources;
     std::unique_ptr<ShellWindow> m_window;
     SpotlightView *m_view = nullptr;
+    std::unique_ptr<spotlight::FileIndex> m_index;
     std::string m_query;
     Filter m_filter = Filter::All;
     int m_selection = 0;
     std::vector<Result> m_results;
-    std::vector<std::string> m_files;
     bool m_hadKeyboard = false;
+    std::chrono::steady_clock::time_point m_shownAt;
+    bool m_awaitingFrame = false;
+    double m_lastOpenMs = 0;
     std::unique_ptr<base::dbus::Object> m_service;
+    std::unique_ptr<base::Timer> m_script;
     std::vector<base::Subscription> m_subscriptions;
 };
 

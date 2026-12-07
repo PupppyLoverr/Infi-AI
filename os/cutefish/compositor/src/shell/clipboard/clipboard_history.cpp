@@ -251,6 +251,13 @@ void ClipboardHistory::copy(int row)
     });
 }
 
+void ClipboardHistory::copyText(const std::string &text)
+{
+    if (text.empty())
+        return;
+    m_monitor.setSelection({{"text/plain;charset=utf-8", text}}, std::string());
+}
+
 void ClipboardHistory::remove(int row)
 {
     m_store.remove(m_model.keyAt(row));
