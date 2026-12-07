@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Install Cutefish
-Comment=Install Cutefish on this computer
+Name=Install nexiloopOS
+Comment=Install nexiloopOS on this computer
 Exec=cutefish-installer
 Icon=system-software-install
 Terminal=false

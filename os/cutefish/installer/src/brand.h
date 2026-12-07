@@ -14,7 +14,11 @@ namespace installer::brand {
 inline const std::string &osName()
 {
     static const std::string name = [] {
-        std::ifstream file("/etc/os-release");
+        // nexiloop-branding's own file first: on the live image /etc/os-release can still be
+        // Debian's (live-build writes it), which titled the installer "Debian GNU/Linux".
+        std::ifstream file("/usr/lib/nexiloop/os-release");
+        if (!file.is_open())
+            file.open("/etc/os-release");
         std::string line;
         while (std::getline(file, line)) {
             if (line.rfind("NAME=", 0) != 0)

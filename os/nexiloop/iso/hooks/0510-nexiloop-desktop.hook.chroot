@@ -1,0 +1,31 @@
+#!/bin/sh
+# nexiloopOS desktop polish (user test, 7 Dec 2026): the login screen's session says nexiloopOS,
+# and the launchpad shows one Settings, one Terminal and no input-method/tool entries.
+set -e
+
+# Session label: Cutefish's cutefish-wayland.desktop is diverted and replaced, so the greeter
+# lists "nexiloopOS" (an upgrade of cutefish-core writes to the diverted name).
+s=/usr/share/wayland-sessions/cutefish-wayland.desktop
+if [ -e "$s" ] && ! dpkg-divert --list "$s" | grep -q nexiloop; then
+  dpkg-divert --local --rename --divert "$s.cutefish" --add "$s"
+  sed -e 's/^Name=.*/Name=nexiloopOS/' -e '/^Name\[/d' -e 's/^Comment=.*/Comment=The nexiloopOS desktop/' -e '/^Comment\[/d' \
+    "$s.cutefish" > "$s"
+fi
+
+# Launchpad: entries hidden with an override in /usr/local/share/applications (first in
+# XDG_DATA_DIRS); the apps stay launchable by id. cupertino-settings is Settings and
+# nexiloop-terminal the Terminal; the rest are input-method and developer tools.
+mkdir -p /usr/local/share/applications
+for id in cutefish-settings cutefish-terminal fcitx5-configtool fcitx5-wayland-launcher \
+          org.fcitx.fcitx5-config-qt org.fcitx.Fcitx5 org.fcitx.fcitx5-migrator \
+          org.fcitx.fcitx5-qt6-gui-wrapper kbd-layout-viewer5 htop vim python3.13 gcr-viewer \
+          org.freedesktop.Xwayland; do
+  f=/usr/share/applications/$id.desktop
+  [ -e "$f" ] || continue
+  sed -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' "$f" > /usr/local/share/applications/$id.desktop
+done
+
+# os-release: nexiloopOS everywhere (live-build can leave Debian's /etc/os-release behind).
+if [ -e /usr/lib/nexiloop/os-release ]; then
+  ln -sf ../usr/lib/nexiloop/os-release /etc/os-release
+fi
