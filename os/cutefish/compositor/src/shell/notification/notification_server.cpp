@@ -125,7 +125,7 @@ bool NotificationServer::registerService()
             dbus::ArgumentNames{{}, {"capabilities"}});
     object->addMethod(
             "GetServerInformation",
-            [] { return std::tuple<std::string, std::string, std::string, std::string>("Cutefish", "CutefishOS", "1.0", "1.2"); },
+            [] { return std::tuple<std::string, std::string, std::string, std::string>("nexiloopOS", "nexiloopOS", "1.0", "1.2"); },
             dbus::ArgumentNames{{}, {"name", "vendor", "version", "spec_version"}});
     object->addSignal("ActionInvoked", "us");
     object->addSignal("NotificationClosed", "uu");

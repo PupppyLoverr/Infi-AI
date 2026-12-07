@@ -33,7 +33,7 @@ static std::string ownerOf(base::dbus::Connection* bus, const char* name)
 int main(int argc, char** argv)
 {
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Disk Utility");
+    parser.setApplicationDescription("Disk Utility");
     parser.setApplicationVersion(DISK_UTILITY_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();

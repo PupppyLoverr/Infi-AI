@@ -63,7 +63,7 @@ void VolumeMonitor::setTarget(const std::shared_ptr<AudioObject>& target)
                                          PW_KEY_TARGET_OBJECT, serial.c_str(), "stream.capture.sink",
                                          sink ? "true" : "false", "node.passive", sink ? "true" : "false",
                                          "node.dont-fallback", "true", "node.linger", "true", nullptr);
-    m_stream = pw_stream_new(m_backend->core(), "Cutefish volume monitor", properties);
+    m_stream = pw_stream_new(m_backend->core(), "nexiloopOS volume monitor", properties);
     if (!m_stream)
         return;
     pw_stream_add_listener(m_stream, &m_listener, &streamEvents, this);

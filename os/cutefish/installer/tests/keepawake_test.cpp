@@ -104,7 +104,7 @@ TEST(KeepAwake, holdsSleepIdleAndTheLidUntilReleased)
 
     keepAwake.hold();
     ASSERT_TRUE(runUntil(loop, [&] { return keepAwake.isHeld(); }));
-    EXPECT_EQ(logind.lastInhibit, (std::vector<std::string> {"sleep:idle:handle-lid-switch", "Cutefish Installer",
+    EXPECT_EQ(logind.lastInhibit, (std::vector<std::string> {"sleep:idle:handle-lid-switch", "nexiloopOS Installer",
                                                              "Installing the system", "block"}));
     EXPECT_TRUE(logind.held());
     keepAwake.hold();

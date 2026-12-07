@@ -22,7 +22,7 @@ namespace dbus = cutefish::base::dbus;
 int main(int argc, char** argv)
 {
     cutefish::base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Calendar");
+    parser.setApplicationDescription("Calendar");
     parser.setApplicationVersion(CALENDAR_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();

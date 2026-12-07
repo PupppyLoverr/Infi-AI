@@ -29,7 +29,7 @@ static int parseArguments(int argc, char** argv, bool* quit)
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
         if (argument == "-h" || argument == "--help" || argument == "-?") {
-            std::printf("Usage: %s [options]\nCutefish System Monitor\n\nOptions:\n"
+            std::printf("Usage: %s [options]\nSystem Monitor\n\nOptions:\n"
                         "  -h, --help     Displays help on commandline options.\n"
                         "  -v, --version  Displays version information.\n",
                         argv[0]);

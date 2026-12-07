@@ -21,7 +21,7 @@ static const char* const kPath = "/InstallerWindow";
 int main(int argc, char** argv)
 {
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Installs Cutefish from the live system.");
+    parser.setApplicationDescription("Installs nexiloopOS from the live system.");
     parser.setApplicationVersion(INSTALLER_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();

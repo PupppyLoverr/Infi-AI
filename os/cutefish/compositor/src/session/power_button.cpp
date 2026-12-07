@@ -78,7 +78,7 @@ void PowerButton::inhibit()
                 }
                 m_inhibitor = reply.value<base::dbus::UnixFd>().value_or(base::dbus::UnixFd());
             },
-            std::string("handle-power-key"), std::string("Cutefish"),
+            std::string("handle-power-key"), std::string("nexiloopOS"),
             std::string("The power button locks the screen"), std::string("block"));
 }
 

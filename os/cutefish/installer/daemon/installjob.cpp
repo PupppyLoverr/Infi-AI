@@ -196,7 +196,7 @@ bool InstallJob::partition()
             continue;
         const std::string name = plan.table() != "gpt"           ? std::string()
                 : partition.mountPoint == "/boot/efi"            ? "EFI"
-                : partition.mountPoint == "/"                    ? "Cutefish"
+                : partition.mountPoint == "/"                    ? "nexiloopOS"
                 : partition.mountPoint == installer::kMountBiosBoot ? "BIOS"
                                                                  : std::string();
         const std::string line = plan::newPartition(partition.start / sector, partition.size / sector,
@@ -258,7 +258,7 @@ bool InstallJob::partition()
                 log("Fast mode failed; formatting and unsquashing instead.\n");
             }
         }
-        const std::string label = target.mountPoint == "/" ? "Cutefish" : target.mountPoint == "/boot/efi" ? "EFI" : "";
+        const std::string label = target.mountPoint == "/" ? "nexiloopOS" : target.mountPoint == "/boot/efi" ? "EFI" : "";
         std::vector<std::string> command = mkfsCommand(target.fsType, label);
         command.push_back(target.device);
         if (!exec(command))

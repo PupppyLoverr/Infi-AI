@@ -21,7 +21,7 @@ using namespace std::chrono_literals;
 int main(int argc, char** argv)
 {
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Video Player");
+    parser.setApplicationDescription("Video Player");
     parser.setApplicationVersion(VIDEO_PLAYER_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();

@@ -29,7 +29,7 @@ inline const std::string &osName()
             if (!value.empty())
                 return value;
         }
-        return std::string("Cutefish");
+        return std::string("nexiloopOS");
     }();
     return name;
 }

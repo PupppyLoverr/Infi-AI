@@ -348,7 +348,7 @@ void Backend::connectToDaemon()
         m_context = pw_context_new(m_loop, nullptr, 0);
     if (m_context) {
         m_core = pw_context_connect(
-            m_context, pw_properties_new(PW_KEY_APP_NAME, "Cutefish Audio", PW_KEY_APP_ID, "org.cutefish.Audio", nullptr),
+            m_context, pw_properties_new(PW_KEY_APP_NAME, "nexiloopOS Audio", PW_KEY_APP_ID, "org.cutefish.Audio", nullptr),
             0);
     }
     if (!m_core) {

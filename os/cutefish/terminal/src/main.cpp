@@ -20,7 +20,7 @@ using namespace cutefish;
 
 static void printHelp(const char* program)
 {
-    std::printf("Usage: %s [options]\nCutefish Terminal\n\nOptions:\n"
+    std::printf("Usage: %s [options]\nTerminal\n\nOptions:\n"
                 "  -h, --help                 Displays help on commandline options.\n"
                 "  --help-all                 Displays help.\n"
                 "  -w, --workdir <directory>  Start in <directory>.\n"

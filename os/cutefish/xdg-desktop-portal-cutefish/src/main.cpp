@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
     quitOnSignal(loop);
 
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish desktop portal backend");
+    parser.setApplicationDescription("nexiloopOS desktop portal backend");
     parser.setApplicationVersion(PROJECT_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();
