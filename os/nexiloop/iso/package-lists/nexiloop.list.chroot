@@ -7,3 +7,6 @@ plymouth-themes
 weston
 bubblewrap
 xdg-utils
+
+# Memory: compressed swap in RAM (/etc/systemd/zram-generator.conf, 0610-nexiloop-perf)
+systemd-zram-generator
