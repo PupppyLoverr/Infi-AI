@@ -21,6 +21,7 @@
 #include "input/seat.h"
 #include "input/session_gate.h"
 #include "base/event_loop.h"
+#include "base/timer.h"
 #include "scene/node.h"
 
 namespace cutefish::input {
@@ -37,6 +38,7 @@ InputManager::InputManager(Seat *seat)
 
 InputManager::~InputManager()
 {
+    m_inertiaTimer.reset();
     m_seat->pointerConstraints()->warp = nullptr;
     m_seat->removeObserver(this);
 }
@@ -222,6 +224,8 @@ void InputManager::onPointerMotion(Timestamp timestamp, const base::PointF &delt
                                    const base::PointF &unaccelerated)
 {
     userActivity();
+    if (m_inertia.isCoasting())
+        cancelScrollGlide();
     const base::PointF logicalDelta = m_topology.empty() ? delta / m_deviceScale : delta;
     movePointer(timestamp, m_pointerPosition + logicalDelta, {logicalDelta, unaccelerated});
 }
@@ -272,6 +276,8 @@ void InputManager::onPointerMotionNormalized(Timestamp timestamp, const base::Po
 void InputManager::onPointerButton(Timestamp timestamp, uint32_t evdevButton, bool pressed)
 {
     userActivity();
+    if (pressed && m_inertia.isCoasting())
+        cancelScrollGlide();
     if (pressed)
         m_heldButtons.insert(evdevButton);
     else
@@ -429,9 +435,33 @@ void InputManager::onTouchFrame(Timestamp)
     m_seat->onTouchFrame();
 }
 
+void InputManager::setGestureOptions(const GestureOptions &options)
+{
+    m_gestureOptions = options;
+    if (!options.scrollInertia && m_inertia.isCoasting())
+        cancelScrollGlide();
+}
+
+void InputManager::onTouchpadEdgeSwipe()
+{
+    userActivity();
+    notificationEdgeSwiped();
+}
+
 void InputManager::onPointerAxis(Timestamp timestamp, const base::PointF &offset, bool discrete)
 {
     userActivity();
+    if (m_inertia.isCoasting())
+        cancelScrollGlide();
+    if (discrete)
+        m_inertia.cancel();
+    else
+        m_inertia.addSample(timestamp, offset);
+    deliverAxis(timestamp, offset, discrete);
+}
+
+void InputManager::deliverAxis(Timestamp timestamp, const base::PointF &offset, bool discrete)
+{
     if (auto *gate = m_seat->sessionGate(); gate && gate->restrictsInput()) {
         if (auto *sink = gate->secureInput())
             sink->onPointerAxis(timestamp, m_pointerPosition, offset, discrete);
@@ -449,6 +479,46 @@ void InputManager::onPointerAxis(Timestamp timestamp, const base::PointF &offset
 void InputManager::onPointerAxisStop(Timestamp timestamp)
 {
     userActivity();
+    // Not over a client that glides itself, nor under a lock or a drag.
+    const auto *gate = m_seat->sessionGate();
+    if (m_gestureOptions.scrollInertia && !(gate && gate->restrictsInput())
+        && !m_seat->drag()->grabsInput() && !m_seat->pointerFocusScrollsKinetically()
+        && m_inertia.lift(timestamp)) {
+        if (!m_inertiaTimer) {
+            m_inertiaTimer = std::make_unique<base::Timer>();
+            m_inertiaTimer->onTimeout = [this] { tickScrollGlide(); };
+        }
+        // About 120 Hz while it lasts; nothing runs the rest of the time.
+        m_inertiaTimer->start(std::chrono::milliseconds(8));
+        return;
+    }
+    m_inertia.cancel();
+    deliverAxisStop(timestamp);
+}
+
+void InputManager::tickScrollGlide()
+{
+    const auto now = std::chrono::steady_clock::now();
+    const ScrollInertia::Step step = m_inertia.advance(now);
+    if (step.offset.x() != 0 || step.offset.y() != 0)
+        deliverAxis(now, step.offset, false);
+    if (step.done) {
+        if (m_inertiaTimer)
+            m_inertiaTimer->stop();
+        deliverAxisStop(now);
+    }
+}
+
+void InputManager::cancelScrollGlide()
+{
+    if (m_inertiaTimer)
+        m_inertiaTimer->stop();
+    m_inertia.cancel();
+    deliverAxisStop(std::chrono::steady_clock::now());
+}
+
+void InputManager::deliverAxisStop(Timestamp timestamp)
+{
     if (auto *gate = m_seat->sessionGate(); gate && gate->restrictsInput()) {
         if (auto *sink = gate->secureInput())
             sink->onPointerAxisStop(timestamp, m_pointerPosition);
@@ -463,6 +533,8 @@ void InputManager::onPointerAxisStop(Timestamp timestamp)
 void InputManager::onPointerGestureBegin(Timestamp timestamp, GestureType type, uint32_t fingers)
 {
     userActivity();
+    if (m_inertia.isCoasting())
+        cancelScrollGlide();
     // Only the begin is gated: a gesture that began is ended by its own pointer
     // when focus leaves its surface, lock screen included.
     if (auto *gate = m_seat->sessionGate(); gate && gate->restrictsInput())

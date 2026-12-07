@@ -30,6 +30,16 @@ TouchpadSettings::TouchpadSettings(const std::string &settingsFile)
     m_tapDragging = flag("tapDragging", m_tapDragging);
     m_naturalScroll = flag("naturalScroll", m_naturalScroll);
     m_twoFingerSecondaryClick = flag("twoFingerSecondaryClick", m_twoFingerSecondaryClick);
+    m_scrollInertia = flag("scrollInertia", m_scrollInertia);
+    m_desktopSwipe = flag("desktopSwipe", m_desktopSwipe);
+    m_missionControl = flag("missionControl", m_missionControl);
+    m_appExpose = flag("appExpose", m_appExpose);
+    m_launchpadPinch = flag("launchpadPinch", m_launchpadPinch);
+    m_showDesktopSpread = flag("showDesktopSpread", m_showDesktopSpread);
+    m_notificationEdgeSwipe = flag("notificationEdgeSwipe", m_notificationEdgeSwipe);
+    m_threeFingerDrag = flag("threeFingerDrag", m_threeFingerDrag);
+    const int64_t fingers = m_settings.intValue("Touchpad/swipeFingers", 0);
+    m_swipeFingers = (fingers == 3 || fingers == 4) ? int(fingers) : 0;
     const double speed = m_settings.doubleValue("Touchpad/pointerAcceleration", NAN);
     if (std::isfinite(speed))
         m_pointerAcceleration = std::clamp(speed, -1.0, 1.0);
@@ -62,6 +72,16 @@ bool TouchpadSettings::registerService()
     object.addProperty("secondaryClickConfigurable",
                        [this] { return m_secondaryClickConfigurable; });
     object.addProperty("twoFingerSecondaryClick", [this] { return m_twoFingerSecondaryClick; });
+    object.addProperty("scrollInertia", [this] { return m_scrollInertia; });
+    object.addProperty("desktopSwipe", [this] { return m_desktopSwipe; });
+    object.addProperty("missionControl", [this] { return m_missionControl; });
+    object.addProperty("appExpose", [this] { return m_appExpose; });
+    object.addProperty("launchpadPinch", [this] { return m_launchpadPinch; });
+    object.addProperty("showDesktopSpread", [this] { return m_showDesktopSpread; });
+    object.addProperty("notificationEdgeSwipe", [this] { return m_notificationEdgeSwipe; });
+    object.addProperty("threeFingerDrag", [this] { return m_threeFingerDrag; });
+    object.addProperty("swipeFingers", [this] { return int32_t(m_swipeFingers); });
+    object.addProperty("threeFingerDragAvailable", [this] { return m_threeFingerDragAvailable; });
     object.addMethod("setEnabled", [this](bool enabled) { setEnabled(enabled); },
                      base::dbus::ArgumentNames{{"enabled"}, {}});
     object.addMethod("setDisableWithMouse", [this](bool enabled) { setDisableWithMouse(enabled); },
@@ -83,12 +103,30 @@ bool TouchpadSettings::registerService()
     object.addMethod("setTwoFingerSecondaryClick",
                      [this](bool enabled) { setTwoFingerSecondaryClick(enabled); },
                      base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setScrollInertia", [this](bool enabled) { setScrollInertia(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setDesktopSwipe", [this](bool enabled) { setDesktopSwipe(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setMissionControl", [this](bool enabled) { setMissionControl(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setAppExpose", [this](bool enabled) { setAppExpose(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setLaunchpadPinch", [this](bool enabled) { setLaunchpadPinch(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setShowDesktopSpread", [this](bool enabled) { setShowDesktopSpread(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setNotificationEdgeSwipe", [this](bool enabled) { setNotificationEdgeSwipe(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setThreeFingerDrag", [this](bool enabled) { setThreeFingerDrag(enabled); },
+                     base::dbus::ArgumentNames{{"enabled"}, {}});
+    object.addMethod("setSwipeFingers", [this](int32_t fingers) { setSwipeFingers(fingers); },
+                     base::dbus::ArgumentNames{{"fingers"}, {}});
     for (const char *member :
          {"availableChanged", "enabledChanged", "disableWithMouseChanged",
           "disableWhileTypingChanged", "tapToClickChanged", "tapDraggingChanged",
           "naturalScrollChanged", "pointerAccelerationChanged", "scrollSpeedChanged",
           "secondaryClickConfigurableChanged", "twoFingerSecondaryClickChanged",
-          "settingsChanged"})
+          "settingsChanged", "scrollInertiaChanged", "desktopSwipeChanged", "missionControlChanged", "appExposeChanged", "launchpadPinchChanged", "showDesktopSpreadChanged", "notificationEdgeSwipeChanged", "threeFingerDragChanged", "swipeFingersChanged", "threeFingerDragAvailableChanged"})
         object.addSignal(member, "");
     if (!exported->publish("touchpad settings"))
         return false;
@@ -213,5 +251,111 @@ void TouchpadSettings::setTwoFingerSecondaryClick(bool enabled)
     m_twoFingerSecondaryClick = enabled;
     save("twoFingerSecondaryClick", enabled);
     notify(twoFingerSecondaryClickChanged, "twoFingerSecondaryClickChanged");
+}
+
+GestureOptions TouchpadSettings::gestureOptions() const
+{
+    GestureOptions options;
+    options.scrollInertia = m_scrollInertia;
+    options.desktopSwipe = m_desktopSwipe;
+    options.missionControl = m_missionControl;
+    options.appExpose = m_appExpose;
+    options.launchpadPinch = m_launchpadPinch;
+    options.showDesktopSpread = m_showDesktopSpread;
+    options.notificationEdgeSwipe = m_notificationEdgeSwipe;
+    options.threeFingerDrag = m_threeFingerDrag;
+    options.swipeFingers = m_swipeFingers;
+    return options;
+}
+
+void TouchpadSettings::setScrollInertia(bool enabled)
+{
+    if (m_scrollInertia == enabled)
+        return;
+    m_scrollInertia = enabled;
+    save("scrollInertia", enabled);
+    notify(scrollInertiaChanged, "scrollInertiaChanged");
+}
+
+void TouchpadSettings::setDesktopSwipe(bool enabled)
+{
+    if (m_desktopSwipe == enabled)
+        return;
+    m_desktopSwipe = enabled;
+    save("desktopSwipe", enabled);
+    notify(desktopSwipeChanged, "desktopSwipeChanged");
+}
+
+void TouchpadSettings::setMissionControl(bool enabled)
+{
+    if (m_missionControl == enabled)
+        return;
+    m_missionControl = enabled;
+    save("missionControl", enabled);
+    notify(missionControlChanged, "missionControlChanged");
+}
+
+void TouchpadSettings::setAppExpose(bool enabled)
+{
+    if (m_appExpose == enabled)
+        return;
+    m_appExpose = enabled;
+    save("appExpose", enabled);
+    notify(appExposeChanged, "appExposeChanged");
+}
+
+void TouchpadSettings::setLaunchpadPinch(bool enabled)
+{
+    if (m_launchpadPinch == enabled)
+        return;
+    m_launchpadPinch = enabled;
+    save("launchpadPinch", enabled);
+    notify(launchpadPinchChanged, "launchpadPinchChanged");
+}
+
+void TouchpadSettings::setShowDesktopSpread(bool enabled)
+{
+    if (m_showDesktopSpread == enabled)
+        return;
+    m_showDesktopSpread = enabled;
+    save("showDesktopSpread", enabled);
+    notify(showDesktopSpreadChanged, "showDesktopSpreadChanged");
+}
+
+void TouchpadSettings::setNotificationEdgeSwipe(bool enabled)
+{
+    if (m_notificationEdgeSwipe == enabled)
+        return;
+    m_notificationEdgeSwipe = enabled;
+    save("notificationEdgeSwipe", enabled);
+    notify(notificationEdgeSwipeChanged, "notificationEdgeSwipeChanged");
+}
+
+void TouchpadSettings::setThreeFingerDrag(bool enabled)
+{
+    if (m_threeFingerDrag == enabled)
+        return;
+    m_threeFingerDrag = enabled;
+    save("threeFingerDrag", enabled);
+    notify(threeFingerDragChanged, "threeFingerDragChanged");
+}
+
+void TouchpadSettings::setSwipeFingers(int fingers)
+{
+    if (fingers != 3 && fingers != 4)
+        fingers = 0;
+    if (m_swipeFingers == fingers)
+        return;
+    m_swipeFingers = fingers;
+    save("swipeFingers", int64_t(fingers));
+    notify(swipeFingersChanged, "swipeFingersChanged");
+}
+
+void TouchpadSettings::setThreeFingerDragAvailable(bool available)
+{
+    if (m_threeFingerDragAvailable == available)
+        return;
+    m_threeFingerDragAvailable = available;
+    notify(threeFingerDragAvailableChanged, "threeFingerDragAvailableChanged");
 }
 } // namespace cutefish::input

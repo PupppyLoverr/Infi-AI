@@ -371,6 +371,21 @@ add_library(cutefish-input-dbus STATIC src/input/dbus_export.cpp src/input/dbus_
 target_include_directories(cutefish-input-dbus PUBLIC src)
 target_link_libraries(cutefish-input-dbus PUBLIC cutefish-core Cutefish::ToolkitBase)
 
+# Trackpad gesture logic with no compositor dependencies, so it is unit-tested on its own.
+add_library(cutefish-gestures STATIC
+    src/input/gesture_options.h
+    src/input/kinetic_scroll_clients.cpp
+    src/input/kinetic_scroll_clients.h
+    src/input/scroll_inertia.cpp
+    src/input/scroll_inertia.h
+    src/input/touchpad_click.h
+    src/input/touchpad_edge_swipe.cpp
+    src/input/touchpad_edge_swipe.h
+)
+target_include_directories(cutefish-gestures PUBLIC src)
+target_link_libraries(cutefish-gestures PUBLIC Cutefish::ToolkitBase)
+set_target_properties(cutefish-gestures PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(cutefish-mouse-settings STATIC
     src/input/mouse_settings.cpp
     src/input/mouse_settings.h
@@ -384,7 +399,7 @@ add_library(cutefish-mouse-settings STATIC
     src/input/touchscreen_settings.h
 )
 target_include_directories(cutefish-mouse-settings PUBLIC src)
-target_link_libraries(cutefish-mouse-settings PUBLIC cutefish-input-dbus)
+target_link_libraries(cutefish-mouse-settings PUBLIC cutefish-input-dbus cutefish-gestures)
 
 add_library(cutefish-keyboard-settings STATIC
     src/input/keyboard_settings.cpp
@@ -440,7 +455,7 @@ add_library(cutefish-input STATIC
     src/input/input_manager.h
 )
 target_include_directories(cutefish-input PUBLIC src)
-target_link_libraries(cutefish-input PUBLIC cutefish-display cutefish-compositor-core Cutefish::ToolkitBase
+target_link_libraries(cutefish-input PUBLIC cutefish-gestures cutefish-display cutefish-compositor-core Cutefish::ToolkitBase
     PkgConfig::Xkbcommon)
 set_target_properties(cutefish-input PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

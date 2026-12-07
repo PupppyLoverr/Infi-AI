@@ -9,6 +9,7 @@
 #define CUTEFISH_INPUT_INPUT_MANAGER_H_
 
 #include <functional>
+#include <memory>
 #include <map>
 #include <optional>
 #include <set>
@@ -16,12 +17,18 @@
 
 
 #include "input/gesture_filter.h"
+#include "input/gesture_options.h"
+#include "input/scroll_inertia.h"
 #include "base/geometry.h"
 #include "base/signal.h"
 #include "base/weak_ptr.h"
 #include "input/pointer_gesture_delegate.h"
 #include "input/seat_observer.h"
 #include "input/types.h"
+
+namespace cutefish::base {
+class Timer;
+}
 
 namespace cutefish::display {
 class DisplayManager;
@@ -69,6 +76,17 @@ public:
     EventSink *eventSink() const { return m_eventSink; }
 
     void setGestureFilter(GestureFilter *filter) { m_gestureFilter = filter; }
+
+    // Which trackpad gestures are the compositor's; the libinput backend keeps it current.
+    void setGestureOptions(const GestureOptions &options);
+    const GestureOptions &gestureOptions() const { return m_gestureOptions; }
+
+    // The two-finger swipe from the touchpad's right edge, for Notification Center.
+    void onTouchpadEdgeSwipe();
+    base::Signal<> notificationEdgeSwiped;
+
+    // Whether a two-finger scroll is gliding on after the fingers lifted.
+    bool isScrollCoasting() const { return m_inertia.isCoasting(); }
 
     // Takes Control+Alt+F1..F12 by their physical keys, whatever the
     // convention, lock or inhibitor, and passes the terminal's number.
@@ -129,6 +147,11 @@ public:
 
 private:
     void synthesizePendingMotion();
+    void deliverAxis(Timestamp timestamp, const base::PointF &offset, bool discrete);
+    void deliverAxisStop(Timestamp timestamp);
+    // Stops a glide, and tells the client its scroll ended.
+    void cancelScrollGlide();
+    void tickScrollGlide();
 
     void onSurfaceFocused(compositor::Surface *, compositor::Surface *) override { }
 
@@ -152,6 +175,9 @@ private:
     Seat *m_seat = nullptr;
     EventSink *m_eventSink = nullptr;
     GestureFilter *m_gestureFilter = nullptr;
+    GestureOptions m_gestureOptions;
+    ScrollInertia m_inertia;
+    std::unique_ptr<base::Timer> m_inertiaTimer;
     bool m_gestureClaimed = false;
     std::set<uint32_t> m_secureKeys;
     // Physical key to the code it went down as, so that its release matches

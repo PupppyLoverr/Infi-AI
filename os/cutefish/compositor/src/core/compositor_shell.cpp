@@ -614,6 +614,8 @@ bool CompositorShell::init()
                 },
                 m_windowManager.overview());
         // A frame drawn ahead keeps the overview's first frame after idle on time.
+        m_gestureHandler->setShowDesktop(m_windowManager.showDesktop());
+        m_gestureHandler->setOptions([this] { return m_inputManager.gestureOptions(); });
         m_gestureHandler->setWarmUp([this] {
             m_backend->expectAnimation();
             for (const auto &output : m_backend->allOutputs())
@@ -775,6 +777,14 @@ void CompositorShell::initShell()
     dockService->minimizedWindows().hideLaunchpad = [launchpadService] { launchpadService->hide(); };
     if (m_acceleratorDelegate)
         m_acceleratorDelegate->launchpadToggle = [launchpadService] { launchpadService->toggle(); };
+    // nexiloop: the trackpad's pinch with a thumb and three fingers opens Launchpad.
+    if (m_gestureHandler) {
+        wm::WmGestureHandler::Actions actions;
+        actions.toggleLaunchpad = [launchpadService] { launchpadService->toggle(); };
+        actions.launchpadVisible = [launchpadService] { return launchpadService->isShown(); };
+        actions.hideLaunchpad = [launchpadService] { launchpadService->hide(); };
+        m_gestureHandler->setActions(std::move(actions));
+    }
     auto menuBar = std::make_unique<shell::MenuBar>(
             environment.bus, environment.bus ? base::dbus::Connection::system(mainLoop()) : nullptr,
             &m_shell->tasks(), preferencesFile("shell"));
@@ -782,6 +792,9 @@ void CompositorShell::initShell()
     auto *bar = m_shell->addComponent(
             std::make_unique<shell::MenuBarWindow>(m_shell.get(), std::move(menuBar)));
     bar->setWallpaper(wallpaper);
+    // nexiloop: a two-finger swipe left from the trackpad's right edge opens Notification Center.
+    m_shellSubscriptions.push_back(
+            m_inputManager.notificationEdgeSwiped.connect([bar] { bar->openNotificationCenter(); }));
     if (m_computerControl) {
         bar->setAgentControl(m_computerControl->isActive());
         bar->onStopAgentControl = [this] { m_computerControl->stop(); };

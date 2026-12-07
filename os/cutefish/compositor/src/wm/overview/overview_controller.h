@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 
@@ -80,6 +81,11 @@ public:
 
     // Deltas are in progress, 1 being the whole way in; times are steady-clock milliseconds.
     bool startSwipe(bool upward);
+    // App Exposé: the windows of the app in front, spread by a swipe down that the fingers hold
+    // like startSwipe's swipe up. False without an active window, or while the overview shows.
+    bool startAppSwipe();
+    // Whether only one app's windows are laid out.
+    bool isAppOnly() const { return m_appOnly.has_value(); }
     void updateSwipe(double delta, double timeMs);
     void endSwipe(double timeMs);
 
@@ -140,6 +146,7 @@ private:
     };
 
     bool isOverviewWindow(const Window *window) const;
+    bool startSwipeInternal(bool upward);
     void rebuild(bool animate, bool keepPlaces = false);
     void buildBars();
     void arrangeDraggedDesk();
@@ -179,6 +186,12 @@ private:
     std::set<Window *> m_faded;
     input::EventSink *m_next = nullptr;
     State m_state = State::Hidden;
+    // App Exposé: the application id whose windows show; empty id means the one window.
+    struct AppOnly {
+        std::string applicationId;
+        const Window *window = nullptr;
+    };
+    std::optional<AppOnly> m_appOnly;
     std::vector<Item> m_items;
     std::vector<scene::OverviewDeskBarNode::Bar> m_bars;
     std::vector<std::vector<Desk *>> m_barDesks;

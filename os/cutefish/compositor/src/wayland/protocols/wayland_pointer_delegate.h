@@ -45,6 +45,7 @@ public:
                          bool discrete) override;
     void onFingerScrollStop(input::Timestamp timestamp) override;
     void onPointerFrame() override;
+    bool handlesKineticScrolling() const override;
 
     bool acceptsCursorSerial(uint32_t serial) const { return m_enterSerial == serial; }
 
@@ -52,6 +53,7 @@ private:
     input::Seat* m_seat;
     std::optional<uint32_t> m_enterSerial;
     wl_client* client() const;
+    mutable std::optional<bool> m_kinetic;
     void sendWheelSteps(uint32_t axis, double value);
 
     // Fractions of a wheel click not yet reported to a pre-version-8 client,
