@@ -359,6 +359,8 @@ public:
     base::Signal<> pointerTargetsChanged;
     base::Signal<> outputsChanged;
     base::Signal<Window *> windowMoved;
+    // A window's state type changed: normal, maximized, fullscreen, snapped or minimized.
+    base::Signal<Window *> windowStateChanged;
     // A window was snapped to the left (true) or right half, by any path.
     base::Signal<Window *, bool> windowSnapped;
     base::Signal<> exclusiveZonesChanged;

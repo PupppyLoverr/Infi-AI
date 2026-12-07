@@ -41,6 +41,7 @@
 #include "render/renderer.h"
 #include "ui/theme.h"
 #include "wm/status_items.h"
+#include "wm/window_state.h"
 #include "ui/painter.h"
 #include "wm/window.h"
 #include "wm/window_manager.h"
@@ -263,6 +264,7 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         m_subscriptions.push_back(wm->windowRemoved.connect(changed));
         m_subscriptions.push_back(wm->windowVisibilityChanged.connect(changed));
         m_subscriptions.push_back(wm->windowMoved.connect(changed));
+        m_subscriptions.push_back(wm->windowStateChanged.connect(changed));
     }
 
     if (wm::WindowManager *manager = m_shell->windowManager(); manager && manager->desks())
@@ -376,8 +378,9 @@ void MenuBarWindow::updateLook()
         m_fill = dark ? ui::Color::rgb(0x202020) : ui::Color::rgb(0xDADADA);
         light = dark;
     } else if (m_windowsOpen) {
-        // Acrylic: a dense translucent fill over the glass, its foreground following the
-        // fill rather than the wallpaper.
+        // Acrylic, only while a maximized or fullscreen window is on this screen: a dense
+        // translucent fill over the glass, its foreground following the fill rather than
+        // the wallpaper. With floating, snapped or minimized windows the bar stays clear.
         m_fill = dark ? ui::Color::rgb(0x1E1E20) : ui::Color::rgb(0xF2F2F4);
         m_fill.a = dark ? 0xD6 : 0xD9;
         m_divider = dark ? ui::Color::rgb(0x000000) : ui::Color::rgb(0x000000);
@@ -410,6 +413,7 @@ bool MenuBarWindow::windowsOnScreen() const
     const base::Rect bar = m_window->geometry();
     return std::any_of(wm->windows().begin(), wm->windows().end(), [&](const wm::Window *window) {
         return !window->isShellWindow() && !window->isPopup() && window->isVisible()
+                && (window->state()->isMaximized() || window->state()->isFullscreen())
                 && window->bounds().intersects(base::Rect(bar.x(), bar.y(), bar.width(), 1 << 16));
     });
 }
