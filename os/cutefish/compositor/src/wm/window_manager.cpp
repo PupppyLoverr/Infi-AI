@@ -199,30 +199,22 @@ void WindowManager::setDisplayManager(display::DisplayManager *manager)
                 for (Window *window : std::vector<Window *>(m_stackingOrder)) {
                     if (!hasWindow(window))
                         continue;
-                    bool reachable = false;
-                    if (m_displayManager->applied()) {
-                        for (const auto &output : m_displayManager->applied()->logicalDisplays)
-                            reachable |= window->bounds().intersects(output.bounds);
-                    }
-                    if (!reachable && m_displayManager->applied()
-                        && !m_displayManager->applied()->logicalDisplays.empty()
-                        && window->stateType() == WindowStateType::Normal
-                        && !window->isShellWindow()) {
+                    // A display or scale change shrinks the logical desktop: a Normal window
+                    // partly off the new output or under its dock and top bar (the user test's
+                    // Settings window went missing after a scale change) is fitted back into the
+                    // work area, shrunk if it is now larger than it. Maximized and snapped
+                    // windows refit through WorkAreaChanged below.
+                    if (window->stateType() == WindowStateType::Normal && !window->isShellWindow()
+                        && !window->isPopup()) {
                         const auto *output =
                                 m_displayManager->nearestDisplay(centerPixel(window->bounds()));
-                        base::Rect target = window->bounds();
                         if (output) {
                             const base::Rect area =
                                     zonedWorkArea(output->workArea, output->bounds,
                                                   output->waylandName, output->primary);
-                            const int visibleWidth = std::min(64, target.width());
-                            const int visibleHeight = std::min(32, target.height());
-                            target.moveLeft(std::clamp(target.x(),
-                                                       area.left() - target.width() + visibleWidth,
-                                                       area.right() - visibleWidth));
-                            target.moveTop(std::clamp(target.y(), area.top(),
-                                                      area.bottom() - visibleHeight));
-                            window->setBounds(target);
+                            const base::Rect fitted = fitInside(window->bounds(), area);
+                            if (!area.isEmpty() && fitted != window->bounds())
+                                window->setBounds(fitted);
                         }
                     }
                     window->state()->onEvent(event);
