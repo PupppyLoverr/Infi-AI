@@ -7,6 +7,7 @@
 #include "dialogs/archivepasswordprompt.h"
 #include "desktop/desktopview.h"
 #include "ops/operations.h"
+#include "dialogs/edittagsdialog.h"
 #include "views/foldermenu.h"
 #include "views/folderwindow.h"
 #include "views/previewclient.h"
@@ -356,7 +357,9 @@ void DesktopWindow::updateMainMenu()
 
 void DesktopWindow::showContextMenu(ui::PointF position)
 {
-    m_menu = createFolderMenu(*m_model);
+    m_menu = createFolderMenu(*m_model, [this](std::vector<std::string> paths) {
+        showEditTagsDialog(m_window.get(), std::move(paths), [this] { m_model->refresh(); });
+    });
     m_menu->popup(m_window.get(), position);
 }
 

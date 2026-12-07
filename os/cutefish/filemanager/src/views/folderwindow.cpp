@@ -11,7 +11,7 @@
 #include "views/pathbar.h"
 #include "views/sidebar.h"
 #include "views/style.h"
-#include "views/tagbar.h"
+#include "dialogs/edittagsdialog.h"
 #include "core/tags.h"
 #include "core/lister.h"
 
@@ -380,11 +380,6 @@ public:
         newTab->setPlateAlphas({0.05, 0.10}, {0.05, 0.10});
         scopeBar = addChild<SearchScopeBar>();
         trashBar = addChild<TrashBar>();
-        // W04-W06: the tag chips and Drag and Collect at the window's foot (browser windows only).
-        tagBar = addChild<TagBar>();
-        collect = addChild<CollectPanel>();
-        collect->setVisible(false);
-        tagBar->setVisible(!standalone);
         header = addChild<ui::WindowHeader>(FolderWindow::kHeaderInset);
         row = header->setContent<HeaderRow>(header);
         header->setContentUnderButtons(true);
@@ -417,8 +412,6 @@ public:
     ui::HeaderButton* newTab;
     SearchScopeBar* scopeBar;
     TrashBar* trashBar;
-    TagBar* tagBar;
-    CollectPanel* collect;
     ui::WindowHeader* header;
     HeaderRow* row;
     bool tabsShown = false;
@@ -446,11 +439,9 @@ protected:
         divider->setSidebarWidth(left);
         divider->setGeometry({left - ui::SidebarDivider::kWidth / 2, 0, ui::SidebarDivider::kWidth, height});
         const ui::RectF content {left, 0, std::max(0.0, width - left), height};
-        // The tag bar takes the bottom of the content: the folder view ends above it, so no row hides under it.
-        const double tagBarSpace = tagBar->isVisible() ? TagBar::kHeight + 4 : 0;
-        pages->setGeometry({content.x, content.y, content.width, std::max(0.0, content.height - tagBarSpace)});
+        pages->setGeometry({content.x, content.y, content.width, content.height});
         for (const auto& page : pages->children())
-            page->setGeometry({0, 0, content.width, std::max(0.0, content.height - tagBarSpace)});
+            page->setGeometry({0, 0, content.width, content.height});
 
         double y = FolderWindow::kHeaderInset;
         const double tabBarHeight = tabsShown ? FolderWindow::kTabBarHeight : 0;
@@ -467,12 +458,6 @@ protected:
         trashBar->setVisible(trashShown);
         trashBar->setGeometry({left, y, content.width, trashShown ? kBarHeight : 0});
 
-        tagBar->setGeometry({left, height - TagBar::kHeight - 4, content.width, TagBar::kHeight});
-        if (collect->isVisible()) {
-            const double ph = std::min(collect->preferredHeight(), height - TagBar::kHeight - barsHeight() - 24);
-            collect->setGeometry({left + content.width - CollectPanel::kWidth - 16, height - TagBar::kHeight - 10 - ph,
-                                  CollectPanel::kWidth, ph});
-        }
 
         header->setGeometry({0, 0, width, FolderWindow::kHeaderInset});
         m_window->updateBlur();
@@ -620,35 +605,6 @@ FolderWindow::FolderWindow(FileManagerHost* host, const FolderPage::Start& start
     m_sidebar->onOpenInNewWindow = [this](const std::string& path) {
         if (FolderPage* page = currentPage())
             page->model().openInNewWindow(path);
-    };
-
-    m_root->tagBar->onTagClicked = [this](const std::string& tag) {
-        const std::string url = tags::urlOfTag(tag);
-        for (int i = 0; i < tabCount(); ++i)
-            if (m_tabs[size_t(i)].page->currentUrl() == url) {
-                setCurrentTab(i);
-                return;
-            }
-        openTab(url);
-    };
-    m_root->tagBar->selectedPaths = [this] {
-        std::vector<std::string> paths;
-        if (FolderPage* page = currentPage())
-            for (const std::string& url : page->model().selectedUrls())
-                if (std::string p = DirectoryLister::localPathForUrl(url); !p.empty())
-                    paths.push_back(p);
-        return paths;
-    };
-    m_root->tagBar->notify = [this](const std::string& message) { notify(message); };
-    m_root->tagBar->onCollectToggled = [this](bool open) {
-        m_root->collect->reload();
-        m_root->collect->setVisible(open);
-        m_root->requestLayout();
-    };
-    m_root->collect->onOpen = [this](const std::string& path) {
-        const size_t slash = path.rfind('/');
-        openTabSelecting({slash == std::string::npos || slash == 0 ? std::string("/") : path.substr(0, slash),
-                          {path}, {}, {}});
     };
 
     m_root->newTab->onClicked = [this] {
@@ -1090,7 +1046,6 @@ void FolderWindow::updateHeader()
     m_root->trashShown = model.isTrash() && model.searchText().empty();
     m_root->scopeBar->setModel(&model, page->folderName());
     m_root->trashBar->setModel(&model);
-    m_root->tagBar->setCurrentTag(tags::tagOfUrl(page->currentUrl()));
     const double height = headerHeight();
     for (const Tab& tab : m_tabs)
         tab.page->setHeaderHeight(height);
@@ -1123,12 +1078,31 @@ void FolderWindow::updateBlur()
     m_window->setBackgroundBlur({0, 0, std::min(size.width, left + radius), size.height}, radius);
 }
 
+void FolderWindow::showEditTags(std::vector<std::string> paths, FolderModel* model)
+{
+    // The folder refreshes once the tags are written; the page may be gone by then.
+    const std::weak_ptr<bool> alive = m_alive;
+    showEditTagsDialog(m_window.get(), std::move(paths), [this, alive, model] {
+        if (alive.expired())
+            return;
+        for (size_t i = 0; i < size_t(tabCount()); ++i) {
+            if (&m_tabs[i].page->model() == model) {
+                model->refresh();
+                break;
+            }
+        }
+    });
+}
+
 void FolderWindow::showContextMenu(ui::PointF position)
 {
     FolderPage* page = currentPage();
     if (!page)
         return;
-    m_menu = createFolderMenu(page->model());
+    FolderModel* model = &page->model();
+    m_menu = createFolderMenu(page->model(), [this, model](std::vector<std::string> paths) {
+        showEditTags(std::move(paths), model);
+    });
     m_menu->popup(m_window.get(), position);
 }
 
