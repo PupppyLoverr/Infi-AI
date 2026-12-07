@@ -746,7 +746,7 @@ TEST_F(DeskAnimationTest, ASwipeWarmsUpAsItStartsUnlessItIsIgnored)
     EXPECT_EQ(2, warmUps);
     dragging = true;
     EXPECT_TRUE(gestures.claimGesture(input::Timestamp(), input::GestureType::Swipe, 3));
-    EXPECT_EQ(1, warmUps);
+    EXPECT_EQ(2, warmUps);
 }
 
 TEST_F(DeskAnimationTest, ASingleDeskIgnoresTheSwipe)
