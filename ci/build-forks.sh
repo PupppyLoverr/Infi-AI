@@ -35,6 +35,9 @@ tst() { # name [expected-fail regex] [gtest negative filter]
 }
 for c in "${comps[@]}"; do case $c in
   toolkit)
+    # A restored Skia cache can hold a source directory without its .git (saved by a cancelled run):
+    # fetch-skia.sh then fails with "could not create work tree dir 'skia'". Start that one over.
+    [[ -d "$REPO/os/cutefish/toolkit/third_party/skia/.git" ]] || rm -rf "$REPO/os/cutefish/toolkit/third_party/skia"
     "$REPO/os/cutefish/toolkit/scripts/fetch-skia.sh"
     cfg toolkit "$REPO/os/cutefish/toolkit"; bld toolkit cutefish-toolkit cutefish-toolkit-translations
     # Staged install: the repacked package takes our libraries and headers from it, and the other
