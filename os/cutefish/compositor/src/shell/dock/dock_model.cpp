@@ -24,6 +24,46 @@ using cutefish::i18n::tr;
 
 namespace cutefish::shell {
 
+namespace {
+
+// nexiloop: an app unpacked outside the package system (/opt/zen, ~/Applications/…) has no
+// desktop entry and no theme icon under its app id, so the Dock showed a blank tile. Its own
+// icon is looked for beside its executable: Firefox-based browsers (Zen, Floorp, LibreWolf…)
+// keep it in browser/chrome/icons/default, Electron and most tarballs at the top or in icons/.
+std::string bundledIcon(int64_t pid, const std::string &appId)
+{
+    namespace fs = std::filesystem;
+    if (pid <= 0)
+        return {};
+    std::error_code error;
+    const fs::path exe = fs::read_symlink("/proc/" + std::to_string(pid) + "/exe", error);
+    if (error || exe.empty())
+        return {};
+    const std::string path = exe.string();
+    if (path.starts_with("/usr/") || path.starts_with("/bin/") || path.starts_with("/sbin/"))
+        return {};
+    const fs::path dir = exe.parent_path();
+    const std::string name = exe.filename().string();
+    const std::vector<fs::path> candidates {
+            dir / "browser/chrome/icons/default/default128.png",
+            dir / "browser/chrome/icons/default/default64.png",
+            dir / "chrome/icons/default/default128.png",
+            dir / (appId + ".svg"), dir / (appId + ".png"),
+            dir / (name + ".svg"), dir / (name + ".png"),
+            dir / "icon.svg", dir / "icon.png",
+            dir / "icons" / (appId + ".png"), dir / "icons/128x128.png", dir / "icons/icon.png",
+            dir / "resources/app/icon.png", dir / "resources/icon.png",
+            dir.parent_path() / "share/icons/hicolor/128x128/apps" / (appId + ".png"),
+    };
+    for (const fs::path &candidate : candidates) {
+        if (fs::is_regular_file(candidate, error))
+            return candidate.string();
+    }
+    return {};
+}
+
+} // namespace
+
 namespace pinned_applications {
 
 static constexpr const char *kKey = "Dock/Pinned";
@@ -805,7 +845,8 @@ void DockModel::syncApplication(const std::string &application)
         const TaskWindow *client = m_windows.window(windows.front());
         const std::string title = client ? client->title : std::string();
         item->visibleName = title.empty() ? application : title;
-        item->iconName = toLower(application);
+        const std::string bundled = client ? bundledIcon(client->pid, toLower(application)) : std::string();
+        item->iconName = bundled.empty() ? toLower(application) : bundled;
     }
 
     if (!created) {
