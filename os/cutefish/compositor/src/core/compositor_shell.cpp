@@ -4,6 +4,7 @@
 
 #include "core/compositor_shell.h"
 
+#include <cstdlib>
 #include <malloc.h>
 #include <unistd.h>
 
@@ -324,6 +325,13 @@ CompositorShell::CompositorShell(const CompositorOptions &options)
     m_windowManager.setDisplayManager(&m_displayManager);
     m_windowManager.setFrameProvider(&m_decorationProvider);
     m_windowManager.setVisualStyle(m_decorationTheme.visualStyle());
+    // nexiloop: only the top bar reserves space; the dock floats over maximized, snapped and new
+    // windows, which run to the bottom of the screen (macOS). NEXILOOP_DOCK_RESERVES=1 restores
+    // Cutefish's reserved dock (the upstream tests expect it).
+    if (const char *reserves = std::getenv("NEXILOOP_DOCK_RESERVES"); !reserves || std::string(reserves) != "1") {
+        for (wm::ScreenEdge edge : {wm::ScreenEdge::Bottom, wm::ScreenEdge::Left, wm::ScreenEdge::Right})
+            m_windowManager.setZoneFloats(edge, true);
+    }
     m_decorationTheme.addObserver(this);
     m_compositorSubscriptions.push_back(
             m_compositor.frameStarted.connect([this](double frameTimeMs) {

@@ -544,6 +544,15 @@ void WindowManager::setExclusiveZone(const void *token, ScreenEdge edge, int thi
     }
 }
 
+void WindowManager::setZoneFloats(ScreenEdge edge, bool floats)
+{
+    if (!m_exclusiveZones.setFloats(edge, floats))
+        return;
+    applyExclusiveZones();
+    notifyWorkAreaChanged();
+    exclusiveZonesChanged();
+}
+
 void WindowManager::clearExclusiveZone(const void *token)
 {
     if (m_exclusiveZones.clear(token)) {
@@ -1037,6 +1046,7 @@ void WindowManager::onWindowVisibilityChanged(Window *window)
     if (!window->isVisible() && m_keyboardGrab == window)
         releaseKeyboardGrab();
     pointerTargetsChanged();
+    windowVisibilityChanged(window);
 }
 
 void WindowManager::onWindowTargetBoundsChanged(Window *window, const base::Rect &oldBounds,

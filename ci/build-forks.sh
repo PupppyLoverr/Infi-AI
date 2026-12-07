@@ -24,7 +24,7 @@ tst() { # name [expected-fail regex] [gtest negative filter]
   local n=$1 xf=${2:-} gf=${3:-} log="$REPO/out/test-logs/$1-ctest.log"
   [[ -n "${NO_TESTS:-}" ]] && return 0
   echo "::group::test $n"
-  ( cd "$BUILD_ROOT/$n" && env QT_QPA_PLATFORM=offscreen ${gf:+GTEST_FILTER="-$gf"} dbus-run-session -- ctest -j"$JOBS" --output-on-failure --timeout 120 ) >"$log" 2>&1 || true
+  ( cd "$BUILD_ROOT/$n" && env QT_QPA_PLATFORM=offscreen NEXILOOP_FULL_EFFECTS=1 NEXILOOP_DOCK_RESERVES=1 ${gf:+GTEST_FILTER="-$gf"} dbus-run-session -- ctest -j"$JOBS" --output-on-failure --timeout 120 ) >"$log" 2>&1 || true
   tail -5 "$log"; echo "::endgroup::"
   local failed; failed=$(sed -n 's/^[[:space:]]*[0-9]* - \([^ ]*\) (.*/\1/p' "$log" | sort -u)
   local bad=""; for t in $failed; do [[ -n "$xf" && "$t" =~ ^($xf)$ ]] || bad+="$t "; done

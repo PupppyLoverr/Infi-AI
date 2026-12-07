@@ -248,6 +248,11 @@ public:
     void setExclusiveZone(const void *token, ScreenEdge edge, int thickness,
                           const std::string &outputName = {}, bool yieldsToMaximized = false);
     void clearExclusiveZone(const void *token);
+    // nexiloop: whether zones on `edge` float over windows (true: the dock is drawn over
+    // maximized, snapped and new windows, macOS style) or reserve work area. Default: only the
+    // top bar reserves, so the work area is [0, topBar, W, H - topBar]. For dock modes.
+    void setZoneFloats(ScreenEdge edge, bool floats);
+    bool zoneFloats(ScreenEdge edge) const { return m_exclusiveZones.floats(edge); }
     bool hasMaximizedWindow(const base::Rect &outputBounds) const;
     void setDockHidden(const Window *dock, bool hidden);
     void updateWorkAreas();
@@ -341,6 +346,8 @@ public:
     base::Signal<Window *> windowAdded;
     base::Signal<Window *> windowRemoved;
     base::Signal<Window *> activeWindowChanged;
+    // A window was shown or hidden: mapped, minimized, restored or moved to another desk.
+    base::Signal<Window *> windowVisibilityChanged;
     // Every pointer motion, before any drag, grab or frame takes it.
     base::Signal<const base::PointF &> pointerMoved;
     base::Signal<> pointerTargetsChanged;

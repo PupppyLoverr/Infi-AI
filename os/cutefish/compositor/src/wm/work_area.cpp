@@ -28,6 +28,39 @@ bool ExclusiveZones::set(const void* token, ScreenEdge edge, int thickness,
     return true;
 }
 
+namespace {
+
+int edgeIndex(ScreenEdge edge)
+{
+    switch (edge) {
+    case ScreenEdge::Top:
+        return 0;
+    case ScreenEdge::Bottom:
+        return 1;
+    case ScreenEdge::Left:
+        return 2;
+    case ScreenEdge::Right:
+        return 3;
+    }
+    return 0;
+}
+
+} // namespace
+
+bool ExclusiveZones::setFloats(ScreenEdge edge, bool floats)
+{
+    bool &current = m_floats[edgeIndex(edge)];
+    if (current == floats)
+        return false;
+    current = floats;
+    return true;
+}
+
+bool ExclusiveZones::floats(ScreenEdge edge) const
+{
+    return m_floats[edgeIndex(edge)];
+}
+
 bool ExclusiveZones::clear(const void* token)
 {
     return m_zones.erase(token) != 0;
@@ -59,6 +92,8 @@ base::Rect ExclusiveZones::apply(const base::Rect& outputBounds, const std::stri
             continue;
         }
         if (maximized && zone.yieldsToMaximized)
+            continue;
+        if (floats(zone.edge))
             continue;
         switch (zone.edge) {
         case ScreenEdge::Top:
