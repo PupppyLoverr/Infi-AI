@@ -18,6 +18,7 @@ class LanguagePage;
 class TimeZonePage;
 struct TimeZone;
 class OptionsPage;
+class BrowserPage;
 class FinishPage;
 
 // The sixteen pages of the nexiloop Setup Assistant (§6.1): hello, language, accessibility, Wi-Fi,
@@ -55,8 +56,8 @@ private:
     const ::TimeZone* chosenZone() const;
     static std::string currentTimeZone();
     OptionsPage *m_accessibility = nullptr, *m_wifi = nullptr, *m_migrate = nullptr, *m_aiTools = nullptr,
-                *m_agents = nullptr, *m_extras = nullptr, *m_analytics = nullptr, *m_focus = nullptr, *m_look = nullptr,
-                *m_browser = nullptr;
+                *m_agents = nullptr, *m_extras = nullptr, *m_analytics = nullptr, *m_focus = nullptr, *m_look = nullptr;
+    BrowserPage* m_browser = nullptr;
     FinishPage* m_finish = nullptr;
     int m_step = Hello;
     std::unique_ptr<cutefish::ui::Animation> m_transition;

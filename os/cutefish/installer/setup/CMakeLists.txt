@@ -5,3 +5,4 @@ install(TARGETS nexiloop-setup-assistant RUNTIME DESTINATION ${CMAKE_INSTALL_BIN
 install(PROGRAMS nexiloop-setup-helper DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
 install(FILES nexiloop-setup-assistant.desktop DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/xdg/autostart)
 install(FILES org.nexiloop.setup-helper.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
+install(DIRECTORY data/browsers/ DESTINATION ${CMAKE_INSTALL_DATADIR}/nexiloop/setup-browsers)

@@ -50,6 +50,46 @@ private:
     bool m_multiple;
 };
 
+// A grid of browsers, each with its logo and a line of description. Zen is
+// highlighted. Several may be chosen; the first chosen is the default.
+class BrowserPage : public Page
+{
+public:
+    BrowserPage();
+
+    std::vector<std::string> selected() const;
+    const std::vector<SetupOption>& options() const { return m_options; }
+
+    // The skip warning covers the grid until it is dismissed.
+    bool isWarningVisible() const { return m_warningVisible; }
+    void setWarningVisible(bool visible);
+    // A line under the grid when the computer is offline.
+    void setOffline(bool offline);
+
+    std::function<void()> onChanged;
+
+    double contentWidth() const override;
+    double contentHeight() const override;
+
+protected:
+    void layoutContent() override;
+
+private:
+    class Tile;
+
+    void toggle(size_t index);
+
+    std::vector<SetupOption> m_options;
+    std::vector<Tile*> m_tiles;
+    std::vector<size_t> m_order;
+    Callout* m_offlineCallout = nullptr;
+    Card* m_warning = nullptr;
+    cutefish::ui::Label* m_warningText = nullptr;
+    cutefish::ui::Label* m_warningDetail = nullptr;
+    bool m_warningVisible = false;
+    bool m_offline = false;
+};
+
 // "hello" in the nineteen languages of greetings.json, one after another, ending on greeting 0.
 class GreetingPage : public Page
 {
