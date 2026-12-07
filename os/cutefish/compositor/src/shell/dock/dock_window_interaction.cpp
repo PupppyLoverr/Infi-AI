@@ -197,8 +197,15 @@ void DockWindow::iconMenuRequested(DockIcon *icon)
         }
         if (!item.running)
             menu->addItem(tr("Open"), [&model, id] { model.openNewInstance(id); });
-        if (item.running)
+        else if (!item.desktopPath.empty())
+            menu->addItem(tr("New Window"), [&model, id] { model.openNewInstance(id); });
+        // nexiloop: reveal where the app lives.
+        if (const std::string folder = model.revealPath(id); !folder.empty())
+            menu->addItem(tr("Show in Files"), [folder] { ApplicationLauncher::openInFileManager(folder); });
+        if (item.running) {
+            menu->addSeparator();
             menu->addItem(tr("Quit"), [&model, id] { model.quit(id); });
+        }
         break;
     }
     case DockIcon::Kind::Minimized: {
