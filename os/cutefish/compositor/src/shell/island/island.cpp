@@ -437,7 +437,8 @@ public:
         }
         const double progress = is.m_anim;
         // Content fades in over the second half of the morph.
-        const double fade = std::clamp((progress - 0.45) / 0.55, 0.0, 1.0);
+        const double lin = std::clamp((progress - 0.4) / 0.6, 0.0, 1.0);
+        const double fade = lin * lin * (3 - 2 * lin); // smoothstep: no visible start or end
         p.save();
         p.multiplyOpacity(fade);
         switch (is.m_state) {
@@ -462,7 +463,7 @@ public:
             if (Page *page = is.page(is.m_view)) {
                 island::TimingScope t("page");
                 p.save();
-                p.clipRoundedRect(b, cornerRadius());
+                p.clipRoundedRect(b, cornerRadius(), ui::Corners::Continuous);
                 page->paint(p, b, is);
                 p.restore();
             }
@@ -488,9 +489,11 @@ public:
         case Island::State::Hud:
             return b.height / 2;
         case Island::State::Peek:
-            return 20;
+            return std::min(b.height / 2, 22.0);
         default:
-            return std::min(b.height / 2, b.width > 500 ? 32.0 : 26.0);
+            // One radius for every expanded page (was 26 or 32 by width), so pages switch
+            // without the corners changing; never more than half the height mid-morph.
+            return std::min(b.height / 2, 28.0);
         }
     }
 
@@ -534,12 +537,23 @@ private:
         } else if (is.m_state == Island::State::Idle && is.idleShape() == "dot") {
             p.fillEllipse(b, fill);
         } else {
-            if (is.m_state != Island::State::Idle && is.material() == "black")
-                p.drawShadow(b, r, 14, tok::black.withAlpha(0.35), {0, 4});
+            if (is.m_state != Island::State::Idle) {
+                // Two layers, as a lifted surface casts: a wide ambient one and a tight contact one.
+                // Lighter under translucent materials so it never muddies the blur; faded in with
+                // the morph so it does not pop on as the pill starts to grow.
+                const std::string mat = is.material();
+                const double k = (mat == "glass" ? 0.45 : mat == "acrylic" ? 0.8 : 1.0) *
+                                 std::clamp(is.m_anim * 1.6, 0.0, 1.0);
+                p.drawShadow(b, r, 18, tok::black.withAlpha(0.28 * k), {0, 8});
+                p.drawShadow(b, r, 3, tok::black.withAlpha(0.22 * k), {0, 1});
+            }
             p.fillPath(squircle(b, r), fill);
         }
         if (is.material() != "black")
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), tok::rim, 1);
+        else if (is.m_state != Island::State::Idle && !is.flush())
+            // A hairline so black stays defined over dark wallpapers and windows.
+            p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), ui::Color {255, 255, 255, 14}, 1);
     }
 
     // ---- Compact and tri-island (ref-01, ref-19).
@@ -1282,11 +1296,16 @@ bool Island::advance()
     if (m_anim >= 1)
         return false;
     const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
-    const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
+    const double response = m_opening ? 0.40 : 0.30, damping = m_opening ? 0.86 : 1.0;
     const double v = spring(t, response, damping);
     m_body = lerp(m_from, m_to, v);
-    m_body.width = std::max(1.0, m_body.width);
-    m_body.height = std::max(1.0, m_body.height);
+    // Whole pixels, kept centred on the target's centre: a fractional edge re-antialiases on every
+    // frame and reads as jitter on the rim and the shadow.
+    const double cx = m_to.x + m_to.width / 2;
+    m_body.width = std::max(2.0, 2 * std::round(m_body.width / 2));
+    m_body.height = std::max(1.0, std::round(m_body.height));
+    m_body.x = std::round(cx) - m_body.width / 2;
+    m_body.y = std::round(m_body.y);
     m_anim = std::clamp(t / (response * 1.1), 0.0, 0.999);
     if (t > response * 2.4) {
         m_body = m_to;

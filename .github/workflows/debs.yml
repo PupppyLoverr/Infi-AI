@@ -13,6 +13,7 @@ on:
       - 'os/cutefish/compositor/**'
       - 'os/cutefish/filemanager/**'
       - 'os/cutefish/installer/**'
+      - 'os/cutefish/icons/**'
       - 'os/cutefish/computer-use/**'
       - 'os/nexiloop/**'
       - '!os/nexiloop/iso/**'

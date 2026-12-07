@@ -39,6 +39,10 @@ strip --strip-unneeded "$root/usr/lib/nexiloop/agent-desktop/lib/libcutefish-too
 ISL="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/island"
 mkdir -p "$root/usr/share/nexiloop/island/icons/solar"
 install -m644 "$ISL"/assets/icons/solar/*.svg "$root/usr/share/nexiloop/island/icons/solar/"
+# Dove's K22 icons (Apache-2.0), under the Solar names, take precedence; Solar fills the gaps.
+mkdir -p "$root/usr/share/nexiloop/island/icons/k22"
+install -m644 "$ISL"/assets/icons/k22/*.svg "$root/usr/share/nexiloop/island/icons/k22/"
+install -Dm644 "$ISL/../dove-icons/LICENSE-dove-apache-2.0.txt" "$root/usr/share/doc/nexiloop-compositor/LICENSE-dove-k22.txt"
 install -Dm644 "$ISL/assets/icons/LICENSE-solar.txt" "$root/usr/share/doc/nexiloop-compositor/LICENSE-solar.txt"
 install -Dm644 "$ISL/THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/nexiloop-compositor/THIRD_PARTY_NOTICES.md"
 install -Dm755 "$ISL/bin/ondemand-install" "$root/usr/lib/nexiloop/ondemand-install"

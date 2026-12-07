@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1f3f6"/></linearGradient></defs><rect x="11" y="5.5" width="42" height="54" rx="9" fill="#000" fill-opacity=".08" transform="translate(0 1.2)"/><rect x="11" y="5" width="42" height="54" rx="9" fill="url(#page)" stroke="#d9dde3" stroke-width="1"/><g transform="translate(19.000 21.000) scale(1.0833)" fill="none">
+<circle cx="5" cy="19" r="2" fill="#EA580C"/>
+<mask id="g-mask0_20543_563" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="4" y="0" width="20" height="22">
+<rect x="4" width="20" height="22" fill="#D9D9D9"/>
+</mask>
+<g mask="url(#g-mask0_20543_563)">
+<circle cx="5" cy="19" r="8" stroke="#EA580C" stroke-width="2"/>
+</g>
+<mask id="g-mask1_20543_563" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="5" y="0" width="19" height="20">
+<rect x="5" width="19" height="20" fill="#D9D9D9"/>
+</mask>
+<g mask="url(#g-mask1_20543_563)">
+<circle cx="5" cy="19" r="15" stroke="#EA580C" stroke-width="2"/>
+</g>
+</g></svg>

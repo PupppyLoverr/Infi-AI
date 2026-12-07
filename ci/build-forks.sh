@@ -10,7 +10,7 @@ BUILD_ROOT="${BUILD_ROOT:-$REPO/.build}"; OUT="${OUT:-$REPO/out/debs}"
 export ARCH="${ARCH:-$(dpkg --print-architecture)}" VER="${VER:-1.0~$(date -u +%Y%m%d%H%M)}" OUT
 JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$BUILD_ROOT" "$OUT" "$REPO/out/test-logs"
-comps=("$@"); (( ${#comps[@]} )) || comps=(toolkit compositor filemanager installer ask)
+comps=("$@"); (( ${#comps[@]} )) || comps=(toolkit compositor filemanager installer ask icons)
 launcher=(); command -v ccache >/dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 cfg() { # name srcdir [cmake args]
   local n=$1 s=$2; shift 2
@@ -68,6 +68,8 @@ for c in "${comps[@]}"; do case $c in
   ask)
     cfg ask "$REPO/os/nexiloop/ask" -DBUILD_TESTING=ON; bld ask; tst ask
     BUILD="$BUILD_ROOT/ask" "$REPO/ci/pack-ask.sh" ;;
+  icons)
+    "$REPO/ci/pack-icons.sh" ;;
   *) echo "unknown component $c" >&2; exit 1 ;;
 esac; done
 ls -l "$OUT"

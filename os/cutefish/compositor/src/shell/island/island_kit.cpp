@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <unistd.h>
 #include "shell/island/island_kit.h"
 
 #include <sys/stat.h>
@@ -184,11 +185,24 @@ double fitText(ui::Painter &p, const std::string &s, const ui::RectF &box, doubl
 
 std::string iconPath(const std::string &name)
 {
+    // Dove's K22 icon pack first (the notch's own look, written under the Solar names by
+    // os/nexiloop/dove-icons/apply.py), then the Solar file for the few glyphs K22 has no
+    // match for (weather, battery, Bluetooth...). Answers are memoised: one stat per name.
+    static const std::string k22 = [] {
+        const char *env = getenv("NEXILOOP_ISLAND_K22_ICONS");
+        return std::string(env && *env ? env : "/usr/share/nexiloop/island/icons/k22");
+    }();
     static const std::string dir = [] {
         const char *env = getenv("NEXILOOP_ISLAND_ICONS");
         return std::string(env && *env ? env : "/usr/share/nexiloop/island/icons/solar");
     }();
-    return dir + "/" + name + ".svg";
+    static std::unordered_map<std::string, std::string> resolved;
+    if (auto it = resolved.find(name); it != resolved.end())
+        return it->second;
+    std::string path = k22 + "/" + name + ".svg";
+    if (access(path.c_str(), R_OK) != 0)
+        path = dir + "/" + name + ".svg";
+    return resolved.emplace(name, path).first->second;
 }
 
 void icon(ui::Painter &p, const std::string &name, const ui::RectF &rect, ui::Color color)
