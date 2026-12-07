@@ -301,9 +301,20 @@ DockVisibilityState DockLayoutManager::computeVisibility(const Window *dock,
         return DockVisibilityState::Visible;
     case DockAutoHideBehavior::Always:
         return DockVisibilityState::AutoHide;
-    case DockAutoHideBehavior::WhenObstructed:
-        return workspace == WorkspaceState::Maximized ? DockVisibilityState::AutoHide
-                                                      : DockVisibilityState::Visible;
+    case DockAutoHideBehavior::WhenObstructed: {
+        // nexiloop: macOS-style intellihide. The work area runs under the floating dock, so a
+        // maximized, full-height snapped or merely overlapping window hides it; with nothing on
+        // top of it (desktop, the last such window closed or minimized) it comes back on its own.
+        if (workspace == WorkspaceState::Maximized)
+            return DockVisibilityState::AutoHide;
+        const base::Rect dockBounds = reachedBounds(dock, edgeFor(dock->bounds(), output));
+        const auto &windows = m_manager->windows();
+        const bool covered = std::any_of(windows.begin(), windows.end(), [&](const Window *window) {
+            return isWorkspaceWindow(window) && window->stateType() != WindowStateType::Minimized
+                    && m_manager->outputBoundsFor(window) == output && window->bounds().intersects(dockBounds);
+        });
+        return covered ? DockVisibilityState::AutoHide : DockVisibilityState::Visible;
+    }
     }
     return DockVisibilityState::Visible;
 }

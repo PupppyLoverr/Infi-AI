@@ -74,7 +74,7 @@ private:
     struct Values {
         int iconSize = kBaseIconSize;
         Direction direction = Bottom;
-        Visibility visibility = AlwaysShow;
+        Visibility visibility = IntellHide;
         Style style = Floating;
         int edgeMargins = 10;
         double glassTint = 0.5;
@@ -89,7 +89,7 @@ private:
     bool m_ready = false;
     int m_iconSize = kBaseIconSize;
     Direction m_direction = Bottom;
-    Visibility m_visibility = AlwaysShow;
+    Visibility m_visibility = IntellHide;
     Style m_style = Floating;
     int m_edgeMargins = 10;
     double m_glassTint = 0.5;
