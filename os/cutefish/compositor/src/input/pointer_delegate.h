@@ -48,6 +48,10 @@ public:
 
     virtual void onFingerScrollStop(Timestamp timestamp) = 0;
 
+    // Whether the client glides on after a two-finger scroll by itself (GTK, Chromium, Firefox),
+    // in which case the compositor adds none of its own.
+    virtual bool handlesKineticScrolling() const { return false; }
+
     // Called once every pointer event of this frame has been sent. Nothing is
     // delivered to the client before this.
     virtual void onPointerFrame() = 0;

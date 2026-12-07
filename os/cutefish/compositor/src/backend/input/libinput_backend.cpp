@@ -117,6 +117,7 @@ LibinputBackend::LibinputBackend(Session *session, input::InputManager *inputMan
     m_settingsSubscriptions.push_back(m_touchpadSettings.settingsChanged.connect([this] {
         for (auto *device : m_touchpads)
             applyTouchpadSettings(device);
+        publishGestureOptions();
         dispatch();
     }));
     m_settingsSubscriptions.push_back(m_touchscreenSettings.settingsChanged.connect([this] {
@@ -300,6 +301,7 @@ void LibinputBackend::addPointingDevice(libinput_device *device)
                 m_touchpadContacts[device] = std::move(contacts);
         }
         applyTouchpadSettings(device);
+        publishGestureOptions();
         m_touchpadSettings.setAvailable(true);
         m_touchpadSettings.setSecondaryClickConfigurable(
                 std::any_of(m_touchpads.begin(), m_touchpads.end(),
@@ -319,6 +321,7 @@ void LibinputBackend::removePointingDevice(libinput_device *device)
         m_mouseSettings.setAvailable(!m_mice.empty());
     }
     m_touchpadContacts.erase(device);
+    m_edgeSwipes.erase(device);
     std::erase_if(m_touchpadButtons,
                   [device](const auto &entry) { return entry.first.first == device; });
     if (m_touchpads.erase(device)) {
@@ -327,6 +330,7 @@ void LibinputBackend::removePointingDevice(libinput_device *device)
         m_touchpadSettings.setSecondaryClickConfigurable(
                 std::any_of(m_touchpads.begin(), m_touchpads.end(),
                             secondaryClickConfigurable));
+        publishGestureOptions();
     }
 }
 
@@ -412,6 +416,14 @@ void LibinputBackend::applyTouchpadSettings(libinput_device *device)
                                                                   : LIBINPUT_CONFIG_DRAG_DISABLED),
               "tap-and-drag");
     }
+    // Three-finger drag: libinput turns the three fingers into a held button and takes the
+    // three-finger swipe away, which is why the desktop swipe then needs four.
+    if (libinput_device_config_3fg_drag_get_finger_count(device) >= 3)
+        check(libinput_device_config_3fg_drag_set_enabled(
+                      device, m_touchpadSettings.threeFingerDrag()
+                              ? LIBINPUT_CONFIG_3FG_DRAG_ENABLED_3FG
+                              : LIBINPUT_CONFIG_3FG_DRAG_DISABLED),
+              "three-finger drag");
     // libinput defaults most clickpads to bottom-edge button areas, where a
     // two-finger press is a left click.
     const auto clickMethod = m_touchpadSettings.twoFingerSecondaryClick()
@@ -427,6 +439,46 @@ void LibinputBackend::applyTouchpadSettings(libinput_device *device)
         check(libinput_device_config_accel_set_speed(device,
                                                      m_touchpadSettings.pointerAcceleration()),
               "pointer speed");
+}
+
+void LibinputBackend::publishGestureOptions()
+{
+    bool dragAvailable = false;
+    for (auto *device : m_touchpads)
+        dragAvailable |= libinput_device_config_3fg_drag_get_finger_count(device) >= 3;
+    m_touchpadSettings.setThreeFingerDragAvailable(dragAvailable);
+    for (auto &[device, edge] : m_edgeSwipes)
+        edge.setEnabled(m_touchpadSettings.notificationEdgeSwipe());
+    m_inputManager->setGestureOptions(m_touchpadSettings.gestureOptions());
+}
+
+void LibinputBackend::onFingerScroll(libinput_device *device, input::Timestamp timestamp,
+                                     const base::PointF &offset)
+{
+    const auto contacts = m_touchpadContacts.find(device);
+    if (contacts == m_touchpadContacts.end()) {
+        if (offset.isOrigin())
+            m_inputManager->onPointerAxisStop(timestamp);
+        else
+            m_inputManager->onPointerAxis(timestamp, offset, false);
+        return;
+    }
+    auto &edge = m_edgeSwipes[device];
+    edge.setEnabled(m_touchpadSettings.notificationEdgeSwipe());
+    // A finger scroll of zero means the fingers lifted: wl_pointer.axis_stop.
+    if (offset.isOrigin()) {
+        const auto result = edge.onLift();
+        if (result.hasForward)
+            m_inputManager->onPointerAxis(timestamp, result.forward, false);
+        if (result.forwardStop)
+            m_inputManager->onPointerAxisStop(timestamp);
+        return;
+    }
+    const auto result = edge.onScroll(contacts->second->contacts(), contacts->second->size(), offset);
+    if (result.triggered)
+        m_inputManager->onTouchpadEdgeSwipe();
+    if (result.hasForward)
+        m_inputManager->onPointerAxis(timestamp, result.forward, false);
 }
 
 uint32_t LibinputBackend::touchpadButton(libinput_device *device, uint32_t button, bool pressed,
@@ -653,6 +705,11 @@ void LibinputBackend::processEvent(libinput_event *event)
                              value(LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
         const input::Timestamp timestamp =
                 timestampFromUsec(libinput_event_pointer_get_time_usec(scroll));
+        if (type == LIBINPUT_EVENT_POINTER_SCROLL_FINGER
+            && m_touchpads.contains(libinput_event_get_device(event))) {
+            onFingerScroll(libinput_event_get_device(event), timestamp, offset);
+            break;
+        }
         // A finger scroll of zero means the fingers lifted:
         // wl_pointer.axis_stop.
         if (offset.isOrigin())

@@ -61,6 +61,8 @@ public:
     void removePanels(MenuBarPanels *panels);
     void setIndicators(MenuBarIndicators *indicators);
     void togglePanel(MenuBarPanels::Panel panel);
+    // Opens Notification Center if it is not open already (a trackpad swipe from the right edge).
+    void openNotificationCenter();
     void closePanels();
     void closePopups();
 

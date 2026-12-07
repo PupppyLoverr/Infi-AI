@@ -8,10 +8,12 @@
 #include "wayland/protocols/wayland_pointer_delegate.h"
 
 #include <cmath>
+#include <string>
 #include <linux/input-event-codes.h>
 #include <wayland-server-protocol.h>
 
 #include "core/logging.h"
+#include "input/kinetic_scroll_clients.h"
 #include "input/seat.h"
 #include "wayland/serial_tracker.h"
 #include "wayland/server_util.h"
@@ -197,6 +199,17 @@ void WaylandPointerDelegate::onFingerScrollStop(input::Timestamp timestamp)
                               WL_POINTER_AXIS_HORIZONTAL_SCROLL);
     wl_pointer_send_axis_stop(m_pointerResource, timePointToMilliseconds(timestamp),
                               WL_POINTER_AXIS_VERTICAL_SCROLL);
+}
+
+bool WaylandPointerDelegate::handlesKineticScrolling() const
+{
+    if (!m_kinetic) {
+        pid_t pid = 0;
+        wl_client_get_credentials(client(), &pid, nullptr, nullptr);
+        m_kinetic = pid <= 0
+                || input::clientScrollsKinetically("/proc/" + std::to_string(pid));
+    }
+    return *m_kinetic;
 }
 
 void WaylandPointerDelegate::onPointerFrame()

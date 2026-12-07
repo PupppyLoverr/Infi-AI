@@ -548,6 +548,13 @@ void MenuBarWindow::togglePanel(Panel panel)
     panels->openPanel(panel, m_window.get(), anchor);
 }
 
+void MenuBarWindow::openNotificationCenter()
+{
+    MenuBarPanels *panels = panelsFor(Panel::NotificationCenter);
+    if (panels && !panels->isOpen(Panel::NotificationCenter))
+        togglePanel(Panel::NotificationCenter);
+}
+
 void MenuBarWindow::closePanels()
 {
     for (MenuBarPanels *panels : m_panels)

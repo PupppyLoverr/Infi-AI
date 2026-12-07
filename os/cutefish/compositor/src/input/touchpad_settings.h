@@ -9,6 +9,7 @@
 
 #include "base/settings.h"
 #include "base/signal.h"
+#include "input/gesture_options.h"
 
 namespace cutefish::input {
 
@@ -42,6 +43,30 @@ public:
 
     bool naturalScroll() const { return m_naturalScroll; }
 
+    bool scrollInertia() const { return m_scrollInertia; }
+
+    bool desktopSwipe() const { return m_desktopSwipe; }
+
+    bool missionControl() const { return m_missionControl; }
+
+    bool appExpose() const { return m_appExpose; }
+
+    bool launchpadPinch() const { return m_launchpadPinch; }
+
+    bool showDesktopSpread() const { return m_showDesktopSpread; }
+
+    bool notificationEdgeSwipe() const { return m_notificationEdgeSwipe; }
+
+    bool threeFingerDrag() const { return m_threeFingerDrag; }
+
+    // 0 lets three or four fingers swipe; 3 or 4 take exactly that many.
+    int swipeFingers() const { return m_swipeFingers; }
+
+    // Whether three-finger drag can work on this pad.
+    bool threeFingerDragAvailable() const { return m_threeFingerDragAvailable; }
+
+    GestureOptions gestureOptions() const;
+
     double pointerAcceleration() const { return m_pointerAcceleration; }
 
     double scrollSpeed() const { return m_scrollSpeed; }
@@ -63,6 +88,16 @@ public:
     void setPointerAcceleration(double value);
     void setScrollSpeed(double value);
     void setTwoFingerSecondaryClick(bool enabled);
+    void setScrollInertia(bool enabled);
+    void setDesktopSwipe(bool enabled);
+    void setMissionControl(bool enabled);
+    void setAppExpose(bool enabled);
+    void setLaunchpadPinch(bool enabled);
+    void setShowDesktopSpread(bool enabled);
+    void setNotificationEdgeSwipe(bool enabled);
+    void setThreeFingerDrag(bool enabled);
+    void setSwipeFingers(int fingers);
+    void setThreeFingerDragAvailable(bool available);
 
     base::Signal<> availableChanged;
     base::Signal<> enabledChanged;
@@ -75,6 +110,16 @@ public:
     base::Signal<> scrollSpeedChanged;
     base::Signal<> secondaryClickConfigurableChanged;
     base::Signal<> twoFingerSecondaryClickChanged;
+    base::Signal<> scrollInertiaChanged;
+    base::Signal<> desktopSwipeChanged;
+    base::Signal<> missionControlChanged;
+    base::Signal<> appExposeChanged;
+    base::Signal<> launchpadPinchChanged;
+    base::Signal<> showDesktopSpreadChanged;
+    base::Signal<> notificationEdgeSwipeChanged;
+    base::Signal<> threeFingerDragChanged;
+    base::Signal<> swipeFingersChanged;
+    base::Signal<> threeFingerDragAvailableChanged;
     base::Signal<> settingsChanged;
 
 private:
@@ -94,6 +139,16 @@ private:
     double m_scrollSpeed = kDefaultScrollSpeed;
     bool m_secondaryClickConfigurable = false;
     bool m_twoFingerSecondaryClick = true;
+    bool m_scrollInertia = true;
+    bool m_desktopSwipe = true;
+    bool m_missionControl = true;
+    bool m_appExpose = true;
+    bool m_launchpadPinch = true;
+    bool m_showDesktopSpread = true;
+    bool m_notificationEdgeSwipe = true;
+    bool m_threeFingerDrag = false;
+    int m_swipeFingers = 0;
+    bool m_threeFingerDragAvailable = false;
     std::unique_ptr<DBusExport> m_object;
 };
 
