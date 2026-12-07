@@ -99,7 +99,7 @@ start() {
   else
     echo "nexiloop-agent-desktop: no systemd user session; running without CPU and memory limits" >&2
     AGENT_WIDTH="${AGENT_DESKTOP_WIDTH:-1280}" AGENT_HEIGHT="${AGENT_DESKTOP_HEIGHT:-800}" \
-      setsid "$@" >"$STATE/sandbox.log" 2>&1 < /dev/null &
+      setsid sh -c '"$@"; exit $?' sh "$@" >"$STATE/sandbox.log" 2>&1 < /dev/null &  # a parent that stays (bwrap --die-with-parent)
     echo $! > "$CTL/pid"; echo plain > "$CTL/mode"
   fi
   i=0; while [ ! -S "$AR/input" ] && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
