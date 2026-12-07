@@ -1,7 +1,7 @@
 ### Install test (UEFI, real installer service)
 - result: PASS
-- install time: 28.1 s (Install call to Finished)
-- installed size: 2072 MB (du of the installed root)
+- install time: 28.8 s (Install call to Finished)
+- installed size: 2073 MB (du of the installed root)
 - installed disk pictured: yes
 - stages: prepare copy configure bootloader finish 
 
