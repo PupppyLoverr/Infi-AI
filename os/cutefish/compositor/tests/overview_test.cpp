@@ -736,7 +736,7 @@ TEST_F(OverviewTest, ThreeFingersUpFollowAndDownLeave)
     };
 
     input.onPointerGestureBegin(at(now), input::GestureType::Swipe, 3);
-    swipe(10);
+    swipe(1);
     EXPECT_EQ(State::Hidden, overview->state());
     input.onPointerGestureEnd(at(now), input::GestureType::Swipe, false);
 

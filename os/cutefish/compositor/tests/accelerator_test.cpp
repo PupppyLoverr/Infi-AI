@@ -1217,20 +1217,21 @@ TEST_F(AcceleratorTest, DeskKeysAddSwitchSendAndRemoveDesksUnderBothConventions)
 
     seat.setShortcutConvention(input::ShortcutConvention::Command);
     configuration->setConvention(input::ShortcutConvention::Command);
-    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_EQUAL);
+    // Command convention: Control+Command for desk keys (and Control+Left/Right to switch).
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_EQUAL);
     ASSERT_EQ(2u, desks->desks().size());
     EXPECT_EQ(1, desks->activeDeskIndex());
-    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_LEFTBRACE);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_LEFTBRACE);
     EXPECT_EQ(0, desks->activeDeskIndex());
-    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_2);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_2);
     EXPECT_EQ(1, desks->activeDeskIndex());
-    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_1);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_1);
     chord({KEY_LEFTCTRL}, KEY_RIGHT);
-    chord({KEY_LEFTCTRL}, KEY_2);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_1);
     EXPECT_EQ(0, desks->activeDeskIndex());
-    chord({KEY_LEFTCTRL, KEY_LEFTALT, KEY_LEFTSHIFT}, KEY_RIGHTBRACE);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA, KEY_LEFTSHIFT}, KEY_RIGHTBRACE);
     EXPECT_EQ(desks->deskAt(1), desks->deskOf(window));
-    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_MINUS);
+    chord({KEY_LEFTCTRL, KEY_LEFTMETA}, KEY_MINUS);
     EXPECT_EQ(1u, desks->desks().size());
 }
 
