@@ -3,8 +3,8 @@
 
 local M = {}
 
-M.SIZE = 13
-M.GAP = 9
+M.SIZE = 14
+M.GAP = 8
 M.LEFT = 12
 M.RIM = 0.75
 M.INK_ALPHA = 0.85
@@ -18,12 +18,25 @@ M.COLORS = {
 	inactive_dark = { fill = "#4B4B50", rim = "#3D3D42" },
 }
 
--- White strokes; the svg node tints them with the light's ink.
-M.GLYPHS = {
-	close = "<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 13 13' fill='none' stroke='#fff' stroke-opacity='1' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.9,3.9 9.1,9.1'/><polyline points='3.9,9.1 9.1,3.9'/></svg>",
-	minimize = "<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 13 13' fill='none' stroke='#fff' stroke-opacity='1' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.3,6.5 9.7,6.5'/></svg>",
-	maximize = "<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 13 13' fill='none' stroke='#fff' stroke-opacity='1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6.5,3.7 9.3,3.7 9.3,6.5'/><polyline points='6.5,9.3 3.7,9.3 3.7,6.5'/></svg>",
-	restore = "<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 13 13' fill='none' stroke='#fff' stroke-opacity='1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='7.2,3.4 7.2,5.8 9.6,5.8'/><polyline points='5.8,9.6 5.8,7.2 3.4,7.2'/></svg>",
+-- Whole lights (rim, fill and, hovered, glyph) as svg, one per state; the Terminal's glass is dark,
+-- so its inactive light is the dark grey.
+M.LIGHTS = {
+	close = {
+		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#D2443C'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#F4574E'/></svg>",
+		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#D2443C'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#F4574E'/><g fill='none' stroke='#7A1712' stroke-opacity='0.85' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><polyline points='4.4,4.4 9.6,9.6'/><polyline points='4.4,9.6 9.6,4.4'/></g></svg>",
+		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#3D3D42'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#4B4B50'/></svg>",
+	},
+	minimize = {
+		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#D69A22' stroke='#D69A22' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#F7B731' stroke='#F7B731' stroke-width='0.9' stroke-linejoin='round'/></svg>",
+		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#D69A22' stroke='#D69A22' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#F7B731' stroke='#F7B731' stroke-width='0.9' stroke-linejoin='round'/><g fill='none' stroke='#8A5300' stroke-opacity='0.85' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'><polyline points='4.5,4.8 9.5,4.8'/></g></svg>",
+		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#3D3D42' stroke='#3D3D42' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#4B4B50' stroke='#4B4B50' stroke-width='0.9' stroke-linejoin='round'/></svg>",
+	},
+	maximize = {
+		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#229A3A'/><circle cx='7' cy='7' r='6.25' fill='#33C24D'/></svg>",
+		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#229A3A'/><circle cx='7' cy='7' r='6.25' fill='#33C24D'/><g fill='none' stroke='#0D5A1B' stroke-opacity='0.85' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='7,4.2 9.8,4.2 9.8,7'/><polyline points='7,9.8 4.2,9.8 4.2,7'/></g></svg>",
+		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#3D3D42'/><circle cx='7' cy='7' r='6.25' fill='#4B4B50'/></svg>",
+		restore_hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#229A3A'/><circle cx='7' cy='7' r='6.25' fill='#33C24D'/><g fill='none' stroke='#0D5A1B' stroke-opacity='0.85' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='7.7,3.9 7.7,6.3 10.1,6.3'/><polyline points='6.3,10.1 6.3,7.7 3.9,7.7'/></g></svg>",
+	},
 }
 
 return M

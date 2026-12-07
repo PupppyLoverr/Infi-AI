@@ -4,17 +4,19 @@
 
 headerbar button.titlebutton:not(.appmenu),
 .titlebar button.titlebutton:not(.appmenu) {
-  min-width: 13px;
-  min-height: 13px;
+  min-width: 14px;
+  min-height: 14px;
   padding: 0;
-  margin: 7px 3px 7px 0;
+  margin: 7px 2px 7px 0;
   border: none;
-  border-radius: 9999px;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
   outline: none;
   background-image: none;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 13px 13px;
+  background-size: 14px 14px;
   -gtk-icon-shadow: none;
   text-shadow: none;
 }
@@ -32,92 +34,83 @@ headerbar button.titlebutton:not(.appmenu) image,
 
 headerbar button.titlebutton:not(.appmenu).close,
 .titlebar button.titlebutton:not(.appmenu).close {
-  background-color: #F4574E;
-  box-shadow: inset 0 0 0 0.75px #D2443C;
+  background-image: url("glyphs/light-close-active.svg");
 }
 headerbar button.titlebutton:not(.appmenu).close:active,
 .titlebar button.titlebutton:not(.appmenu).close:active {
-  background-color: rgb(200,71,63);
+  opacity: 0.8;
 }
 headerbar box.left:hover button.titlebutton.close:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.close:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).close:hover,
 .titlebar button.titlebutton:not(.appmenu).close:hover {
-  background-image: url("glyphs/close.svg");
+  background-image: url("glyphs/light-close-hover.svg");
 }
 headerbar:backdrop button.titlebutton:not(.appmenu).close,
 .titlebar:backdrop button.titlebutton:not(.appmenu).close {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-close-inactive.svg");
 }
 headerbar:backdrop box.left:hover button.titlebutton.close:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.close:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).close:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).close:hover {
-  background-color: #F4574E;
-  box-shadow: inset 0 0 0 0.75px #D2443C;
+  background-image: url("glyphs/light-close-hover.svg");
 }
 
 headerbar button.titlebutton:not(.appmenu).minimize,
 .titlebar button.titlebutton:not(.appmenu).minimize {
-  background-color: #F7B731;
-  box-shadow: inset 0 0 0 0.75px #D69A22;
+  background-image: url("glyphs/light-minimize-active.svg");
 }
 headerbar button.titlebutton:not(.appmenu).minimize:active,
 .titlebar button.titlebutton:not(.appmenu).minimize:active {
-  background-color: rgb(202,150,40);
+  opacity: 0.8;
 }
 headerbar box.left:hover button.titlebutton.minimize:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.minimize:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).minimize:hover,
 .titlebar button.titlebutton:not(.appmenu).minimize:hover {
-  background-image: url("glyphs/minimize.svg");
+  background-image: url("glyphs/light-minimize-hover.svg");
 }
 headerbar:backdrop button.titlebutton:not(.appmenu).minimize,
 .titlebar:backdrop button.titlebutton:not(.appmenu).minimize {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-minimize-inactive.svg");
 }
 headerbar:backdrop box.left:hover button.titlebutton.minimize:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.minimize:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).minimize:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).minimize:hover {
-  background-color: #F7B731;
-  box-shadow: inset 0 0 0 0.75px #D69A22;
+  background-image: url("glyphs/light-minimize-hover.svg");
 }
 
 headerbar button.titlebutton:not(.appmenu).maximize,
 .titlebar button.titlebutton:not(.appmenu).maximize {
-  background-color: #33C24D;
-  box-shadow: inset 0 0 0 0.75px #229A3A;
+  background-image: url("glyphs/light-maximize-active.svg");
 }
 headerbar button.titlebutton:not(.appmenu).maximize:active,
 .titlebar button.titlebutton:not(.appmenu).maximize:active {
-  background-color: rgb(41,159,63);
+  opacity: 0.8;
 }
 headerbar box.left:hover button.titlebutton.maximize:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.maximize:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).maximize:hover,
 .titlebar button.titlebutton:not(.appmenu).maximize:hover {
-  background-image: url("glyphs/maximize.svg");
+  background-image: url("glyphs/light-maximize-hover.svg");
 }
 headerbar:backdrop button.titlebutton:not(.appmenu).maximize,
 .titlebar:backdrop button.titlebutton:not(.appmenu).maximize {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-maximize-inactive.svg");
 }
 headerbar:backdrop box.left:hover button.titlebutton.maximize:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.maximize:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).maximize:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).maximize:hover {
-  background-color: #33C24D;
-  box-shadow: inset 0 0 0 0.75px #229A3A;
+  background-image: url("glyphs/light-maximize-hover.svg");
 }
 
 /* Restore shows the inward brackets. */
 .maximized headerbar button.titlebutton.maximize:hover:not(.appmenu),
 .maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu) {
-  background-image: url("glyphs/restore.svg");
+  background-image: url("glyphs/light-restore-hover.svg");
 }
 
 headerbar button.titlebutton:not(.appmenu):disabled,

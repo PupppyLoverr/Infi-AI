@@ -16,3 +16,6 @@ override_dh_auto_install:
 	install -Dm644 skel/gtk-3.0.css $(D)/etc/skel/.config/gtk-3.0/gtk.css
 	install -Dm644 skel/gtk-4.0.css $(D)/etc/skel/.config/gtk-4.0/gtk.css
 	install -Dm644 skel/services.conf $(D)/etc/skel/.config/cutefish/services.conf
+	# Chromium / Electron-style browsers: the system title bar (server-side, our lights) instead of their own frame.
+	install -Dm644 share/chromium-initial-preferences.json $(D)/etc/chromium/initial_preferences
+	install -Dm644 share/chromium-initial-preferences.json $(D)/etc/chromium/master_preferences

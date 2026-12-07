@@ -25,44 +25,38 @@ local function lit(): boolean
 	return hovering:get() or ui.window.active:get()
 end
 
-local function glyph_node(c, code: string, shown: () -> boolean, over: boolean): Node
+-- One state of the light as a whole svg (its shape, rim, fill and glyph), shown
+-- while `shown()` holds; the shapes (square, triangle, circle) can't be a
+-- rounded div, so the light is its svg.
+local function state_node(code: string, shown: () -> boolean): Node
 	return ui.svg {
 		code = code,
 		w = M.SIZE,
 		h = M.SIZE,
-		absolute = over,
-		left = if over then 0 else nil,
-		top = if over then 0 else nil,
-		tint = c.ink,
+		absolute = true,
+		left = 0,
+		top = 0,
 		opacity = function()
-			return if hovering:get() and shown() then spec.INK_ALPHA else 0
+			return if shown() then 1 else 0
 		end,
 	}
 end
 
-local function light(id: string, key: string, glyph: string, action: string | () -> ()): Node
-	local c = spec.COLORS[key]
-	-- The Terminal's glass is dark: the dark grey.
-	local function grey()
-		return spec.COLORS.inactive_dark
+local function light(id: string, key: string, kind: string, action: string | () -> ()): Node
+	local set = spec.LIGHTS[kind]
+	local function maximized(): boolean
+		return kind == "maximize" and ui.window.maximized:get()
+	end
+	local function hot(): boolean
+		return hovering:get()
 	end
 	return ui.div {
 		id = "light:" .. id,
 		w = M.SIZE,
 		h = M.SIZE,
-		rounded = "$radius.full",
-		bg = function()
-			if not lit() then
-				return grey().fill
-			end
-			return if pressed:get() == id then c.pressed else c.fill
+		opacity = function()
+			return if pressed:get() == id then 0.8 else 1
 		end,
-		border = spec.RIM,
-		border_color = function()
-			return if lit() then c.rim else grey().rim
-		end,
-		items = "center",
-		justify = "center",
 		on_press = function()
 			pressed:set(id)
 		end,
@@ -76,14 +70,20 @@ local function light(id: string, key: string, glyph: string, action: string | ()
 				ui.invoke(action)
 			end
 		end,
-		glyph_node(c, spec.GLYPHS[glyph], function()
-			return glyph ~= "maximize" or not ui.window.maximized:get()
-		end, false),
-		-- Zoom's restore glyph, over it while the window is maximized.
-		if glyph == "maximize"
-			then glyph_node(c, spec.GLYPHS.restore, function()
-				return ui.window.maximized:get()
-			end, true)
+		-- Grey while the window is inactive until the pointer is on the row.
+		state_node(set.inactive, function()
+			return not lit()
+		end),
+		state_node(set.active, function()
+			return lit() and not hot()
+		end),
+		state_node(set.hover, function()
+			return hot() and not maximized()
+		end),
+		if kind == "maximize"
+			then state_node(set.restore_hover, function()
+				return hot() and maximized()
+			end)
 			else nil,
 	}
 end

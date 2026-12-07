@@ -1,11 +1,14 @@
 {
   "_comment": "nexiloopOS window controls: the one source of every window's close/minimize/zoom lights. Original artwork: our own sizes, colours and glyph strokes, drawn procedurally. Edit here, then run gen.py (gen.py --check in CI).",
   "geometry": {
-    "diameter": 13,
+    "diameter": 14,
     "cell": 22,
-    "gap": 9,
+    "gap": 8,
     "leading_inset": 12,
-    "rim_width": 0.75
+    "rim_width": 0.75,
+    "_comment_shapes": "nexiloop's lights: close = softly rounded square, minimize = rounded triangle (apex down, towards the dock), zoom = circle (diameter above). All centred in the diameter x diameter box so edges land on whole pixels at 1x and 2x.",
+    "square": {"side": 12, "radius": 3},
+    "triangle": {"width": 14, "height": 12, "radius": 1.2}
   },
   "colors": {
     "close":    {"fill": "#F4574E", "rim": "#D2443C", "ink": "#7A1712"},
@@ -20,7 +23,7 @@
   "glyphs": {
     "_comment": "In the light's own units, its centre at (0,0); round caps and joins.",
     "close":    {"arm": 2.6, "stroke": 1.25},
-    "minimize": {"width": 6.4, "stroke": 1.35},
+    "minimize": {"width": 5, "stroke": 1.35, "offset_y": -2.2},
     "zoom":     {"corner": 2.8, "arm": 2.8, "stroke": 1.2},
     "restore":  {"corner": 0.7, "arm": 2.4, "stroke": 1.2}
   },

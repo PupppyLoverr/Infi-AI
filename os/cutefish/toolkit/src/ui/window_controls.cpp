@@ -318,6 +318,8 @@ static const spec::Light& lightFor(const std::string& artwork)
 // pointer is on the row, and its glyph, stroked here, only under the pointer.
 static void paintColored(Painter& painter, const RectF& bounds, const State& state)
 {
+    // The diameter's box, on whole logical pixels: every shape is centred in it
+    // and its edges are whole pixels at 1x and 2x.
     const double d = std::min(spec::kDiameter, sideOf(bounds));
     const RectF disc{bounds.x + std::round((bounds.width - d) / 2), bounds.y + std::round((bounds.height - d) / 2), d,
                      d};
@@ -327,15 +329,41 @@ static void paintColored(Painter& painter, const RectF& bounds, const State& sta
     const double factor = state.pressed ? spec::kPressedFactor : 1.0;
     const Color fill = lit ? lightColor(light.fill, factor) : lightColor(grey.fill, factor);
     const Color rim = lit ? lightColor(light.rim, factor) : lightColor(grey.rim, factor);
+    const double unit = d / spec::kDiameter;
+    const PointF centre{disc.x + disc.width / 2, disc.y + disc.height / 2};
     painter.save();
     painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
-    painter.fillEllipse(disc, rim);
     const double inset = spec::kRimWidth;
-    painter.fillEllipse({disc.x + inset, disc.y + inset, disc.width - 2 * inset, disc.height - 2 * inset}, fill);
+    if (state.artwork == "close" || state.artwork == "dialog-close") {
+        // A softly rounded square.
+        const double side = spec::kSquareSide * unit;
+        const RectF box{centre.x - side / 2, centre.y - side / 2, side, side};
+        painter.fillRoundedRect(box, spec::kSquareRadius * unit, rim);
+        painter.fillRoundedRect({box.x + inset, box.y + inset, box.width - 2 * inset, box.height - 2 * inset},
+                                std::max(0.0, spec::kSquareRadius * unit - inset), fill);
+    } else if (state.artwork == "minimize") {
+        // A rounded triangle, apex down: the vertices pulled in by the radius,
+        // stroked with a round join.
+        Path core;
+        for (int i = 0; i < 3; ++i) {
+            const PointF at{centre.x + spec::kTriangleCore[i][0] * unit, centre.y + spec::kTriangleCore[i][1] * unit};
+            if (i == 0)
+                core.moveTo(at);
+            else
+                core.lineTo(at);
+        }
+        core.close();
+        const double radius = spec::kTriangleRadius * unit;
+        painter.fillPath(core, rim);
+        painter.strokePath(core, rim, 2 * radius, LineCap::Round, LineJoin::Round);
+        painter.fillPath(core, fill);
+        painter.strokePath(core, fill, 2 * (radius - inset), LineCap::Round, LineJoin::Round);
+    } else {
+        painter.fillEllipse(disc, rim);
+        painter.fillEllipse({disc.x + inset, disc.y + inset, disc.width - 2 * inset, disc.height - 2 * inset}, fill);
+    }
     const spec::Glyph* glyph = glyphFor(state.artwork);
     if (glyph && state.enabled && (state.hovered || state.pressed)) {
-        const double unit = d / spec::kDiameter;
-        const PointF centre{disc.x + disc.width / 2, disc.y + disc.height / 2};
         const Color ink = lightColor(light.ink).withAlpha(spec::kInkAlpha);
         for (int i = 0; i < glyph->lines; ++i) {
             Path path;

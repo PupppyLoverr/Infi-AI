@@ -7,12 +7,19 @@
 
 namespace cutefish::ui::window_controls::spec {
 
-inline constexpr double kDiameter = 13;
+inline constexpr double kDiameter = 14;
 inline constexpr double kCell = 22;
 // Cells abut: the gap between two discs is kCell - kDiameter.
-inline constexpr double kGap = 9;
+inline constexpr double kGap = 8;
 inline constexpr double kLeadingInset = 12;
 inline constexpr double kRimWidth = 0.75;
+inline constexpr double kSquareSide = 12;
+inline constexpr double kSquareRadius = 3;
+inline constexpr double kTriangleWidth = 14;
+inline constexpr double kTriangleHeight = 12;
+inline constexpr double kTriangleRadius = 1.2;
+// The triangle's vertices pulled in by its radius, about (0,0); stroked with a round join of width 2 * radius.
+inline constexpr double kTriangleCore[3][2] = {{-4.911, -4.8}, {4.911, -4.8}, {0, 3.618}};
 inline constexpr double kInkAlpha = 0.85;
 inline constexpr double kPressedFactor = 0.82;
 inline constexpr double kDisabledAlpha = 0.35;
@@ -47,7 +54,7 @@ struct Glyph
 };
 
 inline constexpr Glyph kCloseGlyph = {2, 2, {{{-2.6, -2.6}, {2.6, 2.6}}, {{-2.6, 2.6}, {2.6, -2.6}}}, 1.25};
-inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-3.2, 0}, {3.2, 0}}}, 1.35};
+inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-2.5, -2.2}, {2.5, -2.2}}}, 1.35};
 inline constexpr Glyph kMaximizeGlyph = {2, 3, {{{0, -2.8}, {2.8, -2.8}, {2.8, 0}}, {{0, 2.8}, {-2.8, 2.8}, {-2.8, 0}}}, 1.2};
 inline constexpr Glyph kRestoreGlyph = {2, 3, {{{0.7, -3.1}, {0.7, -0.7}, {3.1, -0.7}}, {{-0.7, 3.1}, {-0.7, 0.7}, {-3.1, 0.7}}}, 1.2};
 

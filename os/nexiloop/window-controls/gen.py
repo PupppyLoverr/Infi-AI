@@ -41,7 +41,8 @@ def glyph_lines(name):
         return [[(-a, -a), (a, a)], [(-a, a), (a, -a)]], Y["close"]["stroke"]
     if name == "minimize":
         w = Y["minimize"]["width"] / 2
-        return [[(-w, 0), (w, 0)]], Y["minimize"]["stroke"]
+        oy = Y["minimize"].get("offset_y", 0)
+        return [[(-w, oy), (w, oy)]], Y["minimize"]["stroke"]
     key = "zoom" if name == "maximize" else "restore"
     c, a = Y[key]["corner"], Y[key]["arm"]
     if key == "zoom":
@@ -65,6 +66,73 @@ def svg(name, color, alpha):
     )
 
 
+# ---------------------------------------------------------------- shapes
+# close = rounded square, minimize = rounded triangle (apex down), zoom = circle,
+# all centred on (0,0) in the diameter box.
+SQ, TRI = G["square"], G["triangle"]
+
+
+def triangle_core():
+    """The triangle's vertices pulled in by its corner radius: stroked with a round
+    join of width 2r they give the rounded outline."""
+    w, h, r = TRI["width"] / 2, TRI["height"] / 2, TRI["radius"]
+    pts = [(-w, -h), (w, -h), (0.0, h)]
+    import math
+    a = [math.dist(pts[1], pts[2]), math.dist(pts[0], pts[2]), math.dist(pts[0], pts[1])]  # opposite sides
+    per = sum(a)
+    inc = tuple(sum(a[i] * pts[i][k] for i in range(3)) / per for k in (0, 1))
+    area = abs((pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1])) / 2
+    inradius = 2 * area / per
+    f = (inradius - r) / inradius
+    return [(inc[0] + (x - inc[0]) * f, inc[1] + (y - inc[1]) * f) for x, y in pts]
+
+
+def shape_svg(kind, fill, rim, glyph=None, glyph_color=None, opacity=1.0):
+    """One whole light as a d x d svg: rim, fill, and the glyph when given."""
+    d = G["diameter"]
+    o = d / 2
+    rw = G["rim_width"]
+    body = ""
+    if kind == "close":
+        s_, r = SQ["side"], SQ["radius"]
+        x = o - s_ / 2
+        for color, inset, rad in ((rim, 0, r), (fill, rw, r - rw)):
+            body += (f'<rect x="{num(x + inset)}" y="{num(x + inset)}" width="{num(s_ - 2 * inset)}" '
+                     f'height="{num(s_ - 2 * inset)}" rx="{num(rad)}" fill="{color}"/>')
+    elif kind == "minimize":
+        core = " ".join(f"{num(px + o)},{num(py + o)}" for px, py in triangle_core())
+        r = TRI["radius"]
+        for color, rad in ((rim, r), (fill, r - rw)):
+            body += (f'<polygon points="{core}" fill="{color}" stroke="{color}" stroke-width="{num(2 * rad)}" '
+                     f'stroke-linejoin="round"/>')
+    else:
+        body += f'<circle cx="{num(o)}" cy="{num(o)}" r="{num(o)}" fill="{rim}"/>'
+        body += f'<circle cx="{num(o)}" cy="{num(o)}" r="{num(o - rw)}" fill="{fill}"/>'
+    if glyph:
+        lines, stroke = glyph_lines(glyph)
+        paths = "".join('<polyline points="' + " ".join(f"{num(x + o)},{num(y + o)}" for x, y in pl) + '"/>' for pl in lines)
+        body += (f'<g fill="none" stroke="{glyph_color}" stroke-opacity="{num(C["ink_alpha"])}" stroke-width="{num(stroke)}" '
+                 f'stroke-linecap="round" stroke-linejoin="round">{paths}</g>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{d}" height="{d}" viewBox="0 0 {d} {d}"'
+            + (f' opacity="{num(opacity)}"' if opacity != 1 else "") + f'>{body}</svg>\n')
+
+
+def light_svgs():
+    """name -> svg text: light-<close|minimize|maximize>-<active|hover|inactive>, plus restore."""
+    out = {}
+    for kind, key, glyph in (("close", "close", "close"), ("minimize", "minimize", "minimize"), ("maximize", "zoom", "maximize")):
+        c = C[key]
+        shape = {"close": "close", "minimize": "minimize", "maximize": "zoom"}[kind]
+        shape = "close" if kind == "close" else ("minimize" if kind == "minimize" else "zoom")
+        out[f"light-{kind}-active.svg"] = shape_svg(shape, c["fill"], c["rim"])
+        out[f"light-{kind}-hover.svg"] = shape_svg(shape, c["fill"], c["rim"], glyph, c["ink"])
+        # Unfocused: grey; the translucent grey reads on light and dark title bars.
+        out[f"light-{kind}-inactive.svg"] = shape_svg(shape, "#8E8E93", "#6C6C70", opacity=0.45)
+    c = C["zoom"]
+    out["light-restore-hover.svg"] = shape_svg("zoom", c["fill"], c["rim"], "restore", c["ink"])
+    return out
+
+
 GLYPH_INK = {"close": "close", "minimize": "minimize", "maximize": "zoom", "restore": "zoom"}
 
 
@@ -79,6 +147,13 @@ def cpp():
         f"inline constexpr double kGap = {num(G['gap'])};",
         f"inline constexpr double kLeadingInset = {num(G['leading_inset'])};",
         f"inline constexpr double kRimWidth = {num(G['rim_width'])};",
+        f"inline constexpr double kSquareSide = {num(SQ['side'])};",
+        f"inline constexpr double kSquareRadius = {num(SQ['radius'])};",
+        f"inline constexpr double kTriangleWidth = {num(TRI['width'])};",
+        f"inline constexpr double kTriangleHeight = {num(TRI['height'])};",
+        f"inline constexpr double kTriangleRadius = {num(TRI['radius'])};",
+        "// The triangle's vertices pulled in by its radius, about (0,0); stroked with a round join of width 2 * radius.",
+        "inline constexpr double kTriangleCore[3][2] = {" + ", ".join("{" + f"{num(x)}, {num(y)}" + "}" for x, y in triangle_core()) + "};",
         f"inline constexpr double kInkAlpha = {num(C['ink_alpha'])};",
         f"inline constexpr double kPressedFactor = {num(C['pressed_factor'])};",
         f"inline constexpr double kDisabledAlpha = {num(C['disabled_alpha'])};",
@@ -134,7 +209,7 @@ def gtk(version):
     lines += [
         sel(base_sel) + " {",
         f"  min-width: {d}px;", f"  min-height: {d}px;", "  padding: 0;", f"  margin: {margin};",
-        "  border: none;", "  border-radius: 9999px;", "  outline: none;",
+        "  border: none;", "  border-radius: 0;", "  box-shadow: none;", "  background-color: transparent;", "  outline: none;",
         "  background-image: none;", "  background-repeat: no-repeat;", "  background-position: center;", f"  background-size: {d}px {d}px;",
         "  -gtk-icon-shadow: none;", "  text-shadow: none;", "}", "",
         # The theme's own icon and its circle vanish; the light is the button.
@@ -154,31 +229,29 @@ def gtk(version):
 
     gtk_name = {"close": "close", "minimize": "minimize", "zoom": "maximize"}
     for key in ("close", "minimize", "zoom"):
-        c = C[key]
-        cls = "." + gtk_name[key]
+        kind = gtk_name[key]
+        cls = "." + kind
         ss = [s + cls for s in base_sel]
-        lines += [sel(ss) + " {", f"  background-color: {c['fill']};", f"  box-shadow: inset 0 0 0 {rim}px {c['rim']};", "}"]
-        lines += [sel([s + ":active" for s in ss]) + " {", f"  background-color: {dark(c['fill'])};", "}"]
-        glyph = "glyphs/" + gtk_name[key] + ".svg"
+        # The whole light is one svg (square / triangle / circle can't be a CSS box).
+        lines += [sel(ss) + " {", f"  background-image: url(\"glyphs/light-{kind}-active.svg\");", "}"]
+        lines += [sel([s + ":active" for s in ss]) + " {", "  opacity: 0.8;", "}"]
         hov = [btn(hover_of(g), cls) for g in group]
         hov += [s + ":hover" for s in ss]
-        lines += [sel(hov) + " {", f"  background-image: url(\"{glyph}\");", "}"]
+        lines += [sel(hov) + " {", f"  background-image: url(\"glyphs/light-{kind}-hover.svg\");", "}"]
         # Unfocused: grey, until the pointer is on the row.
         bd = [backdrop(s) for s in ss]
-        lines += [sel(bd) + " {",
-                  "  background-color: alpha(currentColor, 0.22);",
-                  "  box-shadow: inset 0 0 0 " + rim + "px alpha(currentColor, 0.12);", "}"]
+        lines += [sel(bd) + " {", f"  background-image: url(\"glyphs/light-{kind}-inactive.svg\");", "}"]
         bdh = [backdrop(h) for h in hov]
-        lines += [sel(bdh) + " {", f"  background-color: {c['fill']};", f"  box-shadow: inset 0 0 0 {rim}px {c['rim']};", "}", ""]
+        lines += [sel(bdh) + " {", f"  background-image: url(\"glyphs/light-{kind}-hover.svg\");", "}", ""]
     if version == 3:
         lines += ["/* Restore shows the inward brackets. */",
                   ".maximized headerbar button.titlebutton.maximize:hover:not(.appmenu),",
                   ".maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu) {",
-                  "  background-image: url(\"glyphs/restore.svg\");", "}", ""]
+                  "  background-image: url(\"glyphs/light-restore-hover.svg\");", "}", ""]
     else:
         lines += ["window.maximized headerbar windowcontrols > button.maximize:hover,",
                   "window.maximized headerbar windowcontrols:hover > button.maximize {",
-                  "  background-image: url(\"glyphs/restore.svg\");", "}", ""]
+                  "  background-image: url(\"glyphs/light-restore-hover.svg\");", "}", ""]
     lines += [sel([s + ":disabled" for s in base_sel]) + " {", f"  opacity: {num(C['disabled_alpha'])};", "}", ""]
     return "\n".join(lines)
 
@@ -206,10 +279,19 @@ def luau():
     for key in ("inactive_light", "inactive_dark"):
         c = C[key]
         out.append(f'\t{key} = {{ fill = "{c["fill"]}", rim = "{c["rim"]}" }},')
-    out += ["}", "", "-- White strokes; the svg node tints them with the light's ink.", "M.GLYPHS = {"]
-    for name in ("close", "minimize", "maximize", "restore"):
-        s = svg(name, "#fff", 1).strip().replace('"', "'")
-        out.append(f'\t{name} = "{s}",')
+    out += ["}", "", "-- Whole lights (rim, fill and, hovered, glyph) as svg, one per state; the Terminal's glass is dark,",
+            "-- so its inactive light is the dark grey.", "M.LIGHTS = {"]
+    q = lambda t: t.strip().replace('"', "'")
+    dk = C["inactive_dark"]
+    for kind, key in (("close", "close"), ("minimize", "minimize"), ("maximize", "zoom")):
+        c = C[key]
+        out.append(f"\t{kind} = {{")
+        out.append(f'\t\tactive = "{q(shape_svg(key, c["fill"], c["rim"]))}",')
+        out.append(f'\t\thover = "{q(shape_svg(key, c["fill"], c["rim"], kind, c["ink"]))}",')
+        out.append(f'\t\tinactive = "{q(shape_svg(key, dk["fill"], dk["rim"]))}",')
+        if kind == "maximize":
+            out.append(f'\t\trestore_hover = "{q(shape_svg(key, c["fill"], c["rim"], "restore", c["ink"]))}",')
+        out.append("\t},")
     out += ["}", "", "return M", ""]
     return "\n".join(out)
 
@@ -224,9 +306,8 @@ def outputs():
         share / "90_nexiloop-window-controls.gschema.override": gschema(),
         ROOT / "apps/terminal/ui/components/lights_spec.luau": luau(),
     }
-    for name in ("close", "minimize", "maximize", "restore"):
-        ink = C[GLYPH_INK[name]]["ink"]
-        files[share / "glyphs" / f"{name}.svg"] = svg(name, ink, C["ink_alpha"])
+    for name, text in light_svgs().items():
+        files[share / "glyphs" / name] = text
     return files
 
 

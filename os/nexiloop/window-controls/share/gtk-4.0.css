@@ -4,22 +4,24 @@
 
 headerbar windowcontrols,
 windowcontrols {
-  border-spacing: 9px;
+  border-spacing: 8px;
 }
 
 headerbar windowcontrols > button,
 windowcontrols > button {
-  min-width: 13px;
-  min-height: 13px;
+  min-width: 14px;
+  min-height: 14px;
   padding: 0;
   margin: 6px 0;
   border: none;
-  border-radius: 9999px;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
   outline: none;
   background-image: none;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 13px 13px;
+  background-size: 14px 14px;
   -gtk-icon-shadow: none;
   text-shadow: none;
 }
@@ -41,91 +43,82 @@ windowcontrols > button:active > image {
 
 headerbar windowcontrols > button.close,
 windowcontrols > button.close {
-  background-color: #F4574E;
-  box-shadow: inset 0 0 0 0.75px #D2443C;
+  background-image: url("glyphs/light-close-active.svg");
 }
 headerbar windowcontrols > button.close:active,
 windowcontrols > button.close:active {
-  background-color: rgb(200,71,63);
+  opacity: 0.8;
 }
 headerbar windowcontrols:hover > button.close,
 windowcontrols:hover > button.close,
 headerbar windowcontrols > button.close:hover,
 windowcontrols > button.close:hover {
-  background-image: url("glyphs/close.svg");
+  background-image: url("glyphs/light-close-hover.svg");
 }
 window:backdrop headerbar windowcontrols > button.close,
 window:backdrop windowcontrols > button.close {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-close-inactive.svg");
 }
 window:backdrop headerbar windowcontrols:hover > button.close,
 window:backdrop windowcontrols:hover > button.close,
 window:backdrop headerbar windowcontrols > button.close:hover,
 window:backdrop windowcontrols > button.close:hover {
-  background-color: #F4574E;
-  box-shadow: inset 0 0 0 0.75px #D2443C;
+  background-image: url("glyphs/light-close-hover.svg");
 }
 
 headerbar windowcontrols > button.minimize,
 windowcontrols > button.minimize {
-  background-color: #F7B731;
-  box-shadow: inset 0 0 0 0.75px #D69A22;
+  background-image: url("glyphs/light-minimize-active.svg");
 }
 headerbar windowcontrols > button.minimize:active,
 windowcontrols > button.minimize:active {
-  background-color: rgb(202,150,40);
+  opacity: 0.8;
 }
 headerbar windowcontrols:hover > button.minimize,
 windowcontrols:hover > button.minimize,
 headerbar windowcontrols > button.minimize:hover,
 windowcontrols > button.minimize:hover {
-  background-image: url("glyphs/minimize.svg");
+  background-image: url("glyphs/light-minimize-hover.svg");
 }
 window:backdrop headerbar windowcontrols > button.minimize,
 window:backdrop windowcontrols > button.minimize {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-minimize-inactive.svg");
 }
 window:backdrop headerbar windowcontrols:hover > button.minimize,
 window:backdrop windowcontrols:hover > button.minimize,
 window:backdrop headerbar windowcontrols > button.minimize:hover,
 window:backdrop windowcontrols > button.minimize:hover {
-  background-color: #F7B731;
-  box-shadow: inset 0 0 0 0.75px #D69A22;
+  background-image: url("glyphs/light-minimize-hover.svg");
 }
 
 headerbar windowcontrols > button.maximize,
 windowcontrols > button.maximize {
-  background-color: #33C24D;
-  box-shadow: inset 0 0 0 0.75px #229A3A;
+  background-image: url("glyphs/light-maximize-active.svg");
 }
 headerbar windowcontrols > button.maximize:active,
 windowcontrols > button.maximize:active {
-  background-color: rgb(41,159,63);
+  opacity: 0.8;
 }
 headerbar windowcontrols:hover > button.maximize,
 windowcontrols:hover > button.maximize,
 headerbar windowcontrols > button.maximize:hover,
 windowcontrols > button.maximize:hover {
-  background-image: url("glyphs/maximize.svg");
+  background-image: url("glyphs/light-maximize-hover.svg");
 }
 window:backdrop headerbar windowcontrols > button.maximize,
 window:backdrop windowcontrols > button.maximize {
-  background-color: alpha(currentColor, 0.22);
-  box-shadow: inset 0 0 0 0.75px alpha(currentColor, 0.12);
+  background-image: url("glyphs/light-maximize-inactive.svg");
 }
 window:backdrop headerbar windowcontrols:hover > button.maximize,
 window:backdrop windowcontrols:hover > button.maximize,
 window:backdrop headerbar windowcontrols > button.maximize:hover,
 window:backdrop windowcontrols > button.maximize:hover {
-  background-color: #33C24D;
-  box-shadow: inset 0 0 0 0.75px #229A3A;
+  background-image: url("glyphs/light-maximize-hover.svg");
 }
 
 window.maximized headerbar windowcontrols > button.maximize:hover,
 window.maximized headerbar windowcontrols:hover > button.maximize {
-  background-image: url("glyphs/restore.svg");
+  background-image: url("glyphs/light-restore-hover.svg");
 }
 
 headerbar windowcontrols > button:disabled,
