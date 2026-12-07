@@ -38,7 +38,8 @@ WmGestureHandler::WmGestureHandler(DesksController *desks, std::function<bool()>
 bool WmGestureHandler::claimGesture(input::Timestamp timestamp, input::GestureType type,
                                     uint32_t fingers)
 {
-    if (type != input::GestureType::Swipe || fingers != kDeskSwitchFingers)
+    if (type != input::GestureType::Swipe
+        || (fingers != kDeskSwitchFingers && fingers != kDeskSwitchFingersAlt))
         return false;
     m_scroll = {};
     m_scroll.timeMs = milliseconds(timestamp);

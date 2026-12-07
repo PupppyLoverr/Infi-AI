@@ -31,6 +31,9 @@
 #include "shell/menubar/status_items_view.h"
 #include "shell/menubar/system_tray_view.h"
 #include "shell/menubar/vpn_notifier.h"
+#include "wm/desks/desks_controller.h"
+#include "wm/overview/overview_controller.h"
+#include "wm/window_manager.h"
 #include "ui/embedded_window.h"
 #include "ui/cell_layout.h"
 #include "ui/menu.h"
@@ -107,6 +110,27 @@ protected:
     }
 };
 
+class MenuBarWindow::DesksWatch final : public wm::DesksObserver
+{
+public:
+    DesksWatch(wm::DesksController *desks, std::function<void()> changed)
+        : m_desks(desks)
+        , m_changed(std::move(changed))
+    {
+        m_desks->addObserver(this);
+    }
+    ~DesksWatch() override { m_desks->removeObserver(this); }
+
+    void onDeskAdded(const wm::Desk *) override { m_changed(); }
+    void onDeskRemoved(const wm::Desk *) override { m_changed(); }
+    void onDeskReordered(int, int) override { m_changed(); }
+    void onDeskActivationChanged(const wm::Desk *, const wm::Desk *) override { m_changed(); }
+
+private:
+    wm::DesksController *m_desks;
+    std::function<void()> m_changed;
+};
+
 MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
     : m_shell(shell)
     , m_menuBar(std::move(menuBar))
@@ -145,6 +169,16 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         if (onStopAgentControl)
             onStopAgentControl();
     };
+
+    m_desks = m_root->addChild<ClockItem>(this);
+    m_desks->setName("desktops");
+    m_desks->setVisible(false);
+    m_desks->onClicked = [this](const ui::PointerEvent &) {
+        closePopups();
+        if (wm::WindowManager *manager = m_shell->windowManager(); manager && manager->overview())
+            manager->overview()->toggle();
+    };
+    m_desks->onPreferredWidthChanged = [this] { layoutRow(); };
 
     m_statusItems = m_root->addChild<StatusItemsView>(
             this, shell->windowManager() ? shell->windowManager()->statusItems() : nullptr);
@@ -231,11 +265,15 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         m_subscriptions.push_back(wm->windowMoved.connect(changed));
     }
 
+    if (wm::WindowManager *manager = m_shell->windowManager(); manager && manager->desks())
+        m_desksWatch = std::make_unique<DesksWatch>(manager->desks(), [this] { updateDesks(); });
+
     updateGeometry();
     updateBattery();
     updateIndicators();
     updateLook();
     updateClock();
+    updateDesks();
     m_window->show();
     if (wm::StatusItems *items = m_shell->windowManager() ? m_shell->windowManager()->statusItems() : nullptr) {
         items->setBar(m_window->surface(), m_window->shellSurface());
@@ -251,6 +289,7 @@ MenuBarWindow::~MenuBarWindow()
         m_controlMenu->onClosed = nullptr;
         m_controlMenu->close();
     }
+    m_desksWatch.reset();
     m_subscriptions.clear();
     m_panelSubscriptions.clear();
     m_indicatorsChanged.reset();
@@ -358,6 +397,7 @@ void MenuBarWindow::updateLook()
     for (StatusIcon *icon : {m_volume, m_bluetooth, m_network, m_battery, m_control})
         icon->updateLook();
     m_clock->updateLook();
+    m_desks->updateLook();
     m_recording->updateLook();
     m_agentControl->updateLook();
 }
@@ -513,6 +553,7 @@ void MenuBarWindow::layoutRow()
     };
     preferred(m_recording, m_recording->preferredWidth());
     preferred(m_agentControl, m_agentControl->preferredWidth());
+    preferred(m_desks, m_desks->isVisible() ? m_desks->preferredWidth() : 0);
     m_statusItems->setVisible(m_statusItems->count() > 0);
     preferred(m_statusItems, m_statusItems->preferredWidth());
     m_tray->setVisible(m_tray->count() > 0);
@@ -521,6 +562,32 @@ void MenuBarWindow::layoutRow()
         preferred(icon, icon->preferredWidth());
     preferred(m_clock, m_clock->preferredWidth());
     m_root->requestLayout();
+}
+
+void MenuBarWindow::updateDesks()
+{
+    wm::WindowManager *manager = m_shell->windowManager();
+    wm::DesksController *desks = manager ? manager->desks() : nullptr;
+    const int count = desks ? int(desks->desks().size()) : 1;
+    if (count <= 1) {
+        if (m_desks->isVisible()) {
+            m_desks->setVisible(false);
+            layoutRow();
+        }
+        return;
+    }
+    const int active = desks->deskIndex(desks->targetActiveDesk());
+    std::string dots;
+    for (int i = 0; i < count; ++i) {
+        if (i)
+            dots += "\u2009"; // a thin space
+        dots += i == active ? "\u25CF" : "\u25CB";
+    }
+    m_desks->setText(dots);
+    if (!m_desks->isVisible()) {
+        m_desks->setVisible(true);
+        layoutRow();
+    }
 }
 
 void MenuBarWindow::updateClock()

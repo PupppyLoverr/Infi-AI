@@ -69,6 +69,20 @@ inline constexpr auto kAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_7, MetaDown | ShiftDown, AcceleratorAction::DesksActivate6},
         {true, XKB_KEY_8, MetaDown | ShiftDown, AcceleratorAction::DesksActivate7},
         {true, XKB_KEY_a, MetaDown | ShiftDown, AcceleratorAction::DesksToggleAssignToAllDesks},
+        // nexiloop: the Windows 11 desktop keys, which most people already know:
+        // Super+Ctrl+Left/Right switch, Super+Ctrl+D adds a desktop and goes there,
+        // Super+Ctrl+F4 closes this one (its windows join the neighbour), and with
+        // Shift the arrows take the active window along. Not Ctrl+Left/Right (word
+        // jumps in every text field) nor Ctrl+Shift+D (bookmark-all-tabs, VS Code's
+        // Run view): a desktop key must never steal an app's own shortcut.
+        {true, XKB_KEY_Left, ControlDown | MetaDown, AcceleratorAction::DesksActivateDeskLeft},
+        {true, XKB_KEY_Right, ControlDown | MetaDown, AcceleratorAction::DesksActivateDeskRight},
+        {true, XKB_KEY_Left, ControlDown | MetaDown | ShiftDown,
+         AcceleratorAction::DesksMoveActiveItemLeft},
+        {true, XKB_KEY_Right, ControlDown | MetaDown | ShiftDown,
+         AcceleratorAction::DesksMoveActiveItemRight},
+        {true, XKB_KEY_d, ControlDown | MetaDown, AcceleratorAction::DesksNewDesk},
+        {true, XKB_KEY_F4, ControlDown | MetaDown, AcceleratorAction::DesksRemoveCurrentDesk},
 
         {true, XKB_KEY_Print, NoModifier, AcceleratorAction::StartCaptureMode},
         {true, XKB_KEY_Print, ShiftDown, AcceleratorAction::TakeScreenshot},
@@ -141,6 +155,14 @@ inline constexpr auto kCommandAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_7, ControlDown | MetaDown, AcceleratorAction::DesksActivate6},
         {true, XKB_KEY_8, ControlDown | MetaDown, AcceleratorAction::DesksActivate7},
         {true, XKB_KEY_a, ControlDown | MetaDown, AcceleratorAction::DesksToggleAssignToAllDesks},
+        // nexiloop: as on a Mac, Control+Left/Right moves between desktops (word jumps
+        // are Option+arrows here), Control+Shift+Left/Right takes the active window
+        // along, and Control+Command+D adds a desktop like Super+Ctrl+D on a PC.
+        {true, XKB_KEY_Left, ControlDown, AcceleratorAction::DesksActivateDeskLeft},
+        {true, XKB_KEY_Right, ControlDown, AcceleratorAction::DesksActivateDeskRight},
+        {true, XKB_KEY_Left, ControlDown | ShiftDown, AcceleratorAction::DesksMoveActiveItemLeft},
+        {true, XKB_KEY_Right, ControlDown | ShiftDown, AcceleratorAction::DesksMoveActiveItemRight},
+        {true, XKB_KEY_d, ControlDown | MetaDown, AcceleratorAction::DesksNewDesk},
 
         {true, XKB_KEY_3, MetaDown | ShiftDown, AcceleratorAction::TakeScreenshot},
         {true, XKB_KEY_3, ControlDown | MetaDown | ShiftDown,

@@ -25,6 +25,7 @@ namespace cutefish::shell {
 
 class ShellWindow;
 class IslandView;
+class IslandDesks;
 class MprisManager;
 class MprisPlayer;
 
@@ -52,6 +53,9 @@ struct IslandSources {
     std::function<MprisManager *()> players;
     // Answers a notification inline (org.freedesktop.Notifications NotificationReplied).
     std::function<void(uint32_t id, const std::string &text)> replyTo;
+    // nexiloop desktops: the wallpaper picture's file (empty for a colour), for the
+    // desktop shelf's thumbnails.
+    std::function<std::string()> wallpaper;
 };
 
 // nexiloop's notch / Dynamic Island (master plan §5-§7): the idle squircle in
@@ -62,7 +66,7 @@ struct IslandSources {
 class Island : public Component
 {
 public:
-    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply };
+    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply, Desks };
 
     struct Activity {
         std::string id;     // "music", "recording", "timer", "agent", "event", "charging", "call"
@@ -160,6 +164,13 @@ public:
     CompactLayout compactLayout() const;
     ui::RectF targetBody() const;
 
+    // nexiloop desktops: the shelf a dragged window drops on (IslandDesks drives it).
+    IslandDesks *desks() const { return m_desks.get(); }
+    bool canShowDesks() const;
+    void showDesks(bool show);
+    // The island's window on its output (output coordinates).
+    base::Rect windowRect() const { return m_windowRect; }
+
 private:
     void apply();
     void layout();
@@ -183,6 +194,8 @@ private:
     IslandView *m_view_ = nullptr;
     State m_state = State::Idle;
     State m_before = State::Idle;
+    State m_beforeDesks = State::Idle;
+    std::unique_ptr<IslandDesks> m_desks;
     std::string m_view = "home";
     std::map<std::string, std::unique_ptr<island::Page>> m_pages;
     std::vector<Activity> m_activities;

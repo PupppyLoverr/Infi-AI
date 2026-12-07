@@ -43,6 +43,10 @@ public:
 
     SnapType snapType() const { return m_snapType; }
 
+    // nexiloop: the pointer is over a drop target (the notch shelf): no snap, no
+    // top-edge dwell, until update() is called again.
+    void hold();
+
     void triggerDwellForTesting() { fireDwell(); }
 
 private:

@@ -969,6 +969,10 @@ void CompositorShell::initShell()
     islandSources.replyTo = [notifications](uint32_t id, const std::string &text) {
         notifications->notifications().server().reply(id, text);
     };
+    islandSources.wallpaper = [wallpaper]() -> std::string {
+        const shell::Wallpaper::Background &background = wallpaper->background();
+        return background.type == 0 ? background.path : std::string();
+    };
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
     *lockIsland = island;
     // nexiloop: a notification that takes an inline reply offers it in the notch.
