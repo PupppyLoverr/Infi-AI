@@ -13,10 +13,13 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <optional>
 #include <set>
+#include <string_view>
+#include <unistd.h>
 
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_cursor.h"
@@ -660,6 +663,31 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
     return report(outcome);
 }
 
+// The nL monogram (os/nexiloop/branding/logo/nl-logo.svg, 160 x 160 units): white rectangles.
+static bool bootLogoWanted()
+{
+    const char *setting = std::getenv("NEXILOOP_BOOT_LOGO");
+    if (setting && *setting)
+        return std::string_view(setting) != "0";
+    return ::access("/usr/share/plymouth/themes/nexiloop", F_OK) == 0;
+}
+
+static void drawBootLogo(render::EglRenderer *renderer, const base::Rect &screen)
+{
+    static constexpr int kRects[][4] = {{32, 70, 14, 43}, {72, 70, 13, 43}, {45, 59, 27, 5}, {39, 64, 40, 5},
+                                        {34, 69, 50, 1},  {88, 37, 14, 65}, {95, 102, 33, 6}, {101, 108, 27, 5}};
+    // The mark spans x 32..128, y 37..113 of the box; centred on the screen.
+    const double unit = std::max(1.0, screen.height() / 6.0 / 76.0);
+    const double left = screen.x() + screen.width() / 2.0 - 80.0 * unit;
+    const double top = screen.y() + screen.height() / 2.0 - 75.0 * unit;
+    for (const auto &r : kRects) {
+        renderer->fillRect(base::Rect(int(std::lround(left + r[0] * unit)), int(std::lround(top + r[1] * unit)),
+                                      std::max(1, int(std::lround(r[2] * unit))),
+                                      std::max(1, int(std::lround(r[3] * unit)))),
+                           {1, 1, 1, 1});
+    }
+}
+
 bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::Size &size,
                                   bool copyScanout)
 {
@@ -686,6 +714,15 @@ bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::S
     }
     if (texture)
         m_renderer->drawTexture(texture.get(), viewport, 1.0f);
+    // nexiloopOS: once Plymouth has quit, the carried frame is black, and the first frame of the
+    // desktop can take a long time on a slow (software-rendered) machine. The first mode set of
+    // the session shows the nL mark on black, as the boot splash does, instead of an empty screen.
+    // NEXILOOP_BOOT_LOGO=0 turns it off.
+    static bool logoShown = false;
+    if (!logoShown && copyScanout && bootLogoWanted()) {
+        logoShown = true;
+        drawBootLogo(m_renderer, viewport);
+    }
     return m_renderer->endFrame();
 }
 
