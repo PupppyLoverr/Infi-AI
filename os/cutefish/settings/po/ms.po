@@ -1230,8 +1230,8 @@ msgid "Lock Screen"
 msgstr "Kunci Skrin"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Sudut panas diurus oleh pengkomposit Cutefish, yang tidak berjalan."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Sudut panas diurus oleh pengkomposit nexiloopOS, yang tidak berjalan."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1268,8 +1268,8 @@ msgid "Input method"
 msgstr "Kaedah input"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Kaedah input hanya boleh dipilih dalam sesi Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Kaedah input hanya boleh dipilih dalam sesi nexiloopOS."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2039,8 +2039,8 @@ msgid "Computer control"
 msgstr "Kawalan komputer"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Kawalan komputer diurus oleh pengkomposit Cutefish, yang tidak berjalan."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Kawalan komputer diurus oleh pengkomposit nexiloopOS, yang tidak berjalan."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2438,8 +2438,8 @@ msgid "The shortcut could not be changed."
 msgstr "Pintasan tidak dapat diubah."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Pintasan papan kekunci diurus oleh pengkomposit Cutefish, yang tidak berjalan."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Pintasan papan kekunci diurus oleh pengkomposit nexiloopOS, yang tidak berjalan."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

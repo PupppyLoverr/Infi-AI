@@ -1240,8 +1240,8 @@ msgid "Lock Screen"
 msgstr "Заблокувати екран"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Активними кутами керує композитор Cutefish, який не запущено."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Активними кутами керує композитор nexiloopOS, який не запущено."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1278,8 +1278,8 @@ msgid "Input method"
 msgstr "Метод введення"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Методи введення можна вибрати лише в сеансі Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Методи введення можна вибрати лише в сеансі nexiloopOS."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2051,8 +2051,8 @@ msgid "Computer control"
 msgstr "Керування комп’ютером"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Керуванням комп’ютером керує композитор Cutefish, який не запущено."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Керуванням комп’ютером керує композитор nexiloopOS, який не запущено."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2450,8 +2450,8 @@ msgid "The shortcut could not be changed."
 msgstr "Не вдалося змінити комбінацію."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Комбінаціями клавіш керує композитор Cutefish, який не запущено."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Комбінаціями клавіш керує композитор nexiloopOS, який не запущено."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

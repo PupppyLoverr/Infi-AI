@@ -1235,8 +1235,8 @@ msgid "Lock Screen"
 msgstr "Bildschirm sperren"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Aktive Ecken werden vom Cutefish-Compositor verwaltet, der nicht läuft."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Aktive Ecken werden vom nexiloopOS-Compositor verwaltet, der nicht läuft."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1273,8 +1273,8 @@ msgid "Input method"
 msgstr "Eingabemethode"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Eingabemethoden können nur in einer Cutefish-Wayland-Sitzung ausgewählt werden."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Eingabemethoden können nur in einer nexiloopOS-Wayland-Sitzung ausgewählt werden."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2045,8 +2045,8 @@ msgid "Computer control"
 msgstr "Computersteuerung"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Die Computersteuerung wird vom Cutefish-Compositor verwaltet, der nicht läuft."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Die Computersteuerung wird vom nexiloopOS-Compositor verwaltet, der nicht läuft."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2444,8 +2444,8 @@ msgid "The shortcut could not be changed."
 msgstr "Der Kurzbefehl konnte nicht geändert werden."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Tastaturkurzbefehle werden vom Cutefish-Compositor verwaltet, der nicht läuft."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Tastaturkurzbefehle werden vom nexiloopOS-Compositor verwaltet, der nicht läuft."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

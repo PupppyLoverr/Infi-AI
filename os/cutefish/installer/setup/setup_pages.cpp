@@ -144,11 +144,11 @@ TermsPage::TermsPage()
 {
     setThemeIcon("text-x-generic");
     setTitle(tr("Terms and Conditions"));
-    setSubtitle(tr("nexiloopOS is free software built on Debian and Cutefish."));
+    setSubtitle(tr("nexiloopOS is free software built on Debian."));
     m_card = content()->addChild<Card>();
     m_text = addLabel(m_card,
                       tr("nexiloopOS is made of free software. Each part keeps its own licence: Debian's packages "
-                         "their DFSG-free licences, Cutefish BSD-3-Clause (with APSL-2.0 and Apache-2.0 parts), "
+                         "their DFSG-free licences, the desktop BSD-3-Clause (with APSL-2.0 and Apache-2.0 parts), "
                          "Cupertino Settings GPL-3.0, the nexiloop tools GPL-3.0 and MIT. They come with no "
                          "warranty. Apps you add from other sources, Mac apps through Reef or Darling and Windows "
                          "apps through Wine, stay under their own terms. Continue to agree."),

@@ -1235,8 +1235,8 @@ msgid "Lock Screen"
 msgstr "Ekranı Kilitle"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Etkin köşeler, çalışmayan Cutefish bileşik yöneticisi tarafından yönetilir."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Etkin köşeler, çalışmayan nexiloopOS bileşik yöneticisi tarafından yönetilir."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1273,8 +1273,8 @@ msgid "Input method"
 msgstr "Giriş yöntemi"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Giriş yöntemleri yalnızca bir Cutefish Wayland oturumunda seçilebilir."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Giriş yöntemleri yalnızca bir nexiloopOS oturumunda seçilebilir."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2045,8 +2045,8 @@ msgid "Computer control"
 msgstr "Bilgisayar denetimi"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Bilgisayar denetimi, çalışmayan Cutefish bileşik yöneticisi tarafından yönetilir."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Bilgisayar denetimi, çalışmayan nexiloopOS bileşik yöneticisi tarafından yönetilir."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2444,8 +2444,8 @@ msgid "The shortcut could not be changed."
 msgstr "Kısayol değiştirilemedi."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Klavye kısayolları, çalışmayan Cutefish bileşik yöneticisi tarafından yönetilir."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Klavye kısayolları, çalışmayan nexiloopOS bileşik yöneticisi tarafından yönetilir."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

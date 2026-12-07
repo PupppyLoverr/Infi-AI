@@ -1230,8 +1230,8 @@ msgid "Lock Screen"
 msgstr "화면 잠금"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "핫 코너는 Cutefish 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "핫 코너는 nexiloopOS 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1268,8 +1268,8 @@ msgid "Input method"
 msgstr "입력기"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "입력기는 Cutefish Wayland 세션에서만 선택할 수 있습니다."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "입력기는 nexiloopOS 세션에서만 선택할 수 있습니다."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2039,8 +2039,8 @@ msgid "Computer control"
 msgstr "컴퓨터 제어"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "컴퓨터 제어는 Cutefish 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "컴퓨터 제어는 nexiloopOS 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2438,8 +2438,8 @@ msgid "The shortcut could not be changed."
 msgstr "단축키를 변경할 수 없습니다."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "키보드 단축키는 Cutefish 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "키보드 단축키는 nexiloopOS 컴포지터가 관리하지만 컴포지터가 실행 중이 아닙니다."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

@@ -1240,8 +1240,8 @@ msgid "Lock Screen"
 msgstr "Zamknout obrazovku"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Aktivní rohy spravuje kompozitor Cutefish, který neběží."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Aktivní rohy spravuje kompozitor nexiloopOS, který neběží."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1278,8 +1278,8 @@ msgid "Input method"
 msgstr "Vstupní metoda"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Vstupní metody lze vybrat jen v relaci Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Vstupní metody lze vybrat jen v relaci nexiloopOS."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2051,8 +2051,8 @@ msgid "Computer control"
 msgstr "Ovládání počítače"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Ovládání počítače spravuje kompozitor Cutefish, který neběží."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Ovládání počítače spravuje kompozitor nexiloopOS, který neběží."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2450,8 +2450,8 @@ msgid "The shortcut could not be changed."
 msgstr "Zkratku nelze změnit."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Klávesové zkratky spravuje kompozitor Cutefish, který neběží."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Klávesové zkratky spravuje kompozitor nexiloopOS, který neběží."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

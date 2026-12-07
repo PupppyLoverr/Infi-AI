@@ -1240,8 +1240,8 @@ msgid "Lock Screen"
 msgstr "Заблокировать экран"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Активными углами управляет композитор Cutefish, но он не запущен."
+msgid "Hot corners are managed by the nexiloopOS compositor, which is not running."
+msgstr "Активными углами управляет композитор nexiloopOS, но он не запущен."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1278,8 +1278,8 @@ msgid "Input method"
 msgstr "Метод ввода"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Методы ввода можно выбрать только в сеансе Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloopOS session."
+msgstr "Методы ввода можно выбрать только в сеансе nexiloopOS."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2051,8 +2051,8 @@ msgid "Computer control"
 msgstr "Управление компьютером"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Управлением компьютером распоряжается композитор Cutefish, но он не запущен."
+msgid "Computer control is managed by the nexiloopOS compositor, which is not running."
+msgstr "Управлением компьютером распоряжается композитор nexiloopOS, но он не запущен."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2450,8 +2450,8 @@ msgid "The shortcut could not be changed."
 msgstr "Не удалось изменить сочетание."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Сочетаниями клавиш управляет композитор Cutefish, но он не запущен."
+msgid "Keyboard shortcuts are managed by the nexiloopOS compositor, which is not running."
+msgstr "Сочетаниями клавиш управляет композитор nexiloopOS, но он не запущен."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

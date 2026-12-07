@@ -60,6 +60,14 @@ std::string prettyProductName()
     return {};
 }
 
+std::string productName()
+{
+    std::string name = osRelease("NAME");
+    if (!name.empty())
+        return name;
+    return "nexiloopOS";
+}
+
 static std::string firmwareString(const char* path)
 {
     std::ifstream file(path);

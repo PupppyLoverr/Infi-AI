@@ -81,7 +81,7 @@ public:
         Section* section = content()->addChild<Section>(tr("Computer control"));
         m_unavailable = section->addChild<Card>();
         m_unavailableLabel = m_unavailable->addChild<Label>(
-                tr("Computer control is managed by the Cutefish compositor, which is not running."));
+                tr("Computer control is managed by the nexiloopOS compositor, which is not running."));
         m_unavailableLabel->setWrap(true);
         m_unavailableLabel->setLayoutHints({.fillWidth = true});
 
