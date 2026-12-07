@@ -1098,7 +1098,10 @@ void CompositorShell::initShell()
     };
     taskbar->poll();
 
-    if (!m_options.noDrm) {
+    // nexiloop: NEXILOOP_HEADLESS_SERVICES=1 publishes the shell's D-Bus services in --no-drm runs
+    // too, so a headless test session on a build box can switch layouts and take screenshots.
+    const char *headlessServices = getenv("NEXILOOP_HEADLESS_SERVICES");
+    if (!m_options.noDrm || (headlessServices && *headlessServices == '1')) {
         island->registerService();
         spotlight->registerService();
         osd->registerService();
