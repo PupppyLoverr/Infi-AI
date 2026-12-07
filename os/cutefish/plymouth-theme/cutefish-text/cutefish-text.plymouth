@@ -1,10 +1,10 @@
 [Plymouth Theme]
-Name=Cutefish Text
-Description=Cutefish
+Name=nexiloopOS Text
+Description=nexiloopOS
 ModuleName=text
 
 [text]
-title=Cutefish
+title=nexiloopOS
 black=0x263238
 white=0xffffff
 brown=0x03A9F4

@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=Cutefish Logo
-Description=Simple plymouth theme.
+Name=nexiloopOS Logo
+Description=nexiloopOS boot splash
 ModuleName=script
 
 [script]
