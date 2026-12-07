@@ -43,12 +43,12 @@ pub fn tools() -> Vec<Value> {
             "description": "nexiloop: removes a live activity posted with island_post.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }
         }),
-        json!({ "name": "agent_desktop_start", "description": "nexiloop: starts the isolated Agent Desktop, a separate desktop in a window with its own home folder, display and session bus.", "inputSchema": none() }),
+        json!({ "name": "agent_desktop_start", "description": "nexiloop: starts the isolated Agent Desktop, a separate sandboxed desktop (its own user, home folder, display, session bus and network namespace, with CPU and memory limits) that the user watches in a view-only window.", "inputSchema": none() }),
         json!({ "name": "agent_desktop_status", "description": "nexiloop: whether the Agent Desktop is running, and its home folder.", "inputSchema": none() }),
         json!({ "name": "agent_desktop_stop", "description": "nexiloop: stops the Agent Desktop.", "inputSchema": none() }),
         json!({
             "name": "agent_desktop_run",
-            "description": "nexiloop: starts a program inside the Agent Desktop (it cannot see the user's files or desktop).",
+            "description": "nexiloop: starts a program inside the Agent Desktop. It runs sandboxed: it cannot see the user's files, desktop, clipboard, session bus or network credentials; the internet is reachable unless the user switched it off.",
             "inputSchema": { "type": "object", "properties": { "argv": { "type": "array", "items": { "type": "string" }, "minItems": 1 } }, "required": ["argv"] }
         }),
         json!({

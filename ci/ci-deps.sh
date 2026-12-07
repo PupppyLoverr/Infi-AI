@@ -27,7 +27,7 @@ deps=$(comm -12 <(echo "$deps" | tr ' ' '\n' | sort -u) <(echo "$avail"))
   libudev-dev libinput-dev libpipewire-0.3-dev libclang-dev libasound2-dev libpulse-dev libseat-dev \
   libgbm-dev libssl-dev libwebp-dev libtiff-dev libheif-dev libjxl-dev libdrm-dev libegl-dev libgles-dev \
   libsystemd-dev libicu-dev libpng-dev libexpat1-dev libharfbuzz-dev libpam0g-dev \
-  libweston-14-dev weston xvfb xauth dbus dbus-x11 libgtest-dev libgmock-dev locales tzdata \
+  libweston-14-dev libseccomp-dev libcairo2-dev weston xvfb xauth dbus dbus-x11 libgtest-dev libgmock-dev locales tzdata \
   gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 attr \
   xwayland sound-theme-freedesktop python3-gi gir1.2-gtk-3.0 gtk-3-examples adwaita-icon-theme \
   fonts-inter fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji cutefish-icon-theme \

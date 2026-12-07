@@ -6,4 +6,5 @@ plymouth
 plymouth-themes
 weston
 bubblewrap
+passt
 xdg-utils

@@ -1,5 +1,8 @@
 # Agent platform (P5)
 
+> nexiloopOS: the isolated Agent Desktop (level 1 below, with its own display, view-only
+> viewer, limits and escape tests) is implemented; see `agent-desktop-isolation.md`.
+
 Solyra is a desktop for humans and agents. That means agents get **their own
 space, their own identity, and a visible cost** — not a chat box bolted onto a
 terminal. The design below is what P5 builds; nothing here is implemented yet.
