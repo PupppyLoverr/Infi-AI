@@ -8,7 +8,7 @@ Rules-Requires-Root: no
 
 Package: nexiloop-branding
 Architecture: all
-Depends: ${misc:Depends}, cutefish-wallpapers, base-files
+Depends: ${misc:Depends}, cutefish-wallpapers, base-files, cutefish-release
 Recommends: plymouth, plymouth-themes
 Description: nexiloopOS branding: os-release, wallpapers, boot splash, greetings
  The nexiloop identity on top of the Cutefish desktop: os-release, the five
