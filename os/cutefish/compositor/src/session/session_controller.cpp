@@ -50,6 +50,8 @@ void SessionController::setState(SessionState state)
     if (m_state == state)
         return;
     const bool wasBlocked = isBlocked();
+    if (state == SessionState::Active && m_state == SessionState::Unlocking)
+        m_lastUnlocked = std::chrono::steady_clock::now();
     m_state = state;
     m_presentedOutputs.clear();
     const bool blocked = isBlocked();
@@ -89,6 +91,15 @@ bool SessionController::requestLock()
         return false;
     setState(SessionState::Locking);
     return true;
+}
+
+bool SessionController::requestAutomaticLock()
+{
+    if (m_state == SessionState::Unlocking)
+        return false;
+    if (m_lastUnlocked && std::chrono::steady_clock::now() - *m_lastUnlocked < std::chrono::seconds(60))
+        return false;
+    return requestLock();
 }
 
 void SessionController::setDisplayConfiguration(const display::AppliedConfiguration &configuration)

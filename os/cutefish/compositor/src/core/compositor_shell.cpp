@@ -1523,7 +1523,9 @@ bool CompositorShell::initDisplay()
 #endif
     m_displayRuntime->backgroundReady = [this] { return !m_wallpaper || m_wallpaper->isReady(); };
     m_displayRuntime->lockRequested = [this] {
-        m_sessionController.requestLock();
+        // Displays powering off (the idle policy) lock the session, but never cancel an unlock
+        // the user is completing nor relock right after one.
+        m_sessionController.requestAutomaticLock();
         m_secureScene.finishTransition();
     };
     m_displayRuntime->capturePending = [this](const std::string &output) {
