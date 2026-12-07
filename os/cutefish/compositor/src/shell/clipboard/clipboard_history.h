@@ -80,6 +80,8 @@ public:
     // The body is read first, without blocking.
     void paste(int row);
     void copy(int row);
+    // Puts text on the clipboard (a calculator answer); it is not added to the history.
+    void copyText(const std::string &text);
     void remove(int row);
     void clear();
     void toggle();

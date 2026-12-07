@@ -1019,6 +1019,20 @@ void CompositorShell::initShell()
     spotlightSources.clipboard = clipboardTexts;
     spotlightSources.copyClipboard = [clipboard](int row) { clipboard->history().copy(row); };
     spotlightSources.run = runCommand;
+    spotlightSources.copyText = [clipboard](const std::string &text) { clipboard->history().copyText(text); };
+    spotlightSources.openSettings = [this](const std::string &page) { m_shell->openSettings({"-m", page}); };
+    spotlightSources.special = [this, clipboard](const std::string &id) {
+        if (id == "overview") {
+            if (wm::OverviewController *overview = m_windowManager.overview())
+                overview->toggle();
+            return true;
+        }
+        if (id == "clipboard") {
+            clipboard->history().toggle();
+            return true;
+        }
+        return false;
+    };
     auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), spotlightSources));
     // nexiloop (W01): the Taskbar Dock layout, shown instead of the macOS Dock when [Dock] Layout=taskbar.
     shell::TaskbarSources taskbarSources;
