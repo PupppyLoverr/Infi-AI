@@ -3,6 +3,7 @@
 
 #include "views/colors.h"
 #include "views/folderview.h"
+#include "views/foldermenu.h"
 #include "model/foldermodel.h"
 #include "views/renameeditor.h"
 #include "views/style.h"
@@ -429,6 +430,7 @@ void FolderView::pointerPressed(const ui::PointerEvent& event)
     // Modifiers pressed while another window had focus never reached the keys.
     m_ctrlPressed = event.modifiers & ui::ControlModifier;
     m_shiftPressed = event.modifiers & ui::ShiftModifier;
+    setMenuModifiers(event.modifiers);
     if (m_chooser && !m_chooserMultiple)
         m_ctrlPressed = m_shiftPressed = false;
 

@@ -123,6 +123,7 @@ private:
     void updateBlur();
     void updateTabBar();
     void showContextMenu(ui::PointF position);
+    void showEditTags(std::vector<std::string> paths, FolderModel* model);
     // The menus the menu bar shows while the window is active.
     void buildMainMenu();
     void showAbout();
