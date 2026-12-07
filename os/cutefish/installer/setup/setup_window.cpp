@@ -135,8 +135,12 @@ SetupWindow::SetupWindow()
                                       {"hearing", tr("Hearing"), tr("Flash the screen for alerts"), "audio-headphones"},
                                       {"cognitive", tr("Cognitive"), tr("Reduce motion, simpler Dock"), "preferences-system"}},
             true);
+    // A wired link already online is chosen for you, so Continue works without a Wi-Fi network.
+    std::vector<SetupOption> networks = wifiNetworks();
+    const bool wired = !networks.empty() && networks.front().id == "wired";
     m_pages[WiFi] = m_wifi = p->addChild<OptionsPage>(tr("Wi-Fi"), tr("Choose a network to get online."), "network-wireless",
-                                                      wifiNetworks(), false);
+                                                      std::move(networks), false,
+                                                      wired ? std::vector<std::string> {"wired"} : std::vector<std::string> {});
     m_pages[Migrate] = m_migrate = p->addChild<OptionsPage>(
             tr("Transfer Your Data"), tr("Bring files and settings from another computer."), "document-send",
             std::vector<SetupOption> {{"mac", tr("From a Mac"), tr("Over the network or a Time Machine disk"), "computer"},
@@ -216,10 +220,36 @@ SetupWindow::SetupWindow()
     m_transition = std::make_unique<Animation>(&m_window);
     m_transition->setDuration(std::chrono::milliseconds(300));
     m_transition->setEasing(Animation::Easing::OutCubic);
+    // Set by the installer (anything but UTC, which is also the unset default).
+    const std::string current = currentTimeZone();
+    m_timeZoneSet = !current.empty() && current != "UTC" && current != "Etc/UTC";
     showStep(Hello);
 }
 
 SetupWindow::~SetupWindow() = default;
+
+// The zone to set: none when the installer set one (its page was skipped) or when the choice
+// is the zone already in effect, so finishing asks for a password only for real system work.
+const ::TimeZone* SetupWindow::chosenZone() const
+{
+    if (m_timeZoneSet)
+        return nullptr;
+    const ::TimeZone* zone = m_timeZone->selectedZone();
+    if (zone && currentTimeZone() == zone->id)
+        return nullptr;
+    return zone;
+}
+
+std::string SetupWindow::currentTimeZone()
+{
+    std::error_code error;
+    const fs::path target = fs::read_symlink("/etc/localtime", error);
+    if (error)
+        return {};
+    const std::string path = target.string();
+    const size_t at = path.find("zoneinfo/");
+    return at == std::string::npos ? std::string() : path.substr(at + 9);
+}
 
 void SetupWindow::showStep(int step)
 {
@@ -237,6 +267,9 @@ void SetupWindow::showStep(int step)
 
 void SetupWindow::go(int step)
 {
+    // The installer already asked for the time zone: its page is passed over (both ways).
+    if (step == TimeZone && m_timeZoneSet)
+        step += step > m_step ? 1 : -1;
     if (step < 0 || step >= StepCount || step == m_step)
         return;
     if (m_transition->isRunning())
@@ -290,7 +323,7 @@ void SetupWindow::updateButtons()
         m_root->other->setText(tr("Not Now"));
         break;
     case WiFi:
-        primary->setEnabled(!m_wifi->selected().empty());
+        // Nothing chosen is the same as Set Up Later.
         break;
     case Terms:
         primary->setText(tr("Agree"));
@@ -327,7 +360,7 @@ static std::string titlesOf(const OptionsPage* page)
 
 void SetupWindow::fillFinish()
 {
-    const ::TimeZone* zone = m_timeZone->selectedZone();
+    const ::TimeZone* zone = chosenZone();
     m_finish->setItems({{tr("Language"), m_language->selectedLanguage().name},
                         {tr("Accessibility"), titlesOf(m_accessibility)},
                         {tr("Network"), titlesOf(m_wifi)},
@@ -385,7 +418,7 @@ void SetupWindow::apply()
     // Every choice, for Settings and for the agent tools to read.
     {
         std::ofstream out(nexiloop / "setup.json");
-        const ::TimeZone* zone = m_timeZone->selectedZone();
+        const ::TimeZone* zone = chosenZone();
         out << "{\n  \"language\": \"" << m_language->selectedLanguage().code << "\",\n"
             << "  \"accessibility\": \"" << join(access) << "\",\n"
             << "  \"network\": \"" << join(m_wifi->selected()) << "\",\n"
@@ -404,7 +437,7 @@ void SetupWindow::apply()
     // Root work (time zone, system packages) through the helper with polkit; per-user installs
     // (the terminal agents) as the user. Both log to ~/.local/state/nexiloop/setup.log and run
     // after the window is gone, so a slow download never holds the first run.
-    const ::TimeZone* zone = m_timeZone->selectedZone();
+    const ::TimeZone* zone = chosenZone();
     std::string command = "mkdir -p ~/.local/state/nexiloop; (";
     // Ask ships with the system; another browser picked here is installed from Debian.
     const std::vector<std::string> browser = m_browser->selected();
