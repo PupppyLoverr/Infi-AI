@@ -189,6 +189,14 @@ base::Rect ControlCenter::panelGeometry(Panel panel, ShellWindow *bar, const bas
         if (x + width >= screen.x() + screen.width())
             x = screen.x() + screen.width() - width - margin;
         x = std::max(x, screen.x() + margin);
+        // nexiloop: a bar at the bottom (the Windows and dock-only layouts) opens it above itself,
+        // against the right edge as Windows' quick settings.
+        if (bar && bar->geometry().y() > screen.y() + screen.height() / 2) {
+            const int right = std::min(screen.x() + screen.width() - margin, position.x() + anchor.width());
+            const int bx = std::max(screen.x() + margin, right - width);
+            return base::Rect(bx, std::max(screen.y() + margin, barOrigin.y() + anchor.y() - height - margin), width,
+                              height);
+        }
         // The bar sits at the top of its own screen, which need not be at y 0.
         return base::Rect(x, screen.y() + kBarHeight + margin, width, height);
     }

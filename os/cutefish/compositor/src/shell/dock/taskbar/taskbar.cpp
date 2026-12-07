@@ -16,6 +16,7 @@
 #include "core/main_loop.h"
 #include "render/glass.h"
 #include "shell/common/file_theme_icon.h"
+#include "shell/common/app_launcher.h"
 #include "shell/dock/dock.h"
 #include "shell/dock/dock_model.h"
 #include "shell/island/island_kit.h"
@@ -25,6 +26,9 @@
 #include "shell/shell_data.h"
 #include "shell/shell_window.h"
 #include "ui/event.h"
+#include "ui/bubble_shape.h"
+#include "ui/embedded_window.h"
+#include "ui/menu.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
 #include "ui/view.h"
@@ -44,6 +48,11 @@ constexpr double kRadius = 12;
 constexpr double kButton = 40;
 constexpr double kIcon = 28;
 constexpr double kGap = 8;
+// The Windows 11 layout.
+constexpr double kWinHeight = 48;
+constexpr double kWinButton = 40;
+constexpr double kWinIcon = 24;
+constexpr double kShowDesktop = 8;
 
 std::string home()
 {
@@ -212,6 +221,14 @@ public:
 
     void layout() override
     {
+        if (m_bar->windowsStyle())
+            layoutWindows();
+        else
+            layoutUnified();
+    }
+
+    void layoutUnified()
+    {
         const double w = geometry().width;
         const double top = kMargin / 2;
         // Centre: Start, Task View, Search, divider, apps.
@@ -245,16 +262,18 @@ public:
                 wx += width + kGap;
             }
         }
-        // Right: the tray and clock capsules.
+        // Right: the tray (Control Centre) and clock (Notification Centre) capsules.
         double rx = w - kMargin;
         m_clock = {};
         m_tray = {};
+        m_showDesktop = {};
         if (m_bar->showsClock()) {
             m_clock = {rx - 112, top, 112, kBarHeight};
             rx = m_clock.x - kGap;
         }
         if (m_bar->showsTray()) {
-            m_tray = {rx - 112, top, 112, kBarHeight};
+            const double tw = std::max(112.0, 24 + 30 * double(trayGlyphs().size()));
+            m_tray = {rx - tw, top, tw, kBarHeight};
         }
         std::vector<RectF> shapes {m_centre};
         for (const auto &[_, r] : m_widgetRects)
@@ -266,7 +285,63 @@ public:
         m_bar->setShapes(shapes, kRadius);
     }
 
+    // The Windows 11 taskbar: one full-width strip flush with the bottom edge.
+    void layoutWindows()
+    {
+        const double w = geometry().width;
+        const double h = kWinHeight;
+        const double by = (h - kWinButton) / 2;
+        const size_t count = 3 + m_apps.size();
+        const double group = double(count) * (kWinButton + 4) - 4;
+        const double x0 = m_bar->leftAligned() ? 12 : std::round((w - group) / 2);
+        double x = x0;
+        // Start, Search, Task View, as Windows orders them.
+        for (int slot : {0, 2, 1}) {
+            m_system[slot] = {x, by, kWinButton, kWinButton};
+            x += kWinButton + 4;
+        }
+        m_divider = {};
+        m_appRects.clear();
+        for (size_t i = 0; i < m_apps.size(); ++i) {
+            const RectF r {x, by, kWinButton, kWinButton};
+            m_appRects.push_back(r);
+            m_icons[i]->setGeometry({r.x + (kWinButton - kWinIcon) / 2, r.y + (kWinButton - kWinIcon) / 2 - 1, kWinIcon,
+                                     kWinIcon});
+            x += kWinButton + 4;
+        }
+        m_centre = {x0, 0, group, h};
+        // Right: tray, clock and date, then the Show Desktop sliver at the very edge.
+        m_showDesktop = {w - kShowDesktop, 0, kShowDesktop, h};
+        double rx = m_showDesktop.x - 6;
+        m_clock = {};
+        m_tray = {};
+        if (m_bar->showsClock()) {
+            m_clock = {rx - 96, by, 96, kWinButton};
+            rx = m_clock.x - 2;
+        }
+        if (m_bar->showsTray()) {
+            const double tw = 16 + 26 * double(trayGlyphs().size());
+            m_tray = {rx - tw, by, tw, kWinButton};
+        }
+        // Left: the weather, as Windows 11 puts it.
+        m_widgetRects.clear();
+        if (!m_bar->leftAligned()) {
+            const std::vector<std::string> widgets = m_bar->widgets();
+            if (std::find(widgets.begin(), widgets.end(), "weather") != widgets.end() && 12 + 150 < x0 - 12)
+                m_widgetRects.push_back({"weather", {12, by, 150, kWinButton}});
+        }
+        m_bar->setShapes({RectF {0, 0, w, h}}, 0);
+    }
+
     void paint(ui::Painter &p) override
+    {
+        if (m_bar->windowsStyle())
+            paintWindows(p);
+        else
+            paintUnified(p);
+    }
+
+    void paintUnified(ui::Painter &p)
     {
         auto capsule = [&](const RectF &r) {
             p.fillPath(isl::squircle(r, kRadius), fill());
@@ -303,27 +378,107 @@ public:
         }
         if (m_tray.width > 0) {
             capsule(m_tray);
-            paintTray(p, m_tray);
+            if (m_hover == kHoverTray)
+                p.fillPath(isl::squircle(m_tray.adjusted(3, 3, -3, -3), kRadius - 3), fg(0.07));
+            paintTray(p, m_tray, 20, 30);
         }
         if (m_clock.width > 0) {
             capsule(m_clock);
+            if (m_hover == kHoverClock)
+                p.fillPath(isl::squircle(m_clock.adjusted(3, 3, -3, -3), kRadius - 3), fg(0.07));
             paintClock(p, m_clock);
         }
+    }
+
+    void paintWindows(ui::Painter &p)
+    {
+        const RectF bar {0, 0, geometry().width, kWinHeight};
+        // Mica-like tint over the live glass: translucent, never opaque.
+        p.fillRect(bar, dark() ? Color::rgb(0x1C1C1E).withAlpha(0.62) : Color::rgb(0xF3F3F5).withAlpha(0.66));
+        p.fillRect({0, 0, bar.width, 1}, dark() ? Color::rgb(0xFFFFFF).withAlpha(0.10) : Color::rgb(0x000000).withAlpha(0.08));
+        auto hoverPlate = [&](const RectF &r, bool on, double alpha = 0.08) {
+            if (on)
+                p.fillPath(isl::squircle(r, 6), fg(alpha));
+        };
+        static const char *glyphs[3] = {"widget-4-bold", "layers-linear", "magnifer-linear"};
+        for (int i = 0; i < 3; ++i) {
+            hoverPlate(m_system[i], m_hover == 100 + i);
+            const RectF g = m_system[i].adjusted(9, 9, -9, -9);
+            isl::icon(p, glyphs[i], g, i == 0 ? Color::rgb(0x0A84FF) : fg(0.88));
+        }
+        for (size_t i = 0; i < m_apps.size() && i < m_appRects.size(); ++i) {
+            const RectF r = m_appRects[i];
+            hoverPlate(r, m_hover == int(i) || m_apps[i].active, m_apps[i].active ? 0.09 : 0.06);
+            if (m_apps[i].running) {
+                // The Windows 11 underline: a short grey dash, a longer accent one for the active app.
+                const double iw = m_apps[i].active ? 16 : 6;
+                p.fillPath(isl::squircle({r.x + (r.width - iw) / 2, r.bottom() - 3, iw, 3}, 1.5),
+                           m_apps[i].active ? Color::rgb(0x0A84FF) : fg(0.5));
+            }
+        }
+        for (const auto &[kind, r] : m_widgetRects) {
+            hoverPlate(r, m_hover == kHoverWidget);
+            if (kind == "weather")
+                paintWeather(p, r.adjusted(0, -6, 0, 6));
+        }
+        if (m_tray.width > 0) {
+            hoverPlate(m_tray, m_hover == kHoverTray);
+            paintTray(p, m_tray, 18, 26);
+        }
+        if (m_clock.width > 0) {
+            hoverPlate(m_clock, m_hover == kHoverClock);
+            const std::time_t now = std::time(nullptr);
+            std::tm tm {};
+            localtime_r(&now, &tm);
+            char t[16], d[32];
+            strftime(t, sizeof t, "%H:%M", &tm);
+            strftime(d, sizeof d, "%d/%m/%Y", &tm);
+            const int n = m_bar->sources().notifications ? m_bar->sources().notifications() : 0;
+            const double textRight = n > 0 ? 26 : 8;
+            isl::text(p, t, {m_clock.x + 4, m_clock.y + 3, m_clock.width - 4 - textRight, 17}, 12, 500, fg(),
+                      isl::Align::Right, true);
+            isl::text(p, d, {m_clock.x + 4, m_clock.y + 21, m_clock.width - 4 - textRight, 16}, 11, 500, fg(0.8),
+                      isl::Align::Right);
+            if (n > 0) {
+                const std::string label = n > 9 ? "9+" : std::to_string(n);
+                const RectF b {m_clock.right() - 22, m_clock.y + (m_clock.height - 16) / 2, 16, 16};
+                p.fillPath(isl::squircle(b, 8), Color::rgb(0x0A84FF));
+                isl::text(p, label, b.adjusted(0, 2, 0, 0), 9.5, 700, Color::rgb(0xFFFFFF), isl::Align::Center);
+            }
+        }
+        // Show Desktop: a sliver with a hairline in front, as on Windows 11.
+        p.fillRect({m_showDesktop.x, 12, 1, kWinHeight - 24}, fg(0.25));
+        if (m_hover == kHoverShowDesktop)
+            p.fillRect(m_showDesktop.adjusted(1, 0, 0, 0), fg(0.10));
     }
 
     // Without this the toolkit never routes the pointer here: Start, Task View, Search, the apps
     // and the media buttons would draw but not respond.
     bool acceptsPointer() const override { return true; }
 
+    int hitTest(const PointF &pt) const
+    {
+        for (size_t i = 0; i < m_appRects.size(); ++i)
+            if (m_appRects[i].contains(pt))
+                return int(i);
+        for (int i = 0; i < 3; ++i)
+            if (m_system[i].contains(pt))
+                return 100 + i;
+        if (m_tray.contains(pt))
+            return kHoverTray;
+        if (m_clock.contains(pt))
+            return kHoverClock;
+        if (m_showDesktop.contains(pt))
+            return kHoverShowDesktop;
+        for (const auto &[kind, r] : m_widgetRects)
+            if (r.contains(pt))
+                return kHoverWidget;
+        return -1;
+    }
+
     void pointerMove(const ui::PointerEvent &e) override
     {
-        int hover = -1;
-        for (size_t i = 0; i < m_appRects.size(); ++i)
-            if (m_appRects[i].contains(e.position))
-                hover = int(i);
-        for (int i = 0; i < 3; ++i)
-            if (m_system[i].contains(e.position))
-                hover = 100 + i;
+        const int hover = hitTest(e.position);
         if (hover != m_hover) {
             m_hover = hover;
             requestPaint();
@@ -340,6 +495,18 @@ public:
     {
         const TaskbarSources &s = m_bar->sources();
         const PointF pt = e.position;
+        if (e.button == ui::MouseButton::Right) {
+            for (size_t i = 0; i < m_appRects.size() && i < m_apps.size(); ++i)
+                if (m_appRects[i].contains(pt))
+                    return appMenu(m_apps[i].id, m_appRects[i]);
+            return;
+        }
+        if (e.button == ui::MouseButton::Middle) {
+            for (size_t i = 0; i < m_appRects.size() && i < m_apps.size(); ++i)
+                if (m_appRects[i].contains(pt))
+                    return void(m_bar->dock().applications().openNewInstance(m_apps[i].id));
+            return;
+        }
         if (m_system[0].contains(pt) && s.launchpad)
             return s.launchpad();
         if (m_system[1].contains(pt) && s.overview)
@@ -363,11 +530,76 @@ public:
                 return;
             }
         }
+        if (m_tray.contains(pt) && s.controlCentre)
+            return s.controlCentre(m_tray);
+        if (m_showDesktop.contains(pt) && s.showDesktop)
+            return s.showDesktop();
         if (m_clock.contains(pt) && s.notificationCentre)
             s.notificationCentre();
     }
 
 private:
+    static constexpr int kHoverTray = 200;
+    static constexpr int kHoverClock = 201;
+    static constexpr int kHoverShowDesktop = 202;
+    static constexpr int kHoverWidget = 203;
+
+    // The app's menu, as the macOS Dock's: its windows, Keep in/Remove from Taskbar, New Window,
+    // Show in Files and Quit.
+    void appMenu(const std::string &id, const RectF &anchor)
+    {
+        DockModel &model = m_bar->dock().applications();
+        const int row = model.indexOf(id);
+        if (row < 0)
+            return;
+        const DockItem &item = model.at(row);
+        auto menu = std::make_unique<ui::Menu>();
+        const auto windows = model.windows(id);
+        for (const DockModel::WindowInfo &window : windows) {
+            const size_t index = menu->addItem(window.title.empty() ? item.visibleName : window.title,
+                                               [&model, wid = window.id] { model.activateWindow(wid); });
+            menu->setItemChecked(index, window.active);
+            menu->setItemMaximumWidth(index, 320);
+        }
+        if (!windows.empty())
+            menu->addSeparator();
+        const char *where = m_bar->windowsStyle() ? "Taskbar" : "Dock";
+        if (item.pinnable() || (item.missing && item.isPinned)) {
+            const bool pinned = item.isPinned;
+            menu->addItem(pinned ? std::string("Unpin from ") + where : std::string("Pin to ") + where,
+                          [&model, id, pinned] { pinned ? model.unPin(id) : model.pin(id); });
+        }
+        if (!item.running)
+            menu->addItem("Open", [&model, id] { model.openNewInstance(id); });
+        else if (!item.desktopPath.empty())
+            menu->addItem("New Window", [&model, id] { model.openNewInstance(id); });
+        if (const std::string folder = model.revealPath(id); !folder.empty())
+            menu->addItem("Show in Files", [folder] { ApplicationLauncher::openInFileManager(folder); });
+        if (item.running) {
+            menu->addSeparator();
+            menu->addItem(windows.size() > 1 ? "Close All Windows" : "Quit", [&model, id] { model.quit(id); });
+        }
+        m_bar->popupMenu(std::move(menu), anchor);
+    }
+
+    std::vector<std::string> trayGlyphs() const
+    {
+        std::vector<std::string> glyphs;
+        const std::string net = networkGlyph();
+        if (net == "wifi")
+            glyphs.push_back("wi-fi-router-minimalistic-linear");
+        else if (net == "wired")
+            glyphs.push_back("display-linear");
+        else
+            glyphs.push_back("wi-fi-router-minimalistic-linear");
+        const double vol = m_bar->sources().volume ? m_bar->sources().volume() : -1;
+        glyphs.push_back(vol == 0 ? "volume-cross-linear" : "volume-loud-linear");
+        const int battery = batteryPercent();
+        if (battery >= 0)
+            glyphs.push_back(battery >= 95 ? "battery-full-linear" : "battery-charge-linear");
+        return glyphs;
+    }
+
     struct App {
         std::string id, icon, name;
         bool running = false, active = false;
@@ -445,23 +677,12 @@ private:
         isl::icon(p, "rewind-forward-bold", m_nextButton.adjusted(6, 6, -6, -6), fg(0.85));
     }
 
-    void paintTray(ui::Painter &p, const RectF &r)
+    void paintTray(ui::Painter &p, const RectF &r, double size, double step)
     {
-        std::vector<std::string> glyphs;
-        const std::string net = networkGlyph();
-        if (net == "wifi")
-            glyphs.push_back("wi-fi-router-minimalistic-linear");
-        else if (net == "wired")
-            glyphs.push_back("display-linear");
-        const double vol = m_bar->sources().volume ? m_bar->sources().volume() : -1;
-        glyphs.push_back(vol == 0 ? "volume-cross-linear" : "volume-loud-linear");
-        const int battery = batteryPercent();
-        if (battery >= 0)
-            glyphs.push_back(battery >= 95 ? "battery-full-linear" : "battery-charge-linear");
-        const double step = 30;
-        double x = r.x + (r.width - step * double(glyphs.size())) / 2 + 5;
+        const std::vector<std::string> glyphs = trayGlyphs();
+        double x = r.x + (r.width - step * double(glyphs.size())) / 2 + (step - size) / 2;
         for (const std::string &g : glyphs) {
-            isl::icon(p, g, {x, r.y + 16, 20, 20}, fg(0.9));
+            isl::icon(p, g, {x, r.y + (r.height - size) / 2, size, size}, fg(0.9));
             x += step;
         }
     }
@@ -488,7 +709,7 @@ private:
     Taskbar *m_bar;
     std::vector<App> m_apps;
     std::vector<FileThemeIcon *> m_icons;
-    RectF m_centre, m_divider, m_tray, m_clock, m_playButton, m_nextButton;
+    RectF m_centre, m_divider, m_tray, m_clock, m_showDesktop, m_playButton, m_nextButton;
     RectF m_system[3];
     std::vector<RectF> m_appRects;
     std::vector<std::pair<std::string, RectF>> m_widgetRects;
@@ -551,9 +772,82 @@ Taskbar::~Taskbar()
     *m_alive = false;
 }
 
+Taskbar::Layout Taskbar::layout()
+{
+    const std::string v = nexiloop::Config::instance().value("Dock/Layout", "macos");
+    if (v == "windows" || v == "windows11")
+        return Layout::Windows;
+    if (v == "unified" || v == "taskbar" || v == "dockonly")
+        return Layout::Unified;
+    return Layout::MacOS;
+}
+
+const char *Taskbar::layoutName(Layout layout)
+{
+    return layout == Layout::Windows ? "windows" : layout == Layout::Unified ? "unified" : "macos";
+}
+
+bool Taskbar::writeLayout(const std::string &name)
+{
+    if (name != "macos" && name != "windows" && name != "unified" && name != "taskbar")
+        return false;
+    const std::string path = nexiloop::Config::path();
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line))
+            lines.push_back(line);
+    }
+    // Replace Layout= in [Dock], or add it (and the section) at the end.
+    std::string section;
+    bool done = false;
+    int dockEnd = -1;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        std::string t = lines[i];
+        t.erase(0, t.find_first_not_of(" \t"));
+        if (!t.empty() && t.front() == '[') {
+            section = t.substr(1, t.find(']') == std::string::npos ? std::string::npos : t.find(']') - 1);
+            continue;
+        }
+        if (section == "Dock") {
+            dockEnd = int(i);
+            if (t.rfind("Layout", 0) == 0 && t.find('=') != std::string::npos
+                && t.substr(0, t.find('=')).find_first_not_of("Layout \t") == std::string::npos) {
+                lines[i] = "Layout=" + name;
+                done = true;
+            }
+        }
+    }
+    if (!done) {
+        int header = -1;
+        section.clear();
+        for (size_t i = 0; i < lines.size(); ++i)
+            if (lines[i] == "[Dock]")
+                header = int(i);
+        if (header >= 0)
+            lines.insert(lines.begin() + std::max(header, dockEnd) + 1, "Layout=" + name);
+        else {
+            lines.push_back("[Dock]");
+            lines.push_back("Layout=" + name);
+        }
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    {
+        std::ofstream out(path + ".part");
+        for (const std::string &l : lines)
+            out << l << "\n";
+        if (!out)
+            return false;
+    }
+    std::filesystem::rename(path + ".part", path, ec);
+    return !ec;
+}
+
 bool Taskbar::wanted()
 {
-    return nexiloop::Config::instance().value("Dock/Layout", "macos") == "taskbar";
+    return layout() != Layout::MacOS;
 }
 
 std::vector<std::string> Taskbar::widgets() const
@@ -580,10 +874,29 @@ void Taskbar::place()
 {
     const Shell::Output *output = m_shell->output({});
     const base::Rect area = output ? output->bounds : base::Rect(0, 0, 1920, 1080);
-    const int height = int(kBarHeight + kMargin + kMargin / 2);
+    const int height = windowsStyle() ? int(kWinHeight) : int(kBarHeight + kMargin + kMargin / 2);
     m_window->setGeometry(base::Rect(area.x(), area.y() + area.height() - height, area.width(), height));
     m_window->setExclusiveZone(wm::ScreenEdge::Bottom, height);
     m_view->requestLayout();
+}
+
+void Taskbar::popupMenu(std::unique_ptr<ui::Menu> menu, const RectF &anchor)
+{
+    if (m_menu)
+        m_menu->close();
+    m_menu = std::move(menu);
+    ui::Window *window = m_window->window();
+    if (!window)
+        return;
+    const PointF target {anchor.x + anchor.width / 2, anchor.y};
+    m_menu->setArrow(ui::BubbleShape::Edge::Bottom, target);
+    m_menu->setContinuousCorners(true);
+    const ui::SizeF size = m_menu->implicitSize(window);
+    const base::Rect g = m_window->geometry();
+    // Above the bar; the menu may reach up over the whole screen.
+    m_menu->setAvailableGeometry(RectF {0, -double(g.y()), double(g.width()), double(g.y()) + anchor.y});
+    const double x = std::clamp(target.x - size.width / 2, 8.0, std::max(8.0, double(g.width()) - size.width - 8));
+    m_menu->popupAt(window, {std::round(x), std::round(anchor.y - size.height - 6)});
 }
 
 void Taskbar::setShapes(std::vector<RectF> rects, double radius)
@@ -610,7 +923,17 @@ void Taskbar::setShapes(std::vector<RectF> rects, double radius)
 
 void Taskbar::tick()
 {
-    setActive(wanted());
+    const Layout wantedLayout = layout();
+    const bool changedLayout = wantedLayout != m_layout;
+    m_layout = wantedLayout;
+    if (changedLayout && m_active && wantedLayout != Layout::MacOS) {
+        // windows <-> unified: a new height and shapes.
+        m_shapes.clear();
+        place();
+    }
+    setActive(wantedLayout != Layout::MacOS);
+    if (changedLayout && layoutChanged)
+        layoutChanged(wantedLayout);
     if (!m_active)
         return;
     if (whileActive)

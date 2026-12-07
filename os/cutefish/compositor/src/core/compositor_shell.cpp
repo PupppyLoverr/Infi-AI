@@ -84,6 +84,7 @@
 #include "shell/common/app_launcher.h"
 #include "shell/spotlight/spotlight.h"
 #include "shell/dock/taskbar/taskbar.h"
+#include "wm/show_desktop_controller.h"
 #include "shell/desktopwidgets/desktop_clock.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/clipboard/clipboard_store.h"
@@ -1001,7 +1002,7 @@ void CompositorShell::initShell()
     m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
             [island, screenshot] { island->setRecording(screenshot->isRecording()); }));
     osd->onPresented = [island](shell::Osd::Kind kind, double position) {
-        if (!shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
+        if (island->isSuppressed() || !shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
             !shell::nexiloop::Config::instance().flag("Island/Enabled", true))
             return false;
         island->hud(kind == shell::Osd::Kind::Brightness || kind == shell::Osd::Kind::KeyboardBrightness
@@ -1043,6 +1044,23 @@ void CompositorShell::initShell()
         std::fprintf(stderr, "taskbar: clock -> notification centre (open=%d)\n", int(notifications->centre().isOpen()));
         notifications->centre().toggle(window, base::Point(g.x() + g.width(), g.y()));
     };
+    taskbarSources.controlCentre = [controlCenter, taskbarHolder](const ui::RectF &anchor) {
+        shell::Taskbar *bar = *taskbarHolder;
+        shell::ShellWindow *window = bar ? bar->window() : nullptr;
+        if (!window)
+            return;
+        using Panel = shell::MenuBarPanels::Panel;
+        if (controlCenter->isOpen(Panel::ControlCenter)) {
+            controlCenter->closePanels();
+            return;
+        }
+        controlCenter->openPanel(Panel::ControlCenter, window,
+                                 base::Rect(int(anchor.x), int(anchor.y), int(anchor.width), int(anchor.height)));
+    };
+    taskbarSources.showDesktop = [this] {
+        if (wm::ShowDesktopController *showDesktop = m_windowManager.showDesktop())
+            showDesktop->toggle();
+    };
     auto *taskbar = m_shell->addComponent(
             std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
     *taskbarHolder = taskbar;
@@ -1065,6 +1083,18 @@ void CompositorShell::initShell()
             w->clearExclusiveZone();
             w->hide();
         }
+    };
+    // nexiloop: the Windows and dock-only layouts have no top bar and no notch.
+    taskbar->layoutChanged = [bar, island](shell::Taskbar::Layout layout) {
+        const bool topBar = layout == shell::Taskbar::Layout::MacOS;
+        std::fprintf(stderr, "desktop layout: %s\n", shell::Taskbar::layoutName(layout));
+        bar->setSuppressed(!topBar);
+        island->setSuppressed(!topBar);
+    };
+    dockService->onSetLayout = [taskbar](const std::string &layout) {
+        const bool ok = shell::Taskbar::writeLayout(layout);
+        taskbar->poll();
+        return ok;
     };
     taskbar->poll();
 

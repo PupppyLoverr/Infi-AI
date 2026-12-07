@@ -99,6 +99,9 @@ public:
     // Only from a click in the island (not on the bus).
     void answerApproval(bool allow);
     void setRecording(bool recording);
+    // nexiloop: hidden while a layout without a top bar shows (Windows, dock-only).
+    void setSuppressed(bool suppressed);
+    bool isSuppressed() const { return m_suppressed; }
     void setActivity(const Activity &activity);
     void clearActivity(const std::string &id);
     void reply(const std::string &text);
@@ -191,6 +194,7 @@ private:
     std::chrono::steady_clock::time_point m_hudAt;
     bool m_recording = false;
     bool m_locked = false;
+    bool m_suppressed = false;
     bool m_hovering = false;
     ui::PointF m_hoverPoint {-1e6, -1e6};
     bool m_editing = false;

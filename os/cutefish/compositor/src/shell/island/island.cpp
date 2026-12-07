@@ -1444,9 +1444,17 @@ void Island::applyGlass()
             items, nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, material() == "acrylic" ? 0.7 : 0.42), "Notch"));
 }
 
+void Island::setSuppressed(bool suppressed)
+{
+    if (suppressed == m_suppressed)
+        return;
+    m_suppressed = suppressed;
+    apply();
+}
+
 void Island::apply()
 {
-    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked) {
+    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked || m_suppressed) {
         m_window->hide();
         m_shown = false;
         return;

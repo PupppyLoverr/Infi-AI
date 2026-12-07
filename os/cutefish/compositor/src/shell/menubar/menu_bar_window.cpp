@@ -272,8 +272,26 @@ void MenuBarWindow::updateGeometry()
         return;
     m_window->setOutput(output->name);
     m_window->setGeometry(base::Rect(output->bounds.x(), output->bounds.y(), output->bounds.width(), kHeight));
-    m_window->setExclusiveZone(wm::ScreenEdge::Top, kHeight);
+    if (m_suppressed)
+        m_window->clearExclusiveZone();
+    else
+        m_window->setExclusiveZone(wm::ScreenEdge::Top, kHeight);
     updateStatusItemLimits();
+}
+
+void MenuBarWindow::setSuppressed(bool suppressed)
+{
+    if (suppressed == m_suppressed)
+        return;
+    m_suppressed = suppressed;
+    if (suppressed) {
+        closePopups();
+        m_window->clearExclusiveZone();
+        m_window->hide();
+    } else {
+        updateGeometry();
+        m_window->show();
+    }
 }
 
 void MenuBarWindow::updateStatusItemLimits()

@@ -194,8 +194,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(style) = get("style") {
                 out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
             }
-            // Desktop & Dock > Dock layout (W01): the macOS dock or the Windows 12 style taskbar.
-            if let Some(l) = get("Layout").filter(|l| ["macos", "taskbar"].contains(l)) {
+            // Desktop & Dock > Desktop layout: the macOS dock (default), the Windows 11 taskbar or the
+            // dock-only layout ("unified"; "taskbar" is its old name).
+            if let Some(l) = get("Layout").filter(|l| ["macos", "windows", "unified", "taskbar"].contains(l)) {
                 out.push(shell("Dock", "Layout", l));
             }
             if let Some(a) = get("TaskbarAlign").filter(|a| ["center", "left"].contains(a)) {

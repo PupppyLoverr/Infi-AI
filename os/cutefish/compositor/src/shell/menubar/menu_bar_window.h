@@ -68,6 +68,9 @@ public:
     std::function<void()> onStopRecording;
     void setAgentControl(bool active);
     std::function<void()> onStopAgentControl;
+    // nexiloop: the Windows and dock-only layouts have no top bar; it is hidden and reserves nothing.
+    void setSuppressed(bool suppressed);
+    bool isSuppressed() const { return m_suppressed; }
 
     SystemTrayView *tray() const { return m_tray; }
     StatusItemsView *statusItems() const { return m_statusItems; }
@@ -133,6 +136,7 @@ private:
     int m_clockFd = -1;
     int m_clockWatch = 0;
     bool m_lightContents = false;
+    bool m_suppressed = false;
     ui::Color m_fill {0, 0, 0, 0};
     // nexiloop: with an app window on screen the bar turns frosted with a hairline divider;
     // over an empty desktop it is clear glass.
