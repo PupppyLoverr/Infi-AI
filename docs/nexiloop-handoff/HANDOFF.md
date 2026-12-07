@@ -1,0 +1,76 @@
+# nexiloopOS handoff prompt (self-contained, written 2026-12-07 by K22 for Aarav)
+
+You are a coding agent finishing nexiloopOS (Debian 13 + Cutefish fork, C++ Chromium-Ash-port compositor plus Rust "nexiloop" components under os/nexiloop). Product owner: Aarav.
+
+## Repo and branch rules
+- Repo: https://github.com/PupppyLoverr/Infi-AI, local checkout /workspace/infi-ai. Integration branch: `grok-consolidation-of-branches-rewrite`.
+- NEVER force-push. NEVER touch `antigravity*` branches or `grok-master-rewrite`. No cloud agents. Work locally. Use `git pull --rebase` then push.
+- Half-done work is parked on remote branches `wip/nexiloop-<topic>` (list below). Local worktrees: /workspace/nx-<topic>/wt (branch nx-<topic>) and /workspace/nexiloop-fix/wt (nx-usertest-fix). Each has a PROGRESS.md (copies in docs/nexiloop-handoff/progress/). Common brief: docs/nexiloop-handoff/nx-common-brief.md. Research: docs/nexiloop-handoff/linux-wants.md.
+- Merge a wip branch into main only after it builds and its VM check passes: `git rebase origin/grok-consolidation-of-branches-rewrite` on the topic branch, build, then push to main.
+
+## Product rules (from Aarav)
+- Visible branding is nexiloopOS / "nL" only (official logo = white nL on black from x.com/woozlitofficial profile picture). No "Cutefish" anywhere the user sees. Internal names stay: cutefish apps, reef, package names.
+- Real frosted blur everywhere, VMs included. On software GL (llvmpipe/softpipe/swrast) it is computed from a 1/8 backdrop. `NEXILOOP_REDUCE_EFFECTS=1` opts out (translucent tint). `NEXILOOP_FULL_EFFECTS=1` forces full-res. Never remove the glass, including on the dock.
+- Windows go full height to the screen bottom with the dock floating over them. Work area = [0,32,W,H]. The top bar turns acrylic (with a hairline divider) when a window is open.
+- Dock behaves exactly like macOS: always shown on an empty desktop, auto-hides when a window is maximized or snapped full, reveals at the bottom edge.
+- Traffic lights in all apps: red rounded square (close), yellow triangle (minimize), green circle (zoom); glyphs show on hover; grey when unfocused.
+- Dock modes: default macOS dock; a Windows 11 taskbar mode; and the "Windows 12 style" dynamic dock (sections like media appear only when relevant). Both Windows modes have NO top bar; everything lives in the dock/taskbar.
+- Aarav wants the fastest, lightest Linux: ~200 MB in use, ~120 MB idle with full effects. Do not promise RAM numbers publicly until measured on real hardware.
+
+## Warm-build VM test loop
+Incremental build -> write changed files into a COW overlay qcow2 of /workspace/nexiloop-usertest/vm/disk.qcow2 (qemu-storage-daemon FUSE export + loop mount; ~1 min/round; see each worktree's deploy.sh) -> boot under QEMU TCG + OVMF -> QMP screenshots. VM slot locks: take `flock` on /workspace/nexiloop-vm-slot-{A,B,C}.lock before booting; each VM max 2.5-3 GB RAM and 3 vCPU (box: 8 cores, 15 GB RAM). Unmount FUSE/loop mounts and kill qemu when done. Convert big PNGs to JPG before sharing.
+
+## ISO
+- CI: `.github/workflows/debian.yml` ("nexiloopOS ISO", builds via os/nexiloop/iso/build.sh) and debs.yml ("nexiloopOS packages"). Latest ISO runs FAIL (run 47743449278, ISO amd64/arm64): apt solver error `cutefish-core depends libavcodec61 (>= 7:7.1.6)` not installable from the Debian 13 mirror, so the ISO job dies and the downstream install/boot jobs report "artifact nexiloopOS-debian13-amd64 not found". Fix: relax/vendor the libavcodec dependency (or build against the Debian 13 ffmpeg version) in the cutefish-core packaging, then re-run `gh workflow run debian.yml --ref grok-consolidation-of-branches-rewrite`.
+- Newest existing ISO on the box: /workspace/nexiloop-usertest/iso/nexiloopOS-debian13-amd64.iso (1.4 GB, 2026-12-04, old, pre-rebrand).
+
+## Per-feature status
+Branch tips are in the table at the bottom (they may move; use `git ls-remote origin 'refs/heads/wip/*'`).
+
+| Feature | Done | Branch / SHA | Remaining next steps | Verify |
+|---|---|---|---|---|
+| Bug fixes: lock screen black, Chromium, video player, Settings lag | Relock-after-unlock fix (28a2a7490), terminal keys, window refit after scale change (05c868ed5), software-GL blur cost fix (4f687eaf4), setup assistant Wi-Fi/timezone/auth fixes, Notes shipped. Lock screen black not reproduced on latest build (login screen shot OK). | main; wip/nexiloop-fix (4a7f7b4f9, 1 WIP commit) | Chromium and video player bugs and Settings lag NOT re-verified; reproduce in VM, profile, fix. Merge wip/nexiloop-fix after rebase. | Boot VM, lock/unlock, open Chromium + a video, open Settings; check CPU with NEXILOOP_FRAME_TRACE. |
+| Work area/acrylic bar/glass | Done and pushed (5233d0782, fca7a2801, 4f687eaf4). Maximized = [0,32,1920,956] verified. | main | Final VM screenshot of acrylic bar + dock floating over a maximized window if not yet captured. | Open Terminal, maximize; compare shots. |
+| Finder: tags via right-click, Copy Path, bottom Tags/Collect area removed | Code done and VM-verified (tag strip gone, Copy Path, Copy Path As, Tags submenu, tag persistence). | wip/nexiloop-finder | Verify Edit Tags dialog, Copy Path clipboard, path-bar copy, Alt-click, sidebar tag filter; rebase, merge to main. | Right-click a file in Files. |
+| Traffic lights | Shapes done and pushed (4b86d9a88): toolkit/compositor painter, GTK3/4 svgs, Qt, Luau lights, Chromium prefs; VM-verified in cutefish-terminal, Files, Qt6, GTK3, GTK4, Settings (unfocused/hover). | main (wip/nexiloop-lights == 4b86d9a88) | OPEN: GTK3 group hover (only hovered light shows glyph; CSS :hover does not reach the box); nexiloop Terminal Luau lights untested in VM (use ZGX_SCRIPTS=source); focused Settings screenshot; gtest suites not run; Notes (gpui) not checked. Do NOT commit the local Skia.cmake edit. | VM shots of each app, focused/unfocused/hover. |
+| Dock modes (macOS default, Win11 taskbar, Win12 dynamic dock, no top bar in Windows modes) | Code in and pushed to main (60700df9d): Layout=macos/windows/unified in ~/.config/nexiloop/shell.conf, tray->Control Centre, Show Desktop, bar menus, dynamic Win12 sections. macOS dock hide/reveal VM-verified on old build (shots 01-05). | main (wip/nexiloop-dock 60700df9d) | Re-verify on a new build: all three layouts, Windows modes have no top bar/notch. | Switch Layout in shell.conf, reboot shell. |
+| Rebrand and logo | DONE: a9a89386c..0e831b259, fa6032a8a (official nL), 0fef73a10 (greeter). | main (wip/nexiloop-brand 0fef73a10) | Live screenshots of About/login/Plymouth with the new logo never taken (VMs were busy). | Settings > About, login screen, boot splash. |
+| Fully isolated agent desktop | Sandbox design pushed to main: pasta -> bwrap (userns uid 2000, pid/ipc/uts/cgroup ns, seccomp, cap-drop ALL, private /dev /tmp /run, ro /usr /etc) -> session; view-only Wayland viewer with AGENT badge, Pause/Reset/Stop; 25 escape probes pass on box; passt in ISO; docs/agent-desktop-isolation.md. | main + wip/nexiloop-agentdesk (5f99c3305, 1 extra WIP commit) | In-VM run (systemd limits, cgroup freezer pause, viewer in real session). Merge the WIP commit. | os/nexiloop/agent-desktop/escape-test; run in VM. |
+| Spotlight-style search (Apple feel, not a copy) | Rewrite builds (calc/index/ui). | wip/nexiloop-spotlight | Never VM-tested; deploy to overlay, screenshot, tune; keep design distinct from Apple's. | Super+Space / Ctrl+Space in VM. |
+| Virtual desktops (Ctrl+Shift+D create, switch, drag window/tab to notch, overview) | Coded: Win11/macOS desktop keys, 4-finger swipe, wm WindowDropTarget hook, notch desktop shelf (IslandDesks), HUD. Uncommitted-then-WIP-committed. | wip/nexiloop-desktops | Build, VM test, conflicts with nx-gestures edits to wm_gesture_handler/overview_controller (rebase carefully). | Ctrl+Shift+D, drag title bar to notch. |
+| App Store with all Linux apps | WIP commit only. | wip/nexiloop-store | Read the branch, finish catalog (apt/flatpak/AppImage), build, VM test. | Open App Store in VM. |
+| Setup browser choice (Zen offered, not preinstalled, warning on skip) | Page + helper built and committed. | wip/nexiloop-browser | Test in installer/setup VM; confirm skip warning; merge. | Run setup assistant. |
+| Memory/perf (200 MB used, 120 MB idle) | Config layer written (0610-nexiloop-perf hook, journald/zram/sysctl/udev/timer drop-ins; on-demand GPU+fonts for windowless daemons). Baseline never measured. | wip/nexiloop-perf | Measure baseline in VM, tune, report real numbers. | `free -m` after boot idle. |
+| Gaming pack + Xbox-style controller mode | Not started (branch == main base). | wip/nexiloop-gaming | Steam/Proton/FPS overlay pack, controller UI, "will it run" badge in App Store, EAC v2 note (Valorant will not run). | - |
+| Drop-to-install .dmg/.exe/.deb, Mac and Windows apps smooth | Not started (existing os/nexiloop/macapps, winapps dirs may help). | wip/nexiloop-install | One Install button; wire macapps/winapps; dock integration. | Drop files on desktop. |
+| Mac trackpad gestures | Plan + WIP commit (ScrollInertia, 3-finger drag, 3/4-finger swipes, pinch->Launchpad, Settings Trackpad page, debug injection). | wip/nexiloop-gestures (based on older main, rebase needed) | Implement/finish per PROGRESS.md; rebase; tests. | Gesture injection debug in VM. |
+| Font presets (crisp, apply to browsers/Electron) | Not started. | wip/nexiloop-fontbatt | Settings presets + fontconfig/Chromium/Electron flags. | - |
+| Battery mode and sleep-drain fix | Not started (shares branch with fonts). | wip/nexiloop-fontbatt | Power profile switch, deep sleep s2idle/S3 fix, TLP/ppd. | - |
+| NVIDIA auto-drivers + Graphics panel | Not started. | wip/nexiloop-gpu (== main base) | Auto-install nvidia driver, Settings Graphics panel (FPS cap, power, hybrid). | - |
+| Android pairing (KDE Connect protocol) | Not started. | wip/nexiloop-phone | First-boot pair, clipboard/files/notifications, "send to phone" in notch. | - |
+| Printer/scanner auto-setup + Hardware Health | Not started. | wip/nexiloop-hw | cups/sane auto-config, Health page. | - |
+| Windows 10 migration helper | Not started (no branch created). | none | Copy files/bookmarks, suggest replacement apps. | - |
+| DEFERRED: update snapshots with boot-menu Undo | Deferred by Aarav ("leave for later"). | - | btrfs/snapper or overlay snapshot before apt upgrade; GRUB entry. | - |
+
+## Branch tips at handoff
+```
+5f99c3305 wip/nexiloop-agentdesk
+0fef73a10 wip/nexiloop-brand
+ddbb55dad wip/nexiloop-browser
+11079b501 wip/nexiloop-desktops
+60700df9d wip/nexiloop-dock
+ce6ff3469 wip/nexiloop-finder
+4a7f7b4f9 wip/nexiloop-fix
+bf6f7902f wip/nexiloop-fontbatt
+bf6f7902f wip/nexiloop-gaming
+4eb5e7aa8 wip/nexiloop-gestures
+4b86d9a88 wip/nexiloop-gpu
+4b86d9a88 wip/nexiloop-hw
+bf6f7902f wip/nexiloop-install
+4b86d9a88 wip/nexiloop-lights
+4e0b9b3aa wip/nexiloop-perf
+4b86d9a88 wip/nexiloop-phone
+f28e9dae9 wip/nexiloop-spotlight
+1a7a25d67 wip/nexiloop-store
+main (grok-consolidation-of-branches-rewrite) = 60700df9d (before this docs commit)
+```

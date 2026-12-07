@@ -1,0 +1,3 @@
+- 10:49 SGT: started; worktree /workspace/nx-finder/wt (branch nx-finder). Code: removed tag bar/Collect strip, Copy Path + Copy Path As + Alt rows, path bar/breadcrumb Copy Path, Edit Tags dialog. Building filemanager locally in /workspace/nx-finder/build (build deps unpacked in deps/root).
+- 11:04 SGT: filemanager (local build) installed in my overlay; VM booted and logged in (aarav/nexitest set in overlay only). Opening Files.
+- 11:09 SGT: VERIFIED in VM: tag strip gone; right-click shows Copy Path, Copy Path As…, Tags submenu (Red..Gray, Work..Finance, Edit Tags…); toggling Green persists and paints the dot (shots/01-03). Next: Edit Tags dialog, Copy Path clipboard, path bar copy, Alt-click, sidebar tag filter.
