@@ -1,0 +1,3 @@
+# nexiloopOS multiple desktops — progress
+- 11:14 SGT: started. Worktree /workspace/nx-desktops/wt (branch nx-desktops). Found existing desks (Chromium Ash port: wm/desks, overview with desk bar, 3-finger swipe, Super+[ ] / Super+Shift+= etc). Configuring build.
+- 11:27 SGT: coded (uncommitted): Win11/macOS desktop keys + 4-finger swipe; wm WindowDropTarget hook (snap held over target, drop reverts + target acts after drag); notch desktop shelf (IslandDesks: drag title bar into notch -> desktops with mini window maps over wallpaper + '+'); notch HUD 'Desktop N' with dots on every switch; top-bar dots indicator (click = overview); 'Desk N' -> 'Desktop N'. Baseline build running; all 3 VM slots held by others.

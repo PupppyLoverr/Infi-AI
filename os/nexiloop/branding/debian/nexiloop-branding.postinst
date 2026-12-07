@@ -11,8 +11,13 @@ if [ "$1" = configure ]; then
     else
         ln -sf nexiloop-wave.jpg /usr/share/backgrounds/cutefishos/default.jpg
     fi
-    dpkg-divert --package nexiloop-branding --add --rename \
-        --divert /usr/lib/os-release.debian /usr/lib/os-release
+    # cutefish-release already diverts /usr/lib/os-release to the same os-release.debian: a second
+    # diversion would clash, so divert only when nobody does and otherwise just replace the file.
+    osr_owner=$(dpkg-divert --listpackage /usr/lib/os-release 2>/dev/null || true)
+    if [ -z "$osr_owner" ]; then
+        dpkg-divert --package nexiloop-branding --add --rename \
+            --divert /usr/lib/os-release.debian /usr/lib/os-release
+    fi
     ln -sf nexiloop/os-release /usr/lib/os-release
     dpkg-divert --package nexiloop-branding --add --rename \
         --divert /etc/lsb-release.debian /etc/lsb-release

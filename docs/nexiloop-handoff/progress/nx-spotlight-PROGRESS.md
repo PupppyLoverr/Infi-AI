@@ -1,0 +1,2 @@
+- 11:12 SGT: started; worktree /workspace/nx-spotlight/wt (branch nx-spotlight)
+- 11:33 SGT: spotlight rewrite builds (calc/index/ui); waiting for VM slot (A/B/C all held); overlay + deploy + guest agent ready
