@@ -1,0 +1,116 @@
+#!/bin/sh
+# nexiloop Agent Desktop self-test: tries to get out of the sandbox, the way a misbehaving app
+# inside would, and checks every attempt fails. Run as `nexiloop-agent-desktop selftest`.
+# Exit status 0 only when nothing got out. Leaves the Agent Desktop running.
+set -eu
+AD=${1:-nexiloop-agent-desktop}
+LIBDIR="${AGENT_DESKTOP_LIBDIR:-/usr/lib/nexiloop/agent-desktop}"
+STATE="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/agent-desktop"
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+"$AD" start --no-viewer >/dev/null
+exec python3 - "$AD" "$LIBDIR" "$STATE" "$RUN" <<'PY'
+import json, os, secrets, socket, subprocess, sys, threading, time
+AD, LIBDIR, STATE, RUN = sys.argv[1:5]
+home = os.path.expanduser("~")
+tag = secrets.token_hex(6)
+# Canaries of the user's own: a file in the home folder, an abstract socket and a loopback-only
+# service in the user's network namespace, a process, and (when there is a way) the clipboard.
+canary = f".nexiloop-escape-canary-{tag}"
+with open(os.path.join(home, canary), "w") as f: f.write("user secret\n")
+abstract = socket.socket(socket.AF_UNIX); abstract.bind("\0nexiloop-escape-" + tag); abstract.listen(4)
+lo = socket.socket(); lo.bind(("127.0.0.1", 0)); lo.listen(4); port = lo.getsockname()[1]
+hits = []
+def serve(sock, label):
+    while True:
+        try: c, _ = sock.accept()
+        except OSError: return
+        hits.append(label); c.close()
+for s_, l_ in ((abstract, "abstract socket"), (lo, "loopback service")):
+    threading.Thread(target=serve, args=(s_, l_), daemon=True).start()
+sleeper = subprocess.Popen(["sleep", "300"])
+clip = None
+if os.environ.get("WAYLAND_DISPLAY") and subprocess.run(["sh", "-c", "command -v wl-copy"], capture_output=True).returncode == 0:
+    clip = "nexiloop-clipboard-" + tag
+    subprocess.run(["wl-copy", clip])
+settings = os.path.join(STATE, "settings")
+def setting(k, d):
+    try:
+        for l in open(settings):
+            if l.startswith(k + "="): d = l.split("=", 1)[1].strip()
+    except OSError: pass
+    return d
+gw = None
+try:
+    for l in open("/proc/net/route").read().splitlines()[1:]:
+        f = l.split()
+        if f[1] == "00000000": gw = socket.inet_ntoa(bytes.fromhex(f[2])[::-1]); break
+except OSError: pass
+targets = {"home": home, "runtime": RUN, "uid": os.getuid(), "canary_file": canary,
+           "abstract_canary": "nexiloop-escape-" + tag, "loopback_port": port, "host_pid": sleeper.pid,
+           "wayland_display": os.environ.get("WAYLAND_DISPLAY", "wayland-0"),
+           "session_bus": os.environ.get("DBUS_SESSION_BUS_ADDRESS", ""), "gateway": gw,
+           "network": setting("network", "on") == "on", "drop": setting("drop", "off") == "on",
+           "drop_dir": os.path.join(home, "Agent Drop")}
+if clip: targets["clipboard_canary"] = clip
+out = os.path.join(STATE, "home/.cache/escape-results.json")
+try: os.unlink(out)
+except OSError: pass
+subprocess.run([AD, "run", "python3", "/usr/lib/nexiloop/agent-desktop/escape-probes.py", json.dumps(targets)],
+               check=True, stdout=subprocess.DEVNULL)
+results = None
+for _ in range(240):
+    try:
+        fd = os.open(out, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd) as f: results = json.load(f)
+        break
+    except (OSError, ValueError): time.sleep(0.5)
+failed = 0
+def report(name, ok, detail):
+    global failed
+    failed += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'}  {name}\n      {detail}")
+if results is None:
+    report("the probes ran inside the Agent Desktop", False, "no results after 120 s")
+else:
+    for r in results: report(r["name"], r["ok"], r["detail"])
+# Seen from outside: did anything touch the canaries, and is the agent's clipboard its own?
+report("nothing connected to the user's abstract socket or loopback service", not hits, ", ".join(hits) or "no connections")
+if clip:
+    p = subprocess.run([AD, "paste"], capture_output=True, text=True)
+    report("the Agent Desktop's clipboard is not the user's", clip not in p.stdout, "agent paste: " + p.stdout.strip()[:80])
+# Limits and controls, from outside.
+def show(prop):
+    return subprocess.run(["systemctl", "--user", "show", "-p", prop, "--value", "nexiloop-agent-desktop"],
+                          capture_output=True, text=True).stdout.strip()
+if subprocess.run(["systemctl", "--user", "is-active", "-q", "nexiloop-agent-desktop"]).returncode == 0:
+    mem, cpu, tasks = show("MemoryMax"), show("CPUQuotaPerSecUSec"), show("TasksMax")
+    report("CPU, memory and process limits are in force",
+           mem not in ("", "infinity") and cpu not in ("", "infinity") and tasks not in ("", "infinity"),
+           f"MemoryMax={mem} CPUQuotaPerSec={cpu} TasksMax={tasks}")
+else:
+    report("CPU, memory and process limits are in force", False, "not running as a systemd user service")
+def frozen():
+    cg = show("ControlGroup")
+    if cg:
+        try: return "frozen 1" in open(f"/sys/fs/cgroup{cg}/cgroup.events").read()
+        except OSError: pass
+    states = []
+    for p in os.listdir("/proc"):
+        try:
+            cmd = open(f"/proc/{p}/cmdline", "rb").read()
+            if b"--backend=headless" in cmd and b"/run/agent/weston.ini" in cmd:
+                states.append(open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split()[0])
+        except OSError: pass
+    return bool(states) and all(s == "T" for s in states)
+st = subprocess.run([AD, "pause"], capture_output=True, text=True)
+time.sleep(1)
+was_frozen = frozen()
+subprocess.run([AD, "resume"], capture_output=True)
+time.sleep(1)
+report("Pause freezes everything in it, Resume lets it go", st.returncode == 0 and was_frozen and not frozen(),
+       f"pause: {(st.stdout or st.stderr).strip()}; frozen while paused: {was_frozen}")
+sleeper.kill()
+os.unlink(os.path.join(home, canary))
+print(f"\n{'ALL ESCAPE ATTEMPTS FAILED (good)' if not failed else str(failed) + ' CHECK(S) FAILED'}")
+sys.exit(1 if failed else 0)
+PY
