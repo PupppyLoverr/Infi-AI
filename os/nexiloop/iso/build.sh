@@ -74,7 +74,9 @@ sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/
 # The APT package lists (~150 MB installed, stale soon after the build) are left out too
 # (--apt-indices false); what installs packages on demand fetches them first when missing.
 sed -i '/^chromium$/d; /^chromium-sandbox$/d' config/package-lists/*.list.chroot
-# Vulkan drivers (~80 MB installed): nothing on the desktop uses Vulkan (the compositor, toolkit and
+# Vulkan drivers (~80 MB installed) are not listed: the compositor, toolkit and Ask draw with GL; nexiloop
+# Notes (shipped since the 7 Dec 2026 user test, which found only an install stub) brings them as its
+# dependency. Before that: nothing on the desktop used Vulkan (the compositor, toolkit and
 # Ask draw with GL); Windows Apps installs them with Wine, for DXVK and vkd3d.
 sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
 # 2 GB installed-size budget: these are optional components the Setup Assistant offers (and
