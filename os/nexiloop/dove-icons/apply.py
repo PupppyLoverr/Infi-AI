@@ -175,7 +175,7 @@ SYMBOLIC = {
 # ---- mimetypes -> Symbols glyph on a page card -----------------------------------------------
 MIME = {
     "text-plain": "text", "text-x-generic": "text", "text-markdown": "markdown", "text-x-markdown": "markdown",
-    "application-json": "brackets-yellow", "text-x-python": "python", "text-x-python3": "python", "text-x-rust": "rust",
+    "application-json": "brackets-yellow", "text-x-python": "python", "text-x-python3": "python", "text-x-rust": "rust", "text-rust": "rust", "text-x-csv": "csv", "application-csv": "csv",
     "application-javascript": "js", "text-javascript": "js", "application-x-javascript": "js",
     "text-x-typescript": "ts", "application-typescript": "ts", "text-html": "code-orange", "text-css": "code-blue",
     "application-x-shellscript": "shell", "text-x-script": "shell", "text-x-csrc": "c", "text-x-c": "c",
