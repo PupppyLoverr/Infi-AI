@@ -1,0 +1,51 @@
+#!/bin/sh
+# nexiloop Agent Desktop: builds the sandbox and starts agent-session in it. Called by
+# nexiloop-agent-desktop (inside pasta's network namespace when the network is on), not by hand:
+#   agent-sandbox RUNDIR HOMEDIR ETCDIR NET(on|off) DROPDIR|- LIBDIR
+#
+# The sandbox (bubblewrap):
+#   - its own user namespace, as user "agent" (uid 2000), with no capabilities, no_new_privs, a
+#     seccomp filter (agent-seccomp.c) and no way to make further namespaces;
+#   - its own PID, IPC, UTS and cgroup namespaces, and a new terminal session (no TIOCSTI);
+#   - network: its own namespace either way; "on" is pasta's user-mode network, which reaches the
+#     internet but not the computer's own loopback services, "off" is loopback only. Its own
+#     network namespace also cuts it off from every abstract Unix socket (X11's included);
+#   - files: /usr, /etc and /opt read-only, with passwd, group, hostname, machine-id and
+#     resolv.conf made for it; a private /tmp, /var, /run and /dev (no input, GPU, sound, video
+#     or uinput devices) and no /sys; /home holds only the agent's own home, plus the shared drop
+#     folder when the user switched it on. The user's home, runtime folder (Wayland socket,
+#     session bus, PipeWire, keyring), X11 sockets and the system bus are simply not there.
+set -eu
+AR=$1 AHOME=$2 ETC=$3 NET=$4 DROP=$5 LIB=$6
+SECCOMP="$LIB/agent-seccomp.bpf"
+[ -r "$SECCOMP" ] || { echo "agent-sandbox: no seccomp filter at $SECCOMP; refusing to start" >&2; exit 1; }
+set -- --unshare-user --uid 2000 --gid 2000 --disable-userns \
+  --unshare-pid --unshare-ipc --unshare-uts --hostname agent-desktop --unshare-cgroup-try
+[ "$NET" = on ] || set -- "$@" --unshare-net
+set -- "$@" --die-with-parent --new-session --cap-drop ALL --clearenv \
+  --setenv PATH /usr/local/bin:/usr/bin:/bin --setenv LANG "${LANG:-C.UTF-8}" --setenv USER agent \
+  --setenv LOGNAME agent --setenv HOME /home/agent --setenv XDG_RUNTIME_DIR /run/agent \
+  --setenv NEXILOOP_AGENT_DESKTOP 1 --setenv AGENT_WIDTH "${AGENT_WIDTH:-1280}" \
+  --setenv AGENT_HEIGHT "${AGENT_HEIGHT:-800}" --setenv AGENT_AUDIO "${AGENT_AUDIO:-1}" \
+  --ro-bind /usr /usr
+for d in bin sbin lib lib64 lib32 libx32; do
+  if [ -L "/$d" ]; then set -- "$@" --symlink "$(readlink "/$d")" "/$d"
+  elif [ -d "/$d" ]; then set -- "$@" --ro-bind "/$d" "/$d"; fi
+done
+set -- "$@" --ro-bind /etc /etc
+# Secrets that are root's anyway, hidden all the same.
+for d in /etc/NetworkManager/system-connections /etc/wpa_supplicant /etc/ssh /etc/sudoers.d /etc/polkit-1 \
+         /etc/ppp /etc/openvpn /etc/wireguard /etc/ipsec.d /etc/cups /etc/security; do
+  [ -d "$d" ] && set -- "$@" --tmpfs "$d"
+done
+for f in passwd group hostname machine-id resolv.conf; do
+  [ -f "$ETC/$f" ] && set -- "$@" --ro-bind "$ETC/$f" "/etc/$f"
+done
+[ -d /opt ] && set -- "$@" --ro-bind /opt /opt
+set -- "$@" --proc /proc --dev /dev --tmpfs /tmp --tmpfs /var --dir /var/tmp --tmpfs /run \
+  --bind "$AR" /run/agent --tmpfs /home --bind "$AHOME" /home/agent
+[ "$DROP" != - ] && [ -d "$DROP" ] && set -- "$@" --bind "$DROP" /home/agent/Drop
+# Inside, /usr is the system's own, so the session is always at this path.
+set -- "$@" --chdir /home/agent --seccomp 9 -- /usr/lib/nexiloop/agent-desktop/agent-session
+exec 9<"$SECCOMP"
+exec bwrap "$@"

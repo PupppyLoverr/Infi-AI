@@ -1,0 +1,44 @@
+#!/bin/sh
+# nexiloop Agent Desktop: the first program inside the sandbox (started by nexiloop-agent-desktop
+# through bubblewrap). Everything here already runs isolated: its own user, home, /tmp, /dev,
+# runtime folder and network. It starts the Agent Desktop's own session bus, PipeWire and keyring,
+# then its own Weston, headless: the user watches it through the viewer, a picture stream.
+set -u
+export XDG_RUNTIME_DIR=/run/agent HOME=/home/agent
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/agent/bus WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
+export XDG_CONFIG_HOME=/home/agent/.config XDG_DATA_HOME=/home/agent/.local/share XDG_CACHE_HOME=/home/agent/.cache
+umask 077
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+log=/run/agent/session.log
+: > "$log"
+# Its own session bus: apps here talk to each other, never to the user's session.
+dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --nofork --nopidfile --nosyslog >>"$log" 2>&1 &
+# Its own PipeWire (no sound devices are reachable from here, so it plays to nowhere) and keyring.
+if [ "${AGENT_AUDIO:-1}" = 1 ] && command -v pipewire >/dev/null; then pipewire >>"$log" 2>&1 & fi
+if command -v gnome-keyring-daemon >/dev/null; then
+  gnome-keyring-daemon --foreground --components=secrets --unlock </dev/null >>"$log" 2>&1 &
+fi
+i=0; while [ ! -S /run/agent/bus ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+cat > /run/agent/weston.ini <<INI
+[core]
+idle-time=0
+require-input=false
+[shell]
+background-color=0xff1b2a3a
+panel-position=top
+panel-color=0xcc101820
+clock-format=minutes
+locking=false
+animation=none
+startup-animation=none
+[launcher]
+icon=/usr/share/weston/icon_terminal.png
+path=/usr/bin/weston-terminal
+INI
+lib=/usr/lib/nexiloop/agent-desktop
+modules=; [ -f "$lib/agent-input.so" ] && modules="--modules=$lib/agent-input.so"
+[ -d "$lib/lib" ] && export LD_LIBRARY_PATH="$lib/lib"
+export NEXILOOP_AGENT_INPUT=/run/agent/input NEXILOOP_AGENT_FRAME=/run/agent/frame
+exec weston --backend=headless --renderer=pixman $modules --socket=wayland-0 \
+  --width="${AGENT_WIDTH:-1280}" --height="${AGENT_HEIGHT:-800}" \
+  --config=/run/agent/weston.ini --log=/run/agent/weston.log

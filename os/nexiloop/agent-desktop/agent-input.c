@@ -18,6 +18,15 @@
  *   copy TEXT              put TEXT on the clipboard ("\n" is a new line)
  *   paste                  what the clipboard holds, as "ok TEXT" ("\n" for new lines)
  *   info                   the seat, pointer position and what has focus
+ *   frame                  write the picture of the desktop now (see below)
+ *   run<US>ARG<US>ARG...   start a program on this desktop, inside its sandbox (<US> is \x1f, so
+ *                          arguments may hold spaces); its output goes to ~/.cache/agent-apps.log
+ *
+ * The picture: with NEXILOOP_AGENT_FRAME set, every repaint (at most NEXILOOP_AGENT_FPS a second,
+ * 8 by default, and none while nothing changes) is written to that file, replaced atomically: a
+ * 32-byte header ("NXAF", version 1, width, height, stride, then a 64-bit frame number) and the
+ * pixels, XRGB8888, top row first. The user's Agent Desktop viewer shows it in a normal window;
+ * it is a picture only, so nothing in the viewer reaches back into the Agent Desktop.
  *
  * Events go to Weston's first seat, the one clients bind, as if they came from its input. Weston
  * finds what is under the pointer among what it last painted, so each command waits (up to 2 s)
@@ -36,6 +45,9 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <stdint.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -56,6 +68,12 @@ void notify_axis(struct weston_seat *seat, const struct timespec *time, struct w
 void notify_axis_source(struct weston_seat *seat, uint32_t source);
 void weston_seat_update_keymap(struct weston_seat *seat, struct xkb_keymap *keymap);
 int weston_seat_init_keyboard(struct weston_seat *seat, struct xkb_keymap *keymap);
+/* pixel-formats.h; read_pixels is the first member of libweston-internal.h's struct weston_renderer. */
+struct pixel_format_info;
+const struct pixel_format_info *pixel_format_get_info(uint32_t format);
+typedef int (*read_pixels_func)(struct weston_output *output, const struct pixel_format_info *format, void *pixels,
+                                uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+#define AGENT_FORMAT_XRGB8888 0x34325258u /* DRM_FORMAT_XRGB8888, 'XR24' */
 
 struct agent_input {
     struct weston_compositor *compositor;
@@ -67,6 +85,17 @@ struct agent_input {
     struct wl_listener frame;
     int watching_frames;
     unsigned frames;
+    /* The picture for the viewer. */
+    char frame_path[4096];
+    struct wl_listener picture;
+    struct weston_output *picture_output;
+    struct wl_event_source *picture_timer;
+    struct timespec picture_last;
+    long picture_interval_ms;
+    int picture_pending;
+    uint64_t picture_seq;
+    uint32_t *pixels;
+    size_t pixels_size;
 };
 
 struct client {
@@ -447,8 +476,145 @@ static const char *info(struct agent_input *input)
     return info_text;
 }
 
+
+/* Writes the desktop's picture to input->frame_path (see the top of this file). */
+static int write_picture(struct agent_input *input)
+{
+    struct weston_output *output = input->picture_output;
+    struct weston_compositor *ec = input->compositor;
+    char tmp[4200];
+    uint32_t header[8];
+    int fd, ok;
+    if (!input->frame_path[0] || !output || !output->current_mode || !ec->renderer)
+        return -1;
+    int32_t w = output->current_mode->width, h = output->current_mode->height;
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192)
+        return -1;
+    size_t size = (size_t)w * (size_t)h * 4;
+    if (size > input->pixels_size) {
+        uint32_t *grown = realloc(input->pixels, size);
+        if (!grown)
+            return -1;
+        input->pixels = grown;
+        input->pixels_size = size;
+    }
+    read_pixels_func read_pixels = *(read_pixels_func *)ec->renderer;
+    const struct pixel_format_info *format = pixel_format_get_info(AGENT_FORMAT_XRGB8888);
+    if (!format || read_pixels(output, format, input->pixels, 0, 0, (uint32_t)w, (uint32_t)h) != 0)
+        return -1;
+    if (ec->capabilities & WESTON_CAP_CAPTURE_YFLIP) {
+        uint32_t row[8192];
+        for (int32_t y = 0; y < h / 2; ++y) {
+            uint32_t *a = input->pixels + (size_t)y * w, *b = input->pixels + (size_t)(h - 1 - y) * w;
+            memcpy(row, a, (size_t)w * 4); memcpy(a, b, (size_t)w * 4); memcpy(b, row, (size_t)w * 4);
+        }
+    }
+    snprintf(tmp, sizeof tmp, "%s.tmp", input->frame_path);
+    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0)
+        return -1;
+    input->picture_seq++;
+    memcpy(header, "NXAF", 4);
+    header[1] = 1; header[2] = (uint32_t)w; header[3] = (uint32_t)h; header[4] = (uint32_t)w * 4;
+    header[5] = 0; memcpy(&header[6], &input->picture_seq, 8);
+    ok = write(fd, header, sizeof header) == (ssize_t)sizeof header && write(fd, input->pixels, size) == (ssize_t)size;
+    close(fd);
+    if (!ok || rename(tmp, input->frame_path) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    clock_gettime(CLOCK_MONOTONIC, &input->picture_last);
+    input->picture_pending = 0;
+    return 0;
+}
+
+static long since_ms(const struct timespec *then)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (t.tv_sec - then->tv_sec) * 1000 + (t.tv_nsec - then->tv_nsec) / 1000000;
+}
+
+static int picture_due(void *data)
+{
+    struct agent_input *input = data;
+    if (input->picture_pending)
+        write_picture(input);
+    return 0;
+}
+
+static void repainted(struct wl_listener *listener, void *data)
+{
+    struct agent_input *input = wl_container_of(listener, input, picture);
+    long waited = since_ms(&input->picture_last);
+    (void)data;
+    if (waited >= input->picture_interval_ms) {
+        write_picture(input);
+    } else if (!input->picture_pending) {
+        /* Too soon after the last one: the newest repaint is written when the interval is up. */
+        input->picture_pending = 1;
+        wl_event_source_timer_update(input->picture_timer, (int)(input->picture_interval_ms - waited));
+    }
+}
+
+static void output_created(struct wl_listener *listener, void *data)
+{
+    struct agent_input *input = wl_container_of(listener, input, picture);
+    struct weston_output *output = data;
+    if (input->picture_output)
+        return;
+    input->picture_output = output;
+    wl_list_remove(&input->picture.link);
+    input->picture.notify = repainted;
+    wl_signal_add(&output->frame_signal, &input->picture);
+}
+
+/* Starts ARGV (fields split by \x1f) as a child of this compositor, so inside the same sandbox. */
+static const char *spawn(char *fields)
+{
+    char *argv[64];
+    int argc = 0;
+    char *saveptr = NULL, *field;
+    for (field = strtok_r(fields, "\x1f", &saveptr); field && argc < 63; field = strtok_r(NULL, "\x1f", &saveptr))
+        if (*field)
+            argv[argc++] = field;
+    argv[argc] = NULL;
+    if (argc == 0)
+        return "error: run needs a program";
+    pid_t pid = fork();
+    if (pid < 0)
+        return "error: cannot start it";
+    if (pid == 0) {
+        sigset_t all;
+        char log[4200];
+        const char *home = getenv("HOME");
+        sigemptyset(&all);
+        sigprocmask(SIG_SETMASK, &all, NULL);
+        setsid();
+        int null = open("/dev/null", O_RDONLY);
+        if (null >= 0) { dup2(null, 0); close(null); }
+        snprintf(log, sizeof log, "%s/.cache/agent-apps.log", home ? home : "/tmp");
+        int out = open(log, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0600);
+        if (out >= 0) { dup2(out, 1); dup2(out, 2); close(out); }
+        for (int fd = 3; fd < 1024; ++fd)
+            close(fd);
+        unsetenv("NEXILOOP_AGENT_INPUT");
+        unsetenv("NEXILOOP_AGENT_FRAME");
+        if (home && chdir(home) != 0) { /* stays where it is */ }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    static char answer[64];
+    snprintf(answer, sizeof answer, "ok %d", (int)pid);
+    return answer;
+}
+
 static const char *run(struct agent_input *input, char *line)
 {
+    if (!strncmp(line, "run\x1f", 4))
+        return spawn(line + 4);
+    if (!strcmp(line, "frame"))
+        return write_picture(input) == 0 ? "ok" : "error: no picture yet";
     char *rest = NULL;
     char *verb = strtok_r(line, " ", &rest);
     if (!verb)
@@ -550,7 +716,7 @@ static const char *run(struct agent_input *input, char *line)
         return paste(input);
     if (!strcmp(verb, "info"))
         return info(input);
-    return "error: unknown command (move, click, button, key, keys, tap, type, scroll, copy, paste, info)";
+    return "error: unknown command (move, click, button, key, keys, tap, type, scroll, copy, paste, info, frame, run)";
 }
 
 static void close_client(struct client *client)
@@ -675,6 +841,10 @@ static void destroyed(struct wl_listener *listener, void *data)
         wl_event_source_remove(input->listen_source);
     close(input->listen_fd);
     unlink(input->path);
+    if (input->picture_timer)
+        wl_event_source_remove(input->picture_timer);
+    wl_list_remove(&input->picture.link);
+    free(input->pixels);
     free(input);
 }
 
@@ -713,6 +883,25 @@ WL_EXPORT int wet_module_init(struct weston_compositor *compositor, int *argc, c
                                                 WL_EVENT_READABLE, listen_readable, input);
     input->destroy.notify = destroyed;
     wl_signal_add(&compositor->destroy_signal, &input->destroy);
+    /* The picture for the viewer, of the first output (a headless Agent Desktop has one). */
+    const char *frame = getenv("NEXILOOP_AGENT_FRAME");
+    const char *fps = getenv("NEXILOOP_AGENT_FPS");
+    long rate = fps ? strtol(fps, NULL, 10) : 8;
+    input->picture_interval_ms = 1000 / (rate > 0 && rate <= 60 ? rate : 8);
+    input->picture.notify = output_created;
+    wl_list_init(&input->picture.link);
+    if (frame && *frame && strlen(frame) < sizeof input->frame_path) {
+        struct weston_output *output;
+        snprintf(input->frame_path, sizeof input->frame_path, "%s", frame);
+        input->picture_timer = wl_event_loop_add_timer(wl_display_get_event_loop(compositor->wl_display),
+                                                       picture_due, input);
+        wl_list_for_each(output, &compositor->output_list, link) {
+            output_created(&input->picture, output);
+            break;
+        }
+        if (!input->picture_output)
+            wl_signal_add(&compositor->output_created_signal, &input->picture);
+    }
     weston_log("agent-input: listening on %s\n", path);
     return 0;
 }

@@ -1,113 +1,212 @@
 #!/bin/sh
-# nexiloop-agent-desktop: the isolated Agent Desktop, a second desktop in a window where an agent
-# works without touching yours. It is a nested Wayland compositor (Weston's Wayland backend) with
-# its own display socket, its own D-Bus session and its own home folder:
-#   ~/.local/share/nexiloop/agent-desktop/home
+# nexiloop-agent-desktop: the Agent Desktop, a desktop of its own where an agent works without
+# touching yours. It runs completely apart: its own sandboxed user, home, display (a headless
+# Weston), session bus, PipeWire, keyring, /tmp, /dev and network, with CPU, memory and process
+# limits. You watch it in a viewer window (a picture of it; nothing in the viewer reaches into it)
+# with an Agent badge and Pause, Stop and Reset. See docs/agent-desktop-isolation.md.
 #
-#   nexiloop-agent-desktop start           open the Agent Desktop window
-#   nexiloop-agent-desktop run CMD [ARG..]  run a program inside it (starts it first if needed)
-#   nexiloop-agent-desktop shot FILE.png    save a picture of it
+#   nexiloop-agent-desktop start [--no-viewer]  start it (and open the viewer)
+#   nexiloop-agent-desktop view                 open the viewer
+#   nexiloop-agent-desktop run CMD [ARG..]      run a program inside it (starts it first if needed)
+#   nexiloop-agent-desktop shot FILE.png        save a picture of it
 #   nexiloop-agent-desktop click X Y [left|right|middle] | move X Y
 #   nexiloop-agent-desktop type TEXT | key CODE [CODE..] (Linux key codes, held together:
 #                                           28 is Enter, 29 30 is Ctrl+A)
-#                                           the agent's pointer and keyboard in it
 #   nexiloop-agent-desktop scroll X Y DY [DX]  the wheel: DY lines down (negative: up)
-#   nexiloop-agent-desktop copy TEXT | paste  its clipboard ("\n" for a new line)
-#   nexiloop-agent-desktop info             where its pointer is and what has focus
-#   nexiloop-agent-desktop status | stop
+#   nexiloop-agent-desktop copy TEXT | paste    its own clipboard ("\n" for a new line)
+#   nexiloop-agent-desktop info                 where its pointer is and what has focus
+#   nexiloop-agent-desktop pause | resume       freeze it / let it run again
+#   nexiloop-agent-desktop stop                 stop it and everything in it
+#   nexiloop-agent-desktop snapshot             keep its home as it is now as the clean state
+#   nexiloop-agent-desktop reset                stop it and put its home back to the clean state
+#   nexiloop-agent-desktop network on|off       internet access (on by default; applies on start)
+#   nexiloop-agent-desktop drop on|off          share ~/Agent Drop with it as ~/Drop (off by
+#                                           default; applies on start)
+#   nexiloop-agent-desktop give FILE            copy one of your files into its ~/Inbox
+#   nexiloop-agent-desktop take PATH DEST       copy a file out of its home to DEST
+#   nexiloop-agent-desktop selftest             try to escape it; every attempt must fail
+#   nexiloop-agent-desktop status
 set -eu
-SOCKET=nexiloop-agent-0
+UNIT=nexiloop-agent-desktop
 STATE="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/agent-desktop"
 RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-AHOME="$STATE/home"
-# The Agent Desktop's own parts: the input module, and a toolkit library that also draws where the
-# compositor has no fractional scaling (Weston's), kept here so the system's is untouched.
+AR="$RUN/nexiloop-agent"      # its runtime folder, /run/agent inside: display, input, picture
+CTL="$RUN/nexiloop-agent-ctl" # ours only (the sandbox can write in $AR, so nothing we trust is there)
+AHOME="$STATE/home"           # its home, /home/agent inside
+SNAP="$STATE/clean-home"      # the clean state Reset goes back to
+ETC="$STATE/etc"
+SETTINGS="$STATE/settings"
 LIBDIR="${AGENT_DESKTOP_LIBDIR:-/usr/lib/nexiloop/agent-desktop}"
-INPUT="$RUN/$SOCKET.input"
-mkdir -p "$AHOME" "$STATE"
+DROP="${AGENT_DESKTOP_DROP:-$HOME/Agent Drop}"
+umask 077
+mkdir -p "$STATE"
 
-running() { [ -S "$RUN/$SOCKET" ] && [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null; }
+setting() { # name default
+  v=$(sed -n "s/^$1=//p" "$SETTINGS" 2>/dev/null | tail -1); echo "${v:-$2}"
+}
+set_setting() {
+  { grep -v "^$1=" "$SETTINGS" 2>/dev/null || true; echo "$1=$2"; } > "$SETTINGS.new" && mv "$SETTINGS.new" "$SETTINGS"
+}
+have_systemd() { [ "${AGENT_DESKTOP_SYSTEMD:-1}" = 1 ] && command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }
+pid() { cat "$CTL/pid" 2>/dev/null || true; }
+running() {
+  [ -S "$AR/input" ] || return 1
+  if [ "$(cat "$CTL/mode" 2>/dev/null)" = systemd ]; then systemctl --user is-active -q "$UNIT"
+  else p=$(pid); [ -n "$p" ] && kill -0 "$p" 2>/dev/null; fi
+}
 
-agent_env() {
-  # Only what a desktop app needs; nothing of the user's session leaks in.
-  libenv=; [ -d "$LIBDIR/lib" ] && libenv="LD_LIBRARY_PATH=$LIBDIR/lib"
-  set -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$AHOME" USER="${USER:-agent}" LANG="${LANG:-C.UTF-8}" \
-    XDG_RUNTIME_DIR="$RUN" WAYLAND_DISPLAY="$SOCKET" XDG_SESSION_TYPE=wayland \
-    XDG_CONFIG_HOME="$AHOME/.config" XDG_DATA_HOME="$AHOME/.local/share" XDG_CACHE_HOME="$AHOME/.cache" \
-    DBUS_SESSION_BUS_ADDRESS="$(cat "$STATE/bus" 2>/dev/null)" NEXILOOP_AGENT_DESKTOP=1 \
-    ${libenv:+"$libenv"} "$@"
-  cd "$AHOME"
-  if command -v bwrap >/dev/null && [ "${AGENT_DESKTOP_SANDBOX:-1}" = 1 ]; then
-    # The user's home and runtime folder are replaced by empty ones; only the agent's home and
-    # the Agent Desktop's own display socket are put back. So the apps can neither read your
-    # files nor reach your desktop's display (Wayland or X11) or session bus.
-    exec bwrap --dev-bind / / --tmpfs "$HOME" --bind "$AHOME" "$AHOME" \
-      --tmpfs "$RUN" --bind "$RUN/$SOCKET" "$RUN/$SOCKET" --tmpfs /tmp/.X11-unix --chdir "$AHOME" --die-with-parent -- "$@"
-  fi
-  exec "$@"
+make_etc() {
+  mkdir -p "$ETC"
+  { grep -E '^(root|nobody):' /etc/passwd; echo "agent:x:2000:2000:Agent:/home/agent:/bin/sh"; } > "$ETC/passwd"
+  { grep -E '^(root|nogroup):' /etc/group; echo "agent:x:2000:"; } > "$ETC/group"
+  echo agent-desktop > "$ETC/hostname"
+  [ -s "$ETC/machine-id" ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$ETC/machine-id"
+  # pasta answers DNS on this address with the computer's own resolver.
+  echo "nameserver 169.254.0.53" > "$ETC/resolv.conf"
+  chmod 644 "$ETC"/*
 }
 
 start() {
   running && return 0
+  command -v bwrap >/dev/null || { echo "nexiloop-agent-desktop: needs bubblewrap (sudo apt install bubblewrap)" >&2; exit 1; }
   command -v weston >/dev/null || { echo "nexiloop-agent-desktop: needs weston (sudo apt install weston)" >&2; exit 1; }
-  rm -f "$RUN/$SOCKET" "$RUN/$SOCKET.lock"
-  cat > "$STATE/weston.ini" <<INI
-[core]
-idle-time=0
-require-input=false
-[shell]
-background-color=0xff1b2a3a
-panel-position=top
-panel-color=0xcc101820
-clock-format=minutes
-locking=false
-animation=none
-startup-animation=none
-[launcher]
-icon=/usr/share/weston/icon_terminal.png
-path=/usr/bin/weston-terminal
-INI
-  # Its own D-Bus session; the address is kept so `run` puts programs on it.
-  dbus-daemon --session --fork --print-address=3 --print-pid=4 3>"$STATE/bus" 4>"$STATE/bus.pid"
-  bus=$(cat "$STATE/bus")
-  modules=; [ -f "$LIBDIR/agent-input.so" ] && modules="--modules=$LIBDIR/agent-input.so"
-  rm -f "$INPUT"
-  ( exec env DBUS_SESSION_BUS_ADDRESS="$bus" HOME="$AHOME" NEXILOOP_AGENT_INPUT="$INPUT" \
-      weston --backend=wayland --renderer=pixman $modules \
-      --socket="$SOCKET" --width="${AGENT_DESKTOP_WIDTH:-1280}" --height="${AGENT_DESKTOP_HEIGHT:-800}" \
-      --config="$STATE/weston.ini" --debug --log="$STATE/weston.log" ) &
-  echo $! > "$STATE/pid"
-  i=0; while [ ! -S "$RUN/$SOCKET" ] && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
-  running || { echo "nexiloop-agent-desktop: weston did not start (see $STATE/weston.log)" >&2; exit 1; }
+  stop_quiet
+  if [ ! -d "$AHOME" ]; then mkdir -p "$AHOME/.cache" "$AHOME/Inbox"; fi
+  [ -d "$SNAP" ] || cp -a "$AHOME" "$SNAP"
+  make_etc
+  rm -rf "$AR" "$CTL"; mkdir -m 700 "$AR" "$CTL"
+  net=$(setting network on)
+  if [ "$net" = on ] && ! command -v pasta >/dev/null; then
+    echo "nexiloop-agent-desktop: no pasta (sudo apt install passt), so the network is off" >&2; net=off
+  fi
+  drop=-
+  if [ "$(setting drop off)" = on ]; then mkdir -p "$DROP"; mkdir -p "$AHOME/Drop"; drop=$DROP; fi
+  set -- "$LIBDIR/agent-sandbox" "$AR" "$AHOME" "$ETC" "$net" "$drop" "$LIBDIR"
+  # pasta: user-mode network in its own namespace; no ports in or out of the computer itself
+  # (-t/-u/-T/-U none) and no route to its loopback (--no-map-gw).
+  [ "$net" = on ] && set -- pasta --config-net --quiet --no-map-gw -t none -u none -T none -U none \
+    --dns-forward 169.254.0.53 -- "$@"
+  if have_systemd; then
+    # A service of the user's own systemd: its cgroup holds the limits, and Pause freezes it.
+    systemctl --user reset-failed "$UNIT" 2>/dev/null || true
+    systemd-run --user --quiet --collect --unit="$UNIT" --description="nexiloop Agent Desktop" \
+      -p MemoryHigh="$(setting memory-high 1536M)" -p MemoryMax="$(setting memory 2G)" -p MemorySwapMax=512M \
+      -p CPUQuota="$(setting cpu 200%)" -p CPUWeight=50 -p IOWeight=50 -p TasksMax="$(setting tasks 512)" \
+      -p KillMode=control-group -p TimeoutStopSec=5 \
+      --setenv=LANG="${LANG:-C.UTF-8}" --setenv=AGENT_WIDTH="${AGENT_DESKTOP_WIDTH:-1280}" \
+      --setenv=AGENT_HEIGHT="${AGENT_DESKTOP_HEIGHT:-800}" -- "$@"
+    echo systemd > "$CTL/mode"
+  else
+    echo "nexiloop-agent-desktop: no systemd user session; running without CPU and memory limits" >&2
+    AGENT_WIDTH="${AGENT_DESKTOP_WIDTH:-1280}" AGENT_HEIGHT="${AGENT_DESKTOP_HEIGHT:-800}" \
+      setsid "$@" >"$STATE/sandbox.log" 2>&1 < /dev/null &
+    echo $! > "$CTL/pid"; echo plain > "$CTL/mode"
+  fi
+  i=0; while [ ! -S "$AR/input" ] && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
+  running || { echo "nexiloop-agent-desktop: it did not start (see $AR/weston.log, $AR/session.log)" >&2; exit 1; }
 }
 
-# One command to the input module; it answers "ok" or "error: ...".
+# Every process of the sandbox: the ones in its PID namespace.
+members() {
+  if [ "$(cat "$CTL/mode" 2>/dev/null)" = systemd ]; then
+    cg=$(systemctl --user show -p ControlGroup --value "$UNIT" 2>/dev/null)
+    [ -n "$cg" ] && cat "/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null; return 0
+  fi
+  # Without systemd: the process started and all its descendants (orphans inside are adopted by the
+  # sandbox's own first process, so they stay in the tree).
+  p=$(pid); [ -n "$p" ] || return 0
+  ps -e -o pid= -o ppid= | awk -v root="$p" '{ parent[$1] = $2 } END {
+    want[root] = 1; changed = 1
+    while (changed) { changed = 0; for (c in parent) if (!(c in want) && (parent[c] in want)) { want[c] = 1; changed = 1 } }
+    for (c in want) if (c in parent) print c }'
+}
+stop_quiet() {
+  if [ "$(cat "$CTL/mode" 2>/dev/null)" = systemd ] || { have_systemd && systemctl --user is-active -q "$UNIT"; }; then
+    systemctl --user stop "$UNIT" 2>/dev/null || true
+  fi
+  for p in $(members); do kill -KILL "$p" 2>/dev/null || true; done
+  rm -rf "$AR" "$CTL"
+}
+pause() {
+  running || { echo "Agent Desktop is not running" >&2; exit 1; }
+  if [ "$(cat "$CTL/mode")" = systemd ] && systemctl --user freeze "$UNIT" 2>/dev/null; then :; else
+    for p in $(members); do kill -STOP "$p" 2>/dev/null || true; done; fi
+  touch "$CTL/paused"; echo paused
+}
+resume() {
+  running || { echo "Agent Desktop is not running" >&2; exit 1; }
+  if [ "$(cat "$CTL/mode")" = systemd ] && systemctl --user thaw "$UNIT" 2>/dev/null; then :; else
+    for p in $(members); do kill -CONT "$p" 2>/dev/null || true; done; fi
+  rm -f "$CTL/paused"; echo running
+}
+
+# One command to the input module; it answers "ok" or "error: ...". "--run" sends a program to start.
 send() {
   running || { echo "Agent Desktop is not running" >&2; exit 1; }
-  [ -S "$INPUT" ] || { echo "Agent Desktop has no agent input (no $LIBDIR/agent-input.so)" >&2; exit 1; }
+  [ ! -e "$CTL/paused" ] || { echo "Agent Desktop is paused" >&2; exit 1; }
   python3 -c '
 import socket, sys
-s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect(sys.argv[1])
-s.sendall((" ".join(sys.argv[2:]).replace("\n", " ") + "\n").encode())
+args = sys.argv[2:]
+line = ("run\x1f" + "\x1f".join(args[1:])) if args[0] == "--run" else " ".join(args)
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(sys.argv[1])
+s.sendall((line.replace("\n", " ") + "\n").encode())
 answer = b""
 while not answer.endswith(b"\n"):
     part = s.recv(256)
     if not part: break
     answer += part
-answer = answer.decode().strip(); print(answer); sys.exit(0 if answer.split(" ")[0] == "ok" else 1)' "$INPUT" "$@"
+answer = answer.decode().strip(); print(answer); sys.exit(0 if answer.split(" ")[0] == "ok" else 1)' "$AR/input" "$@"
+}
+
+# The viewer's picture as a PNG (the sandbox writes that file, so it is read with care).
+to_png() { # SRC DEST
+  python3 - "$1" "$2" <<'PY'
+import os, struct, sys, zlib
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW)
+with os.fdopen(fd, "rb") as f:
+    head = f.read(32)
+    if len(head) != 32 or head[:4] != b"NXAF": sys.exit("no picture")
+    _, w, h, stride = struct.unpack("<4I", head[4:20])
+    if not (0 < w <= 8192 and 0 < h <= 8192 and stride == w * 4): sys.exit("bad picture")
+    data = f.read(stride * h)
+if len(data) != stride * h: sys.exit("short picture")
+raw = bytearray()
+for y in range(h):
+    row = data[y * stride:(y + 1) * stride]
+    rgb = bytearray(w * 3); rgb[0::3] = row[2::4]; rgb[1::3] = row[1::4]; rgb[2::3] = row[0::4]
+    raw += b"\0" + rgb
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + \
+      chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
+# The destination may be in the agent's home: never follow a link it left there.
+tmp = sys.argv[2] + ".part"
+try: os.unlink(tmp)
+except FileNotFoundError: pass
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, "wb") as f: f.write(png)
+os.replace(tmp, sys.argv[2])
+PY
+}
+
+viewer() {
+  [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$LIBDIR/nexiloop-agent-viewer" ] || return 0
+  pgrep -u "$(id -u)" -f "nexiloop-agent-viewer $AR" >/dev/null 2>&1 && return 0
+  setsid "$LIBDIR/nexiloop-agent-viewer" "$AR" "$0" >/dev/null 2>&1 < /dev/null &
 }
 
 case "${1:-start}" in
-  start) start; echo "Agent Desktop: WAYLAND_DISPLAY=$SOCKET home=$AHOME" ;;
+  start) viewer_too=1; [ "${2:-}" = --no-viewer ] && viewer_too=0
+         start; [ $viewer_too = 1 ] && viewer
+         echo "Agent Desktop: running, home $AHOME, network $(setting network on), drop folder $(setting drop off)" ;;
+  view) running || start; viewer ;;
   run) shift; [ $# -gt 0 ] || { echo "usage: nexiloop-agent-desktop run CMD [ARG...]" >&2; exit 2; }
-       start; ( agent_env "$@" ) >>"$STATE/apps.log" 2>&1 & echo "started in Agent Desktop: $*" ;;
+       start; send --run "$@" >/dev/null && echo "started in Agent Desktop: $*" ;;
   shot) [ $# -ge 2 ] || { echo "usage: nexiloop-agent-desktop shot FILE.png" >&2; exit 2; }
        running || { echo "Agent Desktop is not running" >&2; exit 1; }
-       # Apps inside repaint on their own pace (software rendering); let the last input land.
+       # Apps inside repaint at their own pace (software rendering); let the last input land.
        sleep "${AGENT_DESKTOP_SETTLE:-2}"
-       d=$(mktemp -d); ( cd "$d" && AGENT_DESKTOP_SANDBOX=0 agent_env sh -c "cd '$d' && weston-screenshooter" >/dev/null 2>&1 ) || true
-       f=$(ls "$d"/*.png 2>/dev/null | head -1); [ -n "$f" ] || { rm -rf "$d"; echo "no picture" >&2; exit 1; }
-       mv "$f" "$2"; rm -rf "$d"; echo "$2" ;;
+       send frame >/dev/null || true
+       to_png "$AR/frame" "$2" && echo "$2" ;;
   info|paste) send "$1" ;;
   scroll) shift; send scroll "$@" ;;
   copy) shift; send copy "$*" ;;
@@ -115,10 +214,44 @@ case "${1:-start}" in
        send "$verb" "$@" ;;
   key) shift; [ $# -gt 0 ] || { echo "usage: nexiloop-agent-desktop key CODE [CODE...]" >&2; exit 2; }
        send keys "$@" ;;
-  status) if running; then echo "running pid $(cat "$STATE/pid") socket $SOCKET home $AHOME"; else echo stopped; fi ;;
-  stop) [ -f "$STATE/pid" ] && kill "$(cat "$STATE/pid")" 2>/dev/null || true
-        [ -f "$STATE/bus.pid" ] && kill "$(cat "$STATE/bus.pid")" 2>/dev/null || true
-        rm -f "$STATE/pid" "$STATE/bus.pid"; echo stopped ;;
-  -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "usage: nexiloop-agent-desktop start|run CMD|shot FILE|click X Y|move X Y|type TEXT|key CODE|scroll X Y DY|copy TEXT|paste|info|status|stop" >&2; exit 2 ;;
+  pause) pause ;;
+  resume) resume ;;
+  status) if running; then
+            s=running; [ -e "$CTL/paused" ] && s=paused
+            mem=; [ "$(cat "$CTL/mode")" = systemd ] && mem=" memory $(systemctl --user show -p MemoryCurrent --value "$UNIT")B"
+            echo "$s$mem home $AHOME network $(setting network on) drop $(setting drop off)"
+          else echo stopped; fi ;;
+  stop) stop_quiet; echo stopped ;;
+  snapshot) was=0; running && was=1
+       [ $was = 1 ] && pause >/dev/null
+       rm -rf "$SNAP.new"; cp -a "$AHOME" "$SNAP.new"; rm -rf "$SNAP"; mv "$SNAP.new" "$SNAP"
+       [ $was = 1 ] && resume >/dev/null; echo "clean state saved" ;;
+  reset) stop_quiet
+       rm -rf "$AHOME"
+       if [ -d "$SNAP" ]; then cp -a "$SNAP" "$AHOME"; else mkdir -p "$AHOME/.cache" "$AHOME/Inbox"; fi
+       echo "Agent Desktop reset to its clean state" ;;
+  network|drop) [ "${2:-}" = on ] || [ "${2:-}" = off ] || { echo "usage: nexiloop-agent-desktop $1 on|off" >&2; exit 2; }
+       set_setting "$1" "$2"
+       [ "$1" = drop ] && [ "$2" = on ] && mkdir -p "$DROP"
+       msg="$1 $2"; running && msg="$msg (restart the Agent Desktop to apply)"; echo "$msg" ;;
+  give) [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: nexiloop-agent-desktop give FILE" >&2; exit 2; }
+       mkdir -p "$AHOME/Inbox"; [ ! -L "$AHOME/Inbox" ] || { echo "its Inbox is a link; refusing" >&2; exit 1; }
+       cp --remove-destination --no-preserve=mode,ownership -- "$2" "$AHOME/Inbox/" && echo "given: ~/Inbox/$(basename "$2")" ;;
+  take) [ $# -ge 3 ] || { echo "usage: nexiloop-agent-desktop take PATH DEST" >&2; exit 2; }
+       python3 - "$AHOME" "$2" "$3" <<'PY'
+import os, shutil, sys
+root = os.path.realpath(sys.argv[1]); want = sys.argv[2].lstrip("/")
+for prefix in ("home/agent/",): want = want[len(prefix):] if want.startswith(prefix) else want
+path = os.path.realpath(os.path.join(root, want))
+if os.path.commonpath([root, path]) != root or not os.path.isfile(path): sys.exit("not a file in its home")
+fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+dest = sys.argv[3]
+if os.path.isdir(dest): dest = os.path.join(dest, os.path.basename(path))
+with os.fdopen(fd, "rb") as src, open(dest, "xb") as out: shutil.copyfileobj(src, out)
+print("taken:", dest)
+PY
+       ;;
+  selftest) shift; exec "$LIBDIR/escape-test" "$0" "$@" ;;
+  -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: nexiloop-agent-desktop start|view|run|shot|click|move|type|key|scroll|copy|paste|info|pause|resume|stop|snapshot|reset|network|drop|give|take|selftest|status" >&2; exit 2 ;;
 esac
