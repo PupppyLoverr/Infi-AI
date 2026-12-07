@@ -197,9 +197,10 @@ bool EglContext::makeCurrent(EGLSurface surface)
         const bool software = m_glesRenderer.find("llvmpipe") != std::string::npos
                 || m_glesRenderer.find("softpipe") != std::string::npos
                 || m_glesRenderer.find("swrast") != std::string::npos;
+        // NEXILOOP_FULL_EFFECTS=1 keeps the full-resolution blur (the pixel tests compare it).
         const char *full = std::getenv("NEXILOOP_FULL_EFFECTS");
-        if (software && !(full && *full && std::string(full) != "0")) {
-            CF_INFO(cfRender) << "Software renderer: glass stays translucent, without live blur (NEXILOOP_FULL_EFFECTS=1 for blur)";
+        if (software && !(full && std::string(full) == "1")) {
+            CF_INFO(cfRender) << "Software renderer: the frosted blur is computed at a lower resolution";
             setSoftwareRendering(true);
         }
     }

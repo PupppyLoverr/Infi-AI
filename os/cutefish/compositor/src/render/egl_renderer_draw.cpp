@@ -537,7 +537,7 @@ void EglRenderer::beginBackdropPass(uint64_t scope, const std::vector<KeptBackdr
 
 namespace {
 
-// The see-through tint a glass surface gets on software GL, where it has no live blur: the
+// The see-through tint a glass surface gets with NEXILOOP_REDUCE_EFFECTS=1, without live blur: the
 // surface's fill colour if it sets one, else its tint, at a density between frosted and clear.
 Color softwareFrost(const GlassParams &glass)
 {
@@ -554,9 +554,9 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
                                      const GlassParams &glass, const ui::Path &shape,
                                      uint64_t owner)
 {
-    // nexiloop: without live blur (software GL only) the glass stays translucent: its own tint,
+    // nexiloop: without live blur (NEXILOOP_REDUCE_EFFECTS=1) the glass stays translucent: its own tint,
     // made a little denser so text over it stays readable, and no per-frame blur cost.
-    if (m_current && !m_backdrop && softwareRendering()) {
+    if (m_current && !m_backdrop && reducedEffects()) {
         const base::Rect area = bounds.intersected(clip);
         if (!area.isEmpty()) {
             RoundedShape rounded;
@@ -615,7 +615,7 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
 void EglRenderer::drawBackgroundBlurItems(const base::Rect &bounds, const std::vector<BackdropItem> &items,
                                           const base::Rect &clip, const GlassParams &glass, uint64_t owner)
 {
-    if (m_current && !m_backdrop && softwareRendering() && !items.empty() && !bounds.isEmpty()) {
+    if (m_current && !m_backdrop && reducedEffects() && !items.empty() && !bounds.isEmpty()) {
         const Color frost = softwareFrost(glass);
         for (const BackdropItem &item : items) {
             base::RectF rect = item.rect;

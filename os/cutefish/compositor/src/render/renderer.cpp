@@ -5,6 +5,8 @@
 #include "render/renderer.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace cutefish::render {
@@ -30,6 +32,15 @@ std::vector<std::function<void()>> &softwareRenderingObservers()
     static std::vector<std::function<void()>> observers;
     return observers;
 }
+}
+
+bool reducedEffects()
+{
+    static const bool reduced = [] {
+        const char *value = std::getenv("NEXILOOP_REDUCE_EFFECTS");
+        return value && std::string(value) == "1";
+    }();
+    return reduced;
 }
 
 bool softwareRendering()

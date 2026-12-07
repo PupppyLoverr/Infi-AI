@@ -25,12 +25,19 @@ inline constexpr float kPlainBlurQuality = 0.33f;
 
 // Glass samples per output pixel until its sigma passes Skia's kMaxLinearSigma;
 // the plain blur is in logical pixels.
+bool softwareRendering();
+
+// nexiloop: on software GL the frosted blur is computed from a 1/8 backdrop (a third of the
+// texels of each pass along each axis, about a ninth of the work) and the glass lens at half
+// resolution; the blur's radius on screen is the same.
+inline constexpr float kSoftwarePlainBlurQuality = 0.125f;
+
 inline float backdropQuality(const GlassParams &glass, double scale)
 {
     if (!glass.enabled)
-        return kPlainBlurQuality / float(scale);
+        return (softwareRendering() ? kSoftwarePlainBlurQuality : kPlainBlurQuality) / float(scale);
     const float sigma = std::max(glass.blurSigma, 0.05f) * scale;
-    float quality = 1.0f;
+    float quality = softwareRendering() ? 0.5f : 1.0f;
     while (sigma * quality > kMaxGlassSigma)
         quality /= 2;
     return quality;

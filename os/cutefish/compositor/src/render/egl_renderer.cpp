@@ -99,12 +99,10 @@ bool EglRenderer::initPrograms(const char *fragmentOverride, const char *externa
                 << "GL_OES_EGL_image_external is unavailable; DMA-BUF buffers cannot be composited";
     // A driver that cannot build blur and glass still gets a desktop without
     // them.
-    // nexiloop: on a software rasterizer (llvmpipe in a VM) every blurred backdrop costs whole
-    // CPU seconds per frame (the user test's 340-490 % idle compositor), so the desktop is drawn
-    // without blur there; NEXILOOP_FULL_EFFECTS=1 keeps it.
+    // nexiloop: NEXILOOP_REDUCE_EFFECTS=1 draws the desktop without live blur.
     auto backdrop = std::make_unique<BackdropFilter>(m_context);
-    if (softwareRendering() && !backdropOverride)
-        CF_INFO(cfRender) << "Software renderer: drawing without blur";
+    if (reducedEffects() && !backdropOverride)
+        CF_INFO(cfRender) << "NEXILOOP_REDUCE_EFFECTS: drawing without blur";
     else if (backdrop->initialize(backdropOverride))
         m_backdrop = std::move(backdrop);
     else
