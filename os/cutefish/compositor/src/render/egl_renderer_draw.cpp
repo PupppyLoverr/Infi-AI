@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "render/egl_renderer.h"
+#include "render/renderer.h"
 
 #include <GLES3/gl3.h>
 // Extension declarations require the core GL types first.
@@ -538,6 +539,20 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
                                      const GlassParams &glass, const ui::Path &shape,
                                      uint64_t owner)
 {
+    // nexiloop: without blur (software GL) a frosted surface would show the wallpaper through
+    // nearly clear; a flat neutral frost under it keeps it readable at no per-frame cost.
+    if (m_current && !m_backdrop && softwareRendering()) {
+        const base::Rect area = bounds.intersected(clip);
+        if (!area.isEmpty()) {
+            RoundedShape rounded;
+            rounded.bounds = base::RectF(bounds);
+            rounded.radius = radius;
+            pushRoundedClip(rounded);
+            fillRect(area, Color{0.36f, 0.37f, 0.40f, 0.78f});
+            popRoundedClip();
+        }
+        return;
+    }
     if (!m_current || !m_backdrop)
         return;
     const double scale = rasterScale();
