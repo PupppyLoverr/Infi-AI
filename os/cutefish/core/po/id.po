@@ -302,9 +302,9 @@ msgid "System"
 msgstr "Sistem"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish (Wayland)"
-msgstr "Cutefish (Wayland)"
+msgid "nexiloopOS"
+msgstr "nexiloopOS"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish desktop session"
-msgstr "Sesi desktop Cutefish"
+msgid "The nexiloopOS desktop"
+msgstr "Sesi desktop nexiloopOS"
