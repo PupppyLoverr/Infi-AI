@@ -1,3 +1,9 @@
+nexiloop-branding (1.0~20261207) trixie; urgency=medium
+
+  * Console issue and fastfetch logo say nexiloopOS; ship the nL wordmark.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Mon, 07 Dec 2026 11:00:00 +0800
+
 nexiloop-branding (1.0~20261203) trixie; urgency=medium
 
   * W11: the default wallpaper is the Cutefish boats picture.

@@ -24,3 +24,7 @@ override_dh_auto_install:
 	ln -sf ../nexiloop-weather.timer debian/nexiloop-branding/usr/lib/systemd/user/timers.target.wants/nexiloop-weather.timer
 	install -d debian/nexiloop-branding/usr/share/nexiloop/logo
 	install -m644 logo/*.png debian/nexiloop-branding/usr/share/nexiloop/logo/
+	install -m644 logo/nl-wordmark.svg debian/nexiloop-branding/usr/share/nexiloop/logo/
+	install -Dm644 fastfetch/logo.txt debian/nexiloop-branding/usr/share/nexiloop/fastfetch/logo.txt
+	install -Dm644 issue/issue debian/nexiloop-branding/usr/lib/nexiloop/issue
+	install -Dm644 issue/issue.net debian/nexiloop-branding/usr/lib/nexiloop/issue.net

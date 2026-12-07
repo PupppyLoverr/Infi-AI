@@ -21,4 +21,18 @@ if [ "$1" = configure ]; then
         plymouth-set-default-theme nexiloop || true
     fi
 fi
+    # Console login banner and fastfetch logo: replace Debian/Cutefish copies.
+    if [ -e /usr/lib/nexiloop/issue ]; then
+        dpkg-divert --package nexiloop-branding --add --rename             --divert /etc/issue.debian /etc/issue || true
+        ln -sf /usr/lib/nexiloop/issue /etc/issue
+    fi
+    if [ -e /usr/lib/nexiloop/issue.net ]; then
+        dpkg-divert --package nexiloop-branding --add --rename             --divert /etc/issue.net.debian /etc/issue.net || true
+        ln -sf /usr/lib/nexiloop/issue.net /etc/issue.net
+    fi
+    if [ -e /usr/share/nexiloop/fastfetch/logo.txt ]; then
+        mkdir -p /usr/share/cutefish/fastfetch
+        dpkg-divert --package nexiloop-branding --add --rename             --divert /usr/share/cutefish/fastfetch/logo.txt.cutefish /usr/share/cutefish/fastfetch/logo.txt || true
+        ln -sf /usr/share/nexiloop/fastfetch/logo.txt /usr/share/cutefish/fastfetch/logo.txt
+    fi
 #DEBHELPER#

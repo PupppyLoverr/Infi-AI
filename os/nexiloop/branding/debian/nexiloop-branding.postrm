@@ -2,11 +2,18 @@
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
     rm -f /usr/share/backgrounds/cutefishos/default.jpg /usr/lib/os-release /etc/lsb-release
+    rm -f /etc/issue /etc/issue.net /usr/share/cutefish/fastfetch/logo.txt
     dpkg-divert --package nexiloop-branding --remove --rename \
         --divert /usr/share/backgrounds/cutefishos/default.jpg.cutefish /usr/share/backgrounds/cutefishos/default.jpg
     dpkg-divert --package nexiloop-branding --remove --rename \
         --divert /usr/lib/os-release.debian /usr/lib/os-release
     dpkg-divert --package nexiloop-branding --remove --rename \
         --divert /etc/lsb-release.debian /etc/lsb-release
+    dpkg-divert --package nexiloop-branding --remove --rename \
+        --divert /etc/issue.debian /etc/issue
+    dpkg-divert --package nexiloop-branding --remove --rename \
+        --divert /etc/issue.net.debian /etc/issue.net
+    dpkg-divert --package nexiloop-branding --remove --rename \
+        --divert /usr/share/cutefish/fastfetch/logo.txt.cutefish /usr/share/cutefish/fastfetch/logo.txt
 fi
 #DEBHELPER#
