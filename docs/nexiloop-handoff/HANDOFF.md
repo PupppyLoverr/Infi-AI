@@ -104,3 +104,25 @@ None were skipped. The wip/* branches are kept on the remote (do not delete).
 7. Rebrand: live screenshots of About / login / Plymouth with the nL logo.
 8. **Never started** (branches wip/nexiloop-gaming, -install, -fontbatt, -gpu, -phone, -hw sit at the main base): Gaming pack with Xbox-style controller mode (Steam/Proton/FPS overlay, "will it run" badge, EAC v2 note, Valorant will not run); drop-to-install .dmg/.exe/.deb with Mac/Windows apps running smoothly (wire os/nexiloop/macapps, winapps); font presets (crisp, apply to browsers/Electron); battery mode + sleep-drain fix; NVIDIA auto-drivers + Graphics panel (FPS cap, power, hybrid GPU); Android pairing (KDE Connect protocol, send-to-phone in notch); printer/scanner auto-setup + Hardware Health page; Windows 10 migration helper (no branch yet).
 9. **Deferred by Aarav**: update snapshots with boot-menu Undo.
+
+## Session 9 Dec 2026 (K22 for Aarav, 2-hour time box)
+
+Already landed 7 Dec (verified on the 37dc4f9e2 ISO in a VM): top bar clear unless a window is fully maximized/fullscreen (c4189bdfd); installer says "Install nexiloopOS" + themed nL GRUB menu with a 5 s countdown (08f07c95a); nL boot mark painted on the first DRM modeset (917d85b2b).
+
+This session (CI-built, NOT VM-tested):
+- Boot mark (compositor commit, parent of 2d9b72eb8) compositor/drm: the nL mark is drawn on every DRM frame until a client maps a desktop-sized buffer (>= 1000x600; os/cutefish/compositor/src/backend/drm/boot_logo_state.h, hook in compositor/surface.cpp). Targets the ~23 s black after the mark; the ~32 s black before the first modeset is compositor start-up under TCG and is not addressed.
+- notch-freeze CI: baseline moved to the consolidated notch at 37dc4f9e2 (job was red on every push since the merges). Passes.
+- nexiloop-control (os/nexiloop/iso/includes.chroot/usr/local/bin) + launchers in /usr/share/applications: font presets (fontconfig: nexiloop/mac/windows/classic/readable), Battery Mode toggle (power-profiles-daemon), Graphics status + NVIDIA driver install (enables non-free) and nexiloop-nvidia-auto.service (installed system, once, NVIDIA GPU only; /etc/nexiloop/no-nvidia-auto opts out), Hardware Health (sensors, SMART, battery wear, memory, disks), Install App = drop-to-install handler for .deb/.exe/.msi/.dmg/.pkg/.flatpakref/.AppImage (drop on its Dock icon or open with), Move from Windows (copies user folders from an NTFS Windows 10/11 disk read-only), Controller Mode (Steam Big Picture + gamemode), Phone (KDE Connect), Printers (system-config-printer).
+- Image adds power-profiles-daemon, lm-sensors, smartmontools, pciutils, fonts-inter, fonts-jetbrains-mono. Setup Assistant Optional Components add printing, gaming pack, Android pairing, Windows apps (Wine), NVIDIA driver (installed after setup; 2 GB image budget).
+- smbbackend: Build-Depends already has libsmbclient-dev; it only fails on the box (no -dev package there). No change needed.
+
+### Still open after 9 Dec
+- App Store (os/nexiloop/store): backend only (catalog/apt/flatpak C++), no CMakeLists, no UI, no main: needs a Toolkit window + packaging before it can ship.
+- Traffic lights: GTK3 group hover cannot work with box.left:hover (no-window widgets never get :hover in GTK3); needs a GTK3 module or decorations from the compositor. Terminal's own lights untested.
+- Black ~32 s before the first modeset (compositor start under TCG); boot-logo change untested in VM.
+- debian.yml has workflow_run on "nexiloopOS packages" but it never fires: workflow_run only triggers from the default branch's copy of the workflow. Dispatch by hand, or put debian.yml on the default branch.
+- 4-finger desktop swipe, Chromium/video player/Settings lag, dock modes on a fresh build: unverified.
+- New tools are shell + launchers, not Settings panes; drop-to-install has no Finder/Dock drop zone of its own beyond the launcher.
+- Snapshots with boot-menu Undo: deferred.
+
+CI for 2d9b72eb8: packages https://github.com/PupppyLoverr/Infi-AI/actions/runs/48280983023 (success), notch freeze https://github.com/PupppyLoverr/Infi-AI/actions/runs/48280983041 (success), ISO dispatched by hand https://github.com/PupppyLoverr/Infi-AI/actions/runs/48283492435.
