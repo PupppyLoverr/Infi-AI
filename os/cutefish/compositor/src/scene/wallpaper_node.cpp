@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "backend/drm/boot_logo_state.h"
 #include "scene/wallpaper_node.h"
 
 #include <algorithm>
@@ -120,6 +121,7 @@ void WallpaperNode::paintInto(render::Renderer &renderer, const base::RectF &tar
     const float scale = renderer.opacityScale;
     if (render::Texture *texture = pictureTexture(renderer)) {
         renderer.drawTextureF(texture, target, scale);
+        nexiloop::g_desktopShown.store(true, std::memory_order_relaxed); // the boot mark ends with the wallpaper
     } else {
         render::Color color = m_color;
         if (renderer.overwriteOpaque && color.a >= 1) {
