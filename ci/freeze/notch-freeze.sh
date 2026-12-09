@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Fails if any frozen notch path differs from the baseline (grok-master-rewrite at 5edf713b).
+# Fails if any frozen notch path differs from the baseline (the consolidated notch at 37dc4f9e2, 9 Dec 2026; was grok-master-rewrite at 5edf713b).
 # A build-only exception must be its own commit titled "notch-freeze-exception:"; those commits'
 # changes are subtracted before the check.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
-BASE="${NOTCH_BASE:-5edf713bdb8b6139d50047870c7c357edbfcf9f5}"
+BASE="${NOTCH_BASE:-37dc4f9e2a425074e57dc3f1e0af98668213ea8e}"
 mapfile -t paths < ci/freeze/notch-paths.txt
 exc=$(git log --format=%H --grep='^notch-freeze-exception:' "$BASE"..HEAD || true)
 if [ -n "$exc" ]; then echo "exception commits: $exc"; fi

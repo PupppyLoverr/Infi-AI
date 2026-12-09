@@ -12,6 +12,6 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Fetch the baseline
-        run: git fetch --no-tags origin 5edf713bdb8b6139d50047870c7c357edbfcf9f5 || git fetch --no-tags origin grok-master-rewrite
-      - name: Frozen notch paths match 5edf713b
+        run: git fetch --no-tags origin 37dc4f9e2a425074e57dc3f1e0af98668213ea8e
+      - name: Frozen notch paths match 37dc4f9e2
         run: ci/freeze/notch-freeze.sh
