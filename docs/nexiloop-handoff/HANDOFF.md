@@ -126,3 +126,6 @@ This session (CI-built, NOT VM-tested):
 - Snapshots with boot-menu Undo: deferred.
 
 CI for 2d9b72eb8: packages https://github.com/PupppyLoverr/Infi-AI/actions/runs/48280983023 (success), notch freeze https://github.com/PupppyLoverr/Infi-AI/actions/runs/48280983041 (success), ISO dispatched by hand https://github.com/PupppyLoverr/Infi-AI/actions/runs/48283492435.
+
+VM boot of the 2d9b72eb8 ISO (TCG, 1280x800, shots every 10 s in /workspace/nexiloop-usertest/shots9): splash 20-60 s, black 70-100 s (before the compositor's first modeset), nL mark 110-150 s, then the mark sat on the wallpaper until ~190 s; 6eff809cc ends the mark when the wallpaper is first painted (not VM-tested). 2d9b72eb8 "UEFI install and installed boot" passed.
+CI for 6eff809cc: packages https://github.com/PupppyLoverr/Infi-AI/actions/runs/48286860330 (success), notch freeze https://github.com/PupppyLoverr/Infi-AI/actions/runs/48286860409 (success), ISO https://github.com/PupppyLoverr/Infi-AI/actions/runs/48289756501.
