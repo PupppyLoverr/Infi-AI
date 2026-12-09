@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Printers
+Exec=nexiloop-control printers
+Icon=printer
+Categories=System;Settings;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+Exec=nexiloop-control phone
+Icon=phone
+Categories=System;Settings;

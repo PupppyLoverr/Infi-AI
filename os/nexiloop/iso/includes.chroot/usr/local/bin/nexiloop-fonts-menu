@@ -1,0 +1,6 @@
+#!/bin/sh
+nexiloop-control fonts list
+printf 'Preset (nexiloop, mac, windows, classic, readable): '
+read p
+nexiloop-control fonts apply "$p"
+sleep 2

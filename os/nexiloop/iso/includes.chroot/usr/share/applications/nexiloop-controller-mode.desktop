@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Controller Mode
+Exec=nexiloop-control controller
+Icon=input-gaming
+Categories=System;Settings;

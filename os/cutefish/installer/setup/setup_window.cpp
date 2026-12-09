@@ -171,7 +171,12 @@ SetupWindow::SetupWindow()
                                       {"cjk-fonts", tr("Chinese, Japanese and Korean Fonts"), tr("Noto CJK · about 90 MB"), "preferences-desktop-font"},
                                       {"mac-apps", tr("Mac App Support"), tr("Reef runtime · about 140 MB, or later on first use"), "nexiloop"},
                                       {"notes", tr("nexiloop Notes"), tr("Markdown notes, with Vulkan drivers · about 60 MB"), "accessories-text-editor"},
-                                      {"dev-tools", tr("Developer Tools"), tr("git · about 50 MB"), "applications-development"}},
+                                      {"dev-tools", tr("Developer Tools"), tr("git · about 50 MB"), "applications-development"},
+                                      {"printing", tr("Printers"), tr("CUPS and printer settings · about 60 MB"), "printer"},
+                                      {"gaming", tr("Gaming Pack"), tr("Steam, GameMode and MangoHud; Controller Mode · about 400 MB"), "input-gaming"},
+                                      {"android", tr("Android Phone Pairing"), tr("KDE Connect · about 150 MB"), "phone"},
+                                      {"windows-apps", tr("Windows App Support"), tr("Wine · about 600 MB, or later on first use"), "wine"},
+                                      {"nvidia", tr("NVIDIA Graphics Driver"), tr("Only on computers with an NVIDIA GPU"), "video-display"}},
             true);
     m_pages[TimeZone] = m_timeZone = p->addChild<TimeZonePage>();
     m_pages[Analytics] = m_analytics = p->addChild<OptionsPage>(

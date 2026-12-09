@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# nexiloop-control: small system tools behind the nexiloopOS launchers
+#   fonts list|apply <preset>     Font presets (fontconfig, per user)
+#   battery status|performance|balanced|power-saver|toggle
+#   graphics status|install-driver   GPU report; NVIDIA driver from Debian non-free
+#   health                        Hardware Health: temperatures, disks, battery, memory
+#   install <file>...             Drop-to-install: .deb, .exe/.msi (Windows layer), .dmg/.pkg/.app (Mac layer)
+#   migrate-windows               Copy Documents, Pictures, Music, Videos, Desktop, Downloads from a Windows 10/11 disk
+#   controller                    Controller mode: Steam Big Picture (installs the gaming pack on first use)
+#   phone                         Android pairing (KDE Connect protocol)
+#   printers                      Printer settings (installs CUPS on first use)
+set -u
+HELPER=/usr/libexec/nexiloop-setup-helper
+say() { printf '%s\n' "$*"; if [ -n "${NEXILOOP_NOTIFY:-}" ] && command -v notify-send >/dev/null; then notify-send -a nexiloopOS "$*"; fi; }
+pause() { if [ -t 0 ] && [ -n "${NEXILOOP_PAUSE:-}" ]; then echo; read -rp "Press Enter to close. " _; fi; }
+optional() { # optional <component> <command>: installs the Setup Assistant component when <command> is missing
+  command -v "$2" >/dev/null && return 0
+  say "Installing $1 (needs the internet)..."; pkexec "$HELPER" --install "$1"; command -v "$2" >/dev/null
+}
+
+fonts() {
+  local dir="$HOME/.config/fontconfig/conf.d" f
+  f="$dir/60-nexiloop-preset.conf"
+  case "${1:-list}" in
+    list) echo "Presets: nexiloop (default), mac, windows, classic, readable"; [ -f "$f" ] && grep -o 'preset: [a-z]*' "$f" ;;
+    apply)
+      local sans serif mono extra=""
+      case "${2:-}" in
+        nexiloop|default) rm -f "$f"; fc-cache -f >/dev/null 2>&1; say "Font preset: nexiloop (default)"; return ;;
+        mac)      sans="Inter"; serif="Noto Serif"; mono="JetBrains Mono" ;;
+        windows)  sans="Noto Sans"; serif="Noto Serif"; mono="DejaVu Sans Mono" ;;
+        classic)  sans="DejaVu Sans"; serif="DejaVu Serif"; mono="DejaVu Sans Mono" ;;
+        readable) sans="Noto Sans"; serif="Noto Serif"; mono="DejaVu Sans Mono"
+                  extra='<match target="pattern"><edit name="pixelsize" mode="assign"><times><name>pixelsize</name><double>1.15</double></times></edit></match>' ;;
+        *) echo "unknown preset: ${2:-}"; return 1 ;;
+      esac
+      mkdir -p "$dir"
+      cat > "$f" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<!-- nexiloopOS font preset: $2 -->
+<fontconfig>
+  <alias binding="strong"><family>sans-serif</family><prefer><family>$sans</family></prefer></alias>
+  <alias binding="strong"><family>serif</family><prefer><family>$serif</family></prefer></alias>
+  <alias binding="strong"><family>monospace</family><prefer><family>$mono</family></prefer></alias>
+  $extra
+</fontconfig>
+EOF
+      fc-cache -f >/dev/null 2>&1; say "Font preset: $2 (open apps pick it up when restarted)" ;;
+    *) echo "fonts list|apply <preset>"; return 1 ;;
+  esac
+}
+
+battery() {
+  local mode="${1:-status}"
+  command -v powerprofilesctl >/dev/null || { echo "power-profiles-daemon is not installed"; return 1; }
+  case "$mode" in
+    status) echo "Power mode: $(powerprofilesctl get)" ;;
+    performance|balanced|power-saver) powerprofilesctl set "$mode" && say "Battery mode: $mode" ;;
+    toggle) if [ "$(powerprofilesctl get)" = power-saver ]; then battery balanced; else battery power-saver; fi; return ;;
+    *) echo "battery status|performance|balanced|power-saver|toggle"; return 1 ;;
+  esac
+  for b in /sys/class/power_supply/BAT*; do [ -d "$b" ] && echo "$(basename "$b"): $(cat "$b/capacity" 2>/dev/null)% $(cat "$b/status" 2>/dev/null)"; done
+  return 0
+}
+
+has_nvidia() { lspci -n 2>/dev/null | grep -qiE ' 03..: 10de:'; }
+graphics() {
+  case "${1:-status}" in
+    status)
+      echo "== Graphics"; lspci -nn 2>/dev/null | grep -Ei 'vga|3d|display' || echo "(lspci unavailable)"
+      echo "== Driver in use"; for c in /sys/class/drm/card[0-9]; do [ -e "$c/device/driver" ] && echo "$(basename "$c"): $(basename "$(readlink "$c/device/driver")")"; done
+      if has_nvidia; then dpkg -s nvidia-driver >/dev/null 2>&1 && echo "NVIDIA driver: installed" || echo "NVIDIA GPU found: run 'nexiloop-control graphics install-driver'"; fi
+      return 0 ;;
+    install-driver)
+      [ "$(id -u)" = 0 ] || exec pkexec "$0" graphics install-driver
+      has_nvidia || { echo "No NVIDIA GPU"; return 0; }
+      # Debian's nvidia-driver lives in non-free.
+      if [ -f /etc/apt/sources.list.d/debian.sources ]; then
+        sed -i -E '/^Components:/{/ non-free( |$)/!s/$/ non-free/}' /etc/apt/sources.list.d/debian.sources
+      fi
+      [ -f /etc/apt/sources.list ] && sed -i -E '/^deb /{/ non-free( |$)/!s/ main/ main non-free/}' /etc/apt/sources.list
+      apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y "linux-headers-$(uname -r)" nvidia-driver firmware-nvidia-graphics \
+        && echo "NVIDIA driver installed; restart to use it." ;;
+    *) echo "graphics status|install-driver"; return 1 ;;
+  esac
+}
+
+health() {
+  echo "== nexiloopOS Hardware Health  ($(date '+%a %d %b %Y %H:%M'))"
+  echo "-- System"; echo "$(cat /sys/class/dmi/id/product_name 2>/dev/null) · Linux $(uname -r)"; uptime -p
+  echo "-- Processor"; grep -m1 'model name' /proc/cpuinfo | cut -d: -f2; echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
+  echo "-- Temperatures"
+  if command -v sensors >/dev/null; then sensors 2>/dev/null | grep -E '°C' | head -12
+  else for z in /sys/class/thermal/thermal_zone*; do [ -f "$z/temp" ] && echo "$(cat "$z/type"): $(( $(cat "$z/temp") / 1000 ))°C"; done; fi
+  echo "-- Memory"; free -h | sed -n 1,3p
+  echo "-- Disks"; df -h -x tmpfs -x devtmpfs -x squashfs -x overlay 2>/dev/null | sed -n '1,8p'
+  if command -v smartctl >/dev/null; then
+    for d in $(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}'); do
+      echo "/dev/$d: $(pkexec smartctl -H "/dev/$d" 2>/dev/null | grep -Ei 'result|status' | head -1)"
+    done
+  fi
+  echo "-- Battery"
+  local any=0 b full design
+  for b in /sys/class/power_supply/BAT*; do
+    [ -d "$b" ] || continue; any=1
+    full=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full" 2>/dev/null || echo 0)
+    design=$(cat "$b/energy_full_design" 2>/dev/null || cat "$b/charge_full_design" 2>/dev/null || echo 0)
+    echo "$(basename "$b"): $(cat "$b/capacity")% $(cat "$b/status"), cycles $(cat "$b/cycle_count" 2>/dev/null || echo ?), health $([ "$design" -gt 0 ] && echo $(( full * 100 / design ))% || echo ?)"
+  done
+  [ $any = 1 ] || echo "no battery"
+}
+
+install_files() {
+  [ $# -gt 0 ] || { echo "install <file>..."; return 1; }
+  local f rc=0
+  for f in "$@"; do
+    f="${f#file://}"
+    case "${f,,}" in
+      *.deb) say "Installing $(basename "$f")..."; pkexec apt-get install -y "$(realpath "$f")" && say "Installed $(basename "$f")" || { say "Could not install $(basename "$f")"; rc=1; } ;;
+      *.exe|*.msi) /usr/bin/nexiloop-winapps run "$f" || rc=1 ;;
+      *.dmg|*.pkg|*.app) /usr/bin/nexiloop-macapps install "$f" || rc=1 ;;
+      *.flatpakref|*.flatpak) flatpak install -y --user "$f" || rc=1 ;;
+      *.appimage) mkdir -p "$HOME/Applications"; install -m755 "$f" "$HOME/Applications/" && say "Added $(basename "$f") to ~/Applications" ;;
+      *) say "nexiloopOS cannot install $(basename "$f")"; rc=1 ;;
+    esac
+  done
+  return $rc
+}
+
+migrate_windows() {
+  echo "== Move from Windows 10/11: copies your files from a Windows disk (nothing on it is changed)"
+  local dev mnt u d found=""
+  for dev in $(lsblk -rpno NAME,FSTYPE | awk '$2=="ntfs"{print $1}'); do
+    mnt=$(lsblk -rno MOUNTPOINT "$dev" | head -1)
+    [ -n "$mnt" ] || mnt=$(udisksctl mount -b "$dev" -o ro 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')
+    [ -n "$mnt" ] && [ -d "$mnt/Users" ] || continue
+    for u in "$mnt"/Users/*/; do
+      u=${u%/}; case "$(basename "$u")" in Public|Default|"Default User"|"All Users") continue ;; esac
+      [ -d "$u/Documents" ] || continue
+      echo "Found Windows user $(basename "$u") on $dev"
+      for d in Desktop Documents Downloads Music Pictures Videos; do
+        [ -d "$u/$d" ] || continue
+        mkdir -p "$HOME/$d/From Windows"
+        echo "  copying $d..."; cp -rn --no-preserve=mode,ownership "$u/$d/." "$HOME/$d/From Windows/" 2>/dev/null || true
+      done
+      found=1
+    done
+  done
+  if [ -n "$found" ]; then say "Windows files copied into 'From Windows' folders"; else say "No Windows disk with user folders found"; fi
+}
+
+controller() { optional gaming steam || { say "Gaming pack not installed"; return 1; }; exec gamemoderun steam -gamepadui; }
+phone() { optional android kdeconnect-app || { say "Phone pairing not installed"; return 1; }; exec kdeconnect-app; }
+printers() { optional printing system-config-printer || { say "Printing not installed"; return 1; }; exec system-config-printer; }
+
+cmd="${1:-help}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  fonts) fonts "$@" ;;
+  battery) battery "$@" ;;
+  graphics) graphics "$@" ;;
+  health) health "$@" ;;
+  install) install_files "$@" ;;
+  migrate-windows) migrate_windows "$@" ;;
+  controller) controller ;;
+  phone) phone ;;
+  printers) printers ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac
+rc=$?; pause; exit $rc

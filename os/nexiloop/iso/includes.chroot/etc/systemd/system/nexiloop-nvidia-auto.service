@@ -1,0 +1,16 @@
+[Unit]
+Description=nexiloopOS: install the NVIDIA driver on a computer with an NVIDIA GPU (once, after install)
+ConditionKernelCommandLine=!boot=live
+ConditionPathExists=!/var/lib/nexiloop/nvidia-auto.done
+ConditionPathExists=!/etc/nexiloop/no-nvidia-auto
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecCondition=/bin/sh -c 'lspci -n | grep -qiE " 03..: 10de:"'
+ExecStart=/bin/sh -c 'nexiloop-control graphics install-driver && mkdir -p /var/lib/nexiloop && touch /var/lib/nexiloop/nvidia-auto.done'
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

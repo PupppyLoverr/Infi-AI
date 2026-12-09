@@ -514,6 +514,11 @@ install_system() {
     cjk-fonts) apt-get install -y fonts-noto-cjk ;;
     mac-apps)  apt-get install -y --no-install-recommends cutefish-reef ;;
     dev-tools) apt-get install -y git ;;
+    printing)  apt-get install -y cups cups-filters system-config-printer printer-driver-gutenprint ;;
+    gaming)    dpkg --add-architecture i386 && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y gamemode mangohud steam-installer ;;
+    android)   apt-get install -y kdeconnect ;;
+    windows-apps) apt-get install -y --no-install-recommends wine wine64 winetricks ;;
+    nvidia)    /usr/local/bin/nexiloop-control graphics install-driver ;;
     # nexiloop Notes draws through Vulkan; its package (carried in the image) brings the drivers.
     notes)     deb=$(ls /usr/share/nexiloop/optional/nexiloop-notes_*.deb 2>/dev/null | head -1)
                [ -n "$deb" ] && apt-get install -y "$deb" || apt-get install -y nexiloop-notes ;;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware Health
+Exec=cutefish-terminal -e env NEXILOOP_PAUSE=1 nexiloop-control health
+Icon=utilities-system-monitor
+Categories=System;Settings;

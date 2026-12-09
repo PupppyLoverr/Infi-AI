@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Graphics
+Exec=cutefish-terminal -e env NEXILOOP_PAUSE=1 nexiloop-control graphics status
+Icon=video-display
+Categories=System;Settings;

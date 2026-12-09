@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Move from Windows
+Exec=cutefish-terminal -e env NEXILOOP_PAUSE=1 nexiloop-control migrate-windows
+Icon=folder-download
+Categories=System;Settings;
