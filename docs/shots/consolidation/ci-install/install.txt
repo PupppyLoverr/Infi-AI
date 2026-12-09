@@ -1,5 +1,5 @@
 NXP install 1 uefi
-NXP install 28.8 seconds
+NXP install 39.8 seconds
 NXP install 0 stage:prepare
 NXP install 0 stage:copy
 NXP install 0 stage:configure
