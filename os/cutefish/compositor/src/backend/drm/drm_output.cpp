@@ -21,6 +21,7 @@
 #include <string_view>
 #include <unistd.h>
 
+#include "backend/drm/boot_logo_state.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_cursor.h"
 #include "backend/drm/drm_device_api.h"
@@ -664,12 +665,18 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
 }
 
 // The nL monogram (os/nexiloop/branding/logo/nl-logo.svg, 160 x 160 units): white rectangles.
-static bool bootLogoWanted()
+static bool bootLogoWantedUncached()
 {
     const char *setting = std::getenv("NEXILOOP_BOOT_LOGO");
     if (setting && *setting)
         return std::string_view(setting) != "0";
     return ::access("/usr/share/plymouth/themes/nexiloop", F_OK) == 0;
+}
+
+static bool bootLogoWanted()
+{
+    static const bool wanted = bootLogoWantedUncached();
+    return wanted;
 }
 
 static void drawBootLogo(render::EglRenderer *renderer, const base::Rect &screen)
@@ -718,9 +725,7 @@ bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::S
     // desktop can take a long time on a slow (software-rendered) machine. The first mode set of
     // the session shows the nL mark on black, as the boot splash does, instead of an empty screen.
     // NEXILOOP_BOOT_LOGO=0 turns it off.
-    static bool logoShown = false;
-    if (!logoShown && copyScanout && bootLogoWanted()) {
-        logoShown = true;
+    if (!nexiloop::desktopShown() && bootLogoWanted()) {
         drawBootLogo(m_renderer, viewport);
     }
     return m_renderer->endFrame();
@@ -1083,6 +1088,11 @@ bool DrmOutput::renderAttempt(uint64_t frame, bool modeset, bool allowPromotion,
             m_renderer->invalidateFrame();
         if (m_renderCallback)
             m_renderCallback(*m_renderer, frame);
+        // nexiloopOS: the nL mark stays on screen until a desktop-sized client buffer arrives.
+        if (!nexiloop::desktopShown() && bootLogoWanted()) {
+            const auto logoView = m_renderer->outputContext().logicalViewport;
+            drawBootLogo(m_renderer, logoView.isEmpty() ? base::Rect(size()) : logoView);
+        }
         // After the scene and the captures that copy it, which stay untinted.
         if (blended)
             m_renderer->tintFrame(m_colorTransform);

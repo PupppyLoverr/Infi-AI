@@ -5,6 +5,7 @@
 // Upstream: chromium/src/components/exo/surface.cc
 // Revision: 7acd40ddefff49c9d36144999aafdbb674dbd07a
 
+#include "backend/drm/boot_logo_state.h"
 #include "compositor/surface.h"
 
 #include <poll.h>
@@ -420,8 +421,11 @@ void Surface::commit()
     ExtendedState &state = request->state;
     request->buffer = state.buffer ? state.buffer->buffer.lock() : nullptr;
     // Cached attachments also hold client storage until applied or replaced.
-    if (request->buffer)
+    if (request->buffer) {
         request->buffer->onAttach(true);
+        const base::Size bufferSize = request->buffer->size();
+        nexiloop::noteClientBuffer(bufferSize.width(), bufferSize.height());
+    }
     request->attachedBuffer = request->buffer != nullptr;
     request->explicitSyncBuffer = request->buffer && request->buffer->supportsExplicitSync();
     m_lastCommitAttachedBuffer = request->attachedBuffer;
