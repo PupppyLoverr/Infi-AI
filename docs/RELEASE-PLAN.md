@@ -61,7 +61,9 @@ three music layouts (Full Art, Lyrics, Playing Next).
 - [x] Release blocker found by that test: CI built the compositor with the default `/usr/local`
       prefix, so the lock screen looked for its password helper in `/usr/local/libexec` and
       answered "Authentication service unavailable" to every password. CI now builds with
-      `/usr`. Needs confirming on the next CI ISO.
+      `/usr`. Confirmed with the compositor from the CI package of `ed980fbf` on the installed VM:
+         wrong password refused, right password unlocks. The `pam_unix ... setuid failed` line in the
+         journal comes with a successful unlock and is harmless.
 
 ## 4. RAM and CPU
 
