@@ -52,6 +52,11 @@ std::string renderNodeDriver(const std::string& nodeDirectory)
 
 bool hasHardwareRenderer(const std::string& drmClass)
 {
+    return hasHardwareRenderer(drmClass, "/dev/dri");
+}
+
+bool hasHardwareRenderer(const std::string& drmClass, const std::string& deviceDir)
+{
     DIR* directory = opendir(drmClass.c_str());
     if (!directory)
         return false;
@@ -59,6 +64,9 @@ bool hasHardwareRenderer(const std::string& drmClass)
     while (dirent* entry = readdir(directory)) {
         const std::string_view name(entry->d_name);
         if (!name.starts_with("renderD"))
+            continue;
+        // Containers and restricted sessions may see host sysfs but lack the device.
+        if (access((deviceDir + "/" + entry->d_name).c_str(), R_OK | W_OK) != 0)
             continue;
         const std::string node = drmClass + "/" + std::string(name);
         const std::string driver = renderNodeDriver(node);

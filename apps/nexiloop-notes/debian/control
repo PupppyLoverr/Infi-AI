@@ -8,7 +8,7 @@ Rules-Requires-Root: no
 
 Package: nexiloop-notes
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends}, ${misc:Depends}, mesa-vulkan-drivers | vulkan-icd
 Recommends: fonts-inter
 Description: nexiloop Notes (Rust + GPUI)
  Native Rust + GPUI Markdown notepad: write source, read rendered preview,

@@ -212,6 +212,28 @@ bool Compositor::awaitsFrame(const base::Rect &viewport) const
     });
 }
 
+bool Compositor::finishUndamagedFrame(const base::Rect &viewport, uint64_t generation, uint32_t timeMs)
+{
+    if (m_contentProducer && m_contentProducer->hasPendingContent(viewport))
+        return false;
+    bool callbacks = false;
+    for (const Surface *surface : m_surfaces) {
+        const auto *node = surface->node();
+        if (!node || !node->absoluteGeometry().intersects(viewport) || !node->isEffectivelyVisible())
+            continue;
+        const auto &presentation = node->presentationContent();
+        if (surface->needsTextureUpdate() || (presentation && presentation->isPending())
+            || surface->inFlightFrameCallbackCount())
+            return false;
+        callbacks |= surface->awaitsFrame();
+    }
+    if (callbacks) {
+        frameSubmittedForOutput(viewport, generation);
+        frameDrawn(timeMs, generation);
+    }
+    return true;
+}
+
 uint32_t Compositor::preferredScaleFor(const Surface *surface) const
 {
     if (!surface || m_outputViews.empty() || !surface->node())

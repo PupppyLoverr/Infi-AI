@@ -471,6 +471,14 @@ void Decoration::toggleMaximize()
         m_window->maximize();
 }
 
+void Decoration::onWindowContentChanged(wm::Window *window)
+{
+    // A callback-only commit is not a change to the server-side frame.
+    if (window != m_window || !m_node || m_node->geometry() == window->presentedBounds())
+        return;
+    onWindowBoundsChanged(window, {});
+}
+
 void Decoration::onWindowBoundsChanged(wm::Window *window, const base::Rect &)
 {
     if (window != m_window)

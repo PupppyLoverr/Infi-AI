@@ -13,7 +13,8 @@ case "${1:-}" in
 esac
 [ "$(id -u)" = 0 ] || exit 1
 if [ "$1" = refresh ]; then
-    exec /usr/bin/apt-get -o APT::Status-Fd=1 update
+    exec /usr/bin/apt-get -o APT::Status-Fd=1 \
+        -o Acquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled=true update
 fi
 if [ "$1" = remove ]; then
     # Never remove other applications or desktop components as a side effect.

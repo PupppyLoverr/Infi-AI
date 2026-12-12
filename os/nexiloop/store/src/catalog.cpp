@@ -1018,6 +1018,16 @@ SourceFiles SourceFiles::discover(const std::string& iconCache)
     return s;
 }
 
+static std::string iconArchive(const SourceFiles::Debian& source, const char* size)
+{
+    const fs::path yaml(source.yaml);
+    const std::string name = yaml.filename().string();
+    const size_t c = name.find("_Components-");
+    if (source.iconDir.empty() || c == std::string::npos)
+        return {};
+    return (yaml.parent_path() / (name.substr(0, c) + "_icons-" + size + ".tar.gz")).string();
+}
+
 std::string SourceFiles::stamp() const
 {
     std::string out = kCacheVersion;
@@ -1028,8 +1038,14 @@ std::string SourceFiles::stamp() const
     };
     for (const auto& f : flathub)
         add(f.xml);
-    for (const auto& d : debian)
+    for (const auto& d : debian) {
         add(d.yaml);
+        for (const char* size : {"128x128", "64x64"}) {
+            const auto archive = iconArchive(d, size);
+            if (!archive.empty() && exists(archive))
+                add(archive);
+        }
+    }
     return out;
 }
 
@@ -1037,21 +1053,15 @@ std::string SourceFiles::stamp() const
 // unpacked once per change into the icon cache.
 static void unpackDebianIcons(const SourceFiles::Debian& d)
 {
-    if (d.iconDir.empty())
-        return;
-    const std::string dir = fs::path(d.yaml).parent_path().string();
-    std::string prefix = fs::path(d.yaml).filename().string();
-    const size_t c = prefix.find("_Components-");
-    if (c == std::string::npos)
-        return;
-    prefix = prefix.substr(0, c);
     for (const char* size : {"128x128", "64x64"}) {
-        const std::string tarball = dir + "/" + prefix + "_icons-" + size + ".tar.gz";
-        if (!exists(tarball))
+        const std::string tarball = iconArchive(d, size);
+        if (tarball.empty() || !exists(tarball))
             continue;
         const std::string out = d.iconDir + "/" + size;
         const std::string stampFile = out + "/.stamp";
-        const std::string want = std::to_string(mtimeOf(tarball));
+        long long bytes = 0;
+        const auto modified = mtimeOf(tarball, &bytes);
+        const std::string want = std::to_string(modified) + ":" + std::to_string(bytes);
         std::string have;
         {
             std::ifstream in(stampFile);

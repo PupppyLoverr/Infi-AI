@@ -9,12 +9,18 @@
 
 The manifest now requires 16 packages and checks the complete archive set,
 target architecture, sizes and hashes. On amd64 the compositor package went
-from 9,221,856 to 5,478,466 bytes, including Agent Desktop. Count the forked
+from 9,221,856 to 5,478,136 bytes, including Agent Desktop. Count the forked
 toolkit separately: it replaces the distribution toolkit, not an additional
-private copy in the compositor. The Store was 197,406 bytes and Hi-Fi
-406,306 bytes before shared libraries. Recompressing the old filesystem
+private copy in the compositor. The Store was 198,246 bytes and Hi-Fi
+406,332 bytes before shared libraries. Recompressing the old filesystem
 with zstd and 256 KiB blocks reduced 821,653,504 bytes to 797,245,440.
 That comparison isolates compression; it is **not** the size of a new ISO.
+
+On a copy of the guest firmware tree, Zstd saved 96 MiB of installed storage
+and the decompressed files matched the originals. The image hook requires
+transparent Zstd firmware support in every installed kernel and skips aliases,
+small files and blobs that do not shrink. This is not a net image-size claim:
+the image now includes Mesa Vulkan for Notes and Flatpak for the Store.
 
 For repeat Debian builds, set `NEXILOOP_CARGO_CACHE` to an absolute path
 outside the build directory, e.g. `/var/cache/nexiloop/cargo-targets`.

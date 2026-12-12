@@ -6,11 +6,11 @@
 	"type": "dark",
 	"extends": "zgx-dark",
 	"tokens": {
-		"glass.tint": "#1314184d",
+		"glass.tint": "#131418a6",
 		"text": {
 			"primary": "#ffffffeb",
-			"secondary": "#ffffffa6",
-			"tertiary": "#ffffff66",
+			"secondary": "#ffffffcc",
+			"tertiary": "#ffffffa6",
 			"disabled": "#ffffff38"
 		},
 		"hover": "#ffffff0a",

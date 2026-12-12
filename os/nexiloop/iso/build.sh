@@ -32,9 +32,7 @@ sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/
 # The APT package lists (~150 MB installed, stale soon after the build) are left out too
 # (--apt-indices false); what installs packages on demand fetches them first when missing.
 sed -i '/^chromium$/d; /^chromium-sandbox$/d' config/package-lists/*.list.chroot
-# Vulkan drivers (~80 MB installed): nothing on the desktop uses Vulkan (the compositor, toolkit and
-# Ask draw with GL); Windows Apps installs them with Wine, for DXVK and vkd3d.
-sed -i '/^mesa-vulkan-drivers$/d' config/package-lists/*.list.chroot
+# Keep Mesa Vulkan: Notes needs an ICD even in a VM without accelerated graphics.
 # 2 GB installed-size budget: these are optional components the Setup Assistant offers (and
 # nexiloop-setup-helper installs after setup), not part of the image. Wi-Fi/GPU firmware beyond Intel,
 # AMD and Realtek (firmware-extra: atheros 95 MB, nvidia 63, mediatek 45, brcm80211 18, misc 13),

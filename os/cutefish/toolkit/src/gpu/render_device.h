@@ -13,6 +13,7 @@ namespace cutefish::ui::gpu {
 // bochs, cirrus, qxl, simpledrm, vkms...), means GL would run in software
 // on llvmpipe, which costs tens of megabytes in every process that loads it.
 bool hasHardwareRenderer(const std::string& drmClass = "/sys/class/drm");
+bool hasHardwareRenderer(const std::string& drmClass, const std::string& deviceDir);
 
 // The kernel driver behind a render node, such as "i915" or "virtio_gpu";
 // empty when unknown.

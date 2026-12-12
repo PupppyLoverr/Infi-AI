@@ -20,7 +20,7 @@ for k in /usr/lib/modules/*/kernel/drivers/net/wireless/intel/iwlwifi/iwlwifi.ko
   [ -e "$k" ] || continue
   python3 - "$k" <<'PY'
 import os, re, subprocess, sys, collections
-decl = subprocess.run(["/sbin/modinfo", "-F", "firmware", sys.argv[1]], capture_output=True, text=True).stdout.split()
+decl = subprocess.run(["/sbin/modinfo", "-F", "firmware", sys.argv[1]], capture_output=True, text=True, check=True).stdout.split()
 top = {}
 for d in decl:
     m = re.match(r"(iwlwifi-.*)-(\d+)\.ucode$", d)
@@ -33,13 +33,53 @@ freed = 0
 for prefix, files in groups.items():
     files.sort(); limit = top.get(prefix)
     usable = [x for x in files if limit is not None and x[0] <= limit]
-    keep = usable[-1][1] if usable else None
+    if not usable: continue
+    keep = usable[-1][1]
     for _, f in files:
         if f != keep:
             p = os.path.join(fw, f); freed += os.path.getsize(p); os.remove(p)
 print(f"nexiloop-slim: iwlwifi firmware pruned, {freed >> 20} MiB freed, {len(top)} device families kept")
 PY
 done
+
+# Compress only kernel-loaded graphics and Wi-Fi blobs. Keep raw files for
+# aliases and early boot, and on kernels without transparent Zstd support.
+if command -v zstd >/dev/null; then
+  python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+kernels = list(Path('/usr/lib/modules').glob('*/kernel'))
+for kernel in kernels:
+    config = Path('/boot/config-' + kernel.parent.name)
+    if not config.exists() or 'CONFIG_FW_LOADER_COMPRESS_ZSTD=y' not in config.read_text().splitlines():
+        raise SystemExit
+if not kernels:
+    raise SystemExit
+
+root = Path('/usr/lib/firmware')
+aliases = {p.resolve() for p in root.rglob('*') if p.is_symlink()}
+drivers = {'amdgpu', 'radeon', 'i915', 'xe', 'rtw88', 'rtw89', 'rtlwifi'}
+saved = 0
+for p in root.rglob('*'):
+    if p.parent.name not in drivers and not p.name.startswith('iwlwifi-'):
+        continue
+    if p.is_symlink() or not p.is_file() or p in aliases or p.suffix not in {'.bin', '.ucode', '.pnvm'}:
+        continue
+    size = p.stat().st_size
+    archive = Path(str(p) + '.zst')
+    if size < 16384 or archive.exists() or archive.is_symlink():
+        continue
+    subprocess.run(['zstd', '-q', '-12', str(p)], check=True)
+    if archive.stat().st_size >= size:
+        archive.unlink()
+        continue
+    subprocess.run(['zstd', '-qt', str(archive)], check=True)
+    saved += size - archive.stat().st_size
+    p.unlink()
+print(f'nexiloop-slim: compressed firmware saved {saved >> 20} MiB')
+PY
+fi
 
 # Qt 5: nothing on the desktop uses it once the fcitx5 Qt 5 frontend is gone (build.sh), but the
 # libraries stay installed through each other's Recommends (~35 MB). Purge them only when the purge

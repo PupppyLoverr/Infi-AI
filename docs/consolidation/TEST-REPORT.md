@@ -6,13 +6,21 @@
 
 ## Follow-up checks (Debian 13 amd64)
 
-* Toolkit: 746 passed, one theme-icon test skipped. Plate tests explicitly
+* Toolkit: 747 passed, one theme-icon test skipped. Plate tests explicitly
   select uncoloured controls; coloured tests check the 22 px cells and shared hover.
-* Terminal: 21 tests passed. Installer: 38. File manager: 34 with locale
-  configured. Hi-Fi: four suites. Store: catalog test. The catalog rendered
-  in the VM; this is not an end-to-end Flathub purchase/install test.
+* Terminal: 21 tests passed. Cupertino Settings: 21. Notes: 2.
+  Installer: 38. File manager: 34 with locale
+  configured. Hi-Fi: four suites. Store: catalog and a local Flatpak repository
+  transaction (install, check content, update, check content, remove). The catalog
+  rendered in the VM; this is not a remote Flathub install test.
+* Compositor: the visual test hit the interactive resize deadline under CPU load.
+  After presenting the initial frame before dragging and requesting EGL for
+  subsurface clients only, the focused suite passed three consecutive runs.
+  The scheduler suite has 41 passing cases, including callback-only commits,
+  resize, uploads, pending presentation feedback and in-flight callbacks.
 * Agent Desktop: start, stop, pause, resume, network and drop options, file
-  round trip, Weston window and screenshot. Static isolation checks passed.
+  round trip, Weston window and screenshot. The viewer cleared its picture
+  on stop and resumed after restart. Static isolation checks passed.
 * Branding: installation and removal with both Debian and Cutefish diversion owners.
 * The new UEFI check requires an actual serial login prompt, not a timeout.
   Local smoke test with the **old** image: 3.20 s copy, 1,973 MiB root,
@@ -37,6 +45,23 @@ compositor binary was switched. Results are not whole-system measurements.
 Less startup CPU work does not establish faster boot. The socket timing
 regressed in this sample and idle CPU is near the measurement limit.
 
+### Idle Notes window, separate compositor comparison
+
+With Notes visible on software Vulkan, the client requested a new frame
+callback after each completion without changing pixels. Each commit also
+invalidated the entire server decoration. Updating that geometry only when
+it changes lets the display service callbacks at the draw deadline without a
+render or flip. Actual damage, captures, uploads and presentation feedback
+still take the rendering path.
+
+Using the same guest and Notes package, restart the display manager for each
+compositor, wait 12 s, start Notes with `WAYLAND_DEBUG=1`, settle for 10 s
+and count user + system ticks for 30 s (100 Hz). Against the CPU renderer
+before both fixes, compositor CPU went from 2,974 to 91 ticks (99% to 3%
+of one core). Notes itself used 19 vs 61 ticks. Wayland tracing confirmed
+callbacks continued, and the final compositor PSS with Notes visible was
+130,045 vs 125,079 KiB before. These are single runs, not system-wide results.
+
 ## Historical checks for the CI build above
 
 | Check | Command / Job | Result |
@@ -57,4 +82,6 @@ regressed in this sample and idle CPU is near the measurement limit.
 ## Remaining Environment-Dependent Notes
 
 - **GPU-backed §9 memory budgets** (150–200 MB idle PSS at 60 s, <1 GB 10-app PSS): requires a GPU-attached host (current VM has no GPU; software rendering is not counted as GPU budget evidence).
-- **GPUI Notes on GPU-less VMs:** `nexiloop-notes` (GPUI) requires a Vulkan ICD (`lavapipe`/GPU) at runtime; on this GPU-less KVM VM (`virtio-vga` without `mesa-vulkan-drivers`), GPUI exits with `Unable to init GPU context: NoSupportedDeviceFound`.
+- **GPUI Notes on GPU-less VMs:** reproduced `NoSupportedDeviceFound` without
+  an ICD and verified Notes renders with Mesa's software Vulkan driver in the
+  same KVM guest. The package now requires an ICD and the ISO retains Mesa.

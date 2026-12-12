@@ -638,11 +638,11 @@ void DisplayRuntime::bindFrames()
         });
         output->setBeginFrameCallback([this, model](double frameTime) {
             compositor.frameStarted(frameTime);
-            // An output with nothing new that owes no client a frame draws and
-            // flips nothing.
-            return scene.hasDamage(renderContext(*model, 0))
-                    || compositor.awaitsFrame(base::Rect(model->position, model->logicalSize()))
-                    || (capturePending && capturePending(model->name));
+            if (scene.hasDamage(renderContext(*model, 0))
+                || (capturePending && capturePending(model->name)))
+                return true;
+            return !compositor.finishUndamagedFrame(logicalBounds(*model), ++nextFrameToken,
+                                                     wayland::nowInMilliseconds());
         });
         output->setPrepareCallback([this, model, tokens](render::Renderer &renderer,
                                                          uint64_t generation) {

@@ -25,6 +25,8 @@ public:
     {
         char path[] = "/tmp/render-device-XXXXXX";
         root = mkdtemp(path);
+        devices = root + "/dev";
+        fs::create_directory(devices);
     }
     ~FakeDrmClass() { fs::remove_all(root); }
 
@@ -33,11 +35,13 @@ public:
         const fs::path device = fs::path(root) / name / "device";
         fs::create_directories(device);
         fs::create_symlink("../../../bus/drivers/" + driver, device / "driver");
+        std::ofstream(devices + "/" + name).close();
         if (!features.empty())
             std::ofstream(device / "features") << features << "\n";
     }
 
-    std::string root;
+    bool hardware() const { return hasHardwareRenderer(root, devices); }
+    std::string root, devices;
 };
 
 } // namespace
@@ -46,7 +50,7 @@ TEST(RenderDeviceTest, NoRenderNodeIsSoftware)
 {
     FakeDrmClass drm;
     fs::create_directories(fs::path(drm.root) / "card0");
-    EXPECT_FALSE(hasHardwareRenderer(drm.root));
+    EXPECT_FALSE(drm.hardware());
     EXPECT_FALSE(hasHardwareRenderer(drm.root + "/missing"));
 }
 
@@ -55,7 +59,17 @@ TEST(RenderDeviceTest, AGpuDriverIsHardware)
     FakeDrmClass drm;
     drm.node("renderD128", "i915");
     EXPECT_EQ(renderNodeDriver(drm.root + "/renderD128"), "i915");
-    EXPECT_TRUE(hasHardwareRenderer(drm.root));
+    EXPECT_TRUE(drm.hardware());
+}
+
+TEST(RenderDeviceTest, SysfsAloneIsNotEnough)
+{
+    FakeDrmClass drm;
+    drm.node("renderD128", "nvidia");
+    fs::remove(drm.devices + "/renderD128");
+    EXPECT_FALSE(drm.hardware());
+    drm.node("renderD129", "i915");
+    EXPECT_TRUE(drm.hardware());
 }
 
 TEST(RenderDeviceTest, VirtualDisplaysWithout3DAreSoftware)
@@ -64,7 +78,7 @@ TEST(RenderDeviceTest, VirtualDisplaysWithout3DAreSoftware)
     drm.node("renderD128", "bochs-drm");
     drm.node("renderD129", "vkms");
     drm.node("renderD130", "qxl");
-    EXPECT_FALSE(hasHardwareRenderer(drm.root));
+    EXPECT_FALSE(drm.hardware());
 }
 
 TEST(RenderDeviceTest, VirtioGpuNeedsVirglOrNativeContexts)
@@ -72,23 +86,23 @@ TEST(RenderDeviceTest, VirtioGpuNeedsVirglOrNativeContexts)
     {
         FakeDrmClass drm;
         drm.node("renderD128", "virtio_gpu", "0100000000000000000000000000000000000000000000000000000000000000");
-        EXPECT_FALSE(hasHardwareRenderer(drm.root));
+        EXPECT_FALSE(drm.hardware());
     }
     {
         FakeDrmClass drm;
         drm.node("renderD128", "virtio_gpu", "1100000000000000000000000000000000000000000000000000000000000000");
-        EXPECT_TRUE(hasHardwareRenderer(drm.root));
+        EXPECT_TRUE(drm.hardware());
     }
     {
         FakeDrmClass drm;
         drm.node("renderD128", "virtio_gpu", "0000100000000000000000000000000000000000000000000000000000000000");
-        EXPECT_TRUE(hasHardwareRenderer(drm.root));
+        EXPECT_TRUE(drm.hardware());
     }
     {
         // Features unknown: taken as none.
         FakeDrmClass drm;
         drm.node("renderD128", "virtio_gpu");
-        EXPECT_FALSE(hasHardwareRenderer(drm.root));
+        EXPECT_FALSE(drm.hardware());
     }
 }
 
@@ -97,5 +111,5 @@ TEST(RenderDeviceTest, AnyHardwareNodeWins)
     FakeDrmClass drm;
     drm.node("renderD128", "simpledrm");
     drm.node("renderD129", "amdgpu");
-    EXPECT_TRUE(hasHardwareRenderer(drm.root));
+    EXPECT_TRUE(drm.hardware());
 }

@@ -153,11 +153,22 @@ static void load_picture(void)
     v.dirty = true;
 }
 
+static void forget_picture(void)
+{
+    if (v.picture)
+        cairo_surface_destroy(v.picture);
+    v.picture = NULL;
+    v.seq = 0;
+    v.dirty = true;
+}
+
 static void refresh_state(void)
 {
     struct stat st;
     bool paused = access(v.paused_path, F_OK) == 0;
     bool running = lstat(v.frame_path, &st) == 0 || access(v.rundir, F_OK) == 0;
+    if (!running && v.picture)
+        forget_picture();
     if (paused != v.paused || running != v.running) {
         v.paused = paused;
         v.running = running;
@@ -233,7 +244,9 @@ static void draw(void)
     cairo_fill(cr);
     cairo_set_source_rgb(cr, 1, 1, 1);
     cairo_arc(cr, 26, 23, 4, 0, 6.2832);  /* a dot: live */
-    if (v.paused)
+    if (!v.running)
+        cairo_set_source_rgb(cr, 0.65, 0.65, 0.65);
+    else if (v.paused)
         cairo_set_source_rgb(cr, 1.0, 0.78, 0.25);
     else
         cairo_set_source_rgb(cr, 0.35, 0.95, 0.55);
@@ -251,7 +264,8 @@ static void draw(void)
     double x = v.width - 12;
     cairo_set_font_size(cr, 13);
     for (int i = B_COUNT - 1; i >= 0; --i) {
-        const char *label = i == B_PAUSE && v.paused ? "Resume" : labels[i];
+        const char *label = i == B_PAUSE && !v.running ? "Start" :
+                            i == B_PAUSE && v.paused ? "Resume" : labels[i];
         cairo_text_extents(cr, label, &e);
         double w = e.x_advance + 26;
         x -= w;
@@ -297,8 +311,8 @@ static void run_cli(const char *a, const char *b)
 static void clicked(int button)
 {
     switch (button) {
-    case B_PAUSE: run_cli(v.paused ? "resume" : "pause", NULL); break;
-    case B_RESET: run_cli("reset", "start"); if (v.picture) { cairo_surface_destroy(v.picture); v.picture = NULL; } v.seq = 0; break;
+    case B_PAUSE: run_cli(!v.running ? "start" : v.paused ? "resume" : "pause", NULL); break;
+    case B_RESET: run_cli("reset", "start"); forget_picture(); break;
     case B_STOP: run_cli("stop", NULL); v.closed = true; break;
     }
     v.dirty = true;
@@ -440,15 +454,18 @@ int main(int argc, char **argv)
     refresh_state();
     struct timespec last_state = { 0 };
     while (!v.closed) {
-        if (watch < 0 && in >= 0)
+        if (watch < 0 && in >= 0) {
             watch = inotify_add_watch(in, v.rundir, IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_IGNORED);
+            if (watch >= 0)
+                load_picture();
+        }
         if (v.dirty)
             draw();
         while (wl_display_prepare_read(v.display) != 0)
             wl_display_dispatch_pending(v.display);
         wl_display_flush(v.display);
         struct pollfd fds[2] = { { wl_display_get_fd(v.display), POLLIN, 0 }, { in, POLLIN, 0 } };
-        int n = poll(fds, in >= 0 ? 2 : 1, 250);
+        int n = poll(fds, in >= 0 ? 2 : 1, 1000);
         if (n > 0 && (fds[0].revents & POLLIN)) {
             if (wl_display_read_events(v.display) < 0)
                 break;
@@ -464,9 +481,11 @@ int main(int argc, char **argv)
             while ((len = read(in, events, sizeof events)) > 0)
                 for (char *p = events; p < events + len;) {
                     struct inotify_event *e = (struct inotify_event *)p;
-                    if (e->mask & (IN_IGNORED | IN_DELETE_SELF))
+                    if (e->mask & (IN_IGNORED | IN_DELETE_SELF)) {
                         watch = -1;  /* stopped or restarted: watch the new folder */
-                    else if (e->len && !strcmp(e->name, "frame"))
+                        forget_picture();
+                        refresh_state();
+                    } else if (e->len && !strcmp(e->name, "frame"))
                         picture = true;
                     p += sizeof *e + e->len;
                 }

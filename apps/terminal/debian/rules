@@ -2,6 +2,7 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RUSTC_WRAPPER :=
 export CARGO_TARGET_DIR ?= $(CURDIR)/target
+export LUAU_CXXFLAGS := $(LUAU_CXXFLAGS) -DNDEBUG
 %:
 	dh $@
 override_dh_auto_build:

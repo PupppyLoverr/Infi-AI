@@ -173,6 +173,9 @@ void acceptClient(const std::string &program, std::vector<std::string> arguments
             {"GSK_RENDERER", "cairo"},
             {"NO_AT_BRIDGE", "1"},
             {"WAYLAND_DEBUG", "1"}};
+    // Subsurface clients require EGL, even on a software-only test runner.
+    if (subsurface)
+        env["CUTEFISH_SOFTWARE_RENDERING"] = "0";
     bool chromium = false;
     for (auto &arg : arguments) {
         chromium = chromium || arg.find("@PROFILE@") != std::string::npos;
@@ -248,6 +251,14 @@ void acceptClient(const std::string &program, std::vector<std::string> arguments
         auto *surface = window->rootSurface();
         const base::Rect initial = window->bounds();
         const base::Point fixedCorner = lastPixel(surface->node()->absoluteGeometry());
+        // Present the initial window before starting the drag. Cold shader
+        // compilation on software GL can otherwise consume the resize deadline.
+        renderer->clear({0, 0, 0, 0});
+        window->node()->render(*renderer);
+        checkRoundedCorners();
+        h.compositor.frameSubmitted(++generation);
+        h.compositor.frameDrawn(wayland::nowInMilliseconds(), generation);
+        h.pump();
         ASSERT_TRUE(manager.eventHandler()->beginResize(window, wm::ResizeEdge::TopLeft,
                                                         initial.topLeft()));
         base::ElapsedTimer timer;

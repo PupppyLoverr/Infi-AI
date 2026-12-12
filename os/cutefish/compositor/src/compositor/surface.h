@@ -352,6 +352,7 @@ public:
     size_t inFlightFrameCallbackCount() const { return m_inFlightFrameCallbacks.size(); }
 
     bool awaitsFrame() const;
+    bool needsTextureUpdate() const { return m_textureDirty; }
 
     // Returns whether that changed since the last call.
     bool updatePlacement();

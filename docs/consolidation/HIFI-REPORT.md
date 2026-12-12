@@ -12,6 +12,8 @@ processes keep this above 100 MB. Do not compare these numbers directly to
 the T4 run below. Running Spotlight's `--ask QUESTION -- URL` invocation
 with a local URL as both arguments took five tabs to six and showed one
 prompt in the Agent panel; no model was configured in that guest.
+The networked guest also loaded example.org and rendered www.debian.org
+over HTTPS. This supersedes the offline-only limitation of the original runs.
 
 ## Earlier runs
 

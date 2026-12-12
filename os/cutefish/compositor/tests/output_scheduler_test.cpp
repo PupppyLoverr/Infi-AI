@@ -895,6 +895,70 @@ TEST_F(ScheduledSceneTest, SelfDestructionCancelsRemainingCallbacksAndStaleFrame
     EXPECT_EQ(done, 1);
 }
 
+TEST_F(ScheduledSceneTest, CallbackOnlyCommitsStayPacedWithoutFlips)
+{
+    auto s = surface();
+    scheduler.resume();
+    present(draw());
+    const auto bounds = s->node()->absoluteGeometry();
+    int completed = 0;
+    for (int i = 1; i <= 3; ++i) {
+        s->requestFrameCallback([&](auto time) {
+            if (time)
+                ++completed;
+        });
+        s->commit();
+        ASSERT_TRUE(scheduler.deadline());
+        if (i > 1)
+            EXPECT_GT(*scheduler.deadline(), now);
+        now = *scheduler.deadline();
+        const auto frame = scheduler.begin();
+        ASSERT_NE(frame, 0u);
+        EXPECT_TRUE(compositor.finishUndamagedFrame(bounds.translated(1000, 0), frame, 41));
+        EXPECT_EQ(completed, i - 1);
+        EXPECT_TRUE(compositor.finishUndamagedFrame(bounds, frame, 42));
+        EXPECT_EQ(completed, i);
+        scheduler.skipped(frame);
+        EXPECT_EQ(scheduler.pendingFrames(), 0u);
+        EXPECT_FALSE(compositor.awaitsFrame(bounds));
+    }
+    EXPECT_EQ(scheduler.stats().skips, 3u);
+}
+
+TEST_F(ScheduledSceneTest, IdleCompletionCannotStealAnInFlightCallback)
+{
+    auto s = surface();
+    scheduler.resume();
+    present(draw());
+    const auto bounds = s->node()->absoluteGeometry();
+    int completed = 0;
+    s->requestFrameCallback([&](auto time) { completed += time.has_value(); });
+    s->commit();
+    compositor.frameSubmittedForOutput(bounds, 11);
+    s->requestFrameCallback([&](auto time) { completed += time.has_value(); });
+    s->commit();
+    EXPECT_FALSE(compositor.finishUndamagedFrame(bounds, 12, 100));
+    EXPECT_EQ(completed, 0);
+    compositor.frameDrawn(101, 11);
+    EXPECT_EQ(completed, 1);
+    EXPECT_TRUE(compositor.finishUndamagedFrame(bounds, 13, 102));
+    EXPECT_EQ(completed, 2);
+}
+
+TEST_F(ScheduledSceneTest, NeverSkipUploadsOrPresentationFeedbackForIdleCallbacks)
+{
+    auto s = surface();
+    const auto bounds = s->node()->absoluteGeometry();
+    EXPECT_FALSE(compositor.finishUndamagedFrame(bounds, 1, 10));
+    scheduler.resume();
+    present(draw());
+    s->requestFrameCallback([](auto) {});
+    s->requestPresentationCallback([](const auto &) {});
+    s->commit();
+    EXPECT_FALSE(compositor.finishUndamagedFrame(bounds, 2, 20));
+    EXPECT_EQ(s->committedFrameCallbackCount(), 1u);
+}
+
 TEST_F(ScheduledSceneTest, AnOutputOwesAFrameOnlyToSurfacesItShows)
 {
     auto s = surface();
@@ -945,6 +1009,30 @@ TEST_F(SchedulerTest, SuspensionDuringRenderingDoesNotConsumeResumeWork)
     submit();
     flip();
     EXPECT_FALSE(scheduler.deadline());
+}
+
+TEST_F(ScheduledSceneTest, DecorationFollowsResizesButNotCallbackOnlyCommits)
+{
+    cutefish::decoration::Theme theme;
+    cutefish::decoration::DecorationProvider provider(&theme);
+    cutefish::wm::WindowManager wm(&compositor, nullptr);
+    wm.setFrameProvider(&provider);
+    wm.setOutputBounds({0, 0, 800, 600});
+    auto s = surface();
+    auto *w = wm.createWindow(s.get(), {.requestedSize = {200, 100}, .decorated = true});
+    scheduler.resume();
+    present(draw());
+    ASSERT_FALSE(w->visualNode()->children().empty());
+    const auto *frame = w->visualNode()->children().front();
+    ASSERT_EQ(frame->geometry(), w->presentedBounds());
+    const auto revision = frame->revision();
+    s->requestFrameCallback([](auto) {});
+    s->commit();
+    EXPECT_EQ(frame->revision(), revision);
+    s->attach(pool->createBuffer({24, 24}, 0, 96, cutefish::render::PixelFormat::Bgra8888, nullptr), {});
+    s->commit();
+    EXPECT_GT(frame->revision(), revision);
+    EXPECT_EQ(frame->geometry(), w->presentedBounds());
 }
 
 TEST_F(ScheduledSceneTest, DecorationOnlyTitleChangeAndWindowDestructionRequestFrames)

@@ -96,6 +96,9 @@ public:
     std::vector<std::shared_ptr<Surface *>> takeMovedSurfaces();
 
     bool awaitsFrame(const base::Rect &viewport) const;
+    // At the output's normal draw point, service callback-only commits without a flip.
+    // Returns false when content or presentation feedback needs a real submission.
+    bool finishUndamagedFrame(const base::Rect &viewport, uint64_t generation, uint32_t timeMs);
 
     // Null in tests that only exercise protocol behavior.
     scene::Node *surfaceContainer() const { return m_surfaceContainer; }

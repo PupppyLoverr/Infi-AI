@@ -155,12 +155,13 @@ ui.theme.tokens {
 	},
 }
 ui.theme.default(ui.theme.load("glass.json"))
-if ui.shared("appearance_mode", "glass"):peek() == "normal" then
+local material = ui.shared("appearance_mode", "glass"):peek()
+if material == "normal" then
 	ui.theme.set("zgx-dark")
 end
 
 return {
-	tint = "$glass.tint",
+	tint = if material == "acrylic" then "#1d1e24d9" else "$glass.tint",
 	pane = "$terminal.pane",
 	wash = "$terminal.wash",
 	glass = "$terminal.glass",
