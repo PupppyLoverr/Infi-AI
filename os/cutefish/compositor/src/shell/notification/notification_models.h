@@ -79,6 +79,8 @@ public:
     void close(uint32_t id);
     void invokeDefaultAction(uint32_t id);
     void invokeAction(uint32_t id, const std::string &actionKey);
+    // nexiloop: a reply typed in the Notification Centre (NotificationReplied).
+    void reply(uint32_t id, const std::string &text);
 
 private:
     void add(const Notification &notification);

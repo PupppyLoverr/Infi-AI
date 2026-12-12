@@ -221,6 +221,21 @@ fn find_apps(root: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Registers every bundle in ~/Applications (one level of folders deep) that the registry does not
+/// list yet, e.g. one copied there by hand or by Files; returns the new entries. Run at login by
+/// nexiloop-compat-scan.service.
+fn scan() -> Vec<Installed> {
+    let known: std::collections::HashSet<String> = core::load_registry(LAYER).into_iter().map(|e| e.path).collect();
+    let mut found = Vec::new();
+    find_apps(&applications_dir(), 1, &mut found);
+    found.sort();
+    found
+        .into_iter()
+        .filter(|p| !known.contains(&p.display().to_string()))
+        .filter_map(|p| install_bundle(&p).ok())
+        .collect()
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("nexiloop-macapps-{}-{}", std::process::id(), core::slug(name)));
     let _ = fs::remove_dir_all(&dir);
@@ -436,7 +451,7 @@ fn print_json<T: Serialize>(value: &T) {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nexiloop-macapps install FILE.dmg|App.app|FILE.pkg\n       nexiloop-macapps run App.app [ARGS…]\n       nexiloop-macapps inspect App.app\n       nexiloop-macapps list | backends | catalogue | remove ID");
+    eprintln!("usage: nexiloop-macapps install FILE.dmg|App.app|FILE.pkg\n       nexiloop-macapps run App.app [ARGS…]\n       nexiloop-macapps inspect App.app\n       nexiloop-macapps list | scan | backends | catalogue | remove ID");
     ExitCode::from(2)
 }
 
@@ -445,6 +460,12 @@ fn main() -> ExitCode {
     let Some(command) = args.first() else { return usage() };
     let rest = &args[1..];
     match (command.as_str(), rest.first()) {
+        ("scan", _) => {
+            for e in scan() {
+                println!("{}\t{}\t{}", e.name, e.path, e.outcome.summary());
+            }
+            ExitCode::SUCCESS
+        }
         ("install", Some(path)) => match install(Path::new(path)) {
             Ok(done) => {
                 for e in &done {
@@ -549,6 +570,22 @@ mod tests {
         assert_eq!(b.id, "com.example.fake");
         assert_eq!(b.version.as_deref(), Some("1.2"));
         assert_eq!(b.architectures, vec!["arm64"]);
+    }
+
+    #[test]
+    fn scan_registers_bundles_copied_into_applications_once() {
+        let root = scratch("test-scan");
+        let apps = root.join("Applications");
+        fs::create_dir_all(&apps).unwrap();
+        fake_app(&apps, "com.example.scanned", macho::CPU_X86_64);
+        std::env::set_var("NEXILOOP_MAC_APPLICATIONS", &apps);
+        std::env::set_var("XDG_DATA_HOME", root.join("data"));
+        let first = scan();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].id, "com.example.scanned");
+        assert!(scan().is_empty(), "a second scan finds nothing new");
+        std::env::remove_var("NEXILOOP_MAC_APPLICATIONS");
+        std::env::remove_var("XDG_DATA_HOME");
     }
 
     #[test]

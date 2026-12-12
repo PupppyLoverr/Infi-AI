@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -32,7 +35,7 @@ const std::vector<TagColor>& colors()
 }
 
 // The named tags Files offers by default (ref-27), each with its colour.
-static const std::vector<TagColor>& namedColors()
+const std::vector<TagColor>& namedColors()
 {
     static const std::vector<TagColor> list = {
         {"Work", 0xff, 0x6b, 0x6b},    {"Important", 0xff, 0x2d, 0x95}, {"Project", 0xff, 0x9f, 0x0a},
@@ -40,6 +43,55 @@ static const std::vector<TagColor>& namedColors()
         {"Finance", 0x32, 0xad, 0xe6},
     };
     return list;
+}
+
+bool isColorTag(const std::string& tag)
+{
+    const std::string key = lower(tag);
+    return std::any_of(colors().begin(), colors().end(), [&](const TagColor& c) { return lower(c.name) == key; });
+}
+
+std::string knownTagsFile()
+{
+    const char* data = std::getenv("XDG_DATA_HOME");
+    const char* home = std::getenv("HOME");
+    std::string base = data && *data ? data : std::string(home ? home : "/tmp") + "/.local/share";
+    return base + "/nexiloop/tags.list";
+}
+
+static std::vector<std::string> rememberedTags()
+{
+    std::vector<std::string> out;
+    std::ifstream in(knownTagsFile());
+    for (std::string line; std::getline(in, line);) {
+        for (const std::string& tag : parse(line)) {
+            if (!has(out, tag))
+                out.push_back(tag);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> namedTags()
+{
+    std::vector<std::string> out;
+    for (const TagColor& c : namedColors())
+        out.push_back(c.name);
+    for (const std::string& tag : rememberedTags()) {
+        if (!isColorTag(tag) && !has(out, tag))
+            out.push_back(tag);
+    }
+    return out;
+}
+
+void remember(const std::string& tag)
+{
+    if (tag.empty() || isColorTag(tag) || has(namedTags(), tag) || tag.find(',') != std::string::npos)
+        return;
+    const std::string file = knownTagsFile();
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
+    std::ofstream(file, std::ios::app) << tag << "\n";
 }
 
 TagColor colorOf(const std::string& tag)
@@ -120,6 +172,8 @@ bool write(const std::string& path, const std::vector<std::string>& tags)
     if (tags.empty())
         return ::lremovexattr(path.c_str(), kAttribute) == 0 || errno == ENODATA;
     const std::string value = format(tags);
+    for (const std::string& tag : parse(value))
+        remember(tag);
     return ::lsetxattr(path.c_str(), kAttribute, value.data(), value.size(), 0) == 0;
 }
 

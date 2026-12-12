@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.cupertino.Session1
+Exec=/usr/bin/nexiloop-settingsd
+SystemdService=nexiloop-settingsd.service

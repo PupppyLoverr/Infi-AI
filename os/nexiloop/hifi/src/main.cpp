@@ -108,21 +108,29 @@ public:
     }
     void setIcon(std::string icon)
     {
+        if (m_icon == icon)
+            return;
         m_icon = std::move(icon);
         requestPaint();
     }
     void setChecked(bool checked)
     {
+        if (m_checked == checked)
+            return;
         m_checked = checked;
         requestPaint();
     }
     void setEnabledLook(bool enabled)
     {
+        if (m_enabled == enabled)
+            return;
         m_enabled = enabled;
         requestPaint();
     }
     void setBadge(bool badge)
     {
+        if (m_badge == badge)
+            return;
         m_badge = badge;
         requestPaint();
     }
@@ -574,7 +582,11 @@ public:
     {
         WebArea* web = current();
         const std::string title = web->title();
-        m_window.setTitle(title.empty() ? "Hi-Fi" : title + " \xE2\x80\x94 Hi-Fi");
+        const std::string caption = title.empty() ? "Hi-Fi" : title + " \xE2\x80\x94 Hi-Fi";
+        if (caption != m_caption) {
+            m_caption = caption;
+            m_window.setTitle(caption);
+        }
         bar->back->setEnabledLook(web->canGoBack());
         bar->forward->setEnabledLook(web->canGoForward());
         bar->star->setIcon(m_bookmarks.has(web->url()) ? "star-filled" : "star");
@@ -636,7 +648,8 @@ public:
         sidebar->setTabs(std::move(tabs), currentSpace().current);
         bar->agent->setBadge(!m_pending.empty());
         sidebar->setAgent(m_settings.ai && m_settings.aiPanel, m_mode == PanelMode::Agent, !m_pending.empty());
-        requestPaint();
+        if (current()->blank())
+            requestPaint();
     }
 
     // ---- The panel -------------------------------------------------------------------------
@@ -1765,11 +1778,18 @@ public:
                                             {"title", current()->title()}, {"spaces", Value(std::move(spaces))},
                                             {"pending", pendingJson()}});
         const std::string path = statusPath(), tmp = path + ".tmp";
+        const std::string json = status.serialize();
+        if (json == m_lastStatus && access(path.c_str(), F_OK) == 0)
+            return;
         {
             std::ofstream out(tmp, std::ios::trunc);
-            out << status.serialize();
+            out << json;
+            out.close();
+            if (!out)
+                return;
         }
-        rename(tmp.c_str(), path.c_str());
+        if (rename(tmp.c_str(), path.c_str()) == 0)
+            m_lastStatus = json;
     }
 
     void tick()
@@ -1777,8 +1797,6 @@ public:
         ++m_ticks;
         if (m_ticks % 30 == 3)
             malloc_trim(0);  // memory freed by closed and sleeping pages goes back to the system
-        if (current()->blank() && m_ticks % 15 == 0)
-            requestPaint();  // the new tab page's clock
         // Tabs in the background draw no frames, so their titles are read here.
         for (SpaceView& view : m_views)
             for (WebArea* web : view.pages)
@@ -1827,7 +1845,6 @@ public:
                            (asleep ? " \xC2\xB7 " + std::to_string(asleep) + " asleep" : "") + " \xC2\xB7 " +
                            std::to_string(m_memoryKb / 1024) + " MB in use";
             sidebar->setFooter(m_memoryLine);
-            requestPaint();
             refreshSidebar();
             writeStatus();
         }
@@ -1980,6 +1997,7 @@ public:
     std::vector<hifi::ImportSource> m_sources;
     std::string m_importLine, m_memoryLine = "Measuring\xE2\x80\xA6";
     long m_memoryKb = 0;
+    std::string m_caption, m_lastStatus;
 
     std::vector<Pending> m_pending;
     int64_t m_nextPending = 0;
@@ -2036,12 +2054,7 @@ static void chooseRenderer()
 {
     if (getenv("WEBKIT_WEB_RENDER_DEVICE_FILE"))
         return;
-    char target[256] = {};
-    const ssize_t n = readlink("/sys/class/drm/renderD128/device/driver", target, sizeof target - 1);
-    const std::string driver = n > 0 ? std::string(target, size_t(n)) : std::string();
-    const std::string name = driver.substr(driver.find_last_of('/') + 1);
-    if (n <= 0 || name == "virtio_gpu" || name == "virtio-pci" || name == "bochs-drm" || name == "cirrus" ||
-        name == "simpledrm" || name == "vkms" || name == "qxl") {
+    if (ui::Application::softwareRendering()) {
         setenv("WEBKIT_WEB_RENDER_DEVICE_FILE", "/dev/null", 1);
         setenv("HIFI_SOFTWARE", "1", 0);
     }
@@ -2062,6 +2075,11 @@ int main(int argc, char** argv)
     bool newInstance = false, background = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
+        if (arg == "--") {
+            while (++i < argc)
+                start.emplace_back(argv[i]);
+            break;
+        }
         if (arg == "--ask" && i + 1 < argc)
             question = argv[++i];
         else if (arg == "--help") {

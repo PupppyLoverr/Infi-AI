@@ -13,6 +13,10 @@ test -x "$SCRIPT"
 # Verify bubblewrap sandboxing is present and isolates session runtime
 grep -q "bwrap" "$SCRIPT"
 grep -q "weston" "$SCRIPT"
+SANDBOX="$REPO/os/nexiloop/agent-desktop/agent-sandbox"
+for flag in --unshare-user --unshare-pid --unshare-ipc --clearenv --seccomp --disable-userns; do
+  grep -q -- "$flag" "$SANDBOX"
+done
 # Verify no autostart desktop file enables Agent Desktop unconditionally
 if find "$REPO/os/nexiloop" -path '*/autostart/*agent-desktop*' 2>/dev/null | grep -q .; then
   echo "FAIL: agent-desktop must be opt-in only (found autostart entry)" >&2

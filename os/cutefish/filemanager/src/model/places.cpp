@@ -192,7 +192,7 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
         for (const files::Volume& volume : m_volumes->volumes())
             deviceAdded(volume.id);
     }
-    // nexiloop: a row per colour tag + named default tags; lists every file under Home carrying it.
+    // nexiloop: a row per colour tag; it lists every file under Home carrying it.
     if (volumes) {
         for (const tags::TagColor& color : tags::colors()) {
             Place place;
@@ -200,10 +200,11 @@ PlacesModel::PlacesModel(bool volumes, std::string settingsFile, base::dbus::Con
             place.url = tags::urlOfTag(color.name);
             insertLocation(std::move(place), kTags);
         }
-        for (const char* named : {"Work", "Important", "Project", "Design", "Family", "Trips"}) {
+        // Then the named tags (Work, Important, ... and any the user has written).
+        for (const std::string& tag : tags::namedTags()) {
             Place place;
-            place.name = tr(named);
-            place.url = tags::urlOfTag(named);
+            place.name = tr(tag.c_str());
+            place.url = tags::urlOfTag(tag);
             insertLocation(std::move(place), kTags);
         }
     }
@@ -224,7 +225,8 @@ void PlacesModel::retranslate()
             continue;
         }
         if (tags::isTagUrl(place.url)) {
-            place.name = tr(tags::colorOf(tags::tagOfUrl(place.url)).name);
+            const std::string tag = tags::tagOfUrl(place.url);
+            place.name = tags::isColorTag(tag) ? tr(tags::colorOf(tag).name) : tr(tag.c_str());
             continue;
         }
         if (place.path() == homePath() + "/Applications") {

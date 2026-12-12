@@ -27,7 +27,7 @@ cp "$HERE"/package-lists/*.list.chroot config/package-lists/
 # server-only SmartNIC/switch blobs (firmware-netronome 144 MB, firmware-marvell-prestera 60 MB);
 # --firmware-chroot false stops live-build adding every non-free-firmware package back.
 sed -i 's/^firmware-linux-nonfree$/firmware-misc-nonfree\nfirmware-amd-graphics/' config/package-lists/firmware.list.chroot
-# Ask (tabs, history, agent panel) is the browser; Chromium (~330 MB installed) is installed on
+# Hi-Fi (tabs, history, agent panel) is the browser; Chromium (~330 MB installed) is installed on
 # demand from the Setup Assistant's browser page instead of shipping on the image.
 # The APT package lists (~150 MB installed, stale soon after the build) are left out too
 # (--apt-indices false); what installs packages on demand fetches them first when missing.
@@ -51,8 +51,8 @@ fi
 # The input-method frontends without GTK 4 or Qt 5 (no GTK 4 or Qt 5 app on the desktop; libgtk-4 is
 # ~30 MB, the Qt 5 stack the qt5 frontend pulls ~35 MB).
 sed -i 's/^fcitx5-frontend-all$/fcitx5-frontend-gtk3\nfcitx5-frontend-qt6/' config/package-lists/*.list.chroot
-cp -a "$HERE"/includes.chroot/. config/includes.chroot/ 2>/dev/null || true
-cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/ 2>/dev/null || true
+cp -a "$HERE"/includes.chroot/. config/includes.chroot/
+cp "$HERE"/hooks/*.hook.chroot config/hooks/normal/
 lb config \
   --mode debian --distribution trixie --architecture "$ARCH" \
   --binary-image iso-hybrid \
@@ -63,6 +63,7 @@ lb config \
   --apt-source-archives false \
   --apt-options "--yes -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold" \
   --chroot-squashfs-compression-type zstd \
+  --chroot-squashfs-compression-level "${SQUASHFS_LEVEL:-19}" \
   --debootstrap-options "--include=ca-certificates" \
   --iso-application "nexiloopOS" --iso-volume "nexiloopOS" --iso-publisher "nexiloopOS" \
   --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1"
@@ -70,7 +71,7 @@ start=$(date +%s)
 # A warm tree can hold a box-store snapshot copy of the squashfs (filesystem.squashfs.box-store-snap-*):
 # live-build packs everything in binary/live (and lists it in sha256sum.txt), +~650 MB. Drop it first.
 find binary chroot -maxdepth 3 -name '*.box-store-snap-*' -print -delete 2>/dev/null || true
-lb build
+MKSQUASHFS_OPTIONS="-b 256K ${MKSQUASHFS_OPTIONS:-}" lb build
 ISO="live-image-$ARCH.hybrid.iso"
 [[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
 NAME="${ISO_NAME:-nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)}"

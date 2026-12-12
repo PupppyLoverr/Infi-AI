@@ -7,6 +7,7 @@
 
 #include "ui/bitmap.h"
 #include "ui/geometry.h"
+#include "ui/window_controls_spec.h"
 
 namespace cutefish::ui {
 
@@ -18,7 +19,11 @@ namespace window_controls {
 
 inline constexpr double kButton = 22;
 inline constexpr double kSpacing = 6;
-inline constexpr double kColoredSpacing = 1;
+// Coloured lights sit in abutting kButton cells: spec::kCell == kButton, so
+// the discs are spec::kGap apart (os/nexiloop/window-controls/spec.json).
+inline constexpr double kColoredSpacing = spec::kCell - kButton;
+static_assert(spec::kCell == kButton, "the lights' cell is the controls' square");
+static_assert(spec::kCell - spec::kDiameter == spec::kGap, "spec.json: gap = cell - diameter");
 // Room around a control's square for a plate's shadow.
 inline constexpr double kShadowMargin = 5;
 // A dialog's lone close control sits as far from the top as from the start,
@@ -31,9 +36,10 @@ struct State
     // "close", "minimize", "maximize" or "restore"; "dialog-close" is a
     // dialog's only control. Each is a light plate always showing its glyph.
     std::string artwork;
-    // A small dot instead, red, yellow or green while the window is active
-    // or the pointer is on the row, its glyph only under the pointer; never
-    // for "dialog-close".
+    // nexiloop's window lights instead (window_controls_spec.h): red, amber
+    // or green while the window is active or the pointer is on the row, grey
+    // otherwise, their glyph only under the pointer; "dialog-close" is a lone
+    // red light.
     bool colored = false;
     // The header's mode.
     bool dark = false;

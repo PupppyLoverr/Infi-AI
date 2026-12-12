@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <drm_fourcc.h>
 #include <filesystem>
 #include <gbm.h>
+#include <virtgpu_drm.h>
 #include <map>
 #include <set>
 #include <sys/epoll.h>
@@ -34,6 +36,7 @@
 #include "backend/session/session.h"
 #include "core/logging.h"
 #include "core/main_loop.h"
+#include "render/cpu_renderer.h"
 #include "render/egl_renderer.h"
 
 namespace cutefish::backend {
@@ -51,6 +54,25 @@ std::string readDriverName(int fd)
             std::string_view(version->name, size_t(std::max(version->name_len, 0))));
     drmFreeVersion(version);
     return name;
+}
+
+// What the device offers besides scanout, for choosing the renderer.
+RenderHardware probeRenderHardware(int fd, const std::string &driver)
+{
+    RenderHardware hardware;
+    hardware.driver = driver;
+    drmDevicePtr device = nullptr;
+    if (drmGetDevice2(fd, 0, &device) == 0 && device) {
+        hardware.renderNode = (device->available_nodes & (1 << DRM_NODE_RENDER)) != 0;
+        drmFreeDevice(&device);
+    }
+    if (driver == "virtio_gpu") {
+        uint64_t features = 0;
+        drm_virtgpu_getparam param = {VIRTGPU_PARAM_3D_FEATURES, uint64_t(reinterpret_cast<uintptr_t>(&features))};
+        if (drmIoctl(fd, DRM_IOCTL_VIRTGPU_GETPARAM, &param) == 0)
+            hardware.virtio3d = features != 0;
+    }
+    return hardware;
 }
 
 std::string fileName(const std::string &path)
@@ -221,16 +243,25 @@ bool DrmBackend::open(const std::string &devicePath)
     CF_INFO(cfDrm) << "Atomic modesetting: yes";
 
     if (!m_renderBackend) {
-        m_gbm = gbm_create_device(m_fd);
-        if (!m_gbm) {
-            CF_CRITICAL(cfDrm) << "Failed to create a GBM device";
-            closeDevice();
-            return false;
+        m_rendererPreference = parseRendererPreference(std::getenv("CUTEFISH_RENDERER"));
+        const RenderHardware hardware = probeRenderHardware(m_fd, m_driverName);
+        m_rendererKind = chooseRenderer(m_rendererPreference, hardware);
+        CF_INFO(cfDrm) << "Renderer:" << (m_rendererKind == RendererKind::Gl ? "GL" : "CPU")
+                       << (hardware.renderNode ? "(render node)" : "(no render node)")
+                       << (m_rendererPreference == RendererPreference::Auto ? "" : "(forced)");
+        // The CPU renderer needs no GBM, which loads a driver and holds buffers.
+        if (m_rendererKind == RendererKind::Gl) {
+            m_gbm = gbm_create_device(m_fd);
+            if (!m_gbm) {
+                CF_CRITICAL(cfDrm) << "Failed to create a GBM device";
+                closeDevice();
+                return false;
+            }
         }
     }
 
     m_device = std::make_unique<DrmDevice>(m_fd, m_gbm);
-    if (!m_renderBackend && m_driverName == "amdgpu")
+    if (!m_renderBackend && m_gbm && m_driverName == "amdgpu")
         m_boost = AmdgpuBoost::create(m_fd);
 
     m_watch = core::mainLoop()->watch(m_fd, EPOLLIN, [this](uint32_t) { onDrmEvent(); });
@@ -589,10 +620,30 @@ bool DrmBackend::reprobe()
     return true;
 }
 
+std::unique_ptr<render::OutputRenderer> DrmBackend::createRenderer()
+{
+    if (m_rendererKind == RendererKind::Gl && m_gbm) {
+        auto gl = render::EglRenderer::create(m_gbm, m_format);
+        if (gl && m_rendererPreference == RendererPreference::Auto && isSoftwareRasterizer(gl->glesRenderer())) {
+            CF_INFO(cfDrm) << "GL here is a software rasterizer (" << gl->glesRenderer()
+                           << "); drawing with the CPU instead";
+            gl.reset();
+        } else if (gl) {
+            return gl;
+        } else if (m_rendererPreference == RendererPreference::Gl) {
+            return nullptr;
+        } else {
+            CF_WARNING(cfDrm) << "GL is not available; drawing with the CPU instead";
+        }
+    }
+    m_rendererKind = RendererKind::Cpu;
+    return std::make_unique<render::CpuRenderer>();
+}
+
 bool DrmBackend::initRenderer()
 {
     if (!m_renderBackend)
-        m_renderer = render::EglRenderer::create(m_gbm, m_format);
+        m_renderer = createRenderer();
     if (!renderer())
         return false;
     for (const auto &output : m_outputs) {

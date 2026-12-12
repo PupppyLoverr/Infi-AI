@@ -25,6 +25,7 @@ namespace cutefish::ui::wayland {
 
 class Connection;
 class MainMenuMirror;
+class ShmBuffers;
 
 // A child surface that hears of the window's commits.
 class SubsurfaceClient
@@ -39,12 +40,15 @@ public:
     virtual void parentGone() = 0;
 };
 
-// An xdg_toplevel drawn with GLES through Skia.
+// An xdg_toplevel drawn through Skia, with GLES, or with the CPU into shared
+// memory where Application::softwareRendering() says so.
 class WaylandWindow final : public PlatformWindow, private ShellSurface::Delegate
 {
 public:
     explicit WaylandWindow(Window* window);
-    // A toplevel on another connection, such as the session's trusted one.
+    // A toplevel on another connection, such as the session's trusted one;
+    // a null context draws with the CPU.
+    WaylandWindow(Window* window, Connection& connection, gpu::EglContext* context);
     WaylandWindow(Window* window, Connection& connection, gpu::EglContext& context);
     WaylandWindow(Window* window, WaylandWindow* parent, const PopupPlacement& placement, bool grab);
     // A status item in the bar; the connection must offer them.
@@ -105,16 +109,21 @@ public:
 
     bool present(SizeF size, double scale, bool opaque, const PaintFunction& paint) override;
     bool presentUnchanged(SizeF size, double scale, bool opaque) override;
+    // The shared memory the window's CPU-drawn frames take, 0 with GLES.
+    size_t sharedMemoryBytes() const;
 
     // Null for a popup not shown yet.
     ShellSurface* shell() const { return m_shell.get(); }
     Connection& connection() const { return *m_connection; }
-    gpu::EglContext& gpuContext() const { return *m_gpu; }
+    // Null while windows draw with the CPU (Application::softwareRendering()).
+    gpu::EglContext* gpuContext() const { return m_gpu; }
     void addSubsurface(SubsurfaceClient* client);
     void removeSubsurface(SubsurfaceClient* client);
 
 private:
     void configure(int width, int height, const WindowStates& states) override;
+    // present() without a GPU: drawn with the CPU into a shared-memory buffer.
+    bool presentShm(SizeF size, int width, int height, bool opaque, const PaintFunction& paint);
     void scaleChanged(double scale) override;
     // The scale of the buffer a window of the scale is presented in.
     double bufferScale(double scale) const;
@@ -153,7 +162,10 @@ private:
 
     Connection* m_connection;
     StatusItemClient* m_statusItem = nullptr;
+    // Null while frames are drawn with the CPU into m_shm's buffers.
     gpu::EglContext* m_gpu;
+    std::unique_ptr<ShmBuffers> m_shm;
+    bool m_presentedOnce = false;
     std::unique_ptr<ShellSurface> m_shell;
     // A popup is made on show(), when its size is known.
     WaylandWindow* m_parent = nullptr;

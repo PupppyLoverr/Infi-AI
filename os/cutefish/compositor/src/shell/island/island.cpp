@@ -24,6 +24,7 @@
 #include "core/main_loop.h"
 #include "base/url.h"
 #include "render/glass.h"
+#include "shell/island/island_desks.h"
 #include "shell/island/island_kit.h"
 #include "shell/island/island_pages.h"
 #include "shell/menubar/mpris.h"
@@ -155,6 +156,7 @@ public:
     explicit IslandView(Island *island)
         : m_island(island)
     {
+        setTracksHover(true);
     }
 
     bool acceptsPointer() const override { return true; }
@@ -167,14 +169,37 @@ public:
     }
 
     void pointerEnter() override { m_island->hoverChanged(true); }
-    void pointerLeave() override { m_island->hoverChanged(false); }
-
-    void hoverMove(const ui::PointerEvent &event) override
+    void pointerLeave() override
     {
-        const bool inside = m_island->m_body.contains(event.position) || m_pill.contains(event.position) ||
-                            m_close.contains(event.position);
-        if (inside != m_island->m_hovering)
-            m_island->hoverChanged(inside);
+        m_island->hoverChanged(false);
+        updateHover({-1e6, -1e6});
+    }
+
+    // With setTracksHover (the constructor): where the pointer is, for the hover states. Peek and
+    // collapse still follow pointerEnter/pointerLeave of the input region, as before.
+    void hoverMove(const ui::PointerEvent &event) override { updateHover(event.position); }
+
+    // Hover states: the tab, the close circle or the page's target under the pointer. Repaints
+    // only when that target changes (G4: moving within one target paints nothing).
+    void updateHover(PointF pt)
+    {
+        Island &is = *m_island;
+        is.m_hoverPoint = is.m_body.contains(pt) ? local(pt) : PointF {-1e6, -1e6};
+        int tab = -1;
+        for (size_t i = 0; i < m_tabs.size(); ++i)
+            if (m_tabs[i].first.contains(pt))
+                tab = int(i);
+        if (tab < 0 && m_close.contains(pt))
+            tab = 1000;
+        int target = -1;
+        if (is.m_state == Island::State::Expanded)
+            if (Page *page = is.page(is.m_view))
+                target = page->hoverTarget(is.m_hoverPoint, is);
+        if (tab != m_hoverTab || target != m_hoverTarget) {
+            m_hoverTab = tab;
+            m_hoverTarget = target;
+            is.refresh();
+        }
     }
 
     void pointerPress(const ui::PointerEvent &event) override
@@ -239,6 +264,8 @@ public:
                 sendReply();
             else if (m_dismiss.contains(pt))
                 is.collapse();
+            return;
+        case Island::State::Desks:
             return;
         case Island::State::Expanded:
             break;
@@ -413,7 +440,8 @@ public:
         }
         const double progress = is.m_anim;
         // Content fades in over the second half of the morph.
-        const double fade = std::clamp((progress - 0.45) / 0.55, 0.0, 1.0);
+        const double lin = std::clamp((progress - 0.4) / 0.6, 0.0, 1.0);
+        const double fade = lin * lin * (3 - 2 * lin); // smoothstep: no visible start or end
         p.save();
         p.multiplyOpacity(fade);
         switch (is.m_state) {
@@ -434,11 +462,14 @@ public:
         case Island::State::Reply:
             paintReply(p, b);
             break;
+        case Island::State::Desks:
+            paintDesks(p, b);
+            break;
         case Island::State::Expanded:
             if (Page *page = is.page(is.m_view)) {
                 island::TimingScope t("page");
                 p.save();
-                p.clipRoundedRect(b, cornerRadius());
+                p.clipRoundedRect(b, cornerRadius(), ui::Corners::Continuous);
                 page->paint(p, b, is);
                 p.restore();
             }
@@ -524,6 +555,9 @@ private:
         }
         if (is.material() != "black")
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), tok::rim, 1);
+        else if (is.m_state != Island::State::Idle && !is.flush())
+            // A hairline so black stays defined over dark wallpapers and windows.
+            p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), ui::Color {255, 255, 255, 14}, 1);
     }
 
     // ---- Compact and tri-island (ref-01, ref-19).
@@ -564,7 +598,7 @@ private:
         paintActivityGlyph(p, a, lead);
         const RectF trail {pill.right() - 30, pill.y + 6, 24, pill.height - 12};
         if (a.id == "music") {
-            paintEqualiser(p, {trail.x + 2, trail.y + 2, 20, trail.height - 4}, true, tok::coral);
+            paintEqualiser(p, {trail.x + 2, trail.y + 2, 20, trail.height - 4}, true, island::musicAccent(is));
         } else if (a.id == "agent") {
             spinner(p, {trail.x + 12, trail.y + trail.height / 2}, 6, std::fmod(nowSeconds(), 1.0), tok::coral);
             text(p, a.label, {lead.right() + 8, pill.y, pill.width - 70, pill.height}, 12.5, 600, tok::text);
@@ -590,13 +624,28 @@ private:
             text(p, two(tm.tm_hour) + ":" + two(tm.tm_min), {b.x + 16, b.y + 10, 80, 22}, 18, 700, tok::text, Align::Left,
                  true);
             text(p, date, {b.x + 16, b.y + 32, 120, 16}, 12, 600, sec(0.6));
+            // At a glance on the right: the weather (icon and temperature), then the battery under
+            // it on a laptop; with no forecast the battery takes the middle row.
             int pct = 0;
             bool charging = false;
-            if (readBattery(pct, charging)) {
-                icon(p, charging ? "battery-charge-linear" : "battery-full-linear", {b.right() - 64, b.y + 20, 18, 18},
-                     charging ? tok::green : tok::text);
-                text(p, std::to_string(pct) + "%", {b.right() - 44, b.y + 20, 32, 18}, 12, 700, tok::text, Align::Right,
-                     true);
+            const bool battery = readBattery(pct, charging);
+            const Weather w = is.services().weather();
+            double rowY = b.y + 20;
+            if (w.present) {
+                char t[16];
+                snprintf(t, sizeof t, "%.0f°", w.temperature);
+                const double tw = textWidth(t, 15, 700, true);
+                const double wy = battery ? b.y + 11 : b.y + 19;
+                text(p, t, {b.right() - 14 - tw, wy, tw + 1, 20}, 15, 700, tok::text, Align::Right, true);
+                icon(p, weatherIcon(w.code, w.day), {b.right() - 14 - tw - 24, wy + 1, 18, 18}, tok::text);
+                rowY = b.y + 33;
+            }
+            if (battery) {
+                const double s = w.present ? 14 : 18, fsz = w.present ? 11 : 12;
+                const Color c = charging ? tok::green : pct <= 20 ? tok::red : w.present ? sec(0.65) : tok::text;
+                const double tw = textWidth(std::to_string(pct) + "%", fsz, 700, true);
+                text(p, std::to_string(pct) + "%", {b.right() - 14 - tw, rowY, tw + 1, s}, fsz, 700, c, Align::Right, true);
+                icon(p, charging ? "battery-charge-linear" : "battery-full-linear", {b.right() - 14 - tw - s - 4, rowY, s, s}, c);
             }
             return;
         }
@@ -606,7 +655,7 @@ private:
             paintArt(p, {b.x + 10, b.y + 10, 38, 38}, 9, is);
             text(p, a.label, {b.x + 58, b.y + 11, b.width - 100, 18}, 13.5, 700, tok::text);
             text(p, a.detail, {b.x + 58, b.y + 29, b.width - 100, 16}, 12, 500, sec());
-            paintEqualiser(p, {b.right() - 34, b.y + 23, 20, 12}, true, tok::coral);
+            paintEqualiser(p, {b.right() - 34, b.y + 23, 20, 12}, true, island::musicAccent(is));
             return;
         }
         icon(p, activityIcon(a.id), {b.x + 14, b.y + 10, 18, 18}, c);
@@ -632,6 +681,28 @@ private:
     {
         Island &is = *m_island;
         const std::string kind = is.m_hudKind;
+        if (kind == "desk") {
+            // nexiloop desktops: which desktop this is, and a dot for each (this one a pill).
+            IslandDesks *d = is.desks();
+            const int n = d ? std::max(1, d->count()) : 1;
+            const int active = d ? std::clamp(d->activeIndex(), 0, n - 1) : 0;
+            icon(p, "widget-4-bold", {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
+            const double dots = (n - 1) * 12.0 + 18;
+            text(p, d ? d->activeName() : std::string("Desktop 1"),
+                 {b.x + 36, b.y, b.width - 36 - dots - 24, b.height}, 13, 700, tok::text);
+            double x = b.right() - 14 - dots;
+            const double cy = b.y + b.height / 2;
+            for (int i = 0; i < n; ++i) {
+                if (i == active) {
+                    p.fillRoundedRect({x, cy - 3, 18, 6}, 3, tok::white);
+                    x += 18 + 6;
+                } else {
+                    p.fillEllipse({x, cy - 3, 6, 6}, tok::white.withAlpha(0.38));
+                    x += 12;
+                }
+            }
+            return;
+        }
         if (kind == "airpods" || kind == "headset") {
             const auto &h = is.services().headset;
             icon(p, "headphones-round-sound-bold", {b.x + 18, b.y + 18, 28, 28}, tok::text);
@@ -662,10 +733,100 @@ private:
         icon(p, glyph, {b.x + 12, b.y + (b.height - 16) / 2, 16, 16}, tok::text);
         const RectF track {b.x + 38, b.y + b.height / 2 - 3, b.width - 92, 6};
         p.fillRoundedRect(track, 3, tok::white.withAlpha(0.2));
-        p.fillRoundedRect({track.x, track.y, std::max(6.0, track.width * is.m_hudLevel), 6}, 3, tok::white);
+        const double shown = std::clamp(is.hudShownLevel(), 0.0, 1.0);
+        p.fillRoundedRect({track.x, track.y, std::max(6.0, track.width * shown), 6}, 3, tok::white);
         char pct[8];
-        snprintf(pct, sizeof pct, "%d", int(std::lround(is.m_hudLevel * 100)));
+        snprintf(pct, sizeof pct, "%d", int(std::lround(shown * 100)));
         text(p, pct, {b.right() - 46, b.y, 34, b.height}, 12, 700, tok::text, Align::Right, true);
+    }
+
+    // ---- nexiloop desktops: the shelf a dragged window drops on. Each desktop is a little map
+    // of its windows (app icon on each) over the wallpaper; the one under the pointer lifts on a
+    // spring with a blue ring; "+" makes a new desktop for the window.
+    void paintDesks(ui::Painter &p, const RectF &b)
+    {
+        Island &is = *m_island;
+        IslandDesks *d = is.desks();
+        if (!d)
+            return;
+        const auto now = std::chrono::steady_clock::now();
+        const bool still = reduceMotion();
+        text(p, d->hovered() == int(d->chips().size()) ? "New desktop" : "Move to a desktop",
+             {b.x + IslandDesks::kPad, b.y + 12, b.width - 2 * IslandDesks::kPad, 16}, 12, 600, sec(0.62),
+             Align::Center);
+        const ui::RasterImage *wall = d->wallpaper().empty() ? nullptr : picture(d->wallpaper(), 320);
+        const auto &chips = d->chips();
+        const int n = int(chips.size());
+        const double grow = still ? 1 : std::clamp(spring(seconds(now - d->hoveredAt()), 0.26, 0.7), 0.0, 1.25);
+        const auto scaledAbout = [](const RectF &r, double k) {
+            const double w = r.width * k, h = r.height * k;
+            return RectF {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
+        };
+        for (int i = 0; i <= n; ++i) {
+            if (i == n && !d->canAdd())
+                break;
+            const bool hov = d->hovered() == i;
+            // A staggered entrance: each chip rises 30 ms after the one before.
+            const double inT = std::max(0.0, seconds(now - d->openedAt()) - 0.05 - i * 0.03);
+            const double in = still ? 1 : std::clamp(spring(inT, 0.3, 0.8), 0.0, 1.1);
+            const RectF slot = d->chipRect(i, b);
+            const RectF r = scaledAbout(slot, (0.88 + 0.12 * in) * (hov ? 1 + 0.07 * grow : 1.0));
+            p.save();
+            p.multiplyOpacity(std::clamp(in, 0.0, 1.0));
+            if (i == n) {
+                p.fillPath(squircle(r, 10), hov ? tok::selectBlue.withAlpha(0.28) : tok::white.withAlpha(0.06));
+                dashedRoundedRect(p, r.adjusted(0.5, 0.5, -0.5, -0.5), 10,
+                                  hov ? tok::selectBlue : tok::white.withAlpha(0.35));
+                const double s = std::min(24.0, r.height * 0.42);
+                icon(p, "add-square-linear", {r.x + (r.width - s) / 2, r.y + (r.height - s) / 2, s, s},
+                     hov ? tok::white : tok::text.withAlpha(0.8));
+                text(p, "New", {slot.x - 8, slot.bottom() + 6, slot.width + 16, 16}, 11.5, 600,
+                     hov ? tok::text : sec(0.75), Align::Center);
+                p.restore();
+                continue;
+            }
+            const IslandDesks::Chip &chip = chips[i];
+            p.drawShadow(r, 10, 10, tok::black.withAlpha(hov ? 0.45 : 0.28), {0, hov ? 5.0 : 3.0});
+            p.save();
+            p.clipRoundedRect(r, 10, ui::Corners::Continuous);
+            if (wall)
+                drawCover(p, *wall, r);
+            else
+                p.fillRect(r, Color::rgb(0x2B8ADA));
+            p.fillRect(r, tok::black.withAlpha(hov ? 0.05 : 0.16));
+            // A hairline top bar, as the desktop has.
+            p.fillRect({r.x, r.y, r.width, std::max(2.0, r.height * 0.045)}, tok::white.withAlpha(0.22));
+            for (const IslandDesks::Mini &m : chip.windows) {
+                RectF w {r.x + m.rect.x * r.width, r.y + m.rect.y * r.height, m.rect.width * r.width,
+                         m.rect.height * r.height};
+                {
+                    const RectF in = r.adjusted(1, 1, -1, -1);
+                    const double x0 = std::max(w.x, in.x), y0 = std::max(w.y, in.y);
+                    const double x1 = std::min(w.right(), in.right()), y1 = std::min(w.bottom(), in.bottom());
+                    w = {x0, y0, x1 - x0, y1 - y0};
+                }
+                if (w.width < 3 || w.height < 3)
+                    continue;
+                const double rad = std::min(3.5, std::min(w.width, w.height) / 4);
+                p.fillPath(squircle(w, rad), tok::white.withAlpha(m.active ? 0.9 : 0.72));
+                p.strokePath(squircle(w.adjusted(0.5, 0.5, -0.5, -0.5), rad), tok::black.withAlpha(0.18), 1);
+                const double s = std::min({20.0, w.width * 0.55, w.height * 0.55});
+                if (s >= 8 && !m.icon.empty()) {
+                    if (const ui::RasterImage *img = picture(m.icon, 64))
+                        p.drawImage(img->skImage(), RectF {w.x + (w.width - s) / 2, w.y + (w.height - s) / 2, s, s});
+                }
+            }
+            p.restore();
+            if (hov)
+                p.strokePath(squircle(r.adjusted(-1.5, -1.5, 1.5, 1.5), 11.5), tok::selectBlue, 2.5);
+            else
+                p.strokePath(squircle(r.adjusted(0.5, 0.5, -0.5, -0.5), 10),
+                             tok::white.withAlpha(chip.active ? 0.6 : 0.16), chip.active ? 1.5 : 1);
+            const std::string label = chip.active ? chip.name + " \xC2\xB7 here" : chip.name;
+            text(p, label, {slot.x - 8, slot.bottom() + 6, slot.width + 16, 16}, 11.5, chip.active || hov ? 700 : 600,
+                 hov ? tok::text : sec(chip.active ? 0.9 : 0.72), Align::Center);
+            p.restore();
+        }
     }
 
     // ---- Agent approval: Deny / Allow, answered by a click only.
@@ -743,11 +904,13 @@ private:
             const auto &t = tabs[i];
             const double w = kTab + (t.badge > 0 ? 16 : 0);
             const RectF slot {x, m_pill.y + 2, w, kPillHeight - 4};
-            const bool active = is.m_view == t.view || (t.view == "home" && is.m_view == "media" && false);
+            const bool active = is.m_view == t.view;
             if (active) {
                 const auto th = island::theme();
                 p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2,
                                   th.accented ? th.accent.withAlpha(0.45) : tok::controlActive);
+            } else if (m_hoverTab == int(m_tabs.size())) {
+                p.fillRoundedRect(slot.adjusted(1, 1, -1, -1), (slot.height - 2) / 2, tok::white.withAlpha(0.10));
             }
             const std::string glyph = t.glyph + (active ? "-bold" : "-linear");
             const std::string path = iconPath(glyph);
@@ -764,7 +927,9 @@ private:
         if (widgetPage) {
             m_close = {m_pill.right() + 8, m_pill.y, kPillHeight, kPillHeight};
             p.fillEllipse(m_close, bodyColor());
-            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), sec(0.8));
+            if (m_hoverTab == 1000)
+                p.fillEllipse(m_close.adjusted(2, 2, -2, -2), tok::white.withAlpha(0.12));
+            icon(p, "close-circle-linear", m_close.adjusted(8, 8, -8, -8), m_hoverTab == 1000 ? tok::white : sec(0.8));
         }
         p.restore();
     }
@@ -796,6 +961,7 @@ private:
     std::vector<std::pair<RectF, std::string>> m_tabs;
     RectF m_pill, m_close, m_toast, m_allow, m_deny, m_send, m_dismiss;
     Page *m_pressPage = nullptr;
+    int m_hoverTab = -1, m_hoverTarget = -1;
     PointF m_pressAt;
     bool m_dragOut = false;
     bool m_dropOpened = false;
@@ -894,12 +1060,15 @@ Island::Island(Shell *shell, IslandSources sources)
     m_tick.start();
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { apply(); }));
     m_body = m_from = m_to = targetBody();
+    if (m_shell->windowManager())
+        m_desks = std::make_unique<IslandDesks>(this, m_shell);
     if (nexiloop::Config::instance().flag("Island/Enabled", true))
         apply();
 }
 
 Island::~Island()
 {
+    m_desks.reset();
     m_subscriptions.clear();
     m_trimTimer.stop();
     m_frame.stop();
@@ -1056,6 +1225,8 @@ std::string Island::stateName() const
         return "approval";
     case State::Reply:
         return "reply";
+    case State::Desks:
+        return "desks";
     }
     return "idle";
 }
@@ -1195,6 +1366,10 @@ RectF Island::targetBody() const
         return centred(440, 132, 6);
     case State::Reply:
         return centred(432, 104, 6);
+    case State::Desks: {
+        const SizeF s = m_desks ? m_desks->size() : SizeF {300, 140};
+        return centred(s.width, s.height, 6);
+    }
     case State::Expanded: {
         Page *p = const_cast<Island *>(this)->page(m_view);
         const SizeF s = p ? p->size(*const_cast<Island *>(this)) : SizeF {600, 190};
@@ -1226,8 +1401,28 @@ bool Island::needsFrames() const
 {
     if (m_anim < 1 || toastVisible() || m_settle > 0 || m_windowStale)
         return true;
-    if (m_state == State::Compact || m_state == State::Peek || m_state == State::Reply)
+    // Ambient frames only for what moves: the equaliser, the recording pulse, the agent spinner,
+    // a scrolling title, the reply caret. A timer ring, a countdown, a charging level or the idle
+    // clock peek change at most once a second, and tick() repaints those (G4).
+    if (m_state == State::Reply)
         return true;
+    if (m_state == State::Compact || m_state == State::Peek) {
+        const auto r = ranked();
+        if (m_state == State::Peek && !r.empty())
+            return true;
+        for (const Activity &a : r)
+            if (a.id == "music" || a.id == "recording" || a.id == "agent")
+                return true;
+    }
+    if (m_state == State::Hud && m_hudFrom != m_hudLevel &&
+        seconds(std::chrono::steady_clock::now() - m_hudAt) < 0.6)
+        return true;
+    // nexiloop desktops: the shelf's entrance and the hovered chip's spring.
+    if (m_state == State::Desks && m_desks) {
+        const auto now = std::chrono::steady_clock::now();
+        if (seconds(now - m_desks->openedAt()) < 0.9 || seconds(now - m_desks->hoveredAt()) < 0.7)
+            return true;
+    }
     if (m_state == State::Expanded) {
         auto it = m_pages.find(m_view);
         if (it != m_pages.end() && it->second->animating(*const_cast<Island *>(this)))
@@ -1241,11 +1436,16 @@ bool Island::advance()
     if (m_anim >= 1)
         return false;
     const double t = seconds(std::chrono::steady_clock::now() - m_morphAt);
-    const double response = m_opening ? 0.38 : 0.30, damping = m_opening ? 0.80 : 1.0;
+    const double response = m_opening ? 0.40 : 0.30, damping = m_opening ? 0.86 : 1.0;
     const double v = spring(t, response, damping);
     m_body = lerp(m_from, m_to, v);
-    m_body.width = std::max(1.0, m_body.width);
-    m_body.height = std::max(1.0, m_body.height);
+    // Whole pixels, kept centred on the target's centre: a fractional edge re-antialiases on every
+    // frame and reads as jitter on the rim and the shadow.
+    const double cx = m_to.x + m_to.width / 2;
+    m_body.width = std::max(2.0, 2 * std::round(m_body.width / 2));
+    m_body.height = std::max(1.0, std::round(m_body.height));
+    m_body.x = std::round(cx) - m_body.width / 2;
+    m_body.y = std::round(m_body.y);
     m_anim = std::clamp(t / (response * 1.1), 0.0, 0.999);
     if (t > response * 2.4) {
         m_body = m_to;
@@ -1384,12 +1584,27 @@ void Island::applyGlass()
             items, nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, material() == "acrylic" ? 0.7 : 0.42), "Notch"));
 }
 
+void Island::setSuppressed(bool suppressed)
+{
+    if (suppressed == m_suppressed)
+        return;
+    m_suppressed = suppressed;
+    apply();
+}
+
 void Island::apply()
 {
-    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked) {
+    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked || m_suppressed) {
         m_window->hide();
         m_shown = false;
         return;
+    }
+    // nexiloop desktops: an activity or HUD that comes while a window is held over the
+    // notch waits until the shelf closes.
+    if (m_desks && m_desks->isOpen() && m_state != State::Desks && m_state != State::Approval
+        && m_state != State::Reply) {
+        m_beforeDesks = m_state == State::Compact ? State::Compact : State::Idle;
+        m_state = State::Desks;
     }
     layout();
     if (!m_shown) {
@@ -1408,6 +1623,35 @@ void Island::layout()
         startMorph();
     else if (needsFrames() && !m_frame.isActive())
         m_frame.start();
+}
+
+bool Island::canShowDesks() const
+{
+    return m_shown && !m_locked && m_state != State::Approval && m_state != State::Reply
+            && nexiloop::Config::instance().flag("Island/DesktopShelf", true);
+}
+
+void Island::showDesks(bool show)
+{
+    if (show) {
+        if (m_state != State::Desks) {
+            m_beforeDesks = m_state == State::Hud || m_state == State::Peek || m_state == State::Expanded
+                    ? State::Idle
+                    : m_state;
+            releaseKeyboard();
+        }
+        m_state = State::Desks;
+        apply();
+        return;
+    }
+    if (m_state != State::Desks)
+        return;
+    m_state = m_beforeDesks;
+    if (m_state == State::Idle && !ranked().empty())
+        m_state = State::Compact;
+    if (m_state == State::Compact && ranked().empty())
+        m_state = State::Idle;
+    apply();
 }
 
 void Island::refresh()
@@ -1638,14 +1882,26 @@ void Island::setEditing(bool editing)
     refresh();
 }
 
+double Island::hudShownLevel() const
+{
+    const double t = seconds(std::chrono::steady_clock::now() - m_hudAt);
+    if (reduceMotion() || t > 0.6)
+        return m_hudLevel;
+    return m_hudFrom + (m_hudLevel - m_hudFrom) * std::clamp(spring(t, 0.22, 1.0), 0.0, 1.2);
+}
+
 void Island::hud(const std::string &kind, double level)
 {
     if (m_state == State::Approval || m_state == State::Reply)
         return;
     if (m_state != State::Hud)
         m_before = m_state == State::Expanded || m_state == State::Peek ? State::Idle : m_state;
+    const double to = std::clamp(level, 0.0, 1.0);
+    // A new HUD opens at its level; a change while it shows glides there (key repeat, slider).
+    m_hudFrom = m_state == State::Hud && m_hudKind == kind ? hudShownLevel() : to;
+    m_hudAt = std::chrono::steady_clock::now();
     m_hudKind = kind;
-    m_hudLevel = std::clamp(level, 0.0, 1.0);
+    m_hudLevel = to;
     m_state = State::Hud;
     apply();
     m_hudTimer.setInterval(std::chrono::milliseconds(kind == "airpods" || kind == "headset" ? 3500 : 1600));

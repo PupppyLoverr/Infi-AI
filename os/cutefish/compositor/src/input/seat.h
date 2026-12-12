@@ -159,6 +159,8 @@ public:
     bool focusIsBorrowed() const { return m_focusBorrowed; }
 
     compositor::Surface *pointerFocus() const;
+    // Whether the client under the pointer glides on after a two-finger scroll by itself.
+    bool pointerFocusScrollsKinetically() const;
 
     // `surface` is expected to be a root surface. A `borrowed` focus takes the keys without a leave
     // for the client that has it, since toolkits deactivate on one.

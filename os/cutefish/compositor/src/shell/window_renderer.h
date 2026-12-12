@@ -35,6 +35,7 @@ public:
     const std::vector<const ShellWindow *> &lastPass() const { return m_lastPass; }
 
 private:
+    void traceProduced(const ShellWindow *window);
     compositor::Compositor *m_compositor;
     std::vector<ShellWindow *> m_scheduled;
     std::vector<ShellWindow *> m_pass;

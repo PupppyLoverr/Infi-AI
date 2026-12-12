@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <list>
 #include <optional>
 #include <vector>
@@ -102,6 +103,8 @@ private:
         base::Rect changed;
         // A surface drawn twice in one pass keeps only its first blur.
         bool drawn = false;
+        // nexiloop: when its backdrop was last re-blurred (software GL caps the rate).
+        std::chrono::steady_clock::time_point redone {};
         uint64_t used = 0;
         std::unique_ptr<Texture> result;
     };

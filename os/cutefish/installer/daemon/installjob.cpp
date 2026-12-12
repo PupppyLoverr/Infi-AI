@@ -196,7 +196,7 @@ bool InstallJob::partition()
             continue;
         const std::string name = plan.table() != "gpt"           ? std::string()
                 : partition.mountPoint == "/boot/efi"            ? "EFI"
-                : partition.mountPoint == "/"                    ? "Cutefish"
+                : partition.mountPoint == "/"                    ? "nexiloopOS"
                 : partition.mountPoint == installer::kMountBiosBoot ? "BIOS"
                                                                  : std::string();
         const std::string line = plan::newPartition(partition.start / sector, partition.size / sector,
@@ -258,7 +258,7 @@ bool InstallJob::partition()
                 log("Fast mode failed; formatting and unsquashing instead.\n");
             }
         }
-        const std::string label = target.mountPoint == "/" ? "Cutefish" : target.mountPoint == "/boot/efi" ? "EFI" : "";
+        const std::string label = target.mountPoint == "/" ? "nexiloopOS" : target.mountPoint == "/boot/efi" ? "EFI" : "";
         std::vector<std::string> command = mkfsCommand(target.fsType, label);
         command.push_back(target.device);
         if (!exec(command))
@@ -453,7 +453,7 @@ bool InstallJob::installBootloader()
                    "--recheck"};
         // The removable media path boots firmware that forgets its entries;
         // on a shared EFI system partition it belongs to the other system.
-        if (m_freshEsp)
+        if (m_freshEsp || !fs::exists(inTarget("/boot/efi/EFI/BOOT")))
             command.push_back("--force-extra-removable");
         if (!m_paths.nvram)
             command.push_back("--no-nvram");
@@ -462,6 +462,8 @@ bool InstallJob::installBootloader()
     }
     if (!chroot(command))
         return false;
+    if (m_uefi && m_paths.nvram)
+        ensureBootEntry();
     // The boot menu lists the other systems on this computer and skips the
     // wait when this is the only one.
     std::error_code error;
@@ -481,6 +483,39 @@ bool InstallJob::installBootloader()
             return false;
     }
     return chroot({"update-grub"});
+}
+
+// grub-install can finish without a firmware boot entry (efivarfs read-only or a firmware that
+// drops the write), which left the installed system booting into the UEFI shell. Check, and
+// register the shim ourselves when the entry is missing.
+void InstallJob::ensureBootEntry()
+{
+    std::string entries;
+    chroot({"efibootmgr"}, {}, &entries);
+    std::string lower = entries;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
+    if (lower.find("debian") != std::string::npos || lower.find("nexiloop") != std::string::npos)
+        return;
+    std::string esp;
+    for (const Target& target : m_targets) {
+        if (target.mountPoint == "/boot/efi")
+            esp = target.device;
+    }
+    if (esp.empty())
+        return;
+    const std::string sysfs =
+            file::read("/sys/class/block/" + fs::path(esp).filename().string() + "/partition").value_or("");
+    const std::string number(strings::trimmed(sysfs));
+    if (number.empty())
+        return;
+    const std::string loader = fs::exists(inTarget("/boot/efi/EFI/debian/shimx64.efi")) ? "\\EFI\\debian\\shimx64.efi"
+            : fs::exists(inTarget("/boot/efi/EFI/debian/shimaa64.efi")) ? "\\EFI\\debian\\shimaa64.efi"
+            : fs::exists(inTarget("/boot/efi/EFI/debian/grubaa64.efi")) ? "\\EFI\\debian\\grubaa64.efi"
+                                                                        : "\\EFI\\debian\\grubx64.efi";
+    log("No firmware boot entry after grub-install; adding one for " + loader + ".\n");
+    if (!chroot({"efibootmgr", "--create", "--disk", m_options.disk, "--part", number, "--loader", loader,
+                 "--label", "nexiloopOS"}))
+        log("efibootmgr could not add the boot entry; the removable path still boots.\n");
 }
 
 // The medium carries the packages the live system lacks, as a repository of

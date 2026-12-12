@@ -124,8 +124,8 @@ TEST_F(NotificationServiceTest, AnswersTheSpecsQuestions)
 
     std::string name, vendor, version, spec;
     ASSERT_TRUE(client.call(kService, kPath, kService, "GetServerInformation").read(name, vendor, version, spec));
-    EXPECT_EQ(name, "Cutefish");
-    EXPECT_EQ(vendor, "CutefishOS");
+    EXPECT_EQ(name, "nexiloopOS");
+    EXPECT_EQ(vendor, "nexiloopOS");
     EXPECT_EQ(version, "1.0");
     EXPECT_EQ(spec, "1.2");
 

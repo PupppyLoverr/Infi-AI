@@ -63,6 +63,12 @@ bool Dock::registerService()
                       dbus::ArgumentNames{{"enabled"}, {}});
     object->addMethod("setMagnifiedIconSize", [this](int32_t size) { m_settings.setMagnifiedIconSize(size); },
                       dbus::ArgumentNames{{"size"}, {}});
+    object->addMethod("setLayout",
+                      [this](const std::string &layout) {
+                          if (onSetLayout)
+                              onSetLayout(layout);
+                      },
+                      dbus::ArgumentNames{{"layout"}, {}});
     if (!object->publish() || !m_bus->requestName("org.cutefish.Dock", dbus::Connection::DoNotQueue)) {
         CF_WARNING(cfDock) << "Cannot own org.cutefish.Dock";
         return false;

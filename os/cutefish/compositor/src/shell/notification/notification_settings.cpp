@@ -26,6 +26,26 @@ static NotificationSettings::ApplicationMode toApplicationMode(int64_t value)
     }
 }
 
+static std::vector<std::string> splitKeys(const std::string &list)
+{
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (start <= list.size()) {
+        size_t end = list.find(',', start);
+        if (end == std::string::npos)
+            end = list.size();
+        std::string k = list.substr(start, end - start);
+        while (!k.empty() && k.front() == ' ')
+            k.erase(k.begin());
+        while (!k.empty() && k.back() == ' ')
+            k.pop_back();
+        if (!k.empty())
+            out.push_back(std::move(k));
+        start = end + 1;
+    }
+    return out;
+}
+
 NotificationSettings::NotificationSettings(Applications &applications, std::string path)
     : m_applications(applications)
     , m_path(std::move(path))
@@ -36,6 +56,8 @@ NotificationSettings::NotificationSettings(Applications &applications, std::stri
                                      m_entries.try_emplace(key, std::move(application));
                                  if (!m_ready)
                                      m_doNotDisturb = m_doNotDisturb || stored.doNotDisturb;
+                                 if (!m_focusAllowedSet)
+                                     m_focusAllowed = std::move(stored.focusAllowed);
                                  m_ready = true;
                                  ready();
                                  if (m_doNotDisturb)
@@ -51,6 +73,7 @@ NotificationSettings::Stored NotificationSettings::load(const std::string &path)
     const base::Settings settings(path);
     Stored stored;
     stored.doNotDisturb = settings.boolValue("Notifications/DoNotDisturb", false);
+    stored.focusAllowed = splitKeys(settings.stringValue("Notifications/FocusAllowed"));
     for (const std::string &group : settings.childGroups("Notifications/Applications")) {
         const std::string prefix = "Notifications/Applications/" + group + '/';
         Application application;
@@ -72,6 +95,24 @@ void NotificationSettings::setDoNotDisturb(bool enabled)
         settings.setValue("Notifications/DoNotDisturb", enabled);
     });
     doNotDisturbChanged();
+}
+
+bool NotificationSettings::allowedInFocus(const std::string &key) const
+{
+    return !key.empty() && std::find(m_focusAllowed.begin(), m_focusAllowed.end(), key) != m_focusAllowed.end();
+}
+
+void NotificationSettings::setFocusAllowed(std::vector<std::string> keys)
+{
+    std::erase_if(keys, [](const std::string &k) { return k.empty() || k.find(',') != std::string::npos; });
+    m_focusAllowedSet = true;
+    if (keys == m_focusAllowed)
+        return;
+    m_focusAllowed = std::move(keys);
+    std::string joined;
+    for (const std::string &k : m_focusAllowed)
+        joined += (joined.empty() ? "" : ",") + k;
+    writeSettings(m_path, [joined](base::Settings &settings) { settings.setValue("Notifications/FocusAllowed", joined); });
 }
 
 NotificationSettings::ApplicationMode NotificationSettings::applicationMode(const std::string &key) const

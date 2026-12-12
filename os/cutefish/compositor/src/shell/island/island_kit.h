@@ -75,6 +75,11 @@ double text(ui::Painter &p, const std::string &s, const ui::RectF &box, double s
 // Whether any of the rect lies inside the painter's clip (a partial repaint skips the rest).
 bool visible(const ui::Painter &p, const ui::RectF &r);
 double textWidth(const std::string &s, double size, int weight, bool tabular = false);
+// The size (from `size` down to `minSize` in half points) at which the text fits the width.
+double fittedSize(const std::string &s, double width, double size, double minSize, int weight, bool tabular = false);
+// text() at fittedSize(): a label shrinks a little before it is elided ("Text Capture", not "Text Ca…").
+double fitText(ui::Painter &p, const std::string &s, const ui::RectF &box, double size, double minSize, int weight,
+               ui::Color color, Align align = Align::Left, bool tabular = false);
 // Drops the laid-out text (the island collapsed).
 void releaseText();
 // The text broken into lines at most width wide (at word breaks), at most maxLines of them.

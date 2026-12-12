@@ -51,6 +51,15 @@ struct ShadowLobe {
 std::optional<Color> opaqueBackdrop();
 void setOpaqueBackdrop(std::optional<Color> color);
 
+// A software rasterizer (llvmpipe, softpipe, swrast; a VM without GPU acceleration). The glass
+// keeps its full frosted blur there too, only computed at a lower resolution (backdropQuality).
+bool softwareRendering();
+void setSoftwareRendering(bool software);
+// NEXILOOP_REDUCE_EFFECTS=1: no live blur at all; blurred surfaces get a translucent tint.
+bool reducedEffects();
+// Called (on the thread that sets it) when it changes.
+void addSoftwareRenderingObserver(std::function<void()> callback);
+
 inline bool usesOpaqueBackdrop(const GlassParams &glass)
 {
     return !glass.ignoresOpaqueBackdrop && opaqueBackdrop().has_value();

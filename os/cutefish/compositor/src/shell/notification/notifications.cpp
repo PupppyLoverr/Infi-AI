@@ -67,6 +67,11 @@ bool Notifications::registerServices()
     object->addMethod("setApplicationMode",
                       [this](const std::string &key, int32_t mode) { m_settings.setApplicationMode(key, mode); },
                       dbus::ArgumentNames{{"key", "mode"}, {}});
+    // nexiloop Focus: the applications that may still show banners under Do Not Disturb.
+    object->addMethod("setFocusAllowed",
+                      [this](const std::vector<std::string> &keys) { m_settings.setFocusAllowed(keys); },
+                      dbus::ArgumentNames{{"keys"}, {}});
+    object->addProperty("focusAllowed", [this] { return m_settings.focusAllowed(); });
     object->addSignal("doNotDisturbChanged", "");
     object->addSignal("applicationsChanged", "");
     object->addProperty("doNotDisturb", [this] { return m_settings.doNotDisturb(); });

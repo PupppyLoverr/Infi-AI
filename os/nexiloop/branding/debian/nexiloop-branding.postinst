@@ -20,9 +20,19 @@ if [ "$1" = configure ]; then
         ln -sf nexiloop-wave.jpg /usr/share/backgrounds/cutefishos/default.jpg
     fi
     divert /usr/lib/os-release.debian /usr/lib/os-release
+    if [ "$(dpkg-divert --listpackage /usr/lib/os-release)" = cutefish-release ] &&
+       [ -f /usr/lib/os-release ] && [ ! -L /usr/lib/os-release ]; then
+        install -Dm644 /usr/lib/os-release /var/lib/nexiloop-branding/os-release.cutefish
+    fi
     ln -sf nexiloop/os-release /usr/lib/os-release
     divert /etc/lsb-release.debian /etc/lsb-release
     ln -sf /usr/lib/nexiloop/lsb-release /etc/lsb-release
+    for name in issue issue.net; do
+        divert "/etc/$name.debian" "/etc/$name"
+        if [ "$(dpkg-divert --listpackage "/etc/$name")" = nexiloop-branding ]; then
+            ln -sf "/usr/lib/nexiloop/$name" "/etc/$name"
+        fi
+    done
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
         plymouth-set-default-theme nexiloop || true
     fi

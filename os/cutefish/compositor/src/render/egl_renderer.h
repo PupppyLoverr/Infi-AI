@@ -26,6 +26,7 @@
 #include "render/gl_program.h"
 #include "render/gl_render_pass.h"
 #include "render/gpu_timer.h"
+#include "render/output_renderer.h"
 #include "render/renderer.h"
 #include "base/region.h"
 #include "base/timer.h"
@@ -37,7 +38,7 @@ struct gbm_surface;
 namespace cutefish::render {
 
 // DRM/KMS lives entirely outside it.
-class EglRenderer : public Renderer, public DmaBufDevice
+class EglRenderer : public OutputRenderer, public DmaBufDevice
 {
 public:
     ~EglRenderer() override;
@@ -49,7 +50,7 @@ public:
     std::unique_ptr<EglRenderTarget> createTarget(gbm_surface *surface, const base::Size &size);
 
     // Must be called before an output destroys its target.
-    void releaseTarget(EglRenderTarget *target);
+    void releaseTarget(RenderTarget *target) override;
 
     void setOutputContext(OutputRenderContext context) override;
     bool beginFrame(RenderTarget *target) override;
@@ -61,19 +62,26 @@ public:
     void waitFence(const SyncFence &fence) override;
     SyncFence createReleaseFence() override;
 
-    void invalidateFrame();
+    void invalidateFrame() override;
 
     // For a CRTC without a CTM.
-    void tintFrame(const ColorTransform &transform);
+    void tintFrame(const ColorTransform &transform) override;
 
     // Otherwise the drawn frame takes a release fence.
-    bool marksDrawn() const { return m_timer.available(); }
+    bool marksDrawn() const override { return m_timer.available(); }
 
     // Without the submission a fence forces.
-    GpuTimer::Mark markDrawn();
+    GpuTimer::Mark markDrawn() override;
 
     // Empty until it has.
-    std::optional<GpuTimer::Time> drawnAt(const GpuTimer::Mark &mark);
+    std::optional<GpuTimer::Time> drawnAt(const GpuTimer::Mark &mark) override;
+
+    DmaBufDevice *dmaBufDevice() override { return this; }
+
+    std::shared_ptr<Texture> importFrame(const DmaBufAttributes &attributes) override
+    {
+        return importDmaBuf(attributes);
+    }
 
     void clear(const Color &color) override;
     void fillRect(const base::Rect &rect, const Color &color) override;

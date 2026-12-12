@@ -32,7 +32,24 @@ struct GlassTokens {
     static constexpr double kLevelTolerance = 0.05;
     static constexpr double kSpecular = 0.32;
     static constexpr double kSheen = 0.10;
+    // Defaults of the user-facing 0..1 knobs; at these the look is exactly
+    // the audited tokens above.
+    static constexpr double kDefaultRim = 1.0;      // x kRimWidth
+    static constexpr double kDefaultVibrancy = 0.5; // saturation 1 + 0.9 * v = 1.45
+    static constexpr double kDefaultSpecular = kSpecular;
 };
+
+// The glass knobs from shell.conf, read live (the file is reread when it
+// changes):
+//   [Appearance] Rim=0..1  Vibrancy=0..1  Specular=0..1
+//   [MenuBar]    Logo=nexiloop|avatar
+struct Look {
+    double rim = GlassTokens::kDefaultRim;
+    double vibrancy = GlassTokens::kDefaultVibrancy;
+    double specular = GlassTokens::kDefaultSpecular;
+    bool avatarMenu = false; // the menu bar's first item shows the user picture
+};
+Look look();
 
 Material material(const std::string &surface = {});
 std::string materialName(Material material);

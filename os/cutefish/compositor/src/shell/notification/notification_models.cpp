@@ -302,12 +302,17 @@ void NotificationBanners::invokeAction(uint32_t id, const std::string &actionKey
         m_server.invokeAction(id, actionKey);
 }
 
+void NotificationBanners::reply(uint32_t id, const std::string &text)
+{
+    m_server.reply(id, text);
+}
+
 void NotificationBanners::add(const Notification &notification)
 {
     const bool critical = notification.urgency >= 2;
     if (m_bannersSuppressed
         || (!critical
-            && (m_settings.doNotDisturb()
+            && ((m_settings.doNotDisturb() && !m_settings.allowedInFocus(notification.applicationKey()))
                 || m_settings.applicationMode(notification.applicationKey()) == NotificationSettings::CenterOnly))) {
         m_history.add(notification);
         return;
@@ -360,7 +365,12 @@ void NotificationBanners::onRemoved(uint32_t id, NotificationServer::CloseReason
     const Notification &notification = m_notifications[size_t(row)];
     if (reason == NotificationServer::CloseReason::Expired) {
         Notification archived = notification;
+        // nexiloop: a reply can still be typed from the Notification Centre.
         archived.actions.clear();
+        for (const Notification::Action &action : notification.actionList()) {
+            if (action.key == "inline-reply")
+                archived.actions = {action.key, action.label};
+        }
         m_history.add(archived);
     } else {
         fileThread().post([directory = m_server.imageDirectory(), image = notification.image,

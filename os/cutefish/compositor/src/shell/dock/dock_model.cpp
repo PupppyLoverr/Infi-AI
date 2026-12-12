@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <thread>
 
 #include "base/application_bundle.h"
 #include "base/i18n.h"
@@ -23,6 +24,46 @@
 using cutefish::i18n::tr;
 
 namespace cutefish::shell {
+
+namespace {
+
+// nexiloop: an app unpacked outside the package system (/opt/zen, ~/Applications/…) has no
+// desktop entry and no theme icon under its app id, so the Dock showed a blank tile. Its own
+// icon is looked for beside its executable: Firefox-based browsers (Zen, Floorp, LibreWolf…)
+// keep it in browser/chrome/icons/default, Electron and most tarballs at the top or in icons/.
+std::string bundledIcon(int64_t pid, const std::string &appId)
+{
+    namespace fs = std::filesystem;
+    if (pid <= 0)
+        return {};
+    std::error_code error;
+    const fs::path exe = fs::read_symlink("/proc/" + std::to_string(pid) + "/exe", error);
+    if (error || exe.empty())
+        return {};
+    const std::string path = exe.string();
+    if (path.starts_with("/usr/") || path.starts_with("/bin/") || path.starts_with("/sbin/"))
+        return {};
+    const fs::path dir = exe.parent_path();
+    const std::string name = exe.filename().string();
+    const std::vector<fs::path> candidates {
+            dir / "browser/chrome/icons/default/default128.png",
+            dir / "browser/chrome/icons/default/default64.png",
+            dir / "chrome/icons/default/default128.png",
+            dir / (appId + ".svg"), dir / (appId + ".png"),
+            dir / (name + ".svg"), dir / (name + ".png"),
+            dir / "icon.svg", dir / "icon.png",
+            dir / "icons" / (appId + ".png"), dir / "icons/128x128.png", dir / "icons/icon.png",
+            dir / "resources/app/icon.png", dir / "resources/icon.png",
+            dir.parent_path() / "share/icons/hicolor/128x128/apps" / (appId + ".png"),
+    };
+    for (const fs::path &candidate : candidates) {
+        if (fs::is_regular_file(candidate, error))
+            return candidate.string();
+    }
+    return {};
+}
+
+} // namespace
 
 namespace pinned_applications {
 
@@ -805,7 +846,11 @@ void DockModel::syncApplication(const std::string &application)
         const TaskWindow *client = m_windows.window(windows.front());
         const std::string title = client ? client->title : std::string();
         item->visibleName = title.empty() ? application : title;
-        item->iconName = toLower(application);
+        const std::string bundled = client ? bundledIcon(client->pid, toLower(application)) : std::string();
+        item->iconName = bundled.empty() ? toLower(application) : bundled;
+        // nexiloop: an app with no desktop entry (a tarball in /opt such as Zen) also gets one made
+        // for it, so it can be kept in the Dock and shows in Launchpad.
+        adoptOrphan(item, client ? client->pid : 0);
     }
 
     if (!created) {
@@ -815,6 +860,135 @@ void DockModel::syncApplication(const std::string &application)
     m_items.push_back(std::move(created));
     rowsInserted(count() - 1, 1);
     sectionsChanged();
+}
+
+namespace {
+
+namespace fs = std::filesystem;
+
+std::string userApplicationsDir()
+{
+    const char *data = getenv("XDG_DATA_HOME");
+    const char *home = getenv("HOME");
+    return (data && *data ? std::string(data) : std::string(home ? home : "/tmp") + "/.local/share") + "/applications";
+}
+
+// The best icon file shipped beside a program: Firefox-family browsers keep theirs under
+// browser/chrome/icons/default; otherwise the largest PNG/SVG named like the app or "icon",
+// "logo" or "default" within three levels.
+std::string findBundledIcon(const fs::path &dir, const std::string &appId)
+{
+    std::error_code ec;
+    for (const char *size : {"default128.png", "default256.png", "default64.png", "default48.png"}) {
+        const fs::path p = dir / "browser/chrome/icons/default" / size;
+        if (fs::exists(p, ec))
+            return p.string();
+    }
+    std::string best;
+    long bestScore = -1;
+    fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+    int visited = 0;
+    for (; it != end && !ec && visited < 20000; it.increment(ec), ++visited) {
+        if (it.depth() > 3) {
+            it.disable_recursion_pending();
+            continue;
+        }
+        if (!it->is_regular_file(ec))
+            continue;
+        const std::string ext = it->path().extension().string();
+        if (ext != ".png" && ext != ".svg")
+            continue;
+        std::string name = it->path().filename().string();
+        std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+        const bool named = name.find(appId) != std::string::npos || name.find("icon") != std::string::npos
+                || name.find("logo") != std::string::npos || name.find("default") != std::string::npos;
+        if (!named)
+            continue;
+        long score = ext == ".svg" ? 1000 : 0;
+        for (int px : {512, 256, 128, 64, 48, 32})
+            if (name.find(std::to_string(px)) != std::string::npos || it->path().string().find(std::to_string(px) + "x") != std::string::npos) {
+                score += px;
+                break;
+            }
+        if (score > bestScore) {
+            bestScore = score;
+            best = it->path().string();
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+void DockModel::adoptOrphan(DockItem *item, int64_t pid)
+{
+    const std::string appId = toLower(item->id);
+    if (pid <= 0 || appId.empty() || appId.find_first_of("/ \t\n") != std::string::npos
+        || std::find(m_adopted.begin(), m_adopted.end(), appId) != m_adopted.end())
+        return;
+    m_adopted.push_back(appId);
+    std::error_code ec;
+    const fs::path exe = fs::read_symlink("/proc/" + std::to_string(pid) + "/exe", ec);
+    // Programs under /usr come from packages, which bring their own entries (a missing match
+    // there is a naming problem, not an orphan).
+    if (ec || exe.empty() || exe.string().rfind("/usr/", 0) == 0)
+        return;
+    const std::string desktopFile = userApplicationsDir() + "/" + appId + ".desktop";
+    if (fs::exists(desktopFile, ec))
+        return;
+    std::string name = item->id;
+    if (!name.empty())
+        name[0] = char(::toupper(name[0]));
+    std::thread([exe, appId, name, desktopFile] {
+        std::error_code ec;
+        fs::path program = exe;
+        // A Firefox-style launcher (zen next to zen-bin) starts the app properly.
+        const std::string stem = exe.filename().string();
+        if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, "-bin") == 0) {
+            const fs::path launcher = exe.parent_path() / stem.substr(0, stem.size() - 4);
+            if (fs::exists(launcher, ec))
+                program = launcher;
+        }
+        const std::string icon = findBundledIcon(exe.parent_path(), appId);
+        fs::create_directories(fs::path(desktopFile).parent_path(), ec);
+        FILE *f = fopen((desktopFile + ".part").c_str(), "w");
+        if (!f)
+            return;
+        fprintf(f, "[Desktop Entry]\nType=Application\nName=%s\nExec=%s %%u\nIcon=%s\nStartupWMClass=%s\n"
+                   "Terminal=false\nCategories=Utility;\nX-Nexiloop-Generated=true\n",
+                name.c_str(), program.string().c_str(), icon.empty() ? appId.c_str() : icon.c_str(), appId.c_str());
+        fclose(f);
+        fs::rename(desktopFile + ".part", desktopFile, ec);
+        std::fprintf(stderr, "dock: made %s for %s (icon %s)\n", desktopFile.c_str(), program.c_str(), icon.c_str());
+    }).detach();
+}
+
+std::string DockModel::revealPath(const std::string &id) const
+{
+    const DockItem *item = findById(id);
+    if (!item)
+        return {};
+    std::error_code ec;
+    if (const DesktopEntryPtr entry = m_applications.byId(item->id)) {
+        const std::vector<std::string> command = entry->command();
+        if (!command.empty() && !command.front().empty() && command.front()[0] == '/'
+            && command.front().rfind("/usr/", 0) != 0) {
+            const fs::path program = fs::canonical(command.front(), ec);
+            if (!ec)
+                return program.parent_path().string();
+        }
+    }
+    if (!item->desktopPath.empty())
+        return fs::path(item->desktopPath).parent_path().string();
+    for (uint64_t window : item->windows) {
+        const TaskWindow *client = m_windows.window(window);
+        if (!client || client->pid <= 0)
+            continue;
+        const fs::path exe = fs::read_symlink("/proc/" + std::to_string(client->pid) + "/exe", ec);
+        if (!ec)
+            return exe.parent_path().string();
+    }
+    return {};
 }
 
 void DockModel::onActiveChanged(uint64_t window)

@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+# Remove only eager startup. Keep the vendor's D-Bus alias and socket activation.
+defer() {
+    target=$1 unit=$2 bus=$3
+    activation=/usr/share/dbus-1/system-services/$bus.service
+    [ -f "$activation" ] || return 0
+    alias=$(sed -n 's/^SystemdService=//p' "$activation")
+    if [ "$alias" = "$unit" ] || { [ -n "$alias" ] && [ -e "/etc/systemd/system/$alias" ]; }; then
+        rm -f "/etc/systemd/system/$target.wants/$unit"
+    fi
+}
+if [ -e /etc/systemd/system/sockets.target.wants/avahi-daemon.socket ]; then
+    defer multi-user.target avahi-daemon.service org.freedesktop.Avahi
+fi
+defer multi-user.target wpa_supplicant.service fi.w1.wpa_supplicant1
+defer graphical.target udisks2.service org.freedesktop.UDisks2
+defer graphical.target accounts-daemon.service org.freedesktop.Accounts
+
+# Tune only active compressed swap. Keep kernel defaults for disk swap or failed zram.
+mkdir -p /etc/systemd/system/dev-zram0.swap.wants
+ln -sf ../nexiloop-zram-tune.service /etc/systemd/system/dev-zram0.swap.wants/nexiloop-zram-tune.service

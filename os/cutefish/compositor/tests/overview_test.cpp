@@ -640,7 +640,7 @@ TEST_F(OverviewTest, ADeskDraggedAlongTheBarTakesItsNewPlaceAndTheNamesFollowThe
     ASSERT_EQ(3u, shown.size());
     EXPECT_TRUE(shown[0].dragged);
     EXPECT_EQ(slots[0].bounds.translated(30, 0), shown[0].bounds);
-    EXPECT_EQ("Desk 1", shown[0].name);
+    EXPECT_EQ("Desktop 1", shown[0].name);
 
     const double step = slots[1].bounds.x() - slots[0].bounds.x();
     moveTo(from + base::PointF(step * 0.6, 0));
@@ -666,7 +666,7 @@ TEST_F(OverviewTest, ADeskDraggedAlongTheBarTakesItsNewPlaceAndTheNamesFollowThe
     for (size_t index = 0; index < shown.size(); ++index) {
         EXPECT_FALSE(shown[index].dragged);
         EXPECT_EQ(slots[index].bounds, shown[index].bounds);
-        EXPECT_EQ("Desk " + std::to_string(index + 1), shown[index].name);
+        EXPECT_EQ("Desktop " + std::to_string(index + 1), shown[index].name);
     }
     EXPECT_EQ(uintptr_t(first), shown[2].id);
     EXPECT_TRUE(shown[2].active);
@@ -736,7 +736,7 @@ TEST_F(OverviewTest, ThreeFingersUpFollowAndDownLeave)
     };
 
     input.onPointerGestureBegin(at(now), input::GestureType::Swipe, 3);
-    swipe(10);
+    swipe(1);
     EXPECT_EQ(State::Hidden, overview->state());
     input.onPointerGestureEnd(at(now), input::GestureType::Swipe, false);
 

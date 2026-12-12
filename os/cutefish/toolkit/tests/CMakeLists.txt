@@ -114,8 +114,9 @@ target_compile_definitions(cutefish-toolkit-embedded-tests
 
 gtest_discover_tests(cutefish-toolkit-embedded-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
-# The GL interface Skia gets, read with a Skia of the test's own.
-add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp)
+# The GL interface Skia gets, read with a Skia of the test's own, and whether
+# a machine's GPU draws in hardware.
+add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp gpu/render_device_test.cpp)
 target_link_libraries(cutefish-toolkit-gl-interface-tests PRIVATE cutefish-toolkit skia GTest::gtest GTest::gtest_main)
 gtest_discover_tests(cutefish-toolkit-gl-interface-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
@@ -168,12 +169,13 @@ add_executable(cutefish-toolkit-wayland-tests
     wayland/output_test.cpp
     wayland/seat_test.cpp
     wayland/selection_test.cpp
+    wayland/shm_buffers_test.cpp
     wayland/status_item_test.cpp
     wayland/window_hints_test.cpp
     ${TEST_PROTOCOL_SOURCES}
 )
 target_include_directories(cutefish-toolkit-wayland-tests PRIVATE ${TEST_PROTOCOL_DIR})
-target_link_libraries(cutefish-toolkit-wayland-tests PRIVATE cutefish-toolkit GTest::gtest_main
+target_link_libraries(cutefish-toolkit-wayland-tests PRIVATE cutefish-toolkit skia GTest::gtest_main
     PkgConfig::WaylandServer PkgConfig::WaylandClient PkgConfig::Xkbcommon Threads::Threads)
 
 gtest_discover_tests(cutefish-toolkit-wayland-tests PROPERTIES FIXTURES_REQUIRED isolation)

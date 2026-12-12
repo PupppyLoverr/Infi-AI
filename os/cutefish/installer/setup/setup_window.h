@@ -6,6 +6,7 @@
 #include "ui/window.h"
 
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace cutefish::ui {
@@ -15,7 +16,9 @@ class Animation;
 class Page;
 class LanguagePage;
 class TimeZonePage;
+struct TimeZone;
 class OptionsPage;
+class BrowserPage;
 class FinishPage;
 
 // The sixteen pages of the nexiloop Setup Assistant (§6.1): hello, language, accessibility, Wi-Fi,
@@ -49,9 +52,13 @@ private:
     std::vector<Page*> m_pages;
     LanguagePage* m_language = nullptr;
     TimeZonePage* m_timeZone = nullptr;
+    bool m_timeZoneSet = false;
+    const ::TimeZone* chosenZone() const;
+    static std::string currentTimeZone();
     OptionsPage *m_accessibility = nullptr, *m_wifi = nullptr, *m_migrate = nullptr, *m_aiTools = nullptr,
                 *m_agents = nullptr, *m_intelligence = nullptr, *m_extras = nullptr, *m_analytics = nullptr,
-                *m_focus = nullptr, *m_look = nullptr, *m_browser = nullptr;
+                *m_focus = nullptr, *m_look = nullptr;
+    BrowserPage* m_browser = nullptr;
     FinishPage* m_finish = nullptr;
     int m_step = Hello;
     std::unique_ptr<cutefish::ui::Animation> m_transition;

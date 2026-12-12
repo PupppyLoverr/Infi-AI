@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "render/egl_renderer.h"
+#include "render/renderer.h"
 
 #include <GLES3/gl3.h>
 // Extension declarations require the core GL types first.
@@ -534,10 +535,39 @@ void EglRenderer::beginBackdropPass(uint64_t scope, const std::vector<KeptBackdr
         m_backdrop->beginPass(scope, fresh);
 }
 
+namespace {
+
+// The see-through tint a glass surface gets with NEXILOOP_REDUCE_EFFECTS=1, without live blur: the
+// surface's fill colour if it sets one, else its tint, at a density between frosted and clear.
+Color softwareFrost(const GlassParams &glass)
+{
+    if (glass.fillColor[3] > 0)
+        return Color{glass.fillColor[0], glass.fillColor[1], glass.fillColor[2],
+                     std::clamp(glass.fillColor[3], 0.45f, 0.72f) * glass.opacity};
+    return Color{glass.tintRed * 0.82f, glass.tintGreen * 0.82f, glass.tintBlue * 0.84f,
+                 std::clamp(glass.tintAlpha * 4.0f, 0.45f, 0.62f) * glass.opacity};
+}
+
+} // namespace
+
 void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const base::Rect &clip,
                                      const GlassParams &glass, const ui::Path &shape,
                                      uint64_t owner)
 {
+    // nexiloop: without live blur (NEXILOOP_REDUCE_EFFECTS=1) the glass stays translucent: its own tint,
+    // made a little denser so text over it stays readable, and no per-frame blur cost.
+    if (m_current && !m_backdrop && reducedEffects()) {
+        const base::Rect area = bounds.intersected(clip);
+        if (!area.isEmpty()) {
+            RoundedShape rounded;
+            rounded.bounds = base::RectF(bounds);
+            rounded.radius = radius;
+            pushRoundedClip(rounded);
+            fillRect(area, softwareFrost(glass));
+            popRoundedClip();
+        }
+        return;
+    }
     if (!m_current || !m_backdrop)
         return;
     const double scale = rasterScale();
@@ -585,6 +615,24 @@ void EglRenderer::drawBackgroundBlur(const base::Rect &bounds, int radius, const
 void EglRenderer::drawBackgroundBlurItems(const base::Rect &bounds, const std::vector<BackdropItem> &items,
                                           const base::Rect &clip, const GlassParams &glass, uint64_t owner)
 {
+    if (m_current && !m_backdrop && reducedEffects() && !items.empty() && !bounds.isEmpty()) {
+        const Color frost = softwareFrost(glass);
+        for (const BackdropItem &item : items) {
+            base::RectF rect = item.rect;
+            if (!item.clip.isEmpty())
+                rect = rect.intersected(item.clip);
+            rect = rect.intersected(base::RectF(clip));
+            if (rect.isEmpty())
+                continue;
+            RoundedShape rounded;
+            rounded.bounds = item.rect;
+            rounded.radius = item.circular ? std::min(item.rect.width(), item.rect.height()) / 2 : item.radius;
+            pushRoundedClip(rounded);
+            fillRectF(rect, Color{frost.r, frost.g, frost.b, frost.a * item.opacity});
+            popRoundedClip();
+        }
+        return;
+    }
     if (!m_current || !m_backdrop || items.empty() || bounds.isEmpty())
         return;
     const double scale = rasterScale();

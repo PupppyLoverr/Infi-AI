@@ -36,6 +36,8 @@ def emit(deb_dir: str, sha: str, arch: str) -> None:
 
 
 REQUIRED_PACKAGES = {
+    "cutefish-toolkit",
+    "nexiloop-installer",
     "nexiloop-notes",
     "nexiloop-terminal",
     "nexiloop-branding",
@@ -46,6 +48,9 @@ REQUIRED_PACKAGES = {
     "nexiloop-compositor",
     "nexiloop-filemanager",
     "nexiloop-hifi",
+    "nexiloop-intelligence",
+    "nexiloop-window-controls",
+    "nexiloop-store",
     "nexiloop-setup-assistant",
 }
 
@@ -55,7 +60,25 @@ def verify(manifest_path: str, expected_sha: str) -> None:
         m = json.load(fh)
     if m.get("source_sha") != expected_sha:
         sys.exit(f"SHA mismatch: {m.get('source_sha')} != {expected_sha}")
-    pkgs = {p["package"] for p in m.get("packages", [])}
+    directory = os.path.dirname(manifest_path)
+    arch = m["arch"]
+    if os.path.basename(manifest_path) != f"manifest-{arch}.json":
+        sys.exit("Wrong manifest architecture")
+    files = {os.path.basename(path) for path in glob.glob(os.path.join(directory, "*.deb"))}
+    pkgs = set()
+    for package in m["packages"]:
+        name, file = package["package"], package["file"]
+        if file not in files or name in pkgs or package["arch"] not in (arch, "all"):
+            sys.exit(f"Missing, duplicate or wrong-architecture package: {file}")
+        files.remove(file)
+        pkgs.add(name)
+        path = os.path.join(directory, file)
+        with open(path, "rb") as fh:
+            digest = hashlib.file_digest(fh, "sha256").hexdigest()
+        if os.path.getsize(path) != package["bytes"] or digest != package["sha256"]:
+            sys.exit(f"Package contents changed: {file}")
+    if files:
+        sys.exit(f"Unlisted packages: {', '.join(sorted(files))}")
     missing = sorted(REQUIRED_PACKAGES - pkgs)
     if missing:
         sys.exit(f"required packages missing from manifest: {', '.join(missing)}")

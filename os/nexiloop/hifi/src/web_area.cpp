@@ -156,6 +156,10 @@ void WebArea::createView()
         WKPreferencesSetCanvasUsesAcceleratedDrawing(preferences, false);
         WKPreferencesSetAccelerated2DCanvasEnabled(preferences, false);
         WKPreferencesSetWebGLEnabled(preferences, false);
+        // Avoid creating a GL context and a shader compiler per software-rendered page.
+        WKStringRef hardware = WKStringCreateWithUTF8CString("HardwareAccelerationEnabled");
+        WKPreferencesSetInternalDebugFeatureForKey(preferences, false, hardware);
+        WKRelease(hardware);
         WKPageConfigurationSetPreferences(page, preferences);
         WKRelease(preferences);
     }

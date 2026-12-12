@@ -194,7 +194,7 @@ TEST(WindowTest, HeaderButtonsStartOnAWholePixel)
         Theme theme = saved;
         theme.coloredWindowControls = colored;
         Theme::setCurrent(theme);
-        const double spacing = colored ? 1 : 6;
+        const double spacing = colored ? 0 : 6;
         const double row = 3 * 22 + 2 * spacing;
         Window window;
         auto column = std::make_unique<Column>();

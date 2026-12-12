@@ -9,6 +9,11 @@ project(cutefish-compositor
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# GCC fuses multiply-adds on aarch64 by default, which moves pointer and blur arithmetic off the results
+# x86-64 gives (and the tests expect); keep each operation rounded on its own everywhere.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-ffp-contract=off)
+endif()
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -366,6 +371,21 @@ add_library(cutefish-input-dbus STATIC src/input/dbus_export.cpp src/input/dbus_
 target_include_directories(cutefish-input-dbus PUBLIC src)
 target_link_libraries(cutefish-input-dbus PUBLIC cutefish-core Cutefish::ToolkitBase)
 
+# Trackpad gesture logic with no compositor dependencies, so it is unit-tested on its own.
+add_library(cutefish-gestures STATIC
+    src/input/gesture_options.h
+    src/input/kinetic_scroll_clients.cpp
+    src/input/kinetic_scroll_clients.h
+    src/input/scroll_inertia.cpp
+    src/input/scroll_inertia.h
+    src/input/touchpad_click.h
+    src/input/touchpad_edge_swipe.cpp
+    src/input/touchpad_edge_swipe.h
+)
+target_include_directories(cutefish-gestures PUBLIC src)
+target_link_libraries(cutefish-gestures PUBLIC Cutefish::ToolkitBase)
+set_target_properties(cutefish-gestures PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(cutefish-mouse-settings STATIC
     src/input/mouse_settings.cpp
     src/input/mouse_settings.h
@@ -379,7 +399,7 @@ add_library(cutefish-mouse-settings STATIC
     src/input/touchscreen_settings.h
 )
 target_include_directories(cutefish-mouse-settings PUBLIC src)
-target_link_libraries(cutefish-mouse-settings PUBLIC cutefish-input-dbus)
+target_link_libraries(cutefish-mouse-settings PUBLIC cutefish-input-dbus cutefish-gestures)
 
 add_library(cutefish-keyboard-settings STATIC
     src/input/keyboard_settings.cpp
@@ -435,7 +455,7 @@ add_library(cutefish-input STATIC
     src/input/input_manager.h
 )
 target_include_directories(cutefish-input PUBLIC src)
-target_link_libraries(cutefish-input PUBLIC cutefish-display cutefish-compositor-core Cutefish::ToolkitBase
+target_link_libraries(cutefish-input PUBLIC cutefish-gestures cutefish-display cutefish-compositor-core Cutefish::ToolkitBase
     PkgConfig::Xkbcommon)
 set_target_properties(cutefish-input PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -692,10 +712,10 @@ add_library(cutefish-wayland-shell STATIC
     src/wayland/protocols/window_hints.h
     src/wayland/protocols/window_placement.cpp
     src/wayland/protocols/window_placement.h
-    src/wayland/protocols/background_effect.cpp
-    src/wayland/protocols/background_effect.h
     src/wayland/protocols/surface_blur.cpp
     src/wayland/protocols/surface_blur.h
+    src/wayland/protocols/background_effect.cpp
+    src/wayland/protocols/background_effect.h
     src/wayland/protocols/kwin_blur.cpp
     src/wayland/protocols/kwin_blur.h
     src/wayland/protocols/xdg_decoration.cpp
@@ -790,6 +810,17 @@ add_library(cutefish-render STATIC
     src/render/gaussian_kernel.h
     src/render/color_transform.h
     src/render/texture.h
+    src/render/output_renderer.h
+    src/render/scoped_value.h
+    src/render/cpu_texture.cpp
+    src/render/cpu_texture.h
+    src/render/cpu_raster.cpp
+    src/render/cpu_raster.h
+    src/render/cpu_renderer.cpp
+    src/render/cpu_renderer.h
+    src/render/cpu_backdrop.cpp
+    src/render/cpu_backdrop.h
+    src/render/cpu_blur.cpp
 )
 target_include_directories(cutefish-render PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(cutefish-render
@@ -827,6 +858,8 @@ add_library(cutefish-backend STATIC
     src/backend/drm/drm_cursor.h
     src/backend/drm/scanout_controller.cpp
     src/backend/drm/scanout_controller.h
+    src/backend/drm/drm_cpu_target.cpp
+    src/backend/drm/drm_cpu_target.h
     src/backend/drm/drm_framebuffer.cpp
     src/backend/drm/drm_framebuffer.h
     src/backend/drm/drm_output.cpp
@@ -924,9 +957,10 @@ add_library(cutefish-shell STATIC
 target_include_directories(cutefish-shell PUBLIC src)
 target_link_libraries(cutefish-shell PUBLIC cutefish-wm cutefish-input cutefish-display
     cutefish-decoration cutefish-toolkit-host cutefish-shell-common PRIVATE cutefish-wayland-shell)
-target_compile_definitions(cutefish-shell PRIVATE
-    CUTEFISH_SHELL_DATA_DIR="${CMAKE_INSTALL_FULL_DATADIR}/cutefish-compositor/shell")
-install(DIRECTORY data/shell/ DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-compositor/shell)
+set(CUTEFISH_SHELL_INSTALL_DIR "${CMAKE_INSTALL_FULL_DATADIR}/cutefish-compositor/shell"
+    CACHE PATH "Shell artwork installed alongside this compositor")
+target_compile_definitions(cutefish-shell PRIVATE CUTEFISH_SHELL_DATA_DIR="${CUTEFISH_SHELL_INSTALL_DIR}")
+install(DIRECTORY data/shell/ DESTINATION ${CUTEFISH_SHELL_INSTALL_DIR})
 
 add_library(cutefish-headless STATIC
     src/backend/headless/headless_backend.cpp

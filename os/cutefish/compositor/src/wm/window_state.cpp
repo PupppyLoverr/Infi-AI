@@ -210,6 +210,8 @@ void WindowState::enterState(WindowStateType next)
         if (m_window->hasObserver(observer))
             observer->onWindowStateTypeChanged(m_window, previous);
     }
+    if (WindowManager *manager = m_window->manager())
+        manager->windowStateChanged(m_window);
 }
 
 void WindowState::updateMinimizeTarget()

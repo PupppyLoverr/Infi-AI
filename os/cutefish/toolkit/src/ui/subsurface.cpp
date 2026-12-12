@@ -181,7 +181,9 @@ Subsurface::Subsurface(Window* window, Stacking stacking)
         return;
     auto* parent = static_cast<wayland::WaylandWindow*>(window->m_platform.get());
     wayland::Connection& connection = parent->connection();
-    if (!connection.subcompositor() || !parent->shell())
+    // Without a GPU (Application::softwareRendering()) there is no GL to
+    // draw a subsurface with: callers draw in software, as headless.
+    if (!connection.subcompositor() || !parent->shell() || !parent->gpuContext())
         return;
 
     d->window = window;
@@ -208,7 +210,7 @@ Subsurface::Subsurface(Window* window, Stacking stacking)
     d->surfaceOnQueue = static_cast<wl_surface*>(wl_proxy_create_wrapper(d->surface));
     wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(d->surfaceOnQueue), d->queue);
 
-    gpu::EglContext& gpu = parent->gpuContext();
+    gpu::EglContext& gpu = *parent->gpuContext();
     d->eglDisplay = gpu.display();
     d->eglConfig = gpu.config();
     const EGLint attributes[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE};

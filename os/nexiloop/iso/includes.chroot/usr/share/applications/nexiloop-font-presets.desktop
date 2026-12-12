@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Font Presets
+Exec=cutefish-terminal -e nexiloop-fonts-menu
+Icon=preferences-desktop-font
+Categories=System;Settings;

@@ -22,8 +22,9 @@ struct SubsurfacePrivate;
 // the window keeps every pointer event. Its EGL context is its own and
 // shares nothing with the window's.
 //
-// Wayland only. Headless and embedded windows have none: isValid() is false
-// and beginFrame() returns an empty size, so such callers draw in software.
+// Wayland only. Headless and embedded windows have none, nor do windows drawn
+// with the CPU (Application::softwareRendering()): isValid() is false and
+// beginFrame() returns an empty size, so such callers draw in software.
 class Subsurface
 {
 public:

@@ -78,7 +78,21 @@ static Color closeGlyphColor(Window& window, double headerHeight)
     return image.pixel(x, y);
 }
 
-TEST(WindowHintsTest, HeaderDarkModeTintsTheButtonsWhateverTheTheme)
+class PlateControlsTest : public testing::Test
+{
+    Theme saved = Theme::current();
+
+    void SetUp() override
+    {
+        Theme theme = saved;
+        theme.coloredWindowControls = false;
+        Theme::setCurrent(theme);
+    }
+
+    void TearDown() override { Theme::setCurrent(saved); }
+};
+
+TEST_F(PlateControlsTest, HeaderDarkModeTintsTheButtonsWhateverTheTheme)
 {
     const bool wasDark = Theme::current().darkMode;
     Window window;
@@ -107,7 +121,7 @@ TEST(WindowHintsTest, HeaderDarkModeTintsTheButtonsWhateverTheTheme)
     EXPECT_EQ(window.headerDarkMode(), wasDark);
 }
 
-TEST(WindowHintsTest, CenteredHeaderButtons)
+TEST_F(PlateControlsTest, CenteredHeaderButtons)
 {
     Window window;
     auto column = std::make_unique<Column>();
@@ -127,7 +141,7 @@ TEST(WindowHintsTest, CenteredHeaderButtons)
     EXPECT_NE(dump.find("device 65 11 22 22"), std::string::npos) << dump;
 }
 
-TEST(WindowHintsTest, WindowControlPlatesHoverOneAtATime)
+TEST_F(PlateControlsTest, WindowControlPlatesHoverOneAtATime)
 {
     Window window;
     auto column = std::make_unique<Column>();
@@ -170,7 +184,7 @@ TEST(WindowHintsTest, ColoredWindowControlGlyphsShowAcrossTheWholeRow)
     // the minimize line, which sits a little above its plate's middle.
     const auto centres = [&] {
         const Image image = window.grab();
-        return std::pair{int(image.pixel(20, 22).r), int(image.pixel(43, 21).r)};
+        return std::pair{int(image.pixel(20, 22).r), int(image.pixel(42, 19).r)};
     };
     const auto [closeRest, minimizeRest] = centres();
     // The gap between close and minimize, over minimize, and over maximize.

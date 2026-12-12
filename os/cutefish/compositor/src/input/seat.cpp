@@ -18,6 +18,7 @@
 #include "input/hit_test.h"
 #include "input/keyboard.h"
 #include "input/pointer.h"
+#include "input/pointer_delegate.h"
 #include "input/seat_observer.h"
 #include "input/touch.h"
 
@@ -390,6 +391,15 @@ void Seat::setFocusedSurface(compositor::Surface *surface, bool borrowed)
     notifySurfaceFocused(m_focusedSurface, lostFocus);
     m_shortcutsInhibition.update();
     m_pointerConstraints.update();
+}
+
+bool Seat::pointerFocusScrollsKinetically() const
+{
+    for (const Pointer *pointer : m_pointers) {
+        if (pointer->focusedSurface() && pointer->delegate())
+            return pointer->delegate()->handlesKineticScrolling();
+    }
+    return false;
 }
 
 compositor::Surface *Seat::pointerFocus() const

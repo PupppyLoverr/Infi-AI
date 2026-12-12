@@ -5,11 +5,57 @@
 #include "backend/drm/drm_selection.h"
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 #include <xf86drm.h>
 
 namespace cutefish::backend {
+
+RendererPreference parseRendererPreference(const char* value)
+{
+    const std::string text = value ? value : "";
+    if (text == "gl")
+        return RendererPreference::Gl;
+    if (text == "cpu")
+        return RendererPreference::Cpu;
+    return RendererPreference::Auto;
+}
+
+bool hasGpu(const RenderHardware& hardware)
+{
+    if (!hardware.renderNode)
+        return false;
+    if (hardware.driver == "virtio_gpu" && hardware.virtio3d && !*hardware.virtio3d)
+        return false;
+    // vkms and the like draw nothing themselves.
+    return hardware.driver != "vkms";
+}
+
+bool isSoftwareRasterizer(const std::string& glRenderer)
+{
+    std::string name = glRenderer;
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return char(std::tolower(c)); });
+    for (const char* known : {"llvmpipe", "softpipe", "swrast", "software rasterizer"}) {
+        if (name.find(known) != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+RendererKind chooseRenderer(RendererPreference preference, const RenderHardware& hardware)
+{
+    switch (preference) {
+    case RendererPreference::Gl:
+        return RendererKind::Gl;
+    case RendererPreference::Cpu:
+        return RendererKind::Cpu;
+    case RendererPreference::Auto:
+        break;
+    }
+    return hasGpu(hardware) ? RendererKind::Gl : RendererKind::Cpu;
+}
 
 bool isDesktopOutput(const ConnectorInfo& connector)
 {

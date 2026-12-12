@@ -256,7 +256,7 @@ std::vector<std::vector<std::string>> imageCopyCommands(const std::string& image
                 + " bs=16M conv=sparse,fsync iflag=fullblock status=none"},
         {"e2fsck", "-fy", device},
         {"resize2fs", device},
-        {"tune2fs", "-U", "random", "-L", "Cutefish", device},
+        {"tune2fs", "-U", "random", "-L", "nexiloopOS", device},
     };
 }
 

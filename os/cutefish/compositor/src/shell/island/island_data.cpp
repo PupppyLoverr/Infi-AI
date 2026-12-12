@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <sstream>
@@ -695,8 +696,142 @@ StockQuote parseStooq(std::string_view csv)
 
 // ---- Misc ------------------------------------------------------------------
 
+Agenda upNext(const std::vector<CalendarEvent> &events, time_t now, size_t maxRows)
+{
+    Agenda a;
+    for (size_t i = 0; i < events.size(); ++i)
+        if (events[i].allDay && a.rows.size() < maxRows)
+            a.rows.push_back(i);
+    for (size_t i = 0; i < events.size(); ++i) {
+        const CalendarEvent &e = events[i];
+        if (e.allDay)
+            continue;
+        if (e.end <= now) {
+            ++a.done;
+            continue;
+        }
+        if (a.rows.size() >= maxRows)
+            continue;
+        if (a.current < 0 && e.start <= now)
+            a.current = int(a.rows.size());
+        a.rows.push_back(i);
+    }
+    return a;
+}
+
+std::string agendaDetail(const CalendarEvent &e, time_t now, const std::string &startText, const std::string &endText)
+{
+    if (e.allDay)
+        return "All day";
+    const auto minutes = [](time_t s) {
+        const long m = long((s + 59) / 60);
+        if (m < 60)
+            return std::to_string(m) + " min";
+        const long h = m / 60, r = m % 60;
+        return std::to_string(h) + " h" + (r ? " " + std::to_string(r) + " min" : std::string());
+    };
+    if (e.start <= now && now < e.end)
+        return "Now · " + minutes(e.end - now) + " left";
+    if (e.start > now && e.start - now <= 3600)
+        return "in " + minutes(e.start - now) + " · " + startText;
+    return startText + "\u2013" + endText;
+}
+
+MemoryUse parseMeminfo(std::string_view text)
+{
+    double total = -1, avail = -1, free = 0, buffers = 0, cached = 0, swapTotal = 0, swapFree = 0;
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string_view::npos)
+            end = text.size();
+        const std::string_view line = text.substr(at, end - at);
+        at = end + 1;
+        const size_t colon = line.find(':');
+        if (colon == std::string_view::npos)
+            continue;
+        const std::string key(line.substr(0, colon));
+        const double kb = atof(std::string(line.substr(colon + 1)).c_str());
+        if (key == "MemTotal")
+            total = kb;
+        else if (key == "MemAvailable")
+            avail = kb;
+        else if (key == "MemFree")
+            free = kb;
+        else if (key == "Buffers")
+            buffers = kb;
+        else if (key == "Cached")
+            cached = kb;
+        else if (key == "SwapTotal")
+            swapTotal = kb;
+        else if (key == "SwapFree")
+            swapFree = kb;
+    }
+    MemoryUse m;
+    if (total <= 0)
+        return m;
+    if (avail < 0) // kernels before 3.14
+        avail = free + buffers + cached;
+    m.total = total * 1024;
+    m.used = std::clamp(total - avail, 0.0, total) * 1024;
+    m.swap = swapTotal > 0 ? std::clamp(1 - swapFree / swapTotal, 0.0, 1.0) : 0;
+    return m;
+}
+
+double relativeLuminance(uint32_t rgb)
+{
+    const auto lin = [](double c) {
+        c /= 255;
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin((rgb >> 16) & 0xFF) + 0.7152 * lin((rgb >> 8) & 0xFF) + 0.0722 * lin(rgb & 0xFF);
+}
+
+uint32_t accentFromPalette(uint32_t a, uint32_t b, uint32_t c, uint32_t fallback)
+{
+    const auto saturation = [](uint32_t v) {
+        const int r = (v >> 16) & 0xFF, g = (v >> 8) & 0xFF, bl = v & 0xFF;
+        const int mx = std::max({r, g, bl}), mn = std::min({r, g, bl});
+        return mx == 0 ? 0.0 : double(mx - mn) / mx;
+    };
+    uint32_t best = fallback;
+    double bestScore = 0;
+    for (uint32_t v : {a, b, c}) {
+        const int mx = std::max({int((v >> 16) & 0xFF), int((v >> 8) & 0xFF), int(v & 0xFF)});
+        // Colourful and not near black: a vivid mid-tone beats a pale or a dark one.
+        const double score = saturation(v) * std::min(1.0, mx / 96.0);
+        if (score > bestScore) {
+            bestScore = score;
+            best = v;
+        }
+    }
+    if (bestScore < 0.22)
+        return fallback;
+    // Lift towards white until it reads on black.
+    double r = (best >> 16) & 0xFF, g = (best >> 8) & 0xFF, bl = best & 0xFF;
+    // First scale up to full brightness (keeps the hue), then mix with white.
+    const double mx = std::max({r, g, bl});
+    if (mx > 0 && mx < 235) {
+        const double k = 235 / mx;
+        r *= k;
+        g *= k;
+        bl *= k;
+    }
+    for (int i = 0; i < 12; ++i) {
+        const uint32_t v = (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(bl);
+        if (relativeLuminance(v) >= 0.30)
+            return v;
+        r += (255 - r) * 0.12;
+        g += (255 - g) * 0.12;
+        bl += (255 - bl) * 0.12;
+    }
+    return (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(bl);
+}
+
 std::string humanBytes(double bytes)
 {
+    if (bytes < 1)
+        return "Zero KB";
     const char *units[] = {"bytes", "KB", "MB", "GB", "TB"};
     int u = 0;
     while (bytes >= 1000 && u < 4) {

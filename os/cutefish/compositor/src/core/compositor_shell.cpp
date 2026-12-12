@@ -4,6 +4,7 @@
 
 #include "core/compositor_shell.h"
 
+#include <cstdlib>
 #include <malloc.h>
 #include <unistd.h>
 
@@ -23,6 +24,7 @@
 #include "accelerators/menu_shortcut.h"
 #include "auth/auth_view.h"
 #include "shell/desktopwidgets/desktop_widgets.h"
+#include "shell/desktopwidgets/screen_corners.h"
 #include "shell/scenes/scenes.h"
 #include "shell/stagemanager/stage_manager.h"
 #include "shell/snaplayouts/snap_layouts_popover.h"
@@ -82,6 +84,7 @@
 #include "shell/common/app_launcher.h"
 #include "shell/spotlight/spotlight.h"
 #include "shell/dock/taskbar/taskbar.h"
+#include "wm/show_desktop_controller.h"
 #include "shell/desktopwidgets/desktop_clock.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/clipboard/clipboard_store.h"
@@ -105,6 +108,8 @@
 #include "wayland/protocol_globals.h"
 #include "wayland/protocols/image_capture.h"
 #include "wayland/protocols/input_method.h"
+#include "backend/drm/drm_cpu_target.h"
+#include "render/cpu_texture.h"
 #include "wayland/protocols/dmabuf_feedback_manager.h"
 #include "wayland/protocols/dmabuf_scanout_policy.h"
 #include "wayland/protocols/linux_dmabuf.h"
@@ -200,6 +205,24 @@ std::vector<std::string> memoryStats(shell::Wallpaper *wallpaper)
         lines.push_back(formatted("gl large: %dx%d%s %.1f MiB %s", large.size.width(), large.size.height(),
                                   large.mipmapped ? " mipmapped" : "", mib(large.bytes),
                                   large.label ? large.label : "(unlabelled)"));
+    }
+    // What the CPU renderer holds: textures, the shadow buffers it draws into, and the
+    // dumb buffers the display scans out.
+    const render::CpuTexture::Usage cpuTextures = render::CpuTexture::usage();
+    const render::CpuRenderTarget::MemoryUsage shadows = render::CpuRenderTarget::memoryUsage();
+    const backend::DrmCpuTarget::Usage scanouts = backend::DrmCpuTarget::usage();
+    if (cpuTextures.owned.textures || shadows.buffers || scanouts.buffers) {
+        lines.push_back(formatted("cpu textures in texels: %zu owned %.1f MiB", cpuTextures.owned.textures,
+                                  mib(cpuTextures.owned.bytes)));
+        lines.push_back(formatted("cpu render buffers: %zu, %.1f MiB", shadows.buffers, mib(shadows.bytes)));
+        lines.push_back(formatted("cpu scanout buffers: %zu, %.1f MiB", scanouts.buffers, mib(scanouts.bytes)));
+        auto cpuByLabel = cpuTextures.byLabel;
+        std::sort(cpuByLabel.begin(), cpuByLabel.end(),
+                  [](const auto &a, const auto &b) { return a.second.bytes > b.second.bytes; });
+        for (const auto &[label, count] : cpuByLabel) {
+            lines.push_back(formatted("cpu owned by %s: %zu, %.1f MiB", label ? label : "(unlabelled)",
+                                      count.textures, mib(count.bytes)));
+        }
     }
     const ui::EmbeddedGpu::CacheUsage skia = toolkit::gpuCacheUsage();
     lines.push_back(formatted("skia: %d resources, %.1f MiB, purgeable %.1f MiB", skia.resources, mib(skia.bytes),
@@ -323,6 +346,13 @@ CompositorShell::CompositorShell(const CompositorOptions &options)
     m_windowManager.setDisplayManager(&m_displayManager);
     m_windowManager.setFrameProvider(&m_decorationProvider);
     m_windowManager.setVisualStyle(m_decorationTheme.visualStyle());
+    // nexiloop: only the top bar reserves space; the dock floats over maximized, snapped and new
+    // windows, which run to the bottom of the screen (macOS). NEXILOOP_DOCK_RESERVES=1 restores
+    // Cutefish's reserved dock (the upstream tests expect it).
+    if (const char *reserves = std::getenv("NEXILOOP_DOCK_RESERVES"); !reserves || std::string(reserves) != "1") {
+        for (wm::ScreenEdge edge : {wm::ScreenEdge::Bottom, wm::ScreenEdge::Left, wm::ScreenEdge::Right})
+            m_windowManager.setZoneFloats(edge, true);
+    }
     m_decorationTheme.addObserver(this);
     m_compositorSubscriptions.push_back(
             m_compositor.frameStarted.connect([this](double frameTimeMs) {
@@ -604,6 +634,8 @@ bool CompositorShell::init()
                 },
                 m_windowManager.overview());
         // A frame drawn ahead keeps the overview's first frame after idle on time.
+        m_gestureHandler->setShowDesktop(m_windowManager.showDesktop());
+        m_gestureHandler->setOptions([this] { return m_inputManager.gestureOptions(); });
         m_gestureHandler->setWarmUp([this] {
             m_backend->expectAnimation();
             for (const auto &output : m_backend->allOutputs())
@@ -765,6 +797,14 @@ void CompositorShell::initShell()
     dockService->minimizedWindows().hideLaunchpad = [launchpadService] { launchpadService->hide(); };
     if (m_acceleratorDelegate)
         m_acceleratorDelegate->launchpadToggle = [launchpadService] { launchpadService->toggle(); };
+    // nexiloop: the trackpad's pinch with a thumb and three fingers opens Launchpad.
+    if (m_gestureHandler) {
+        wm::WmGestureHandler::Actions actions;
+        actions.toggleLaunchpad = [launchpadService] { launchpadService->toggle(); };
+        actions.launchpadVisible = [launchpadService] { return launchpadService->isShown(); };
+        actions.hideLaunchpad = [launchpadService] { launchpadService->hide(); };
+        m_gestureHandler->setActions(std::move(actions));
+    }
     auto menuBar = std::make_unique<shell::MenuBar>(
             environment.bus, environment.bus ? base::dbus::Connection::system(mainLoop()) : nullptr,
             &m_shell->tasks(), preferencesFile("shell"));
@@ -772,6 +812,9 @@ void CompositorShell::initShell()
     auto *bar = m_shell->addComponent(
             std::make_unique<shell::MenuBarWindow>(m_shell.get(), std::move(menuBar)));
     bar->setWallpaper(wallpaper);
+    // nexiloop: a two-finger swipe left from the trackpad's right edge opens Notification Center.
+    m_shellSubscriptions.push_back(
+            m_inputManager.notificationEdgeSwiped.connect([bar] { bar->openNotificationCenter(); }));
     if (m_computerControl) {
         bar->setAgentControl(m_computerControl->isActive());
         bar->onStopAgentControl = [this] { m_computerControl->stop(); };
@@ -959,6 +1002,10 @@ void CompositorShell::initShell()
     islandSources.replyTo = [notifications](uint32_t id, const std::string &text) {
         notifications->notifications().server().reply(id, text);
     };
+    islandSources.wallpaper = [wallpaper]() -> std::string {
+        const shell::Wallpaper::Background &background = wallpaper->background();
+        return background.type == 0 ? background.path : std::string();
+    };
     auto *island = m_shell->addComponent(std::make_unique<shell::Island>(m_shell.get(), islandSources));
     *lockIsland = island;
     // nexiloop: a notification that takes an inline reply offers it in the notch.
@@ -979,6 +1026,9 @@ void CompositorShell::initShell()
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
     if (shell::nexiloop::Config::instance().flag("Appearance/DesktopWidgets", true))
         m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
+    // nexiloop: rounded screen corners, off unless Appearance/ScreenCorners=true.
+    if (shell::ScreenCorners::enabled())
+        m_shell->addComponent(std::make_unique<shell::ScreenCorners>(m_shell.get()));
     // nexiloop (W09): the desktop big clock, off until [Desktop] BigClock=true.
     m_shell->addComponent(std::make_unique<shell::DesktopClock>(m_shell.get()));
     // nexiloop: Stage Manager (off until turned on: Control Center tile or dock.conf stage_manager).
@@ -989,7 +1039,7 @@ void CompositorShell::initShell()
     m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
             [island, screenshot] { island->setRecording(screenshot->isRecording()); }));
     osd->onPresented = [island](shell::Osd::Kind kind, double position) {
-        if (!shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
+        if (island->isSuppressed() || !shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
             !shell::nexiloop::Config::instance().flag("Island/Enabled", true))
             return false;
         island->hud(kind == shell::Osd::Kind::Brightness || kind == shell::Osd::Kind::KeyboardBrightness
@@ -1002,6 +1052,20 @@ void CompositorShell::initShell()
     spotlightSources.clipboard = clipboardTexts;
     spotlightSources.copyClipboard = [clipboard](int row) { clipboard->history().copy(row); };
     spotlightSources.run = runCommand;
+    spotlightSources.copyText = [clipboard](const std::string &text) { clipboard->history().copyText(text); };
+    spotlightSources.openSettings = [this](const std::string &page) { m_shell->openSettings({"-m", page}); };
+    spotlightSources.special = [this, clipboard](const std::string &id) {
+        if (id == "overview") {
+            if (wm::OverviewController *overview = m_windowManager.overview())
+                overview->toggle();
+            return true;
+        }
+        if (id == "clipboard") {
+            clipboard->history().toggle();
+            return true;
+        }
+        return false;
+    };
     auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), spotlightSources));
     // nexiloop (W01): the Taskbar Dock layout, shown instead of the macOS Dock when [Dock] Layout=taskbar.
     shell::TaskbarSources taskbarSources;
@@ -1031,6 +1095,23 @@ void CompositorShell::initShell()
         std::fprintf(stderr, "taskbar: clock -> notification centre (open=%d)\n", int(notifications->centre().isOpen()));
         notifications->centre().toggle(window, base::Point(g.x() + g.width(), g.y()));
     };
+    taskbarSources.controlCentre = [controlCenter, taskbarHolder](const ui::RectF &anchor) {
+        shell::Taskbar *bar = *taskbarHolder;
+        shell::ShellWindow *window = bar ? bar->window() : nullptr;
+        if (!window)
+            return;
+        using Panel = shell::MenuBarPanels::Panel;
+        if (controlCenter->isOpen(Panel::ControlCenter)) {
+            controlCenter->closePanels();
+            return;
+        }
+        controlCenter->openPanel(Panel::ControlCenter, window,
+                                 base::Rect(int(anchor.x), int(anchor.y), int(anchor.width), int(anchor.height)));
+    };
+    taskbarSources.showDesktop = [this] {
+        if (wm::ShowDesktopController *showDesktop = m_windowManager.showDesktop())
+            showDesktop->toggle();
+    };
     auto *taskbar = m_shell->addComponent(
             std::make_unique<shell::Taskbar>(m_shell.get(), dockService, std::move(taskbarSources)));
     *taskbarHolder = taskbar;
@@ -1054,9 +1135,24 @@ void CompositorShell::initShell()
             w->hide();
         }
     };
+    // nexiloop: the Windows and dock-only layouts have no top bar and no notch.
+    taskbar->layoutChanged = [bar, island](shell::Taskbar::Layout layout) {
+        const bool topBar = layout == shell::Taskbar::Layout::MacOS;
+        std::fprintf(stderr, "desktop layout: %s\n", shell::Taskbar::layoutName(layout));
+        bar->setSuppressed(!topBar);
+        island->setSuppressed(!topBar);
+    };
+    dockService->onSetLayout = [taskbar](const std::string &layout) {
+        const bool ok = shell::Taskbar::writeLayout(layout);
+        taskbar->poll();
+        return ok;
+    };
     taskbar->poll();
 
-    if (!m_options.noDrm) {
+    // nexiloop: NEXILOOP_HEADLESS_SERVICES=1 publishes the shell's D-Bus services in --no-drm runs
+    // too, so a headless test session on a build box can switch layouts and take screenshots.
+    const char *headlessServices = getenv("NEXILOOP_HEADLESS_SERVICES");
+    if (!m_options.noDrm || (headlessServices && *headlessServices == '1')) {
         island->registerService();
         spotlight->registerService();
         osd->registerService();
@@ -1411,13 +1507,17 @@ bool CompositorShell::initDrm()
         return false;
 
     // linux-dmabuf can only be advertised once the renderer exists: what it
-    // advertises is exactly what this EGL/GBM stack can import.
-    m_compositor.setDmaBufDevice(m_backend->renderer());
+    // advertises is exactly what this EGL/GBM stack can import. The CPU
+    // renderer reads no DMA-BUFs, so clients there fall back to wl_shm.
+    render::DmaBufDevice *dmaBufDevice = m_backend->renderer()->dmaBufDevice();
+    m_compositor.setDmaBufDevice(dmaBufDevice);
     m_globals->imageCapture()->setRenderer(m_backend->renderer());
-    m_dmabufGlobal = wayland::LinuxDmabufGlobal::create(m_server->display(), &m_compositor,
-                                                        m_backend->renderer());
+    m_dmabufGlobal = wayland::LinuxDmabufGlobal::create(m_server->display(), &m_compositor, dmaBufDevice);
     if (!m_dmabufGlobal) {
-        CF_WARNING(cfWayland) << "linux-dmabuf is unavailable on this device";
+        if (dmaBufDevice)
+            CF_WARNING(cfWayland) << "linux-dmabuf is unavailable on this device";
+        else
+            CF_INFO(cfWayland) << "linux-dmabuf is not offered: the CPU renderer reads shared memory only";
     } else {
         auto *feedback = m_dmabufGlobal->feedbackManager();
         feedback->setScanoutFormats([this]() -> wayland::ScanoutFormats {
@@ -1519,7 +1619,9 @@ bool CompositorShell::initDisplay()
 #endif
     m_displayRuntime->backgroundReady = [this] { return !m_wallpaper || m_wallpaper->isReady(); };
     m_displayRuntime->lockRequested = [this] {
-        m_sessionController.requestLock();
+        // Displays powering off (the idle policy) lock the session, but never cancel an unlock
+        // the user is completing nor relock right after one.
+        m_sessionController.requestAutomaticLock();
         m_secureScene.finishTransition();
     };
     m_displayRuntime->capturePending = [this](const std::string &output) {

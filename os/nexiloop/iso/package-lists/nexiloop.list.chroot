@@ -13,6 +13,7 @@ libnotify-bin
 plymouth
 plymouth-themes
 nexiloop-setup-assistant
+nexiloop-installer
 nexiloop-hifi
 weston
 bubblewrap
@@ -20,3 +21,11 @@ xdg-utils
 nexiloop-notes
 cutefish-computer-use
 nexiloop-intelligence
+nexiloop-window-controls
+nexiloop-store
+power-profiles-daemon
+lm-sensors
+smartmontools
+pciutils
+fonts-jetbrains-mono
+passt

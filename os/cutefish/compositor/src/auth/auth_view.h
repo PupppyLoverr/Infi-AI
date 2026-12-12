@@ -24,6 +24,7 @@
 namespace cutefish::ui {
 class Animation;
 class ColumnLayout;
+class ImageView;
 class Window;
 } // namespace cutefish::ui
 
@@ -140,6 +141,8 @@ private:
     std::optional<std::time_t> m_fixedClock;
     bool m_blocked = false;
     std::string m_layout = "classic";
+    // nexiloop: official nL monogram on the login greeter.
+    ui::ImageView *m_logo = nullptr;
     // nexiloop: the login screen's greeting, rotating through the 19 and resting on greeting 0.
     RaisedLabel *m_greeting = nullptr;
     std::vector<std::string> m_greetings;

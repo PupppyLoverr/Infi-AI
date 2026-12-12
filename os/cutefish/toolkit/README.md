@@ -39,6 +39,16 @@ make
 `examples/` has a demo window, `cutefish-toolkit-demo`, and
 `cutefish-toolkit-gallery` with every control.
 
+## Drawing without a GPU
+
+Windows draw with OpenGL ES through Skia. On a machine whose GPU does not draw in hardware (no DRM
+render node, or a virtual display without 3D such as virtio-gpu without virgl, bochs, cirrus, qxl or
+simpledrm) GL would run in software on llvmpipe, which costs tens of megabytes in every process that
+loads it. There the toolkit draws with the CPU into shared-memory (`wl_shm`) buffers instead and loads
+no GL driver at all. `CUTEFISH_SOFTWARE_RENDERING=1` asks for CPU drawing anywhere, and `=0` for GL
+anywhere. Subsurfaces, which other threads draw with GL, are not made then: their users draw in
+software, as they do headless.
+
 ## License
 
 BSD-3-Clause; see [LICENSE](LICENSE).

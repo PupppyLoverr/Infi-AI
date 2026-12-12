@@ -101,7 +101,7 @@ TEST(Scenes, FindsScenesByNameOnly)
 namespace cutefish::shell::scenes {
 TEST(Scenes, BuiltInScenesAreValid)
 {
-    for (const char *name : {"winter", "autumn", "night", "ocean"}) {
+    for (const char *name : {"winter", "autumn", "night", "ocean", "forest"}) {
         std::string error;
         const auto scene = loadScene(std::string(NEXILOOP_SCENES_DIR) + "/" + name, &error);
         ASSERT_TRUE(scene) << name << ": " << error;

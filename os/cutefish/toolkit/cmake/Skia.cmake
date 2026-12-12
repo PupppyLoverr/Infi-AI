@@ -41,6 +41,9 @@ set(SKIA_ARGS
     "skia_enable_fontmgr_custom_embedded = false"
     "skia_enable_fontmgr_custom_empty = false"
 )
+if(CMAKE_CXX_COMPILER_LAUNCHER MATCHES "(^|/)ccache$")
+    list(APPEND SKIA_ARGS "cc_wrapper = \"${CMAKE_CXX_COMPILER_LAUNCHER}\"")
+endif()
 list(JOIN SKIA_ARGS "\n" SKIA_ARGS_CONTENT)
 # GN picks up args.gn on its own and regenerates when it changes; CONFIGURE
 # keeps the file untouched while the arguments stay the same.

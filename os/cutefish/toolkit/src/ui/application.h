@@ -82,6 +82,12 @@ public:
     // that run on a private one; it follows no appearance or language there.
     // Set before the application is made.
     static void setHeadlessSessionBus(bool enabled);
+    // For a background process that is mostly without windows, as the
+    // polkit agent or the session services: the graphics driver and the
+    // fonts load when the first window or text needs them, not at start,
+    // which keeps an idle process tens of megabytes smaller. Set before the
+    // application is made.
+    static void setLoadOnDemand(bool enabled);
 
     const std::vector<std::string>& arguments() const { return m_arguments; }
     Platform platform() const { return m_platform; }
@@ -105,7 +111,10 @@ public:
     bool isConnectionLost() const;
     // Wayland only.
     wayland::Connection& connection() const { return *m_connection; }
-    gpu::EglContext& gpu() const { return *m_gpu; }
+    // Loaded on first use with setLoadOnDemand().
+    gpu::EglContext& gpu() const;
+    static bool softwareRendering();
+    gpu::EglContext* windowGpu() const { return softwareRendering() ? nullptr : &gpu(); }
     // Waits for the fonts the first time, which load on a thread of their
     // own while the application starts.
     TextContext& text() const;
@@ -187,7 +196,7 @@ private:
     std::unique_ptr<base::EventLoop> m_ownedLoop;
     base::EventLoop* m_loop = nullptr;
     std::unique_ptr<wayland::Connection> m_connection;
-    std::unique_ptr<gpu::EglContext> m_gpu;
+    mutable std::unique_ptr<gpu::EglContext> m_gpu;
     mutable std::unique_ptr<TextContext> m_text;
     mutable std::thread m_textLoader;
     mutable bool m_fontsChangedWhileLoading = false;

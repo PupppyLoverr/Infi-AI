@@ -6,6 +6,7 @@
 #define CUTEFISH_DECORATION_DECORATION_H_
 
 #include <memory>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -115,6 +116,9 @@ private:
     // Empty while the pointer holds it.
     std::optional<int32_t> m_pressTouch;
     base::Point m_pressTouchPoint;
+    // Zoom held with Alt, or past spec::kLongPressMs, goes full screen.
+    bool m_pressAlt = false;
+    std::chrono::steady_clock::time_point m_pressedAt;
 
     input::Timestamp m_lastTitleBarPress {};
     base::Point m_lastTitleBarPressPoint;

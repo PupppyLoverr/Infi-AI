@@ -1,0 +1,15 @@
+[Unit]
+Description=nexiloop settings bridge (Cupertino Settings -> Cutefish)
+# Started by the session (the autostart entry starts this unit) or by D-Bus activation of one of
+# the names it serves; restarted if it fails, which the old plain autostart never was.
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.cupertino.Session1
+ExecStart=/usr/bin/nexiloop-settingsd
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target

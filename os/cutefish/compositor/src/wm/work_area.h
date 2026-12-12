@@ -30,6 +30,14 @@ public:
     bool clear(const void* token);
 
     bool isEmpty() const { return m_zones.empty(); }
+
+    // nexiloop: a zone on a floating edge is drawn over windows instead of reserving space, the
+    // way the macOS dock floats over a zoomed window. By default only the top edge (the top bar)
+    // reserves; the bottom, left and right edges (the dock in any position) float, as the
+    // compositor shell sets up (a bare ExclusiveZones reserves every edge). Returns true
+    // when the work area has to be recomputed.
+    bool setFloats(ScreenEdge edge, bool floats);
+    bool floats(ScreenEdge edge) const;
     bool hasYieldingZone() const;
 
     // Reservations on the same edge do not stack: the largest wins.
@@ -39,6 +47,7 @@ public:
 
 private:
     std::map<const void*, Zone> m_zones;
+    bool m_floats[4] = {false, false, false, false}; // Top, Bottom, Left, Right
 };
 
 } // namespace cutefish::wm

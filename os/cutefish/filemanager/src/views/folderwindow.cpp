@@ -12,6 +12,7 @@
 #include "views/sidebar.h"
 #include "views/style.h"
 #include "views/tagbar.h"
+#include "dialogs/edittagsdialog.h"
 #include "core/tags.h"
 #include "core/lister.h"
 
@@ -1123,12 +1124,31 @@ void FolderWindow::updateBlur()
     m_window->setBackgroundBlur({0, 0, std::min(size.width, left + radius), size.height}, radius);
 }
 
+void FolderWindow::showEditTags(std::vector<std::string> paths, FolderModel* model)
+{
+    // The folder refreshes once the tags are written; the page may be gone by then.
+    const std::weak_ptr<bool> alive = m_alive;
+    showEditTagsDialog(m_window.get(), std::move(paths), [this, alive, model] {
+        if (alive.expired())
+            return;
+        for (size_t i = 0; i < size_t(tabCount()); ++i) {
+            if (&m_tabs[i].page->model() == model) {
+                model->refresh();
+                break;
+            }
+        }
+    });
+}
+
 void FolderWindow::showContextMenu(ui::PointF position)
 {
     FolderPage* page = currentPage();
     if (!page)
         return;
-    m_menu = createFolderMenu(page->model());
+    FolderModel* model = &page->model();
+    m_menu = createFolderMenu(page->model(), [this, model](std::vector<std::string> paths) {
+        showEditTags(std::move(paths), model);
+    });
     m_menu->popup(m_window.get(), position);
 }
 

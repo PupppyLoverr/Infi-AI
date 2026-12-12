@@ -40,6 +40,10 @@ fn shell_conf() -> PathBuf {
 pub enum Action {
     Call { dest: &'static str, path: &'static str, iface: &'static str, method: &'static str, arg: Arg },
     Shell { section: &'static str, key: &'static str, value: String },
+    /// A key in one of Cutefish's own files under ~/.config/cutefish/ (e.g. the menu bar's controls
+    /// in services.conf, which the compositor's menu bar reads), for settings Cutefish has no
+    /// D-Bus setter for. Ported from the nexiloop-debian-cutefish branch's Cutefish backend (J12/B7).
+    Cutefish { file: &'static str, section: &'static str, key: &'static str, value: String },
     /// The weather widget's place: ~/.config/nexiloop/weather.conf, then a fetch (nexiloop-weather.service).
     Weather { place: String, latitude: f64, longitude: f64 },
 }
@@ -50,6 +54,8 @@ pub enum Arg {
     I(i32),
     D(f64),
     S(String),
+    // A string array (D-Bus "as").
+    L(Vec<String>),
 }
 
 const SERVICES: &str = "org.cutefish.Services";
@@ -140,6 +146,10 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(mode) = get("mode") {
                 out.push(appearance("setDarkMode", Arg::B(mode == "dark")));
             }
+            // The window lights (os/nexiloop/window-controls): on unless turned off.
+            if let Some(v) = on("colored_window_controls") {
+                out.push(appearance("setColoredWindowControls", Arg::B(v)));
+            }
             // nexiloop's Appearance detail (Control Center / Settings): materials and the notch.
             if let Some(m) = get("material").filter(|m| ["normal", "acrylic", "glass"].contains(m)) {
                 out.push(shell("Appearance", "Material", m));
@@ -147,6 +157,16 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(level) = get("glass_level").and_then(|v| v.parse::<f64>().ok()) {
                 out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
                 out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
+            }
+            // Rounded screen corners (off by default).
+            if let Some(v) = on("screen_corners") {
+                out.push(shell("Appearance", "ScreenCorners", v.to_string()));
+            }
+            // The glass knobs (J8): rim, vibrancy and highlight, each 0..1.
+            for (key, target) in [("glass_rim", "Rim"), ("glass_vibrancy", "Vibrancy"), ("glass_specular", "Specular")] {
+                if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
+                    out.push(shell("Appearance", target, format!("{:.2}", v.clamp(0.0, 1.0))));
+                }
             }
             if let Some(n) = get("notch_material").filter(|m| ["black", "glass"].contains(m)) {
                 out.push(shell("Island", "NotchMaterial", n));
@@ -180,8 +200,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(style) = get("style") {
                 out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
             }
-            // Desktop & Dock > Dock layout (W01): the macOS dock or the Windows 12 style taskbar.
-            if let Some(l) = get("Layout").filter(|l| ["macos", "taskbar"].contains(l)) {
+            // Desktop & Dock > Desktop layout: the macOS dock (default), the Windows 11 taskbar or the
+            // dock-only layout ("unified"; "taskbar" is its old name).
+            if let Some(l) = get("Layout").filter(|l| ["macos", "windows", "unified", "taskbar"].contains(l)) {
                 out.push(shell("Dock", "Layout", l));
             }
             if let Some(a) = get("TaskbarAlign").filter(|a| ["center", "left"].contains(a)) {
@@ -215,6 +236,16 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 if let Some(v) = on(key) {
                     out.push(shell("MenuBar", leak(format!("Show{item}")), v.to_string()));
                 }
+            }
+            // Cutefish's menu bar reads its controls from ~/.config/cutefish/services.conf
+            // [MenuBar] ShowWiFi/ShowBattery/ShowSound/ShowBluetooth (menu_bar.cpp kControlKeys).
+            for (key, target) in [("show.wifi", "ShowWiFi"), ("show.battery", "ShowBattery"), ("show.sound", "ShowSound"), ("show.bluetooth", "ShowBluetooth")] {
+                if let Some(v) = on(key) {
+                    out.push(Action::Cutefish { file: "services.conf", section: "MenuBar", key: target, value: v.to_string() });
+                }
+            }
+            if let Some(logo) = get("logo").filter(|l| ["nexiloop", "avatar"].contains(l)) {
+                out.push(shell("MenuBar", "Logo", logo));
             }
             if let Some(v) = on("clock.show_seconds") {
                 out.push(shell("MenuBar", "ClockSeconds", v.to_string()));
@@ -263,7 +294,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(shell("Island", key, v));
                 }
             }
-            for (key, target) in ISLAND_SWITCHES {
+            // The Control Center writes the lower-case keys; this arm used to be a second,
+            // unreachable `island.conf` match, so those switches never reached the notch.
+            for (key, target) in ISLAND_SWITCHES.iter().copied().chain([("enabled", "Enabled"), ("hud", "HUD")]) {
                 if let Some(v) = on(key) {
                     out.push(shell("Island", target, v.to_string()));
                 }
@@ -291,6 +324,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
         "notifications.conf" => {
             if let Some(dnd) = on("do_not_disturb") {
                 out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setDoNotDisturb", arg: Arg::B(dnd) });
+            }
+            // Focus: the applications (desktop ids or lower-case names) whose banners still show
+            // while Do Not Disturb is on.
+            if let Some(list) = get("focus_allowed") {
+                let keys: Vec<String> = list.split(',').map(str::trim).filter(|k| !k.is_empty()).map(String::from).collect();
+                out.push(Action::Call { dest: "org.cutefish.Notification", path: "/Notification", iface: "org.cutefish.Notification", method: "setFocusAllowed", arg: Arg::L(keys) });
             }
         }
         "compositor.json" => {
@@ -331,7 +370,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(interval) = ms("repeat_interval").filter(|v| *v > 0) {
                 out.push(k("setRepeatInterval", Arg::I(interval)));
             }
-            if let Some(raw) = get("layouts").or_else(|| get("layout")) {
+            if let Some(name) = get("input_sources").and_then(first_xkb_layout) {
+                out.push(k("setLayout", Arg::S(name)));
+            } else if let Some(raw) = get("layouts").or_else(|| get("layout")) {
                 let cleaned: String = raw
                     .split(',')
                     .map(str::trim)
@@ -375,6 +416,23 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
     out
 }
 
+/// "fr(nodeadkeys)" -> "fr-nodeadkeys"; "us" -> "us"; decoded or malformed entries are skipped.
+fn first_xkb_layout(list: &str) -> Option<String> {
+    list.split(',').map(str::trim).find_map(|id| {
+        if id.is_empty() || id.starts_with("decoded:") {
+            return None;
+        }
+        let ok = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || "_-".contains(c));
+        match id.split_once('(') {
+            Some((l, v)) => {
+                let v = v.strip_suffix(')')?;
+                (ok(l) && ok(v)).then(|| format!("{l}-{v}"))
+            }
+            None => ok(id).then(|| id.to_string()),
+        }
+    })
+}
+
 fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
@@ -399,9 +457,80 @@ fn read_json_flat(path: &std::path::Path) -> BTreeMap<String, String> {
     out
 }
 
+// ---------------------------------------------------------------- window lights
+
+/// The stylesheets nexiloop-window-controls ships, one per GTK major version.
+const WINDOW_CONTROLS_CSS: &str = "/usr/share/nexiloop/window-controls";
+
+fn services_conf() -> PathBuf {
+    config_home().join("cutefish/services.conf")
+}
+
+/// Whether the Appearance service has never been told about the window lights: its services.conf has no
+/// `[Appearance] ColoredWindowControls`, so Cutefish's own default (plates) would win over nexiloop's (lights).
+pub fn window_lights_unset(services_conf: &str) -> bool {
+    let mut section = String::new();
+    for line in services_conf.lines() {
+        let line = line.trim();
+        if line.starts_with('[') && line.ends_with(']') {
+            section = line[1..line.len() - 1].to_string();
+        } else if section == "Appearance" {
+            if let Some((k, _)) = line.split_once('=') {
+                if k.trim() == "ColoredWindowControls" {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// `gtk.css` with nexiloop's window-lights stylesheet imported: right after the @import lines that lead it (Cutefish's
+/// own comes first and GTK drops an @import that follows a rule). None when it is already there.
+pub fn with_window_lights_import(css: &str, gtk_dir: &str) -> Option<String> {
+    let line = format!("@import url(\"file://{WINDOW_CONTROLS_CSS}/{gtk_dir}.css\");");
+    if css.lines().any(|l| l.trim() == line) {
+        return None;
+    }
+    let lines: Vec<&str> = css.lines().collect();
+    let at = lines.iter().take_while(|l| l.trim_start().starts_with("@import")).count();
+    let mut out: Vec<&str> = lines[..at].to_vec();
+    out.push(&line);
+    out.extend_from_slice(&lines[at..]);
+    Some(out.join("\n") + "\n")
+}
+
+/// Turns the lights on for a user Cutefish has never asked, and keeps the GTK stylesheets importing them.
+fn ensure_window_lights(bus: Option<&Connection>) {
+    if std::path::Path::new(WINDOW_CONTROLS_CSS).is_dir() {
+        for dir in ["gtk-3.0", "gtk-4.0"] {
+            let path = config_home().join(dir).join("gtk.css");
+            let css = std::fs::read_to_string(&path).unwrap_or_default();
+            if let Some(text) = with_window_lights_import(&css, dir) {
+                let _ = std::fs::create_dir_all(path.parent().unwrap());
+                match conf::atomic_write(&path, &text) {
+                    Ok(()) => eprintln!("settingsd: {dir}/gtk.css imports the window lights"),
+                    Err(e) => eprintln!("settingsd: {dir}/gtk.css: {e}"),
+                }
+            }
+        }
+    }
+    let services = std::fs::read_to_string(services_conf()).unwrap_or_default();
+    if window_lights_unset(&services) {
+        let action = appearance("setColoredWindowControls", Arg::B(true));
+        match run(bus, &action) {
+            Ok(()) => eprintln!("settingsd: window lights on (nexiloop default)"),
+            Err(e) => eprintln!("settingsd: window lights: {e}"),
+        }
+    }
+}
+
 fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     match action {
         Action::Shell { section, key, value } => conf::ini_set(&shell_conf(), section, key, value).map(|_| ()).map_err(|e| e.to_string()),
+        Action::Cutefish { file, section, key, value } => {
+            conf::ini_set(&config_home().join("cutefish").join(file), section, key, value).map(|_| ()).map_err(|e| e.to_string())
+        }
         Action::Weather { place, latitude, longitude } => {
             let path = config_home().join("nexiloop/weather.conf");
             let text = format!("place={place}\nlatitude={latitude:.2}\nlongitude={longitude:.2}\n");
@@ -425,6 +554,7 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
                 Arg::I(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::D(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(*v,)),
                 Arg::S(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v.as_str(),)),
+                Arg::L(v) => bus.call_method(Some(*dest), *path, Some(*iface), *method, &(v,)),
             };
             r.map(|_| ()).map_err(|e| format!("{dest} {method}: {e}"))
         }
@@ -569,6 +699,7 @@ fn main() {
     let calls = Connection::session().ok();
     let shared = Arc::new(Mutex::new(Connection::session().ok()));
     let mut last = HashMap::new();
+    ensure_window_lights(calls.as_ref());
     for name in WATCHED {
         apply_file(calls.as_ref(), name, &mut last);
     }
@@ -588,8 +719,14 @@ fn main() {
         Err(e) => eprintln!("settingsd: could not own the Cupertino names: {e}"),
     }
     let mut seen = mtimes();
+    let mut ticks: u32 = 0;
     loop {
         std::thread::sleep(Duration::from_millis(400));
+        // The Appearance service may start after us or rewrite gtk.css: look again every 30 s.
+        ticks = ticks.wrapping_add(1);
+        if ticks % 75 == 0 {
+            ensure_window_lights(calls.as_ref());
+        }
         let now = mtimes();
         if now != seen {
             for (i, name) in WATCHED.iter().enumerate() {
@@ -610,6 +747,124 @@ mod tests {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
+    // H6 (adapted from the antigravity branch's pane_bridge_tests): every pane settingsd watches
+    // turns a typical Cupertino conf into at least one Cutefish action.
+    #[test]
+    fn every_watched_pane_reaches_cutefish() {
+        let fixtures: &[(&str, &[(&str, &str)])] = &[
+            ("appearance.conf", &[("mode", "dark"), ("accent", "green"), ("material", "glass")]),
+            ("dock.conf", &[("tile_size", "52"), ("position", "bottom"), ("autohide", "off")]),
+            ("menubar.conf", &[("show.battery_percentage", "on"), ("logo", "avatar")]),
+            ("accessibility.conf", &[("reduce_transparency", "on")]),
+            ("lock.conf", &[("ClockStyle", "large")]),
+            ("notifications.conf", &[("do_not_disturb", "on")]),
+            ("island.conf", &[("enabled", "off"), ("hud", "on")]),
+            ("compositor.json", &[("edge_tiling", "on"), ("cursor_size", "24")]),
+            ("power.conf", &[("display_sleep_ac", "10")]),
+            ("control-panel.conf", &[("controls", "wifi, bluetooth")]),
+            ("agents.conf", &[("computer_use", "on")]),
+            ("keyboard.conf", &[("repeat_delay", "300"), ("repeat_interval", "30")]),
+        ];
+        assert_eq!(fixtures.len(), WATCHED.len());
+        for (file, pairs) in fixtures {
+            assert!(WATCHED.contains(file), "{file} not watched");
+            let a = translate(file, &map(pairs));
+            assert!(!a.is_empty(), "{file} produced no action");
+        }
+        let island = translate("island.conf", &map(&[("enabled", "off"), ("hud", "on")]));
+        assert!(island.contains(&shell("Island", "Enabled", "false")), "{island:?}");
+        assert!(island.contains(&shell("Island", "HUD", "true")), "{island:?}");
+    }
+
+    #[test]
+    fn keyboard_input_sources_set_the_compositor_layout() {
+        let a = translate("keyboard.conf", &map(&[("input_sources", "decoded:/x.json, fr(nodeadkeys), us")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setLayout", arg: Arg::S(s), .. } if s == "fr-nodeadkeys")), "{a:?}");
+        assert_eq!(first_xkb_layout("us, de"), Some("us".into()));
+        assert_eq!(first_xkb_layout("fr(, de"), Some("de".into()));
+        assert_eq!(first_xkb_layout("a b"), None);
+    }
+
+    #[test]
+    fn focus_allowed_apps_reach_the_notification_server() {
+        let a = translate("notifications.conf", &map(&[("do_not_disturb", "on"), ("focus_allowed", "org.example.Chat, mail ,")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setFocusAllowed", arg: Arg::L(v), .. } if v == &vec!["org.example.Chat".to_string(), "mail".to_string()])), "{a:?}");
+    }
+
+    // J12/B7 (adapted from the nexiloop-debian-cutefish branch's four Cutefish-backend tests).
+    #[test]
+    fn menu_bar_controls_reach_cutefish_services_conf() {
+        let a = translate("menubar.conf", &map(&[("show.wifi", "off"), ("show.sound", "on"), ("show.bluetooth", "off"), ("show.battery", "on")]));
+        for (k, v) in [("ShowWiFi", "false"), ("ShowSound", "true"), ("ShowBluetooth", "false"), ("ShowBattery", "true")] {
+            assert!(a.iter().any(|x| matches!(x, Action::Cutefish { file: "services.conf", section: "MenuBar", key, value } if *key == k && value == v)), "{k}={v} in {a:?}");
+        }
+    }
+
+    #[test]
+    fn battery_percentage_goes_through_cutefish_menu_bar_service() {
+        let a = translate("menubar.conf", &map(&[("show.battery_percentage", "on")]));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { dest: "org.cutefish.MenuBar", method: "setBatteryPercentage", arg: Arg::B(true), .. })));
+    }
+
+    #[test]
+    fn dock_size_position_autohide_and_magnification_reach_cutefish_dock() {
+        let a = translate("dock.conf", &map(&[("tile_size", "54"), ("position", "left"), ("autohide", "on"), ("magnification", "on"), ("large_size", "90")]));
+        assert!(a.contains(&dock("setIconSize", Arg::I(54))));
+        assert!(a.contains(&dock("setDirection", Arg::I(0))));
+        assert!(a.contains(&dock("setVisibility", Arg::I(1))));
+        assert!(a.contains(&dock("setMagnifiedIconSize", Arg::I(90))));
+    }
+
+    #[test]
+    fn dark_mode_accent_and_reduce_transparency_use_cutefish_appearance() {
+        let a = translate("appearance.conf", &map(&[("mode", "dark"), ("accent", "blue")]));
+        assert!(a.contains(&appearance("setDarkMode", Arg::B(true))));
+        assert!(a.iter().any(|x| matches!(x, Action::Call { method: "setAccentColor", .. })));
+        let r = translate("accessibility.conf", &map(&[("reduce_transparency", "on")]));
+        assert!(r.contains(&appearance("setReduceTransparency", Arg::B(true))));
+    }
+
+    #[test]
+    fn cutefish_action_edits_only_its_key() {
+        let dir = std::env::temp_dir().join(format!("nxsd-cf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cutefish")).unwrap();
+        std::fs::write(dir.join("cutefish/services.conf"), "[MenuBar]\nShowWiFi=true\n[Other]\nKeep=1\n").unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        run(None, &Action::Cutefish { file: "services.conf", section: "MenuBar", key: "ShowWiFi", value: "false".into() }).unwrap();
+        run(None, &Action::Cutefish { file: "services.conf", section: "MenuBar", key: "ShowSound", value: "true".into() }).unwrap();
+        std::env::remove_var("XDG_CONFIG_HOME");
+        let text = std::fs::read_to_string(dir.join("cutefish/services.conf")).unwrap();
+        assert!(text.contains("ShowWiFi=false") && text.contains("ShowSound=true") && text.contains("Keep=1"), "{text}");
+    }
+
+    #[test]
+    fn window_lights_default_on_and_follow_appearance_conf() {
+        assert!(window_lights_unset(""));
+        assert!(window_lights_unset("[Appearance]\nDarkMode=false\n[Other]\nColoredWindowControls=false\n"));
+        assert!(!window_lights_unset("[Appearance]\nColoredWindowControls=false\n"));
+        assert!(!window_lights_unset("[Appearance]\nDarkMode=true\nColoredWindowControls = true\n"));
+        let a = translate("appearance.conf", &map(&[("colored_window_controls", "off")]));
+        assert!(a.contains(&appearance("setColoredWindowControls", Arg::B(false))));
+        let a = translate("appearance.conf", &map(&[("colored_window_controls", "on")]));
+        assert!(a.contains(&appearance("setColoredWindowControls", Arg::B(true))));
+    }
+
+    #[test]
+    fn gtk_css_imports_the_window_lights_after_cutefish() {
+        let ours = "@import url(\"file:///usr/share/nexiloop/window-controls/gtk-3.0.css\");";
+        assert_eq!(with_window_lights_import("", "gtk-3.0").unwrap(), format!("{ours}\n"));
+        let cutefish = "@import url(\"file:///usr/share/cutefish-services/gtk/gtk-3.0.css\");";
+        let css = format!("{cutefish}\nlabel {{ color: red; }}\n");
+        assert_eq!(
+            with_window_lights_import(&css, "gtk-3.0").unwrap(),
+            format!("{cutefish}\n{ours}\nlabel {{ color: red; }}\n")
+        );
+        let done = format!("{cutefish}\n{ours}\n");
+        assert_eq!(with_window_lights_import(&done, "gtk-3.0"), None);
+        assert!(with_window_lights_import("", "gtk-4.0").unwrap().contains("window-controls/gtk-4.0.css"));
+    }
+
     #[test]
     fn dock_pane_drives_the_cutefish_dock() {
         let a = translate("dock.conf", &map(&[("tile_size", "48"), ("autohide", "on"), ("position", "left"), ("magnification", "on"), ("large_size", "96")]));
@@ -621,6 +876,14 @@ mod tests {
 
     #[test]
     fn appearance_pane_drives_cutefish_and_shell_conf() {
+        let g = translate("appearance.conf", &map(&[("glass_rim", "0.4"), ("glass_vibrancy", "3"), ("glass_specular", "x")]));
+        assert!(g.contains(&shell("Appearance", "Rim", "0.40")));
+        assert!(g.contains(&shell("Appearance", "Vibrancy", "1.00")));
+        assert!(!g.iter().any(|a| *a == shell("Appearance", "Specular", "x")));
+        assert!(translate("appearance.conf", &map(&[("screen_corners", "on")])).contains(&shell("Appearance", "ScreenCorners", "true")));
+        let l = translate("menubar.conf", &map(&[("logo", "avatar")]));
+        assert!(l.contains(&shell("MenuBar", "Logo", "avatar")));
+        assert!(translate("menubar.conf", &map(&[("logo", "picture")])).is_empty());
         let a = translate("appearance.conf", &map(&[("accent", "purple"), ("material", "acrylic"), ("glass_level", "0.5"), ("notch_material", "glass")]));
         assert!(a.contains(&appearance("setAccentColor", Arg::I(3))));
         assert!(a.contains(&shell("Appearance", "Material", "acrylic")));

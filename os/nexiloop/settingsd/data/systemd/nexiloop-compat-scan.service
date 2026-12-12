@@ -1,0 +1,11 @@
+[Unit]
+Description=Register nexiloop Mac and Windows applications found in the home folder
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/nexiloop-macapps scan
+ExecStart=-/usr/bin/nexiloop-winapps scan
+
+[Install]
+WantedBy=graphical-session.target

@@ -25,6 +25,7 @@ namespace cutefish::shell {
 
 class ShellWindow;
 class IslandView;
+class IslandDesks;
 class MprisManager;
 class MprisPlayer;
 
@@ -52,6 +53,9 @@ struct IslandSources {
     std::function<MprisManager *()> players;
     // Answers a notification inline (org.freedesktop.Notifications NotificationReplied).
     std::function<void(uint32_t id, const std::string &text)> replyTo;
+    // nexiloop desktops: the wallpaper picture's file (empty for a colour), for the
+    // desktop shelf's thumbnails.
+    std::function<std::string()> wallpaper;
 };
 
 // nexiloop's notch / Dynamic Island (master plan §5-§7): the idle squircle in
@@ -62,7 +66,7 @@ struct IslandSources {
 class Island : public Component
 {
 public:
-    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply };
+    enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply, Desks };
 
     struct Activity {
         std::string id;     // "music", "recording", "timer", "agent", "event", "charging", "call"
@@ -99,6 +103,9 @@ public:
     // Only from a click in the island (not on the bus).
     void answerApproval(bool allow);
     void setRecording(bool recording);
+    // nexiloop: hidden while a layout without a top bar shows (Windows, dock-only).
+    void setSuppressed(bool suppressed);
+    bool isSuppressed() const { return m_suppressed; }
     void setActivity(const Activity &activity);
     void clearActivity(const std::string &id);
     void reply(const std::string &text);
@@ -118,6 +125,8 @@ public:
     island::Page *page(const std::string &name);
     int createdPages() const { return int(m_pages.size()); }
     double hudLevel() const { return m_hudLevel; }
+    // The level the HUD bar shows: it springs from the last shown level to the new one.
+    double hudShownLevel() const;
     const std::string &hudKind() const { return m_hudKind; }
     const std::string &hudDetail() const { return m_hudDetail; }
     void setHudDetail(std::string detail) { m_hudDetail = std::move(detail); }
@@ -143,6 +152,8 @@ public:
     std::chrono::steady_clock::time_point toastAt;
     bool toastVisible() const;
     bool hovering() const { return m_hovering; }
+    // The pointer over the body (body-local), far outside when it is not over the island.
+    ui::PointF hoverPoint() const { return m_hoverPoint; }
     void hoverChanged(bool inside);
     void grabKeyboard();
     void releaseKeyboard();
@@ -152,6 +163,13 @@ public:
     };
     CompactLayout compactLayout() const;
     ui::RectF targetBody() const;
+
+    // nexiloop desktops: the shelf a dragged window drops on (IslandDesks drives it).
+    IslandDesks *desks() const { return m_desks.get(); }
+    bool canShowDesks() const;
+    void showDesks(bool show);
+    // The island's window on its output (output coordinates).
+    base::Rect windowRect() const { return m_windowRect; }
 
 private:
     void apply();
@@ -176,6 +194,8 @@ private:
     IslandView *m_view_ = nullptr;
     State m_state = State::Idle;
     State m_before = State::Idle;
+    State m_beforeDesks = State::Idle;
+    std::unique_ptr<IslandDesks> m_desks;
     std::string m_view = "home";
     std::map<std::string, std::unique_ptr<island::Page>> m_pages;
     std::vector<Activity> m_activities;
@@ -183,9 +203,13 @@ private:
     uint32_t m_nextApproval = 1;
     std::string m_hudKind, m_hudDetail;
     double m_hudLevel = 0;
+    double m_hudFrom = 0;
+    std::chrono::steady_clock::time_point m_hudAt;
     bool m_recording = false;
     bool m_locked = false;
+    bool m_suppressed = false;
     bool m_hovering = false;
+    ui::PointF m_hoverPoint {-1e6, -1e6};
     bool m_editing = false;
     std::string m_replyApp, m_replySummary;
     uint32_t m_replyNotification = 0;

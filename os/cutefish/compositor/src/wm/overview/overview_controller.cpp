@@ -113,6 +113,10 @@ bool OverviewController::isOverviewWindow(const Window *window) const
         || window->isHidden() || window->isDragPreview()
         || !animationOf(window) || window->bounds().isEmpty())
         return false;
+    if (m_appOnly
+        && (m_appOnly->applicationId.empty() ? window != m_appOnly->window
+                                              : window->applicationId() != m_appOnly->applicationId))
+        return false;
     return m_manager->desks()->belongsToActiveDesk(window);
 }
 
@@ -121,8 +125,8 @@ std::string OverviewController::deskName(int index) const
     const Desk *desk = m_manager->desks()->deskAt(index);
     if (desk && !desk->name().empty())
         return desk->name();
-    // TRANSLATORS: the name of a desk that has none of its own, such as "Desk 2".
-    return format(tr("Desk {number}"), {{"number", std::to_string(index + 1)}});
+    // TRANSLATORS: the name of a desktop that has none of its own, such as "Desktop 2".
+    return format(tr("Desktop {number}"), {{"number", std::to_string(index + 1)}});
 }
 
 bool OverviewController::canCloseDesks() const
@@ -572,6 +576,7 @@ void OverviewController::begin()
 void OverviewController::finish()
 {
     m_state = State::Hidden;
+    m_appOnly.reset();
     m_items.clear();
     m_bars.clear();
     m_barDesks.clear();
@@ -668,7 +673,28 @@ void OverviewController::exitImmediately()
     finish();
 }
 
+bool OverviewController::startAppSwipe()
+{
+    if (m_state != State::Hidden || !m_node)
+        return false;
+    const Window *active = m_manager->activation()->activeWindow();
+    if (!active || !m_manager->desks()->belongsToActiveDesk(active) || active->isShellWindow()
+        || layerFor(active) != StackingLayer::Normal)
+        return false;
+    m_appOnly = AppOnly {active->applicationId(), active};
+    if (!startSwipeInternal(/*upward=*/true)) {
+        m_appOnly.reset();
+        return false;
+    }
+    return true;
+}
+
 bool OverviewController::startSwipe(bool upward)
+{
+    return startSwipeInternal(upward);
+}
+
+bool OverviewController::startSwipeInternal(bool upward)
 {
     if (!m_node || !m_manager->allowsActivation())
         return false;

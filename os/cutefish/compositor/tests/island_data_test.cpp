@@ -157,6 +157,80 @@ TEST(IslandData, Formatting)
 {
     EXPECT_EQ(mmss(65), "1:05");
     EXPECT_EQ(humanBytes(1500), "1.5 KB");
+    // Finder's wording for nothing (the cleaner's empty Trash row said "0 bytes").
+    EXPECT_EQ(humanBytes(0), "Zero KB");
+    EXPECT_EQ(humanBytes(512), "512 bytes");
+}
+
+// The System ring read /proc/meminfo as a fraction but drew it as bytes: always 0 %, "0 bytes of".
+TEST(IslandData, MeminfoIsBytesInUse)
+{
+    const MemoryUse m = parseMeminfo("MemTotal:        3000000 kB\nMemFree:          200000 kB\n"
+                                     "MemAvailable:    1800000 kB\nBuffers:           10000 kB\n"
+                                     "Cached:          900000 kB\nSwapTotal:       1000000 kB\nSwapFree:         750000 kB\n");
+    EXPECT_DOUBLE_EQ(m.total, 3000000.0 * 1024);
+    EXPECT_DOUBLE_EQ(m.used, 1200000.0 * 1024);
+    EXPECT_NEAR(m.used / m.total, 0.4, 1e-9);
+    EXPECT_NEAR(m.swap, 0.25, 1e-9);
+    EXPECT_EQ(humanBytes(m.used) + " of " + humanBytes(m.total), "1.2 GB of 3.1 GB");
+    // No MemAvailable (old kernels): free + buffers + cached.
+    const MemoryUse old = parseMeminfo("MemTotal: 1000 kB\nMemFree: 100 kB\nBuffers: 50 kB\nCached: 350 kB\n");
+    EXPECT_DOUBLE_EQ(old.used, 500.0 * 1024);
+    EXPECT_EQ(parseMeminfo("").total, 0);
+}
+
+// Calendar "Up Next": finished events are counted, not listed; the one in progress is marked.
+TEST(IslandData, UpNextAgenda)
+{
+    auto ev = [](const char *t, time_t s, time_t e, bool allDay = false) {
+        CalendarEvent c;
+        c.title = t;
+        c.start = s;
+        c.end = e;
+        c.allDay = allDay;
+        return c;
+    };
+    const time_t now = 10000;
+    const std::vector<CalendarEvent> day = {ev("Holiday", 0, 86400, true), ev("Standup", 3000, 4000),
+                                            ev("Design sync", 9000, 12600), ev("Lunch", 13000, 15000),
+                                            ev("Review", 20000, 23600)};
+    Agenda a = upNext(day, now, 3);
+    ASSERT_EQ(a.rows.size(), 3u);
+    EXPECT_EQ(a.rows[0], 0u); // all day first
+    EXPECT_EQ(a.rows[1], 2u); // in progress
+    EXPECT_EQ(a.rows[2], 3u);
+    EXPECT_EQ(a.current, 1);
+    EXPECT_EQ(a.done, 1);
+    // All over: nothing listed, everything counted.
+    a = upNext({ev("A", 0, 10), ev("B", 20, 30)}, 100, 4);
+    EXPECT_TRUE(a.rows.empty());
+    EXPECT_EQ(a.done, 2);
+    EXPECT_EQ(a.current, -1);
+    // Details.
+    EXPECT_EQ(agendaDetail(day[2], now, "02:30", "03:30"), "Now · 44 min left");
+    EXPECT_EQ(agendaDetail(day[3], now, "03:36", "04:10"), "in 50 min · 03:36");
+    EXPECT_EQ(agendaDetail(day[4], now, "05:33", "06:33"), "05:33\u201306:33");
+    EXPECT_EQ(agendaDetail(ev("Long", 0, now + 2 * 3600 + 5 * 60), now, "", ""), "Now · 2 h 5 min left");
+    EXPECT_EQ(agendaDetail(day[0], now, "", ""), "All day");
+}
+
+// The Dynamic Island tints the waveform from the cover: the vivid colour, readable on black.
+TEST(IslandData, AccentFromCoverPalette)
+{
+    // Navy, a deep magenta, a pale pink: the magenta wins and is lifted to read on black.
+    const uint32_t a = accentFromPalette(0x101830, 0x8A1F5C, 0xE8C8D0, 0xFF6B5E);
+    EXPECT_GE(relativeLuminance(a), 0.30);
+    const int r = (a >> 16) & 0xFF, g = (a >> 8) & 0xFF, b = a & 0xFF;
+    EXPECT_GT(r, g); // still magenta
+    EXPECT_GT(b, g);
+    // A grey cover keeps the fallback.
+    EXPECT_EQ(accentFromPalette(0x202020, 0x808080, 0xD0D0D0, 0xFF6B5E), 0xFF6B5Eu);
+    // Already bright: kept as is.
+    const uint32_t green = accentFromPalette(0x000000, 0x30D158, 0xFFFFFF, 0xFF6B5E);
+    EXPECT_GE((green >> 8) & 0xFF, 0xD1u);
+    EXPECT_LT((green >> 16) & 0xFF, 0x60u);
+    EXPECT_NEAR(relativeLuminance(0xFFFFFF), 1.0, 1e-9);
+    EXPECT_NEAR(relativeLuminance(0x000000), 0.0, 1e-9);
 }
 
 // W02: the taskbar's stock tile reads Stooq's CSV (the change from the day's open).

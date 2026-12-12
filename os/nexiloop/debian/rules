@@ -1,32 +1,36 @@
 #!/usr/bin/make -f
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RUSTC_WRAPPER :=
-export CARGO_TARGET_DIR := $(CURDIR)/target
+export CARGO_TARGET_DIR ?= $(CURDIR)/target
 %:
 	dh $@
 
 override_dh_auto_build:
-	cargo build --release --workspace
+	cargo build --locked --release --workspace
+	mkdir -p $(CURDIR)/target
 	winapps/samples/d3d11-cube/build.sh $(CURDIR)/target/d3d11-cube.exe
 
 override_dh_auto_test:
-	cargo test --release --workspace
+	cargo test --locked --release --workspace
 
 override_dh_auto_install:
-	install -Dm755 target/release/nexiloop-macapps debian/nexiloop-macapps/usr/bin/nexiloop-macapps
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-macapps debian/nexiloop-macapps/usr/bin/nexiloop-macapps
 	install -Dm644 macapps/data/catalogue.json debian/nexiloop-macapps/usr/share/nexiloop/macapps/catalogue.json
 	install -Dm644 macapps/data/nexiloop-macapps.desktop debian/nexiloop-macapps/usr/share/applications/nexiloop-macapps.desktop
 	install -Dm644 macapps/data/nexiloop-macapps-installer.desktop debian/nexiloop-macapps/usr/share/applications/nexiloop-macapps-installer.desktop
-	install -Dm755 target/release/nexiloop-winapps debian/nexiloop-winapps/usr/bin/nexiloop-winapps
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-winapps debian/nexiloop-winapps/usr/bin/nexiloop-winapps
 	install -Dm644 winapps/data/catalogue.json debian/nexiloop-winapps/usr/share/nexiloop/winapps/catalogue.json
 	install -d debian/nexiloop-winapps/usr/share/nexiloop/winapps/recipes
 	install -m644 winapps/data/recipes/*.json debian/nexiloop-winapps/usr/share/nexiloop/winapps/recipes/
 	install -Dm644 winapps/data/nexiloop-winapps.desktop debian/nexiloop-winapps/usr/share/applications/nexiloop-winapps.desktop
 	install -Dm644 target/d3d11-cube.exe debian/nexiloop-winapps/usr/share/nexiloop/winapps/samples/d3d11-cube.exe
-	install -Dm755 target/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-settingsd debian/nexiloop-settingsd/usr/bin/nexiloop-settingsd
 	install -Dm644 settingsd/data/nexiloop-settingsd.desktop debian/nexiloop-settingsd/etc/xdg/autostart/nexiloop-settingsd.desktop
-	install -Dm755 target/release/nl-intelligenced debian/nexiloop-intelligence/usr/bin/nl-intelligenced
-	install -Dm755 target/release/nl-intel debian/nexiloop-intelligence/usr/bin/nl-intel
+	install -d debian/nexiloop-settingsd/usr/lib/systemd/user debian/nexiloop-settingsd/usr/share/dbus-1/services
+	install -m644 settingsd/data/systemd/*.service debian/nexiloop-settingsd/usr/lib/systemd/user/
+	install -m644 settingsd/data/dbus/*.service debian/nexiloop-settingsd/usr/share/dbus-1/services/
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nl-intelligenced debian/nexiloop-intelligence/usr/bin/nl-intelligenced
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nl-intel debian/nexiloop-intelligence/usr/bin/nl-intel
 	install -Dm755 intelligence/data/nl-canvas debian/nexiloop-intelligence/usr/bin/nl-canvas
 	install -Dm644 intelligence/data/nl-canvas.desktop debian/nexiloop-intelligence/usr/share/applications/nl-canvas.desktop
 	install -Dm644 intelligence/data/nl-intelligenced.service debian/nexiloop-intelligence/usr/lib/systemd/user/nl-intelligenced.service

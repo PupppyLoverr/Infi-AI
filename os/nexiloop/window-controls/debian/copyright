@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: nexiloop-branding
+
+Files: *
+Copyright: 2026 nexiloopOS contributors
+License: GPL-3.0-or-later
+ Original artwork and scripts. On Debian systems see /usr/share/common-licenses/GPL-3.
+
+Files: wallpapers/*
+Copyright: 2026 the nexiloopOS project owner
+License: nexiloop-wallpapers
+ Supplied by the nexiloopOS project owner for distribution with nexiloopOS.
+ Provenance of each photo is to be confirmed before a public release.

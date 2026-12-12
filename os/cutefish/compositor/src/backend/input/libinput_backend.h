@@ -8,6 +8,7 @@
 #include "input/mouse_settings.h"
 #include "input/seat_observer.h"
 #include "input/touchpad_settings.h"
+#include "input/touchpad_edge_swipe.h"
 #include "input/touchscreen_settings.h"
 #include "input/types.h"
 
@@ -58,6 +59,10 @@ private:
     void removePointingDevice(libinput_device *device);
     void applyMouseSettings(libinput_device *device);
     void applyTouchpadSettings(libinput_device *device);
+    // Tells the compositor which gestures are its own, and whether a pad can drag with three fingers.
+    void publishGestureOptions();
+    void onFingerScroll(libinput_device *device, input::Timestamp timestamp,
+                        const base::PointF &offset);
     // A press libinput's clickfinger counted as one finger may be two by
     // isTwoFingerClick.
     uint32_t touchpadButton(libinput_device *device, uint32_t button, bool pressed,
@@ -90,6 +95,8 @@ private:
     std::set<libinput_device *> m_touchpads;
     std::set<libinput_device *> m_touchscreens;
     std::map<libinput_device *, std::unique_ptr<TouchpadContacts>> m_touchpadContacts;
+    // The two-finger swipe from a pad's right edge, per pad.
+    std::map<libinput_device *, input::TouchpadEdgeSwipe> m_edgeSwipes;
     // Touchpad presses sent as another button, so their releases follow.
     std::map<std::pair<libinput_device *, uint32_t>, uint32_t> m_touchpadButtons;
     std::map<libinput_device *, input::KeyboardModifierLayout> m_keyboardLayouts;

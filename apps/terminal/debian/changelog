@@ -1,3 +1,11 @@
+nexiloop-terminal (1.0~20261204.1) trixie; urgency=medium
+
+  * Window lights from the shared nexiloop spec (14 px discs, 8 px apart,
+    our own colours and stroked glyphs); grey while inactive, darker when
+    pressed, restore glyph while maximized, Alt-click on zoom = full screen.
+
+ -- nexiloop <build@nexiloop.local>  Fri, 04 Dec 2026 14:53:00 +1100
+
 nexiloop-terminal (1.0~20261203) trixie; urgency=medium
 
   * A second instance gets state of its own: concurrent launches no longer

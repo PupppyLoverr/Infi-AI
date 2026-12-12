@@ -3,7 +3,25 @@
 - **Canonical branch:** `consolidation/nexiloop-debian-cutefish`
 - **Base commit:** `f8e74b32208e6d05ee4cb60bfc990e3427cc8209` (`origin/grok-master-rewrite`)
 - **Verified CI build SHA:** `bdccd2971534fe2a2e143a80c9e55ba5f56ee95b` ([run 47261237251](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47261237251))
-- **Frozen source SHAs:** recorded in `docs/consolidation/SOURCES.md` (all 12 verified unchanged).
+- **Frozen source SHAs:** recorded in `docs/consolidation/SOURCES.md`; newer donor tips are tracked in `LEDGER.md`.
+
+## Follow-up packaging
+
+The manifest now requires 16 packages and checks the complete archive set,
+target architecture, sizes and hashes. On amd64 the compositor package went
+from 9,221,856 to 5,478,466 bytes, including Agent Desktop. Count the forked
+toolkit separately: it replaces the distribution toolkit, not an additional
+private copy in the compositor. The Store was 197,406 bytes and Hi-Fi
+406,306 bytes before shared libraries. Recompressing the old filesystem
+with zstd and 256 KiB blocks reduced 821,653,504 bytes to 797,245,440.
+That comparison isolates compression; it is **not** the size of a new ISO.
+
+For repeat Debian builds, set `NEXILOOP_CARGO_CACHE` to an absolute path
+outside the build directory, e.g. `/var/cache/nexiloop/cargo-targets`.
+`os/nexiloop/build-debs.sh` still refreshes the source and package staging
+area but reuses compiled crates per architecture and package. Use a separate
+cache per trusted toolchain. For Skia, configure the toolkit with
+`-DCMAKE_CXX_COMPILER_LAUNCHER=ccache`. Neither cache is required.
 
 ## Verified Single-SHA Artifacts (`bdccd2971`)
 

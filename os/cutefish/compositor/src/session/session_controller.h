@@ -5,6 +5,8 @@
 #ifndef CUTEFISH_SESSION_SESSION_CONTROLLER_H_
 #define CUTEFISH_SESSION_SESSION_CONTROLLER_H_
 
+#include <chrono>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -51,6 +53,13 @@ public:
 
     SessionState state() const { return m_state; }
 
+    // When the session last became Active again after an unlock (steady clock), if ever.
+    std::optional<std::chrono::steady_clock::time_point> lastUnlocked() const { return m_lastUnlocked; }
+    // A lock nobody asked for (the displays powering off on idle): it never cancels an unlock
+    // under way and is not taken in the first minute after one, which relocked the screen
+    // seconds after the right password while the idle countdown still ran from before.
+    bool requestAutomaticLock();
+
     bool isBlocked() const { return isSessionBlocked(m_state); }
 
     SecureContainer *secureContainer() const { return m_secure; }
@@ -94,6 +103,7 @@ private:
     Delegate *m_delegate = nullptr;
     std::vector<SessionObserver *> m_observers;
     std::set<std::string, std::less<>> m_presentedOutputs;
+    std::optional<std::chrono::steady_clock::time_point> m_lastUnlocked;
     SessionState m_state = SessionState::Active;
     SessionState m_unlockingFrom = SessionState::Locked;
 };

@@ -1,10 +1,17 @@
-// nexiloop (W01-W03): the "Taskbar" Dock layout, a Windows 12 concept style floating bar.
+// nexiloop (W01-W03): the bar layouts that replace the macOS Dock.
 //
-// [Dock] Layout=taskbar (shell.conf, written by Settings > Desktop & Dock) picks it; the macOS
-// Dock (DockWindow) is then suppressed and this draws instead, from the same DockModel: Start
-// (Launchpad), Task View (Mission Control), Search (Spotlight), a divider, the pinned and running
-// apps with indicators; a widget strip on the left (weather, stock, media) and the tray and clock
-// capsules on the right. With Layout=macos (the default) nothing of this is created.
+// [Dock] Layout in ~/.config/nexiloop/shell.conf (Settings > Dock & Desktop > Desktop layout,
+// applied live) picks one of three desktop layouts:
+//   macos   (default) the floating macOS Dock and the top bar; nothing of this shows.
+//   windows a Windows 11 style taskbar: full width, flush with the bottom edge, centred Start,
+//           Search, Task View and apps with underline indicators, the tray (network, sound,
+//           battery -> Control Centre), clock and date (-> Notification Centre) and Show Desktop
+//           at the far right. Windows reserve its height; the top bar and the notch are hidden.
+//   unified (also the old value "taskbar") the "Windows 12" layout: floating glass capsules with
+//           Start, Task View, Search and the apps in the middle, widgets (weather, stocks, media)
+//           on the left and tray + clock on the right; no top bar, everything lives in the bar.
+//           Its sections are dynamic: media only while something plays, stocks once a quote came.
+// The macOS Dock (DockWindow) is suppressed while either bar shows; both draw from its DockModel.
 
 #ifndef CUTEFISH_SHELL_DOCK_TASKBAR_TASKBAR_H_
 #define CUTEFISH_SHELL_DOCK_TASKBAR_TASKBAR_H_
@@ -19,6 +26,10 @@
 #include "shell/island/island_data.h"
 #include "shell/shell.h"
 #include "ui/geometry.h"
+
+namespace cutefish::ui {
+class Menu;
+}
 
 namespace cutefish::shell {
 
@@ -38,6 +49,9 @@ struct TaskbarSources {
     std::function<void()> overview;
     std::function<void()> spotlight;
     std::function<void()> notificationCentre;
+    // The tray: opens the Control Centre against the given rectangle (window coordinates).
+    std::function<void(const ui::RectF &anchor)> controlCentre;
+    std::function<void()> showDesktop;
 };
 
 // One quote of the stock tile, from Stooq's CSV (no key): the change from the day's open.
@@ -54,14 +68,24 @@ public:
     Taskbar(Shell *shell, Dock *dock, TaskbarSources sources);
     ~Taskbar() override;
 
-    // Whether shell.conf asks for the taskbar ([Dock] Layout=taskbar).
+    enum class Layout { MacOS, Windows, Unified };
+    // [Dock] Layout from shell.conf, normalised ("taskbar" is Unified).
+    static Layout layout();
+    static const char *layoutName(Layout layout);
+    // Writes [Dock] Layout to shell.conf now (Settings calls org.cutefish.Dock.setLayout).
+    static bool writeLayout(const std::string &name);
+    // Whether shell.conf asks for one of the bars (Layout is not macos).
     static bool wanted();
+    Layout currentLayout() const { return m_layout; }
+    bool windowsStyle() const { return m_layout == Layout::Windows; }
     bool isActive() const { return m_active; }
     // Reads the layout now (also every 2 s).
     void poll() { tick(); }
     // Runs when the layout switches (Settings writes shell.conf; read every 2 s): the shell hides
     // the macOS Dock while the taskbar shows.
     std::function<void(bool active)> activeChanged;
+    // Runs when the layout itself changes (macos <-> windows <-> unified), after activeChanged.
+    std::function<void(Layout layout)> layoutChanged;
     // Runs on every poll while the taskbar shows (the shell keeps the macOS Dock out of the way).
     std::function<void()> whileActive;
 
@@ -75,6 +99,8 @@ public:
     bool leftAligned() const;
     // The bar's rectangles in window coordinates (for input and the glass).
     void setShapes(std::vector<ui::RectF> rects, double radius);
+    // Pops a menu up from the bar, above `anchor` (window coordinates).
+    void popupMenu(std::unique_ptr<ui::Menu> menu, const ui::RectF &anchor);
 
 private:
     void place();
@@ -86,6 +112,7 @@ private:
     Dock *m_dock;
     TaskbarSources m_sources;
     std::unique_ptr<ShellWindow> m_window;
+    std::unique_ptr<ui::Menu> m_menu;
     TaskbarView *m_view = nullptr;
     base::Timer m_tick;
     std::vector<ui::RectF> m_shapes;
@@ -93,6 +120,7 @@ private:
     std::vector<base::Subscription> m_subscriptions;
     long long m_stockFetchedAt = 0;
     bool m_active = false;
+    Layout m_layout = Layout::MacOS;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };
 

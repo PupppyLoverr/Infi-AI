@@ -159,6 +159,15 @@ void capsule(ui::Painter &p, const RectF &r, Color bg)
     p.fillRoundedRect(r, r.height / 2, bg);
 }
 
+// A filled call-to-action capsule (white on the accent; dimmed while busy).
+void paintButton(ui::Painter &p, const RectF &r, const std::string &label, Color accent, bool busy)
+{
+    capsule(p, r, busy ? accent.withAlpha(0.45) : accent);
+    if (busy)
+        spinner(p, {r.x + 18, r.y + r.height / 2}, 6, std::fmod(nowSeconds(), 1.0), tok::white);
+    text(p, label, busy ? r.adjusted(18, 0, 0, 0) : r, 13, 700, tok::white, Align::Center);
+}
+
 // Pages paint translated to the body; hits are recorded while painting.
 class Base : public Page
 {
@@ -171,7 +180,25 @@ public:
         p.translate({body.x, body.y});
         p.clip({0, 0, body.width, body.height});
         draw(p, m_size, island);
+        // Hover state: the target under the pointer lights up (a halo on round and small
+        // targets, a wash on rows); large areas (drop zones, whole cards) stay as they are.
+        const int at = hoverTarget(island.hoverPoint(), island);
+        if (at >= 0) {
+            const RectF r = m_hits[size_t(at)].first;
+            if (r.height <= 72 && r.width * r.height <= 0.3 * body.width * body.height) {
+                const double radius = std::min({r.width, r.height}) / 2;
+                p.fillRoundedRect(r, std::min(radius, 12.0),
+                                  island.lightTone() ? tok::black.withAlpha(0.06) : tok::white.withAlpha(0.09));
+            }
+        }
         p.restore();
+    }
+    int hoverTarget(PointF pt, Island &) override
+    {
+        for (size_t i = m_hits.size(); i-- > 0;)
+            if (m_hits[i].first.contains(pt))
+                return int(i);
+        return -1;
     }
     bool press(PointF pt, Island &island) override
     {
@@ -319,7 +346,7 @@ protected:
             hit(badge.adjusted(-6, -6, 6, 6), [this] { toggle(Drawer::Lyrics); });
         }
         text(p, pl->artist().empty() ? pl->identity() : pl->artist(), {80, 43, s.width - 140, 18}, 13, 400, sec());
-        paintEqualiser(p, {s.width - 16 - 22, 34, 22, 12}, isPlaying(island), tok::coral);
+        paintEqualiser(p, {s.width - 16 - 22, 34, 22, 12}, isPlaying(island), musicAccent(island));
 
         // Scrubber.
         const double len = double(pl->lengthUs()) / 1e6, pos = std::clamp(double(pl->positionUs()) / 1e6, 0.0,
@@ -448,7 +475,7 @@ protected:
             if (!row.artist.empty())
                 text(p, row.artist, {art.right() + 10, rr.y + 22, rr.width - 90, 16}, 11.5, 400, sec());
             if (row.current)
-                paintEqualiser(p, {rr.right() - 30, rr.y + 15, 18, 11}, isPlaying(island), tok::coral);
+                paintEqualiser(p, {rr.right() - 30, rr.y + 15, 18, 11}, isPlaying(island), musicAccent(island));
             else if (pl && pl->hasTrackList())
                 hit(rr, [pl, id = row.id] { pl->goTo(id); });
             y += rowH;
@@ -546,6 +573,8 @@ void paintMonth(ui::Painter &p, const RectF &r, int monthOffset, bool compact)
 
 void paintEventCards(ui::Painter &p, const RectF &r, Island &island, double cardH, bool &any)
 {
+    // "Up Next" (iOS/macOS calendar widget): the events not over yet, the one in progress filled
+    // to how far it has got; finished ones are counted, not listed, so the cards stay readable.
     time_t now = time(nullptr);
     std::tm tm {};
     localtime_r(&now, &tm);
@@ -554,24 +583,48 @@ void paintEventCards(ui::Painter &p, const RectF &r, Island &island, double card
     tm.tm_sec = 0;
     const time_t dayStart = mktime(&tm);
     auto events = island.services().events(dayStart, dayStart + 86400);
+    std::stable_sort(events.begin(), events.end(),
+                     [](const CalendarEvent &a, const CalendarEvent &b) { return a.start < b.start; });
     any = !events.empty();
-    double y = r.y;
+    const size_t fit = std::max<size_t>(1, size_t((r.height + 5) / (cardH + 5)));
+    Agenda agenda = upNext(events, now, fit);
+    // Room for the "earlier" line under the cards when it fits.
+    const bool footer = agenda.done > 0 && !agenda.rows.empty() &&
+                        r.y + agenda.rows.size() * (cardH + 5) + 14 <= r.bottom() + 2;
     p.save();
     p.clip(r);
-    for (const auto &e : events) {
-        if (y > r.bottom())
-            break;
+    double y = r.y;
+    for (size_t row = 0; row < agenda.rows.size(); ++row) {
+        const CalendarEvent &e = events[agenda.rows[row]];
         const Color c = rgbOf(e.color);
-        const bool past = e.end <= now;
         const RectF card {r.x, y, r.width, cardH};
-        p.fillRoundedRect(card, 6, c.withAlpha(past ? 0.10 : 0.20));
-        p.fillRoundedRect({card.x, card.y, 3, cardH}, 1.5, c.withAlpha(past ? 0.5 : 1));
-        text(p, e.title, {card.x + 9, card.y + 3, card.width - 14, 16}, 12, 700, brighter(c, 0.35).withAlpha(past ? 0.6 : 1));
-        text(p, e.allDay ? "All day" : hhmm(e.start) + "–" + hhmm(e.end), {card.x + 9, card.y + cardH / 2 + 1, card.width - 14, 14},
-             10.5, 600, brighter(c, 0.35).withAlpha(past ? 0.45 : 0.85), Align::Left, true);
+        const bool current = int(row) == agenda.current;
+        p.fillRoundedRect(card, 7, c.withAlpha(current ? 0.30 : 0.20));
+        if (current && e.end > e.start) {
+            const double f = std::clamp(double(now - e.start) / double(e.end - e.start), 0.0, 1.0);
+            p.save();
+            p.clipRoundedRect(card, 7);
+            p.fillRect({card.x, card.y, card.width * f, cardH}, c.withAlpha(0.22));
+            p.restore();
+        }
+        p.fillRoundedRect({card.x, card.y + 3, 3, cardH - 6}, 1.5, c);
+        text(p, e.title, {card.x + 10, card.y + 3, card.width - 16, 16}, 12, 700, brighter(c, 0.72));
+        text(p, agendaDetail(e, now, hhmm(e.start), hhmm(e.end)), {card.x + 10, card.y + cardH / 2 + 1, card.width - 16, 14},
+             10.5, 600, current ? tok::white.withAlpha(0.92) : brighter(c, 0.55).withAlpha(0.9), Align::Left, true);
         y += cardH + 5;
     }
+    if (footer) {
+        const std::string more = std::to_string(agenda.done) + (agenda.done == 1 ? " earlier event" : " earlier events");
+        text(p, more, {r.x + 2, y - 2, r.width - 4, 14}, 10.5, 600, sec(0.45));
+    }
     p.restore();
+    if (any && agenda.rows.empty()) {
+        // Every event of the day is over.
+        icon(p, "check-circle-linear", {r.x, r.y + 4, 16, 16}, tok::green);
+        text(p, "No more events today", {r.x + 22, r.y + 3, r.width - 22, 18}, 12.5, 700, tok::text);
+        const std::string done = std::to_string(agenda.done) + (agenda.done == 1 ? " event done" : " events done");
+        text(p, done, {r.x + 22, r.y + 21, r.width - 22, 16}, 11, 500, sec(0.55));
+    }
 }
 
 class CalendarPage : public Base
@@ -1617,7 +1670,7 @@ protected:
             } else {
                 sub = aiStateText(pr);
             }
-            text(p, sub, {c.x - cw / 2 + 2, 148, cw - 4, 14}, 10.5, 600, subColor, Align::Center, true);
+            fitText(p, sub, {c.x - cw / 2 + 2, 148, cw - 4, 14}, 10.5, 8.5, 600, subColor, Align::Center, true);
         }
     }
     bool m_list = false;
@@ -1643,8 +1696,7 @@ protected:
             text(p, "Text Capture needs the OCR engine (about 10 MB).", {16, 62, s.width - 32, 18}, 13, 600, tok::text,
                  Align::Center);
             const RectF install {s.width / 2 - 60, 100, 120, 34};
-            capsule(p, install, tok::tileBlue.withAlpha(0.25));
-            text(p, sv.busy ? "Installing…" : "Install", install, 13, 700, tok::tileBlue, Align::Center);
+            paintButton(p, install, sv.busy ? "Installing…" : "Install", tok::selectBlue, sv.busy);
             if (!sv.busy)
                 hit(install, [&sv] { sv.installComponent("ocr"); });
             return;
@@ -1785,8 +1837,7 @@ protected:
             text(p, "Remover needs its on-device model (about 5 MB).", {16, 70, s.width - 32, 18}, 13, 600, tok::text,
                  Align::Center);
             const RectF install {s.width / 2 - 60, 106, 120, 34};
-            capsule(p, install, tok::purple.withAlpha(0.25));
-            text(p, sv.busy ? "Installing…" : "Install", install, 13, 700, tok::purple, Align::Center);
+            paintButton(p, install, sv.busy ? "Installing…" : "Install", tok::purple, sv.busy);
             if (!sv.busy)
                 hit(install, [&sv] { sv.installComponent("segment"); });
             return;
@@ -1967,7 +2018,7 @@ protected:
             const Color tint = rgbOf(widgetTint(cat[i].id, cat[i].tint));
             p.fillRoundedRect(tile, 14, tint.withAlpha(0.22));
             icon(p, cat[i].icon, tile.adjusted(14, 14, -14, -14), tint);
-            text(p, cat[i].name, {x + 2, y + 58, cw - 4, 16}, 11.5, 600, sec(0.8), Align::Center);
+            fitText(p, cat[i].name, {x + 2, y + 58, cw - 4, 16}, 11.5, 9.5, 600, sec(0.8), Align::Center);
             hit({x, y, cw, 80}, [&island, page = cat[i].page] { island.expand(page); });
             m_tiles.emplace_back(RectF {x, y, cw, 80}, cat[i].id);
         }
@@ -2042,7 +2093,10 @@ protected:
     void draw(ui::Painter &p, SizeF s, Island &island) override
     {
         const bool editing = island.editing();
-        if (!editing)
+        // Editing can start on a page made fresh (expand("edit") or a right click after the page was
+        // dropped): the draft then starts from the saved dashboard, not empty (which drew blank
+        // columns, and Done saved nothing).
+        if (!editing || m_draft.empty())
             m_draft = dashboardIds();
         m_ids = m_draft;
         m_columns.clear();
@@ -2089,7 +2143,7 @@ protected:
                 p.fillEllipse(badge, tok::selectBlue);
                 icon(p, "check-circle-bold", badge.adjusted(1, 1, -1, -1), tok::white);
             }
-            text(p, c.name, {x, ty + 42, tw, 14}, 9.5, 600, sec(0.7), Align::Center);
+            fitText(p, c.name, {x + 1, ty + 42, tw - 2, 14}, 9.5, 7.5, 600, sec(0.7), Align::Center);
             hit({x, ty - 6, tw, 64}, [this, id = c.id, placed] {
                 if (placed) {
                     if (m_draft.size() > 1)
@@ -2166,6 +2220,18 @@ void paintEqualiser(ui::Painter &p, const RectF &r, bool playing, Color color)
     }
 }
 
+Color musicAccent(Island &island)
+{
+    const std::string art = island.services().artPath();
+    if (art.empty())
+        return tok::coral;
+    const Palette pal = palette(art);
+    if (!pal.valid)
+        return tok::coral;
+    const auto pack = [](Color c) { return (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | uint32_t(c.b); };
+    return rgbOf(accentFromPalette(pack(pal.a), pack(pal.b), pack(pal.c), 0xFF6B5E));
+}
+
 void paintArt(ui::Painter &p, const RectF &r, double radius, Island &island)
 {
     const std::string art = island.services().artPath();
@@ -2211,7 +2277,7 @@ void paintMediaCard(ui::Painter &p, const RectF &r, Island &island, std::vector<
     text(p, pl->title().empty() ? pl->identity() : pl->title(), {r.x + 56, r.y + 9, r.width - 90, 18}, 13.5, 700, tok::text);
     text(p, pl->artist(), {r.x + 56, r.y + 27, r.width - 90, 16}, 11.5, 400, sec());
     paintEqualiser(p, {r.right() - 26, r.y + 14, 20, 11},
-                   pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing, tok::coral);
+                   pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing, musicAccent(island));
     const double len = double(pl->lengthUs()) / 1e6, pos = std::max(0.0, double(pl->positionUs()) / 1e6);
     const double y = r.y + 66;
     text(p, mmss(int64_t(pos)), {r.x + 4, y - 7, 34, 14}, 10, 500, sec(0.65), Align::Left, true);

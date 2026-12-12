@@ -26,6 +26,8 @@ void Sidebar::setLook(const Palette& palette, const Metrics& metrics, bool compa
 
 void Sidebar::setSpaces(std::vector<SidebarSpace> spaces, int current)
 {
+    if (m_space == current && m_spaces == spaces)
+        return;
     m_spaces = std::move(spaces);
     m_space = current;
     requestPaint();
@@ -33,6 +35,8 @@ void Sidebar::setSpaces(std::vector<SidebarSpace> spaces, int current)
 
 void Sidebar::setTabs(std::vector<SidebarTab> tabs, int current)
 {
+    if (m_tab == current && m_tabs == tabs)
+        return;
     m_tabs = std::move(tabs);
     m_tab = current;
     requestPaint();

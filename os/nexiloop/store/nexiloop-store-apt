@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+export LC_ALL=C DEBIAN_FRONTEND=noninteractive
+case "${1:-}" in
+    install|remove)
+        [ "$#" -eq 2 ] || exit 2
+        case "$2" in
+            [!a-z0-9]*|*[!a-z0-9.+-]*|*+|*-|'') exit 2 ;;
+        esac
+        ;;
+    upgrade|refresh) [ "$#" -eq 1 ] || exit 2 ;;
+    *) exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || exit 1
+if [ "$1" = refresh ]; then
+    exec /usr/bin/apt-get -o APT::Status-Fd=1 update
+fi
+if [ "$1" = remove ]; then
+    # Never remove other applications or desktop components as a side effect.
+    plan=$(/usr/bin/apt-get -s remove "$2")
+    [ "$(printf '%s\n' "$plan" | awk '/^Remv / {print $2}')" = "$2" ] || {
+        echo "E: Removal would affect other packages" >&2
+        exit 1
+    }
+else
+    set -- --no-remove "$@"
+fi
+exec /usr/bin/apt-get -y -o APT::Status-Fd=1 "$@"

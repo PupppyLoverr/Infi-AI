@@ -1,12 +1,502 @@
 #!/bin/bash
-# nexiloop Setup Assistant helper. As root (pkexec): --timezone ZONE, --install IDS (system apps from
-# each vendor's official source). As the user: --user-install IDS (terminal agents).
-# Every step is logged; a failed download is reported, never fatal to the others.
+# nexiloop Setup Assistant helper. As root (pkexec): --timezone ZONE, --install IDS (system
+# apps from each vendor's official source), --install-browsers IDS --default ID. As the user:
+# --user-install IDS (terminal agents). --install-pending retries a queued browser install
+# once the computer is online. Every step is logged; a failed download is reported, never
+# fatal to the others.
 set -u
 log() { echo "[$(date '+%F %T')] $*"; }
 fetch() { curl -fsSL --retry 2 "$@"; }
+
 # The live image ships without APT package lists; fetch them once before the first install.
 lists() { compgen -G '/var/lib/apt/lists/*_Packages*' >/dev/null || { log "apt-get update"; apt-get update -q; }; }
+
+# The user who started Setup Assistant (pkexec sets PKEXEC_UID).
+setup_user() {
+  if [ -n "${PKEXEC_UID:-}" ]; then id -nu "$PKEXEC_UID"
+  elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then echo "$SUDO_USER"
+  else echo "${USER:-root}"
+  fi
+}
+
+as_user() {
+  local u uid home
+  u=$(setup_user)
+  uid=$(id -u "$u")
+  home=$(getent passwd "$u" | cut -d: -f6)
+  sudo -u "$u" env HOME="$home" USER="$u" LOGNAME="$u" \
+    XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}" \
+    DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$uid/bus}" \
+    DISPLAY="${DISPLAY:-:0}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
+    XDG_DATA_DIRS="/var/lib/flatpak/exports/share:/usr/local/share:/usr/share" \
+    "$@"
+}
+
+user_home() { getent passwd "$(setup_user)" | cut -d: -f6; }
+
+online() {
+  curl -fsS --max-time 5 -o /dev/null https://deb.debian.org 2>/dev/null \
+    || curl -fsS --max-time 5 -o /dev/null https://flathub.org 2>/dev/null \
+    || curl -fsS --max-time 5 -o /dev/null https://github.com 2>/dev/null
+}
+
+# Progress uses one replaceable notification so the tray does not fill up.
+NOTIFY_ID=0
+notify() {
+  local title=$1 body=${2:-}
+  NOTIFY_ID=$(as_user notify-send -p ${NOTIFY_ID:+-r "$NOTIFY_ID"} -a "Setup Assistant" -i web-browser -- "$title" "$body" 2>/dev/null || echo "${NOTIFY_ID:-0}")
+}
+
+wait_online() {
+  local i
+  for i in $(seq 360); do
+    online && return 0
+    sleep 5
+  done
+  return 1
+}
+
+ensure_flathub() {
+  if ! command -v flatpak >/dev/null; then
+    lists
+    apt-get install -y flatpak || return 1
+  fi
+  flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+# Install a Flatpak for every user, then refresh the caches the session sees.
+install_flatpak() {
+  local id=$1
+  ensure_flathub || return 1
+  flatpak install -y --system flathub "$id"
+}
+
+desktop_exists() {
+  local d=$1 uhome
+  uhome=$(user_home)
+  [ -e "/usr/share/applications/$d" ] \
+    || [ -e "/var/lib/flatpak/exports/share/applications/$d" ] \
+    || [ -e "/usr/local/share/applications/$d" ] \
+    || [ -e "$uhome/.local/share/applications/$d" ]
+}
+
+# The .desktop id the installed app actually registered, so xdg-settings and the Dock match it.
+desktop_of() {
+  local id=$1 d
+  case "$id" in
+    zen)
+      for d in app.zen_browser.zen.desktop zen.desktop zen-browser.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo zen.desktop
+      ;;
+    firefox)
+      for d in org.mozilla.firefox.desktop firefox-esr.desktop firefox.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo firefox-esr.desktop
+      ;;
+    chromium)
+      for d in org.chromium.Chromium.desktop chromium.desktop chromium-browser.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo chromium.desktop
+      ;;
+    brave)
+      for d in com.brave.Browser.desktop brave-browser.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo brave-browser.desktop
+      ;;
+    chrome)
+      for d in com.google.Chrome.desktop google-chrome.desktop google-chrome-stable.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo google-chrome.desktop
+      ;;
+    vivaldi)
+      for d in com.vivaldi.Vivaldi.desktop vivaldi-stable.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo vivaldi-stable.desktop
+      ;;
+    librewolf)
+      for d in io.gitlab.librewolf-community.desktop librewolf.desktop; do
+        desktop_exists "$d" && { echo "$d"; return; }
+      done
+      echo librewolf.desktop
+      ;;
+    *) echo "$id.desktop" ;;
+  esac
+}
+
+install_zen_tarball() {
+  local tmp icon
+  tmp=$(mktemp -d)
+  fetch -o "$tmp/zen.tar.xz" "https://github.com/zen-browser/desktop/releases/latest/download/zen.linux-x86_64.tar.xz" \
+    || { rm -rf "$tmp"; return 1; }
+  mkdir -p /opt
+  # The official archive is a top-level "zen" folder.
+  if [ -d /opt/zen ]; then rm -rf /opt/zen; fi
+  tar -xJf "$tmp/zen.tar.xz" -C /opt
+  rm -rf "$tmp"
+  [ -x /opt/zen/zen ] || return 1
+  icon=$(ls /opt/zen/browser/chrome/icons/default/default128.png \
+            /opt/zen/browser/chrome/icons/default/default64.png \
+            /opt/zen/default128.png 2>/dev/null | head -1)
+  [ -n "$icon" ] || icon=/opt/zen/zen
+  mkdir -p /usr/local/share/applications
+  cat > /usr/local/share/applications/zen.desktop <<DESK
+[Desktop Entry]
+Type=Application
+Name=Zen Browser
+GenericName=Web Browser
+Comment=A Firefox-based browser with a calmer interface
+Exec=/opt/zen/zen %u
+Icon=$icon
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=zen
+DESK
+  update-desktop-database /usr/local/share/applications >/dev/null 2>&1 || true
+}
+
+install_brave_apt() {
+  fetch -o /usr/share/keyrings/brave-browser-archive-keyring.gpg \
+    https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" \
+    > /etc/apt/sources.list.d/brave-browser-release.list
+  lists
+  apt-get update -q && apt-get install -y brave-browser
+}
+
+install_chrome_deb() {
+  local tmp
+  tmp=$(mktemp --suffix=.deb)
+  fetch -o "$tmp" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+    || { rm -f "$tmp"; return 1; }
+  apt-get install -y "$tmp"
+  rm -f "$tmp"
+}
+
+install_vivaldi_apt() {
+  fetch https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/vivaldi.gpg
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vivaldi.gpg] https://repo.vivaldi.com/archive/deb/ stable main" \
+    > /etc/apt/sources.list.d/vivaldi.list
+  lists
+  apt-get update -q && apt-get install -y vivaldi-stable
+}
+
+install_librewolf_apt() {
+  fetch https://repo.librewolf.net/pubkey.gpg | gpg --dearmor -o /usr/share/keyrings/librewolf.gpg
+  cat > /etc/apt/sources.list.d/librewolf.sources <<SRC
+Types: deb
+URIs: https://repo.librewolf.net
+Suites: librewolf
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/librewolf.gpg
+SRC
+  lists
+  apt-get update -q && apt-get install -y librewolf
+}
+
+# NEXILOOP_BROWSER_SOURCE=tarball|apt skips Flathub and uses the vendor package or tarball.
+prefer_vendor() { [ "${NEXILOOP_BROWSER_SOURCE:-}" = tarball ] || [ "${NEXILOOP_BROWSER_SOURCE:-}" = apt ]; }
+
+try() {
+  local first=$1 second=$2
+  if prefer_vendor; then
+    eval "$second" || eval "$first"
+  else
+    eval "$first" || eval "$second"
+  fi
+}
+
+install_one_browser() {
+  local id=$1
+  case "$id" in
+    zen)
+      try "install_flatpak app.zen_browser.zen" install_zen_tarball
+      ;;
+    firefox)
+      try "install_flatpak org.mozilla.firefox" "lists; apt-get install -y firefox-esr"
+      ;;
+    chromium)
+      try "install_flatpak org.chromium.Chromium" "lists; apt-get install -y chromium"
+      ;;
+    brave)
+      try "install_flatpak com.brave.Browser" install_brave_apt
+      ;;
+    chrome)
+      try "install_flatpak com.google.Chrome" install_chrome_deb
+      ;;
+    vivaldi)
+      try "install_flatpak com.vivaldi.Vivaldi" install_vivaldi_apt
+      ;;
+    librewolf)
+      try "install_flatpak io.gitlab.librewolf-community" install_librewolf_apt
+      ;;
+    *)
+      log "unknown browser: $id"; return 1
+      ;;
+  esac
+}
+
+# The first chosen browser opens http/https links.
+set_default_browser() {
+  local desktop=$1 conf mime
+  conf="$(user_home)/.config/nexiloop/default-apps.conf"
+  mime="$(user_home)/.config/mimeapps.list"
+  as_user mkdir -p "$(user_home)/.config/nexiloop" "$(user_home)/.config"
+  as_user xdg-settings set default-web-browser "$desktop" 2>/dev/null || true
+  as_user xdg-mime default "$desktop" x-scheme-handler/http 2>/dev/null || true
+  as_user xdg-mime default "$desktop" x-scheme-handler/https 2>/dev/null || true
+  as_user xdg-mime default "$desktop" text/html 2>/dev/null || true
+  python3 - "$conf" "$desktop" <<'PY'
+import os, sys
+path, desktop = sys.argv[1], sys.argv[2]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+lines = []
+if os.path.exists(path):
+    with open(path) as f:
+        lines = [l for l in f.read().splitlines() if not l.startswith("browser=")]
+lines.append("browser=" + desktop)
+with open(path, "w") as f:
+    f.write("\n".join(lines) + "\n")
+PY
+  python3 - "$mime" "$desktop" <<'PY'
+import os, sys
+path, desktop = sys.argv[1], sys.argv[2]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+text = open(path).read() if os.path.exists(path) else ""
+if "[Default Applications]" not in text:
+    text = (text + "\n" if text and not text.endswith("\n") else text) + "[Default Applications]\n"
+def set_key(src, key, value):
+    line = f"{key}={value}"
+    prefix = key + "="
+    out, found = [], False
+    in_sec = False
+    for raw in src.splitlines():
+        if raw.strip() == "[Default Applications]":
+            in_sec = True
+            out.append(raw)
+            continue
+        if raw.startswith("[") and raw.endswith("]"):
+            if in_sec and not found:
+                out.append(line)
+                found = True
+            in_sec = False
+            out.append(raw)
+            continue
+        if in_sec and raw.startswith(prefix):
+            out.append(line)
+            found = True
+        else:
+            out.append(raw)
+    if not found:
+        if not in_sec:
+            out.append("[Default Applications]")
+        out.append(line)
+    return "\n".join(out) + "\n"
+for key in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html"):
+    text = set_key(text, key, desktop)
+open(path, "w").write(text)
+PY
+  chown "$(setup_user):" "$conf" "$mime" 2>/dev/null || true
+}
+
+# Pins go in ~/.config/nexiloop/shell.conf under Dock/Pinned, the same list the Dock reads.
+# If the key is missing the Dock uses its built-in defaults, so a write must include them.
+pin_to_dock() {
+  local conf ids default_list
+  conf="$(user_home)/.config/nexiloop/shell.conf"
+  as_user mkdir -p "$(user_home)/.config/nexiloop"
+  default_list="cutefish-filemanager,cutefish-terminal,hifi,cutefish-settings,cutefish-calculator,cutefish-debinstaller,cutefish-screenshot,cutefish-videoplayer"
+  python3 - "$conf" "$default_list" "$@" <<'PY'
+import os, sys
+path = sys.argv[1]
+defaults = [x.strip() for x in sys.argv[2].split(",") if x.strip()]
+# Dock ids are stored without the .desktop suffix.
+new = []
+for raw in sys.argv[3:]:
+    ident = raw[:-8] if raw.endswith(".desktop") else raw
+    if ident and ident not in new:
+        new.append(ident)
+if not new:
+    raise SystemExit(0)
+text = open(path).read() if os.path.exists(path) else ""
+lines = text.splitlines()
+# Existing Pinned list, or the Dock's defaults.
+current = None
+section = ""
+for line in lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        section = s[1:-1]
+        continue
+    if section == "Dock" and s.startswith("Pinned="):
+        current = [x.strip() for x in s.split("=", 1)[1].split(",") if x.strip()]
+        break
+if current is None:
+    current = list(defaults)
+# Keep Hi-Fi pinned alongside the chosen default.
+first, rest = new[0], new[1:]
+if first not in current:
+    if "hifi" in current:
+        current.insert(current.index("hifi"), first)
+    else:
+        ins = current.index("cutefish-terminal") + 1 if "cutefish-terminal" in current else min(2, len(current))
+        current.insert(ins, first)
+for ident in rest:
+    if ident not in current:
+        current.insert(current.index(first) + 1, ident)
+        first = ident  # keep additional pins together
+pinned = ", ".join(current)
+out, section, written, have_dock = [], "", False, False
+for line in lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        if section == "Dock" and not written:
+            out.append("Pinned=" + pinned)
+            written = True
+        section = s[1:-1]
+        if section == "Dock":
+            have_dock = True
+        out.append(line)
+        continue
+    if section == "Dock" and s.startswith("Pinned="):
+        out.append("Pinned=" + pinned)
+        written = True
+        continue
+    out.append(line)
+if not written:
+    if not have_dock:
+        if out and out[-1] != "":
+            out.append("")
+        out.append("[Dock]")
+    out.append("Pinned=" + pinned)
+os.makedirs(os.path.dirname(path), exist_ok=True)
+open(path, "w").write("\n".join(out) + ("\n" if out else ""))
+PY
+  chown "$(setup_user):" "$conf" 2>/dev/null || true
+}
+
+PENDING=/var/lib/nexiloop/pending-browsers
+
+write_pending() {
+  local default=$1
+  shift
+  mkdir -p /var/lib/nexiloop
+  cat > "$PENDING" <<PEND
+USER=$(setup_user)
+UID=$(id -u "$(setup_user)")
+DEFAULT=$default
+BROWSERS=$(IFS=,; echo "$*")
+PEND
+  # So a reboot still finishes the install once a network is there.
+  if command -v systemctl >/dev/null; then
+    systemctl enable nexiloop-pending-browsers.service >/dev/null 2>&1 || true
+    systemctl start --no-block nexiloop-pending-browsers.service >/dev/null 2>&1 || true
+  fi
+}
+
+clear_pending() {
+  rm -f "$PENDING"
+  if command -v systemctl >/dev/null; then
+    systemctl disable nexiloop-pending-browsers.service >/dev/null 2>&1 || true
+  fi
+}
+
+title_of() {
+  case "$1" in
+    zen) echo "Zen" ;;
+    firefox) echo "Firefox" ;;
+    chromium) echo "Chromium" ;;
+    brave) echo "Brave" ;;
+    chrome) echo "Google Chrome" ;;
+    vivaldi) echo "Vivaldi" ;;
+    librewolf) echo "LibreWolf" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+install_browsers() {
+  local default=$1
+  shift
+  local ids=("$@") id failed=() ok=() desk desks=()
+  if [ ${#ids[@]} -eq 0 ]; then
+    return 0
+  fi
+  if ! online; then
+    log "offline: queueing browsers ${ids[*]}"
+    notify "Browsers will install once you're online" "They'll start downloading as soon as this computer has a connection."
+    write_pending "$default" "${ids[@]}"
+    if wait_online; then
+      log "network is up; installing queued browsers"
+    else
+      log "still offline; leaving the queue in $PENDING"
+      return 0
+    fi
+  fi
+  local i=0 total=${#ids[@]}
+  for id in "${ids[@]}"; do
+    i=$((i + 1))
+    notify "Installing $(title_of "$id")…" "Browser $i of $total. You can keep using nexiloopOS."
+    log "install browser $id"
+    if install_one_browser "$id"; then
+      log "installed $id"
+      ok+=("$id")
+      desks+=("$(desktop_of "$id")")
+    else
+      log "FAILED $id"
+      failed+=("$(title_of "$id")")
+    fi
+  done
+  if [ ${#ok[@]} -gt 0 ]; then
+    # Prefer the user's first choice when it actually installed.
+    local defdesk
+    defdesk=$(desktop_of "$default")
+    if ! desktop_exists "$defdesk"; then
+      defdesk=${desks[0]}
+    fi
+    set_default_browser "$defdesk"
+    pin_to_dock "${desks[@]}"
+    if [ ${#failed[@]} -eq 0 ]; then
+      notify "Browsers are ready" "$(title_of "$default") is your default and is in the Dock."
+    else
+      notify "Some browsers are ready" "Couldn't install $(IFS=,; echo "${failed[*]}"). You can try again from the App Store."
+    fi
+    clear_pending
+  else
+    notify "Couldn't install a browser" "You can try again from the App Store when you're online."
+    write_pending "$default" "${ids[@]}"
+  fi
+}
+
+install_pending() {
+  [ -f "$PENDING" ] || return 0
+  # shellcheck disable=SC1090
+  . "$PENDING"
+  if [ -n "${USER:-}" ] && [ -z "${PKEXEC_UID:-}" ]; then
+    PKEXEC_UID=${UID:-$(id -u "$USER")}
+    export PKEXEC_UID
+  fi
+  if [ -z "${BROWSERS:-}" ]; then
+    clear_pending
+    return 0
+  fi
+  if ! online; then
+    log "pending browsers, still offline"
+    return 0
+  fi
+  local default=${DEFAULT:-}
+  IFS=, read -ra ids <<< "$BROWSERS"
+  [ -n "$default" ] || default=${ids[0]}
+  install_browsers "$default" "${ids[@]}"
+}
+
 install_system() {
   lists
   case "$1" in
@@ -24,6 +514,14 @@ install_system() {
     cjk-fonts) apt-get install -y fonts-noto-cjk ;;
     mac-apps)  apt-get install -y --no-install-recommends cutefish-reef ;;
     dev-tools) apt-get install -y git ;;
+    printing)  apt-get install -y cups cups-filters system-config-printer printer-driver-gutenprint ;;
+    gaming)    dpkg --add-architecture i386 && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y gamemode mangohud steam-installer ;;
+    android)   apt-get install -y kdeconnect ;;
+    windows-apps) apt-get install -y --no-install-recommends wine wine64 winetricks ;;
+    nvidia)    /usr/local/bin/nexiloop-control graphics install-driver ;;
+    # nexiloop Notes draws through Vulkan; its package (carried in the image) brings the drivers.
+    notes)     deb=$(ls /usr/share/nexiloop/optional/nexiloop-notes_*.deb 2>/dev/null | head -1)
+               [ -n "$deb" ] && apt-get install -y "$deb" || apt-get install -y nexiloop-notes ;;
     *)         log "unknown system app: $1"; return 1 ;;
   esac
 }
@@ -41,6 +539,19 @@ while (($#)); do
     --timezone) log "time zone $2"; timedatectl set-timezone "$2" || log "time zone failed"; shift 2 ;;
     --install) IFS=, read -ra ids <<< "$2"; for id in "${ids[@]}"; do log "install $id"; install_system "$id" && log "installed $id" || log "FAILED $id"; done; shift 2 ;;
     --user-install) IFS=, read -ra ids <<< "$2"; for id in "${ids[@]}"; do log "install $id"; install_user "$id" && log "installed $id" || log "FAILED $id"; done; shift 2 ;;
+    --install-browsers)
+      browsers=$2; shift 2
+      default="${DEFAULT_BROWSER:-}"
+      if [ "${1:-}" = --default ]; then default=$2; shift 2; fi
+      IFS=, read -ra ids <<< "$browsers"
+      [ -n "$default" ] || default=${ids[0]:-}
+      install_browsers "$default" "${ids[@]}"
+      ;;
+    --default)
+      # Allow --default before --install-browsers; stash and apply later if needed.
+      DEFAULT_BROWSER=$2; shift 2
+      ;;
+    --install-pending) install_pending; shift ;;
     *) log "unknown option $1"; shift ;;
   esac
 done

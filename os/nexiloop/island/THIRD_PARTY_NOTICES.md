@@ -1,3 +1,6 @@
+K22 icons from [Dove](https://github.com/PupppyLoverr/Dove), mapped to the notch glyph names,
+are distributed under Apache-2.0. See LICENSE-dove-k22.txt in the compositor package.
+
 # Third-party notices: notch (island) and lock media scene
 
 | Component | Use | Licence |

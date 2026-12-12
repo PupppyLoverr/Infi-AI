@@ -21,7 +21,7 @@ have_png = all(os.path.exists(os.path.join(png_dir, f"greeting-{i:02d}.png")) fo
 if have_png:
     for i in order_index:
         shutil.copy(os.path.join(png_dir, f"greeting-{i:02d}.png"), os.path.join(out, f"greeting-{i:02d}.png"))
-shutil.copy(os.path.join(src, "logo/nl-logo-12.png"), os.path.join(out, "logo.png"))
+shutil.copy(os.path.join(src, "logo/nl-logo-160.png"), os.path.join(out, "logo.png"))
 
 arr = "\n".join(f'greetings[{i}] = "{t}";' for i, t in enumerate(order))
 arr += "\n" + "\n".join(f'greeting_files[{n}] = "greeting-{i:02d}.png";' for n, i in enumerate(order_index))

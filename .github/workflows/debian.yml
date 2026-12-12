@@ -93,26 +93,19 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: BIOS & UEFI OVMF boot + disposable-disk install/reboot (amd64)
+      - name: UEFI OVMF disposable-disk install and boot (amd64)
         if: matrix.arch == 'amd64'
         run: |
           sudo apt-get -qq update
           sudo apt-get -qq install -y --no-install-recommends \
-            qemu-system-x86 ovmf libarchive-tools imagemagick socat dosfstools parted squashfs-tools >/dev/null
+            qemu-system-x86 ovmf grub-efi-amd64-bin grub-common gdisk libarchive-tools imagemagick socat dosfstools parted squashfs-tools >/dev/null
           mkdir -p shots disk-out
           # Timed fast-mode install to disposable GPT UEFI disk (from H 3658e7b57)
           sudo bash os/nexiloop/iso/install-to-disk.sh "out/release/$NAME.iso" "disk-out/$NAME-disk.img" shots/install-bench.txt
           sudo chown "$(id -u):$(id -g)" "disk-out/$NAME-disk.img"
           cat shots/install-bench.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
-          OVMF=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd 2>/dev/null | head -n1)
-          if [ -n "$OVMF" ]; then
-            timeout 180 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
-              -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
-              -drive file="disk-out/$NAME-disk.img",format=raw,if=virtio \
-              -serial file:shots/uefi-boot.log || true
-            tail -40 shots/uefi-boot.log | tee -a "$GITHUB_STEP_SUMMARY" || true
-          fi
+          bash ci/verify-uefi.sh "disk-out/$NAME-disk.img" shots/uefi-boot.log
 
       - name: Upload boot logs & screenshots (artifact only, never self-commit)
         if: matrix.arch == 'amd64' && always()

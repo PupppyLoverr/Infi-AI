@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Exec=nexiloop-store
+Icon=system-software-install
+Categories=System;PackageManager;
+Keywords=Software;Applications;Updates;Flatpak;

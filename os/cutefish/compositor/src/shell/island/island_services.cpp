@@ -908,24 +908,11 @@ void Services::sampleStats()
         stats.cpu = 1.0 - double(idle - cpuIdle) / double(total - cpuTotal);
     cpuIdle = idle;
     cpuTotal = total;
-    std::ifstream mi("/proc/meminfo");
-    std::string key;
-    double value;
-    std::string unit;
-    double memTotal = 0, memAvail = 0, swapTotal = 0, swapFree = 0;
-    while (mi >> key >> value >> unit) {
-        if (key == "MemTotal:")
-            memTotal = value;
-        else if (key == "MemAvailable:")
-            memAvail = value;
-        else if (key == "SwapTotal:")
-            swapTotal = value;
-        else if (key == "SwapFree:")
-            swapFree = value;
-    }
-    stats.memTotal = memTotal * 1024;
-    stats.mem = memTotal > 0 ? 1 - memAvail / memTotal : 0;
-    stats.swap = swapTotal > 0 ? 1 - swapFree / swapTotal : 0;
+    // stats.mem is bytes in use (the page shows "x of y" and the ring mem / memTotal).
+    const MemoryUse mem = parseMeminfo(readFile("/proc/meminfo", 16384));
+    stats.memTotal = mem.total;
+    stats.mem = mem.used;
+    stats.swap = mem.swap;
     stats.temp = -1;
     std::error_code ec;
     for (const auto &z : fs::directory_iterator("/sys/class/thermal", ec)) {

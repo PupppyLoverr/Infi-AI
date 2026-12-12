@@ -67,8 +67,14 @@ DockSettings::Values DockSettings::load(const std::string &path)
         settings.setValue("Dock/IconSize", kBaseIconSize);
     if (!settings.contains("Dock/Direction"))
         settings.setValue("Dock/Direction", int(Bottom));
-    if (!settings.contains("Dock/Visibility"))
-        settings.setValue("Dock/Visibility", int(AlwaysShow));
+    // nexiloop: the default is macOS's intellihide (Smart hide): shown on the desktop, slides away
+    // under a maximized or overlapping window. Configs written with the old default (always show)
+    // move to it once; a choice made in Settings afterwards stands.
+    if (!settings.contains("Dock/Visibility") || !settings.contains("Dock/NexiloopVisibilityDefault")) {
+        if (!settings.contains("Dock/Visibility") || settings.intValue("Dock/Visibility", AlwaysShow) == AlwaysShow)
+            settings.setValue("Dock/Visibility", int(IntellHide));
+        settings.setValue("Dock/NexiloopVisibilityDefault", 2);
+    }
     if (!settings.contains("Dock/Style"))
         settings.setValue("Dock/Style", int(Floating));
     if (!settings.contains("Dock/EdgeMargins"))
@@ -84,7 +90,7 @@ DockSettings::Values DockSettings::load(const std::string &path)
     Values values;
     values.iconSize = int(settings.intValue("Dock/IconSize", kBaseIconSize));
     values.direction = Direction(settings.intValue("Dock/Direction", Bottom));
-    values.visibility = Visibility(settings.intValue("Dock/Visibility", AlwaysShow));
+    values.visibility = Visibility(settings.intValue("Dock/Visibility", IntellHide));
     values.style = settings.intValue("Dock/Style", Floating) == int(Docked) ? Docked : Floating;
     values.edgeMargins = int(settings.intValue("Dock/EdgeMargins", 10));
     values.glassTint = std::clamp(settings.doubleValue("Dock/GlassTint", 0.5), 0.0, 1.0);

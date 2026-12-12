@@ -47,6 +47,9 @@ public:
     std::function<base::Rect()> primaryGeometry;
     void notifyPrimaryGeometryChanged();
     base::Signal<> primaryGeometryChanged;
+    // nexiloop: org.cutefish.Dock.setLayout("macos"|"windows"|"unified") from Settings; the shell
+    // writes shell.conf and switches the bars live.
+    std::function<bool(const std::string &layout)> onSetLayout;
 
 private:
     base::dbus::Connection *m_bus;

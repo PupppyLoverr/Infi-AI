@@ -143,6 +143,7 @@ set(CUTEFISH_TOOLKIT_PUBLIC_HEADERS
     ui/view_underlay.h
     ui/window.h
     ui/window_controls.h
+    ui/window_controls_spec.h
     ui/window_header.h
     ui/window_tab_bar.h
     ui/zoomable_image_view.h
@@ -152,6 +153,7 @@ add_library(cutefish-toolkit SHARED
     gpu/egl_context.cpp
     gpu/gl_interface.cpp
     gpu/program_cache.cpp
+    gpu/render_device.cpp
     wayland/connection.cpp
     wayland/data_device.cpp
     wayland/primary_selection.cpp
@@ -160,6 +162,7 @@ add_library(cutefish-toolkit SHARED
     wayland/main_menu.cpp
     wayland/text_input.cpp
     wayland/shell_surface.cpp
+    wayland/shm_buffers.cpp
     wayland/wayland_window.cpp
     ui/about_dialog.cpp
     ui/animated_image.cpp

@@ -188,7 +188,7 @@ Window::Window(TrustedConnection& connection)
     : m_frameDamage(std::make_unique<FrameDamage>())
     , m_self(std::make_shared<Window*>(this))
 {
-    m_platform = std::make_unique<wayland::WaylandWindow>(this, *connection.m_connection, *connection.m_gpu);
+    m_platform = std::make_unique<wayland::WaylandWindow>(this, *connection.m_connection, connection.m_gpu.get());
     m_platform->setAppId(Application::instance()->applicationId());
     m_platform->setMainMenu(Application::instance()->mainMenu());
     updateDockMenu();

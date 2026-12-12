@@ -195,6 +195,8 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/island/island.h
     src/shell/island/island_data.cpp
     src/shell/island/island_data.h
+    src/shell/island/island_desks.cpp
+    src/shell/island/island_desks.h
     src/shell/island/island_kit.cpp
     src/shell/island/island_kit.h
     src/shell/island/island_pages.cpp
@@ -208,6 +210,8 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/desktopwidgets/desktop_widgets.h
     src/shell/desktopwidgets/desktop_clock.cpp
     src/shell/desktopwidgets/desktop_clock.h
+    src/shell/desktopwidgets/screen_corners.cpp
+    src/shell/desktopwidgets/screen_corners.h
     src/shell/scenes/scene_spec.cpp
     src/shell/scenes/scene_spec.h
     src/shell/scenes/scenes.cpp
@@ -217,6 +221,11 @@ add_library(cutefish-shell-nexiloop STATIC
     src/shell/snaplayouts/snap_layouts_popover.h
     src/shell/spotlight/spotlight.cpp
     src/shell/spotlight/spotlight.h
+    src/shell/spotlight/spotlight_calc.cpp
+    src/shell/spotlight/spotlight_calc.h
+    src/shell/spotlight/spotlight_data.h
+    src/shell/spotlight/spotlight_index.cpp
+    src/shell/spotlight/spotlight_index.h
     src/shell/dock/taskbar/taskbar.cpp
     src/shell/dock/taskbar/taskbar.h
 )

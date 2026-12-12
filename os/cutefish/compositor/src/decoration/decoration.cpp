@@ -3,9 +3,12 @@
 // found in the LICENSE file.
 
 #include "decoration/decoration.h"
+#include "../../../toolkit/src/ui/window_controls_spec.h"
 
 #include <algorithm>
 #include <cmath>
+
+#include <xkbcommon/xkbcommon.h>
 
 #include "base/timer.h"
 #include "compositor/compositor.h"
@@ -14,6 +17,8 @@
 #include "decoration/decoration_node.h"
 #include "decoration/decoration_theme.h"
 #include "decoration/text.h"
+#include "input/seat.h"
+#include "input/xkb_tracker.h"
 #include "render/rounded_shape.h"
 #include "scene/node.h"
 #include "wm/resize_cursor.h"
@@ -384,6 +389,11 @@ bool Decoration::press(input::Timestamp timestamp, const base::PointF &location,
         m_pressTouch = touchId;
         m_pressTouchPoint = framePoint;
         m_buttons[index].setPressed(true);
+        m_pressedAt = std::chrono::steady_clock::now();
+        m_pressAlt = false;
+        if (wm::WindowManager *manager = m_window ? m_window->manager() : nullptr)
+            if (input::Seat *seat = manager->seat())
+                m_pressAlt = seat->xkbTracker() && seat->xkbTracker()->modifierActive(XKB_MOD_NAME_ALT);
         setHoveredButton(index);
         scheduleRepaint();
         return true;
@@ -444,7 +454,11 @@ void Decoration::runButtonAction(CaptionButtonType type)
         m_window->minimize();
         break;
     case CaptionButtonType::Maximize:
-        toggleMaximize();
+        if (m_pressAlt || std::chrono::steady_clock::now() - m_pressedAt
+                    >= std::chrono::milliseconds(ui::window_controls::spec::kLongPressMs))
+            m_window->setFullscreen(!m_window->state()->isFullscreen());
+        else
+            toggleMaximize();
         break;
     }
 }

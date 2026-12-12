@@ -2,6 +2,19 @@
 
 Plan: `docs/HIFI-AND-NOTCH-PLAN.md`. Source: `os/nexiloop/hifi`. Package script: `ci/pack-hifi.sh`.
 
+## Follow-up: shared toolkit software rendering
+
+On the same five local pages in the unaccelerated 1920×1080 KVM guest,
+total process-tree PSS changed from 789.5 to 755.7 MB all awake, and
+396.2 to 358.7 MB with four asleep (benchmark units). Hi-Fi's own process
+fell from about 140 to 52 MB in the latter case. The remaining web and network
+processes keep this above 100 MB. Do not compare these numbers directly to
+the T4 run below. Running Spotlight's `--ask QUESTION -- URL` invocation
+with a local URL as both arguments took five tabs to six and showed one
+prompt in the Agent panel; no model was configured in that guest.
+
+## Earlier runs
+
 Everything below was measured in the 1920x1080 KVM test VM (Debian 13, Cutefish compositor,
 software rendering, no GPU), with Hi-Fi built in the warm `nl-builder-webkit:trixie` image.
 

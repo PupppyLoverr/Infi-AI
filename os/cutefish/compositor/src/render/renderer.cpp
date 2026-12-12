@@ -5,6 +5,9 @@
 #include "render/renderer.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 namespace cutefish::render {
 
@@ -20,6 +23,43 @@ std::optional<Color> opaqueBackdrop()
 void setOpaqueBackdrop(std::optional<Color> color)
 {
     s_opaqueBackdrop = color;
+}
+
+namespace {
+bool s_softwareRendering = false;
+std::vector<std::function<void()>> &softwareRenderingObservers()
+{
+    static std::vector<std::function<void()>> observers;
+    return observers;
+}
+}
+
+bool reducedEffects()
+{
+    static const bool reduced = [] {
+        const char *value = std::getenv("NEXILOOP_REDUCE_EFFECTS");
+        return value && std::string(value) == "1";
+    }();
+    return reduced;
+}
+
+bool softwareRendering()
+{
+    return s_softwareRendering;
+}
+
+void setSoftwareRendering(bool software)
+{
+    if (software == s_softwareRendering)
+        return;
+    s_softwareRendering = software;
+    for (const auto &observer : std::vector<std::function<void()>>(softwareRenderingObservers()))
+        observer();
+}
+
+void addSoftwareRenderingObserver(std::function<void()> callback)
+{
+    softwareRenderingObservers().push_back(std::move(callback));
 }
 
 const Renderer::TextureSet& Renderer::cachedTextureSet(const std::string& key,

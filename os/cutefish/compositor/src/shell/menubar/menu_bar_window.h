@@ -61,6 +61,8 @@ public:
     void removePanels(MenuBarPanels *panels);
     void setIndicators(MenuBarIndicators *indicators);
     void togglePanel(MenuBarPanels::Panel panel);
+    // Opens Notification Center if it is not open already (a trackpad swipe from the right edge).
+    void openNotificationCenter();
     void closePanels();
     void closePopups();
 
@@ -68,6 +70,9 @@ public:
     std::function<void()> onStopRecording;
     void setAgentControl(bool active);
     std::function<void()> onStopAgentControl;
+    // nexiloop: the Windows and dock-only layouts have no top bar; it is hidden and reserves nothing.
+    void setSuppressed(bool suppressed);
+    bool isSuppressed() const { return m_suppressed; }
 
     SystemTrayView *tray() const { return m_tray; }
     StatusItemsView *statusItems() const { return m_statusItems; }
@@ -122,6 +127,12 @@ private:
     StatusIcon *m_battery = nullptr;
     StatusIcon *m_control = nullptr;
     ClockItem *m_clock = nullptr;
+    // nexiloop desktops: a dot per desktop (this one filled) while there is more than
+    // one; a click opens the overview.
+    ClockItem *m_desks = nullptr;
+    class DesksWatch;
+    std::unique_ptr<DesksWatch> m_desksWatch;
+    void updateDesks();
     std::unique_ptr<ui::Menu> m_controlMenu;
     StatusIcon *m_controlMenuIcon = nullptr;
     std::vector<MenuBarPanels *> m_panels;
@@ -133,7 +144,14 @@ private:
     int m_clockFd = -1;
     int m_clockWatch = 0;
     bool m_lightContents = false;
+    bool m_suppressed = false;
     ui::Color m_fill {0, 0, 0, 0};
+    // nexiloop: with an app window on screen the bar turns frosted with a hairline divider;
+    // over an empty desktop it is clear glass.
+    ui::Color m_divider {0, 0, 0, 0};
+    bool m_windowsOpen = false;
+    bool windowsOnScreen() const;
+    void updateWindowsOpen();
     // In window coordinates; empty for none.
     ui::RectF m_blurPlate;
     std::vector<base::Subscription> m_subscriptions;

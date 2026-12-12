@@ -54,6 +54,7 @@ namespace cutefish::wm {
 class DesksController;
 class MruWindowTracker;
 class OverviewController;
+class WindowDropTarget;
 class ShowDesktopController;
 class ShellSurface;
 class StatusItems;
@@ -154,6 +155,11 @@ public:
 
     ToplevelEventHandler *eventHandler() { return m_eventHandler.get(); }
 
+    // nexiloop: where a dragged window can be dropped besides the screen (the notch's
+    // desktop shelf); null for none. Not owned.
+    void setWindowDropTarget(WindowDropTarget *target) { m_windowDropTarget = target; }
+    WindowDropTarget *windowDropTarget() const { return m_windowDropTarget; }
+
     // Sizes are of the client area; an empty `init.requestedSize` uses the surface's.
     Window *createWindow(compositor::Surface *rootSurface, const WindowInit &init = {});
     void destroyWindow(Window *window);
@@ -248,6 +254,11 @@ public:
     void setExclusiveZone(const void *token, ScreenEdge edge, int thickness,
                           const std::string &outputName = {}, bool yieldsToMaximized = false);
     void clearExclusiveZone(const void *token);
+    // nexiloop: whether zones on `edge` float over windows (true: the dock is drawn over
+    // maximized, snapped and new windows, macOS style) or reserve work area. Default: only the
+    // top bar reserves, so the work area is [0, topBar, W, H - topBar]. For dock modes.
+    void setZoneFloats(ScreenEdge edge, bool floats);
+    bool zoneFloats(ScreenEdge edge) const { return m_exclusiveZones.floats(edge); }
     bool hasMaximizedWindow(const base::Rect &outputBounds) const;
     void setDockHidden(const Window *dock, bool hidden);
     void updateWorkAreas();
@@ -341,11 +352,15 @@ public:
     base::Signal<Window *> windowAdded;
     base::Signal<Window *> windowRemoved;
     base::Signal<Window *> activeWindowChanged;
+    // A window was shown or hidden: mapped, minimized, restored or moved to another desk.
+    base::Signal<Window *> windowVisibilityChanged;
     // Every pointer motion, before any drag, grab or frame takes it.
     base::Signal<const base::PointF &> pointerMoved;
     base::Signal<> pointerTargetsChanged;
     base::Signal<> outputsChanged;
     base::Signal<Window *> windowMoved;
+    // A window's state type changed: normal, maximized, fullscreen, snapped or minimized.
+    base::Signal<Window *> windowStateChanged;
     // A window was snapped to the left (true) or right half, by any path.
     base::Signal<Window *, bool> windowSnapped;
     base::Signal<> exclusiveZonesChanged;
@@ -416,6 +431,7 @@ private:
     std::vector<scene::Node *> m_deskOverlays;
     bool m_dockTransitionsAbovePanels = true;
     std::unique_ptr<ToplevelEventHandler> m_eventHandler;
+    WindowDropTarget *m_windowDropTarget = nullptr;
     Placement m_placement;
     WindowModalityController m_modality;
     display::DisplayManager *m_displayManager = nullptr;

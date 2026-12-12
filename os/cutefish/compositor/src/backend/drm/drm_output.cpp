@@ -13,11 +13,15 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <optional>
 #include <set>
+#include <string_view>
+#include <unistd.h>
 
+#include "backend/drm/boot_logo_state.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_cursor.h"
 #include "backend/drm/drm_device_api.h"
@@ -28,6 +32,8 @@
 #include "base/strings.h"
 #include "backend/session/session.h"
 #include "core/logging.h"
+#include "backend/drm/drm_cpu_target.h"
+#include "render/cpu_renderer.h"
 #include "render/egl_renderer.h"
 #include "scene/surface_node.h"
 
@@ -339,7 +345,17 @@ gbm_surface *DrmOutput::createSurface(const base::Size &size) const
     return surface;
 }
 
-bool DrmOutput::init(render::EglRenderer *renderer)
+bool DrmOutput::init(render::OutputRenderer *renderer)
+{
+    if (auto *gl = dynamic_cast<render::EglRenderer *>(renderer))
+        return initGbm(gl);
+    if (auto *cpu = dynamic_cast<render::CpuRenderer *>(renderer))
+        return initDumb(cpu);
+    CF_CRITICAL(cfDrm) << "No scanout path for the renderer of" << m_config.name;
+    return false;
+}
+
+bool DrmOutput::initGbm(render::EglRenderer *renderer)
 {
     m_renderer = renderer;
 
@@ -349,7 +365,7 @@ bool DrmOutput::init(render::EglRenderer *renderer)
         return false;
     }
 
-    m_target = m_renderer->createTarget(m_gbmSurface, size());
+    m_target = renderer->createTarget(m_gbmSurface, size());
     if (!m_target)
         return false;
 
@@ -359,12 +375,38 @@ bool DrmOutput::init(render::EglRenderer *renderer)
     return init(renderer, std::move(m_target), std::move(acquire));
 }
 
-bool DrmOutput::init(render::EglRenderer *renderer, std::unique_ptr<render::EglRenderTarget> target,
-                     AcquireBuffer acquire, CreateTarget createTarget)
+bool DrmOutput::initDumb(render::CpuRenderer *renderer)
+{
+    CF_INFO(cfDrm) << "Drawing" << m_config.name << "with the CPU";
+    auto createTarget = [this](base::Size size) -> std::unique_ptr<render::RenderTarget> {
+        return std::make_unique<DrmCpuTarget>(m_device, size);
+    };
+    auto acquireFrom = [this](render::RenderTarget &target) -> std::unique_ptr<CompositedBuffer> {
+        auto scanout = static_cast<DrmCpuTarget &>(target).acquire();
+        if (!scanout)
+            return nullptr;
+        auto buffer = std::make_unique<CompositedBuffer>();
+        buffer->primary = {m_config.planeId, scanout->framebuffer, scanout->format, scanout->modifier,
+                           base::Rect(target.size()), base::Rect(target.size())};
+        buffer->release = std::move(scanout->release);
+        return buffer;
+    };
+    auto target = createTarget(size());
+    return init(
+            renderer, std::move(target),
+            [this, acquireFrom] {
+                return acquireFrom(*m_target);
+            },
+            std::move(createTarget), std::move(acquireFrom));
+}
+
+bool DrmOutput::init(render::OutputRenderer *renderer, std::unique_ptr<render::RenderTarget> target,
+                     AcquireBuffer acquire, CreateTarget createTarget, AcquireFrom acquireFrom)
 {
     m_renderer = renderer;
     m_target = std::move(target);
     m_acquireBuffer = std::move(acquire);
+    m_acquireFrom = std::move(acquireFrom);
     m_createTarget = std::move(createTarget);
     if (!m_renderer || !m_target || !m_acquireBuffer)
         return false;
@@ -452,7 +494,7 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
         bool enabled = false;
         bool blanked = false;
         gbm_surface *surface = nullptr;
-        std::unique_ptr<render::EglRenderTarget> target;
+        std::unique_ptr<render::RenderTarget> target;
         std::unique_ptr<CompositedBuffer> buffer;
         uint32_t blob = 0;
 
@@ -511,14 +553,15 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
                 item->surface = output->createSurface(size);
                 if (!item->surface)
                     return false;
-                item->target = output->m_renderer->createTarget(item->surface, size);
+                item->target = static_cast<render::EglRenderer *>(output->m_renderer)
+                                       ->createTarget(item->surface, size);
             }
             if (!item->target
                 || !output->fillModesetBuffer(item->target.get(), size,
                                               !item->blanked && !testOnly))
                 return false;
             if (output->m_createTarget) {
-                item->buffer = output->m_acquireBuffer();
+                item->buffer = output->acquireFor(item->target.get());
                 if (!item->buffer)
                     return false;
                 item->buffer->primary.planeId = output->m_config.planeId;
@@ -660,7 +703,43 @@ bool DrmOutput::configure(const std::vector<Configuration> &configuration, bool 
     return report(outcome);
 }
 
-bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::Size &size,
+// The nL monogram (os/nexiloop/branding/logo/nl-logo.svg, 160 x 160 units): white rectangles.
+static bool bootLogoWantedUncached()
+{
+    const char *setting = std::getenv("NEXILOOP_BOOT_LOGO");
+    if (setting && *setting)
+        return std::string_view(setting) != "0";
+    return ::access("/usr/share/plymouth/themes/nexiloop", F_OK) == 0;
+}
+
+static bool bootLogoWanted()
+{
+    static const bool wanted = bootLogoWantedUncached();
+    return wanted;
+}
+
+static void drawBootLogo(render::Renderer *renderer, const base::Rect &screen)
+{
+    static constexpr int kRects[][4] = {{32, 70, 14, 43}, {72, 70, 13, 43}, {45, 59, 27, 5}, {39, 64, 40, 5},
+                                        {34, 69, 50, 1},  {88, 37, 14, 65}, {95, 102, 33, 6}, {101, 108, 27, 5}};
+    // The mark spans x 32..128, y 37..113 of the box; centred on the screen.
+    const double unit = std::max(1.0, screen.height() / 6.0 / 76.0);
+    const double left = screen.x() + screen.width() / 2.0 - 80.0 * unit;
+    const double top = screen.y() + screen.height() / 2.0 - 75.0 * unit;
+    for (const auto &r : kRects) {
+        renderer->fillRect(base::Rect(int(std::lround(left + r[0] * unit)), int(std::lround(top + r[1] * unit)),
+                                      std::max(1, int(std::lround(r[2] * unit))),
+                                      std::max(1, int(std::lround(r[3] * unit)))),
+                           {1, 1, 1, 1});
+    }
+}
+
+std::unique_ptr<DrmOutput::CompositedBuffer> DrmOutput::acquireFor(render::RenderTarget *target)
+{
+    return m_acquireFrom && target ? m_acquireFrom(*target) : m_acquireBuffer();
+}
+
+bool DrmOutput::fillModesetBuffer(render::RenderTarget *target, const base::Size &size,
                                   bool copyScanout)
 {
     // The CRTC's current frame carries over into the new mode; a blocked
@@ -674,7 +753,7 @@ bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::S
         return false;
     m_renderer->clear({0, 0, 0, 1});
     // Imported once the target is current, and kept until the frame has ended.
-    std::shared_ptr<render::Texture> texture = copy ? m_renderer->importDmaBuf(current) : nullptr;
+    std::shared_ptr<render::Texture> texture = copy ? m_renderer->importFrame(current) : nullptr;
     const base::Rect viewport(size);
     if (texture && m_keepCarriedFrame) {
         // A copy, not the import: the other master may still draw into its buffer.
@@ -686,6 +765,13 @@ bool DrmOutput::fillModesetBuffer(render::EglRenderTarget *target, const base::S
     }
     if (texture)
         m_renderer->drawTexture(texture.get(), viewport, 1.0f);
+    // nexiloopOS: once Plymouth has quit, the carried frame is black, and the first frame of the
+    // desktop can take a long time on a slow (software-rendered) machine. The first mode set of
+    // the session shows the nL mark on black, as the boot splash does, instead of an empty screen.
+    // NEXILOOP_BOOT_LOGO=0 turns it off.
+    if (!nexiloop::desktopShown() && bootLogoWanted()) {
+        drawBootLogo(m_renderer, viewport);
+    }
     return m_renderer->endFrame();
 }
 
@@ -1046,6 +1132,11 @@ bool DrmOutput::renderAttempt(uint64_t frame, bool modeset, bool allowPromotion,
             m_renderer->invalidateFrame();
         if (m_renderCallback)
             m_renderCallback(*m_renderer, frame);
+        // nexiloopOS: the nL mark stays on screen until a desktop-sized client buffer arrives.
+        if (!nexiloop::desktopShown() && bootLogoWanted()) {
+            const auto logoView = m_renderer->outputContext().logicalViewport;
+            drawBootLogo(m_renderer, logoView.isEmpty() ? base::Rect(size()) : logoView);
+        }
         // After the scene and the captures that copy it, which stay untinted.
         if (blended)
             m_renderer->tintFrame(m_colorTransform);
@@ -1061,7 +1152,7 @@ bool DrmOutput::renderAttempt(uint64_t frame, bool modeset, bool allowPromotion,
             m_untintedRepaints = 0;
         else if (m_untintedRepaints > 0)
             --m_untintedRepaints;
-        compositedBuffer = m_acquireBuffer();
+        compositedBuffer = acquireFor(m_target.get());
         if (!compositedBuffer) {
             CF_WARNING(cfDrm) << "Failed to obtain a framebuffer for the composited frame";
             clearPromotions();

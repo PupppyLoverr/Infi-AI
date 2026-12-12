@@ -1,11 +1,30 @@
 #!/bin/sh
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
-    rm -f /usr/share/backgrounds/cutefishos/default.jpg /usr/lib/os-release /etc/lsb-release
-    dpkg-divert --package nexiloop-branding --remove --rename \
-        --divert /usr/share/backgrounds/cutefishos/default.jpg.cutefish /usr/share/backgrounds/cutefishos/default.jpg
-    for f in /usr/lib/os-release /etc/lsb-release; do
+    wallpaper=/usr/share/backgrounds/cutefishos/default.jpg
+    if [ "$(dpkg-divert --listpackage "$wallpaper")" = nexiloop-branding ]; then
+        rm -f "$wallpaper"
+        dpkg-divert --package nexiloop-branding --remove --rename --divert "$wallpaper.cutefish" "$wallpaper"
+    fi
+    backup=/var/lib/nexiloop-branding/os-release.cutefish
+    if [ "$(readlink /usr/lib/os-release || true)" = nexiloop/os-release ]; then
+        if [ "$(dpkg-divert --listpackage /usr/lib/os-release)" = cutefish-release ]; then
+            if [ -f "$backup" ]; then
+                mv -f "$backup" /usr/lib/os-release
+            else
+                ln -sf os-release.debian /usr/lib/os-release
+            fi
+        else
+            rm -f /usr/lib/os-release
+        fi
+    fi
+    rm -f "$backup"
+    rmdir /var/lib/nexiloop-branding 2>/dev/null || true
+    for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net; do
         if [ "$(dpkg-divert --listpackage "$f")" = nexiloop-branding ]; then
+            if [ "$(readlink "$f" || true)" = "/usr/lib/nexiloop/${f##*/}" ]; then
+                rm -f "$f"
+            fi
             dpkg-divert --package nexiloop-branding --remove --rename --divert "$f.debian" "$f"
         fi
     done

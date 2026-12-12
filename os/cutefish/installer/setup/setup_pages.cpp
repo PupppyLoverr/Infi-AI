@@ -4,9 +4,14 @@
 #include "setup_pages.h"
 
 #include "base/i18n.h"
+#include "ui/color_provider.h"
 #include "ui/icon.h"
+#include "ui/painter.h"
+#include "ui/theme.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <pwd.h>
 #include <sstream>
@@ -84,6 +89,264 @@ void OptionsPage::layoutContent()
         m_rows[i]->setGeometry({0, double(i) * ChoiceRow::kTallHeight, bounds.width, ChoiceRow::kTallHeight});
 }
 
+
+static constexpr double kBrowserWidth = 720;
+static constexpr double kTileGap = 10;
+static constexpr double kGridIcon = 40;
+static constexpr double kFeaturedHeight = 88;
+static constexpr double kGridHeight = 108;
+static constexpr double kCheck = 16;
+static constexpr double kBadgeHeight = 18;
+
+static std::string browserLogoPath(const std::string& id)
+{
+    const std::string file = id + ".svg";
+    if (const char* root = getenv("NEXILOOP_SETUP_BROWSER_ICONS")) {
+        const std::string path = std::string(root) + "/" + file;
+        if (access(path.c_str(), R_OK) == 0)
+            return path;
+    }
+    const std::string installed = "/usr/share/nexiloop/setup-browsers/" + file;
+    if (access(installed.c_str(), R_OK) == 0)
+        return installed;
+    return installed;
+}
+
+class BrowserPage::Tile : public View
+{
+public:
+    Tile(const SetupOption& option, bool featured)
+        : m_featured(featured)
+    {
+        m_logo = addChild<Picture>(browserLogoPath(option.id));
+        m_title = addLabel(this, option.title, featured ? 15 : 13, 600);
+        m_detail = addLabel(this, option.detail, 12);
+        m_detail->setWrap(true);
+        m_detail->setMaximumLineCount(featured ? 2 : 3);
+        m_detail->setElide(Label::Elide::Right);
+        if (featured) {
+            m_badge = addLabel(this, tr("Recommended"), 10, 600);
+            m_badge->setTextAlignment(Label::TextAlignment::Center);
+        }
+        m_check = addChild<Icon>("check", kCheck);
+        m_check->setVisible(false);
+        setTracksHover(true);
+    }
+
+    void setSelected(bool selected)
+    {
+        if (m_selected == selected)
+            return;
+        m_selected = selected;
+        m_check->setVisible(selected);
+        requestPaint();
+    }
+
+    bool acceptsPointer() const override { return true; }
+
+    std::function<void()> onClicked;
+
+protected:
+    void layout() override
+    {
+        const RectF bounds = localRect();
+        const double pad = m_featured ? 16 : 12;
+        if (m_featured) {
+            const double logo = 56;
+            m_logo->setGeometry({pad, (bounds.height - logo) / 2, logo, logo});
+            double x = pad + logo + 14;
+            double textWidth = bounds.width - x - pad - kCheck - 8;
+            double y = pad;
+            if (m_badge) {
+                const SizeF b = m_badge->sizeHint();
+                const double bw = b.width + 12;
+                m_badge->setGeometry({x, y, bw, kBadgeHeight});
+                y += kBadgeHeight + 4;
+            }
+            const double titleH = m_title->sizeHint().height;
+            m_title->setGeometry({x, y, textWidth, titleH});
+            y += titleH + 2;
+            m_detail->setGeometry({x, y, textWidth, std::max(16.0, bounds.height - y - pad)});
+        } else {
+            m_logo->setGeometry({pad, pad, kGridIcon, kGridIcon});
+            m_title->setGeometry({pad + kGridIcon + 8, pad + 2, bounds.width - pad * 2 - kGridIcon - 8 - kCheck,
+                                  m_title->sizeHint().height});
+            const double y = pad + kGridIcon + 8;
+            m_detail->setGeometry({pad, y, bounds.width - pad * 2, bounds.height - y - pad});
+        }
+        m_check->setGeometry({bounds.width - pad - kCheck, pad, kCheck, kCheck});
+    }
+
+    void paint(Painter& painter) override
+    {
+        const Theme& theme = Theme::current();
+        const RectF bounds = localRect();
+        const Corners corners = themeCorners();
+        painter.fillRoundedRect(bounds, kCardRadius, cardColor(), corners);
+        if (m_featured && !m_selected)
+            painter.strokeRoundedRect(bounds, kCardRadius, theme.highlight.withAlpha(0.55), painter.borderWidth(1.5),
+                                      corners);
+        if (m_selected) {
+            painter.fillRoundedRect(bounds, kCardRadius, theme.highlight.withAlpha(theme.darkMode ? 0.24 : 0.12),
+                                    corners);
+            painter.strokeRoundedRect(bounds, kCardRadius, theme.highlight, painter.borderWidth(2), corners);
+        } else if (m_pressed || isHovered()) {
+            painter.fillRoundedRect(bounds, kCardRadius, theme.text.withAlpha(m_pressed ? 0.08 : 0.04), corners);
+        }
+        if (m_badge) {
+            const RectF b = m_badge->geometry();
+            painter.fillRoundedRect({b.x - 2, b.y, b.width + 4, b.height}, 8, theme.highlight, {});
+            m_badge->setColor(theme.highlightedText);
+        }
+        m_detail->setColor(theme.disabledText);
+        m_check->setColor(theme.highlight);
+    }
+
+    void hoverChanged() override { requestPaint(); }
+
+    void pointerPress(const PointerEvent& event) override
+    {
+        if (event.button == MouseButton::Left) {
+            m_pressed = true;
+            requestPaint();
+        }
+    }
+    void pointerRelease(const PointerEvent& event) override
+    {
+        const bool inside = m_pressed && event.button == MouseButton::Left && localRect().contains(event.position);
+        m_pressed = false;
+        requestPaint();
+        if (inside && onClicked)
+            onClicked();
+    }
+
+private:
+    Picture* m_logo;
+    Label* m_title;
+    Label* m_detail;
+    Label* m_badge = nullptr;
+    Icon* m_check;
+    bool m_featured = false;
+    bool m_selected = false;
+    bool m_pressed = false;
+};
+
+BrowserPage::BrowserPage()
+{
+    setThemeIcon("web-browser");
+    setTitle(tr("Choose your browser"));
+    setSubtitle(tr("Hi-Fi is already installed. Choose any additional browsers. The first you pick becomes the default."));
+    m_options = {
+            {"zen", "Zen", tr("Private, Firefox-based, a calm daily browser"), "zen"},
+            {"firefox", "Firefox", tr("Independent, from Mozilla"), "firefox"},
+            {"chromium", "Chromium", tr("The open-source base of Chrome"), "chromium"},
+            {"brave", "Brave", tr("Blocks ads and trackers by default"), "brave"},
+            {"chrome", "Google Chrome", tr("Google's browser, with your Google account"), "chrome"},
+            {"vivaldi", "Vivaldi", tr("A highly customisable desktop browser"), "vivaldi"},
+            {"librewolf", "LibreWolf", tr("Firefox with tighter privacy defaults"), "librewolf"},
+    };
+    for (size_t i = 0; i < m_options.size(); ++i) {
+        Tile* tile = content()->addChild<Tile>(m_options[i], i == 0);
+        tile->onClicked = [this, i] { toggle(i); };
+        m_tiles.push_back(tile);
+    }
+    m_offlineCallout = content()->addChild<Callout>();
+    m_offlineCallout->setText(tr("You're offline. The browsers will install once the computer is online."), false);
+    m_offlineCallout->setVisible(false);
+    m_warning = content()->addChild<Card>();
+    m_warning->setVisible(false);
+    m_warningText = addLabel(m_warning, tr("You won't have a web browser. You can install one later from the App Store."), 15, 600);
+    m_warningText->setWrap(true);
+    m_warningText->setTextAlignment(Label::TextAlignment::Center);
+    m_warningDetail = addLabel(m_warning, tr("Continue with Hi-Fi, or go back to pick another browser."), 13);
+    m_warningDetail->setWrap(true);
+    m_warningDetail->setTextAlignment(Label::TextAlignment::Center);
+}
+
+void BrowserPage::toggle(size_t index)
+{
+    const auto it = std::find(m_order.begin(), m_order.end(), index);
+    if (it != m_order.end()) {
+        m_order.erase(it);
+        m_tiles[index]->setSelected(false);
+    } else {
+        m_order.push_back(index);
+        m_tiles[index]->setSelected(true);
+    }
+    if (onChanged)
+        onChanged();
+}
+
+std::vector<std::string> BrowserPage::selected() const
+{
+    std::vector<std::string> ids;
+    ids.reserve(m_order.size());
+    for (size_t i : m_order)
+        ids.push_back(m_options[i].id);
+    return ids;
+}
+
+void BrowserPage::setWarningVisible(bool visible)
+{
+    if (m_warningVisible == visible)
+        return;
+    m_warningVisible = visible;
+    requestLayout();
+}
+
+void BrowserPage::setOffline(bool offline)
+{
+    if (m_offline == offline)
+        return;
+    m_offline = offline;
+    requestLayout();
+}
+
+double BrowserPage::contentWidth() const
+{
+    return kBrowserWidth;
+}
+
+double BrowserPage::contentHeight() const
+{
+    if (m_warningVisible)
+        return 168;
+    const double grid = kFeaturedHeight + kTileGap + kGridHeight + kTileGap + kGridHeight;
+    return grid + (m_offline ? 12 + 36 : 0);
+}
+
+void BrowserPage::layoutContent()
+{
+    const RectF bounds = content()->localRect();
+    m_warning->setVisible(m_warningVisible);
+    m_offlineCallout->setVisible(!m_warningVisible && m_offline);
+    for (Tile* tile : m_tiles)
+        tile->setVisible(!m_warningVisible);
+    if (m_warningVisible) {
+        m_warning->setGeometry({0, 0, bounds.width, 168});
+        const double pad = kCardPadding;
+        const double textW = bounds.width - 2 * pad;
+        const double titleH = m_warningText->heightForWidth(textW);
+        const double detailH = m_warningDetail->heightForWidth(textW);
+        m_warningText->setGeometry({pad, 28, textW, titleH});
+        m_warningDetail->setColor(Theme::current().disabledText);
+        m_warningDetail->setGeometry({pad, 28 + titleH + 10, textW, detailH});
+        return;
+    }
+    const double col = (bounds.width - 2 * kTileGap) / 3;
+    m_tiles[0]->setGeometry({0, 0, bounds.width, kFeaturedHeight});
+    for (size_t i = 1; i < m_tiles.size(); ++i) {
+        const size_t slot = i - 1;
+        const double x = double(slot % 3) * (col + kTileGap);
+        const double y = kFeaturedHeight + kTileGap + double(slot / 3) * (kGridHeight + kTileGap);
+        m_tiles[i]->setGeometry({x, y, col, kGridHeight});
+    }
+    if (m_offline) {
+        const double y = kFeaturedHeight + kTileGap + kGridHeight + kTileGap + kGridHeight + 12;
+        m_offlineCallout->setGeometry({0, y, bounds.width, 36});
+    }
+}
+
 std::vector<std::string> GreetingPage::greetings()
 {
     // greetings.json: {"final": 0, "greetings": [{"text": "hello", ...}, ...]}. A small reader of
@@ -144,11 +407,11 @@ TermsPage::TermsPage()
 {
     setThemeIcon("text-x-generic");
     setTitle(tr("Terms and Conditions"));
-    setSubtitle(tr("nexiloopOS is free software built on Debian and Cutefish."));
+    setSubtitle(tr("nexiloopOS is free software built on Debian."));
     m_card = content()->addChild<Card>();
     m_text = addLabel(m_card,
                       tr("nexiloopOS is made of free software. Each part keeps its own licence: Debian's packages "
-                         "their DFSG-free licences, Cutefish BSD-3-Clause (with APSL-2.0 and Apache-2.0 parts), "
+                         "their DFSG-free licences, the desktop BSD-3-Clause (with APSL-2.0 and Apache-2.0 parts), "
                          "Cupertino Settings GPL-3.0, the nexiloop tools GPL-3.0 and MIT. They come with no "
                          "warranty. Apps you add from other sources, Mac apps through Reef or Darling and Windows "
                          "apps through Wine, stay under their own terms. Continue to agree."),

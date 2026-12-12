@@ -123,6 +123,9 @@ public:
     // icon does.
     bool openFiles(const std::string &id, const std::vector<std::string> &paths);
     void quit(const std::string &id);
+    // nexiloop: the folder "Show in Files" opens for the app: where its program lives for an app
+    // outside /usr (e.g. /opt/zen), else the folder of its desktop entry; empty when unknown.
+    std::string revealPath(const std::string &id) const;
     void pin(const std::string &id);
     void unPin(const std::string &id);
 
@@ -172,6 +175,9 @@ private:
     base::Timer m_installedTimer;
     base::Job m_pinsJob;
     std::vector<std::unique_ptr<base::Timer>> m_quitTimers;
+    // nexiloop: app ids a desktop entry was already looked for (see adoptOrphan()).
+    std::vector<std::string> m_adopted;
+    void adoptOrphan(DockItem *item, int64_t pid);
     std::vector<base::Subscription> m_subscriptions;
 };
 

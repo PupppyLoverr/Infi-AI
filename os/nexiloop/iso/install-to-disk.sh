@@ -23,7 +23,9 @@ cleanup() {
   umount "$root_mnt" 2>/dev/null
   umount "$iso_mnt" 2>/dev/null
   [[ -n "$loop_dev" ]] && losetup -d "$loop_dev" 2>/dev/null
-  rm -rf "$work"
+  if ! mountpoint -q "$root_mnt" && ! mountpoint -q "$iso_mnt"; then
+    rm -rf "$work"
+  fi
 }
 trap cleanup EXIT
 
@@ -75,10 +77,7 @@ mount --bind /sys "$root_mnt/sys"
 
 chroot "$root_mnt" /bin/bash -euo pipefail -c '
   if ! id -u nexiloop >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo,video,audio,render,plugdev,netdev nexiloop
-    echo "nexiloop:nexiloop" | chpasswd
-    echo "nexiloop ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/nexiloop
-    chmod 0440 /etc/sudoers.d/nexiloop
+    useradd -m -s /bin/bash -G video,audio,render,plugdev,netdev nexiloop
   fi
   cat > /etc/cutefish-dm.conf <<DM
 [Autologin]
@@ -115,7 +114,7 @@ if command -v grub-mkstandalone >/dev/null 2>&1; then
   grub-mkstandalone -O x86_64-efi \
     -o "$root_mnt/boot/efi/EFI/BOOT/BOOTX64.EFI" \
     "boot/grub/grub.cfg=$root_mnt/boot/grub/grub.cfg"
-elif chroot "$root_mnt" command -v grub-install >/dev/null 2>&1; then
+elif chroot "$root_mnt" /bin/sh -c 'command -v grub-install' >/dev/null 2>&1; then
   chroot "$root_mnt" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
 else
   echo "ERROR: neither grub-mkstandalone nor chroot grub-install available" >&2

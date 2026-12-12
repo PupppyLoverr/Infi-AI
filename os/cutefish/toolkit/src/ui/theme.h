@@ -43,8 +43,9 @@ struct Theme
     std::string iconTheme = "Cutefish";
     // The compositor's window corners on large panels.
     bool continuousCorners = true;
-    // The title bar controls as red, yellow and green dots instead of plates.
-    bool coloredWindowControls = false;
+    // The title bar controls as nexiloop's red, amber and green lights instead
+    // of plates; on unless the Appearance service turns them off.
+    bool coloredWindowControls = true;
 
     // Points to logical pixels at the 96 dpi logical resolution.
     double fontSize() const { return fontPointSize * 4 / 3; }

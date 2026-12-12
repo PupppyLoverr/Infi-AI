@@ -23,14 +23,17 @@ if [ "$installed_kb" -ge 51200 ]; then
   echo "nexiloop-hifi is ${installed_kb} KB installed: over the 50 MB budget" >&2
   exit 1
 fi
-mkdir -p "$root/DEBIAN"
+mkdir -p "$root/DEBIAN" "$BUILD/debian"
+touch "$BUILD/debian/control"
+deps=$(cd "$BUILD" && dpkg-shlibdeps -O -e hifi -e hifi-browser | sed 's/^shlibs:Depends=//')
+toolkit=$(dpkg-query -W -f='${Version}' cutefish-toolkit)
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-hifi
 Version: $VER
 Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Installed-Size: $installed_kb
-Depends: cutefish-webkit, cutefish-toolkit, $(cd "$BUILD" && dpkg-shlibdeps -O -e hifi -e hifi-browser 2>/dev/null | sed 's/^shlibs:Depends=//' || echo "libc6, libsqlite3-0")
+Depends: cutefish-webkit, cutefish-toolkit (= $toolkit), $deps
 Provides: nexiloop-ask, www-browser
 Replaces: nexiloop-ask
 Conflicts: nexiloop-ask

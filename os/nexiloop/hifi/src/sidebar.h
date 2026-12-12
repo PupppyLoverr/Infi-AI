@@ -17,6 +17,7 @@ struct SidebarTab
     bool pinned = false;
     bool sleeping = false;
     bool loading = false;
+    bool operator==(const SidebarTab&) const = default;
 };
 
 struct SidebarSpace
@@ -27,6 +28,7 @@ struct SidebarSpace
     bool agent = false;
     bool busy = false;     // an agent is acting in it now
     bool waiting = false;  // it waits on an approval
+    bool operator==(const SidebarSpace&) const = default;
 };
 
 class Sidebar : public cutefish::ui::View

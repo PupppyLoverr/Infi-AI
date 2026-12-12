@@ -5,6 +5,8 @@
 #include "core/launcher.h"
 #include "model/foldermodel.h"
 #include "core/tags.h"
+#include "core/pathcopy.h"
+#include "ui/event.h"
 
 #include "base/i18n.h"
 #include "ui/menu.h"
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <utility>
 #include <vector>
 
 using cutefish::i18n::tr;
@@ -50,8 +53,16 @@ void triggerAction(FolderModel& model, const std::string& name)
         found->second(model);
 }
 
-std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
+static uint32_t g_menuModifiers = 0;
+
+void setMenuModifiers(uint32_t modifiers)
 {
+    g_menuModifiers = modifiers;
+}
+
+std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model, EditTagsHandler editTags)
+{
+    const uint32_t modifiers = std::exchange(g_menuModifiers, 0);
     model.prepareContextMenu();
     auto menu = std::make_unique<ui::Menu>();
     const bool selection = model.hasSelection();
@@ -158,6 +169,36 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
     item("cut", selection);
     item("copy", selection);
     item("pasteInto", selection);
+    // nexiloop: Copy Path (the full path), and Copy Path As… with the name and a file:// URI.
+    {
+        std::vector<std::string> urls;
+        if (selection) {
+            for (int row : model.selectedRows()) {
+                if (const FileItemPtr file = model.item(row); file && file->isLocalFile())
+                    urls.push_back(file->url);
+            }
+        } else if (const std::string folder = model.resolvedUrl(); folder.starts_with("file://")) {
+            urls.push_back(folder);
+        }
+        if (!urls.empty()) {
+            if (pendingSeparator || (!selection && rows)) {
+                menu->addSeparator();
+                pendingSeparator = false;
+            }
+            const bool alt = (modifiers & ui::AltModifier) != 0;
+            menu->addItem(tr("Copy Path"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Path); });
+            if (alt) {
+                menu->addItem(tr("Copy Name"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Name); });
+                menu->addItem(tr("Copy as URI"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Uri); });
+            } else {
+                ui::Menu* as = menu->addSubmenu(tr("Copy Path As…"));
+                as->addItem(tr("Full Path"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Path); });
+                as->addItem(tr("Name Only"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Name); });
+                as->addItem(tr("file:// URI"), [urls] { pathcopy::copy(urls, pathcopy::Kind::Uri); });
+            }
+            rows = true;
+        }
+    }
     item("trash", selection);
     item("del", selection);
     item("rename", selection);
@@ -176,11 +217,17 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
             pendingSeparator = false;
             ui::Menu* tagMenu = menu->addSubmenu(tr("Tags"));
             FolderModel* target = &model;
-            for (const tags::TagColor& color : tags::colors()) {
-                const std::string tag = color.name;
+            std::vector<std::string> offered;
+            for (const tags::TagColor& color : tags::colors())
+                offered.push_back(color.name);
+            for (const std::string& tag : tags::namedTags())
+                offered.push_back(tag);
+            for (const std::string& tag : offered) {
+                if (tag == tags::namedColors().front().name)
+                    tagMenu->addSeparator();
                 const bool all = std::all_of(paths.begin(), paths.end(),
                                              [&](const std::string& p) { return tags::has(tags::read(p), tag); });
-                const size_t index = tagMenu->addItem(tr(color.name), [target, paths, tag, all] {
+                const size_t index = tagMenu->addItem(tr(tag.c_str()), [target, paths, tag, all] {
                     for (const std::string& p : paths) {
                         if (tags::has(tags::read(p), tag) == all)
                             tags::toggle(p, tag);
@@ -188,6 +235,10 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model)
                     target->refresh();
                 });
                 tagMenu->setItemChecked(index, all);
+            }
+            if (editTags) {
+                tagMenu->addSeparator();
+                tagMenu->addItem(tr("Edit Tags…"), [editTags, paths] { editTags(paths); });
             }
             rows = true;
         }

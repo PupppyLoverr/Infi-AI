@@ -25,9 +25,15 @@
 #include "shell/menubar/device_usage.h"
 #include "shell/menubar/menu_bar_backdrop.h"
 #include "shell/menubar/status_icon.h"
+#include "ui/painter.h"
+#include "wm/window.h"
+#include "wm/window_manager.h"
 #include "shell/menubar/status_items_view.h"
 #include "shell/menubar/system_tray_view.h"
 #include "shell/menubar/vpn_notifier.h"
+#include "wm/desks/desks_controller.h"
+#include "wm/overview/overview_controller.h"
+#include "wm/window_manager.h"
 #include "ui/embedded_window.h"
 #include "ui/cell_layout.h"
 #include "ui/menu.h"
@@ -35,6 +41,8 @@
 #include "render/renderer.h"
 #include "ui/theme.h"
 #include "wm/status_items.h"
+#include "wm/window_state.h"
+#include "ui/painter.h"
 #include "wm/window.h"
 #include "wm/window_manager.h"
 
@@ -73,6 +81,14 @@ protected:
         }
     }
 
+    void paint(ui::Painter &painter) override
+    {
+        if (m_bar->m_divider.a == 0)
+            return;
+        const ui::RectF bounds = localRect();
+        painter.fillRect({bounds.x, bounds.y + bounds.height - 1, bounds.width, 1}, m_bar->m_divider);
+    }
+
     void childrenLaidOut() override
     {
         if (m_bar->m_statusItems)
@@ -93,6 +109,27 @@ protected:
         for (const auto &child : children())
             child->setGeometry(localRect());
     }
+};
+
+class MenuBarWindow::DesksWatch final : public wm::DesksObserver
+{
+public:
+    DesksWatch(wm::DesksController *desks, std::function<void()> changed)
+        : m_desks(desks)
+        , m_changed(std::move(changed))
+    {
+        m_desks->addObserver(this);
+    }
+    ~DesksWatch() override { m_desks->removeObserver(this); }
+
+    void onDeskAdded(const wm::Desk *) override { m_changed(); }
+    void onDeskRemoved(const wm::Desk *) override { m_changed(); }
+    void onDeskReordered(int, int) override { m_changed(); }
+    void onDeskActivationChanged(const wm::Desk *, const wm::Desk *) override { m_changed(); }
+
+private:
+    wm::DesksController *m_desks;
+    std::function<void()> m_changed;
 };
 
 MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
@@ -133,6 +170,16 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         if (onStopAgentControl)
             onStopAgentControl();
     };
+
+    m_desks = m_root->addChild<ClockItem>(this);
+    m_desks->setName("desktops");
+    m_desks->setVisible(false);
+    m_desks->onClicked = [this](const ui::PointerEvent &) {
+        closePopups();
+        if (wm::WindowManager *manager = m_shell->windowManager(); manager && manager->overview())
+            manager->overview()->toggle();
+    };
+    m_desks->onPreferredWidthChanged = [this] { layoutRow(); };
 
     m_statusItems = m_root->addChild<StatusItemsView>(
             this, shell->windowManager() ? shell->windowManager()->statusItems() : nullptr);
@@ -211,12 +258,24 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
         setDeviceUsage(DeviceUsage::create(&m_shell->tasks()));
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] { updateGeometry(); }));
     m_subscriptions.push_back(m_window->mappedChanged.connect([this] { updateLook(); }));
+    if (wm::WindowManager *wm = m_shell->windowManager()) {
+        const auto changed = [this](wm::Window *) { updateWindowsOpen(); };
+        m_subscriptions.push_back(wm->windowAdded.connect(changed));
+        m_subscriptions.push_back(wm->windowRemoved.connect(changed));
+        m_subscriptions.push_back(wm->windowVisibilityChanged.connect(changed));
+        m_subscriptions.push_back(wm->windowMoved.connect(changed));
+        m_subscriptions.push_back(wm->windowStateChanged.connect(changed));
+    }
+
+    if (wm::WindowManager *manager = m_shell->windowManager(); manager && manager->desks())
+        m_desksWatch = std::make_unique<DesksWatch>(manager->desks(), [this] { updateDesks(); });
 
     updateGeometry();
     updateBattery();
     updateIndicators();
     updateLook();
     updateClock();
+    updateDesks();
     m_window->show();
     if (wm::StatusItems *items = m_shell->windowManager() ? m_shell->windowManager()->statusItems() : nullptr) {
         items->setBar(m_window->surface(), m_window->shellSurface());
@@ -232,6 +291,7 @@ MenuBarWindow::~MenuBarWindow()
         m_controlMenu->onClosed = nullptr;
         m_controlMenu->close();
     }
+    m_desksWatch.reset();
     m_subscriptions.clear();
     m_panelSubscriptions.clear();
     m_indicatorsChanged.reset();
@@ -253,8 +313,26 @@ void MenuBarWindow::updateGeometry()
         return;
     m_window->setOutput(output->name);
     m_window->setGeometry(base::Rect(output->bounds.x(), output->bounds.y(), output->bounds.width(), kHeight));
-    m_window->setExclusiveZone(wm::ScreenEdge::Top, kHeight);
+    if (m_suppressed)
+        m_window->clearExclusiveZone();
+    else
+        m_window->setExclusiveZone(wm::ScreenEdge::Top, kHeight);
     updateStatusItemLimits();
+}
+
+void MenuBarWindow::setSuppressed(bool suppressed)
+{
+    if (suppressed == m_suppressed)
+        return;
+    m_suppressed = suppressed;
+    if (suppressed) {
+        closePopups();
+        m_window->clearExclusiveZone();
+        m_window->hide();
+    } else {
+        updateGeometry();
+        m_window->show();
+    }
 }
 
 void MenuBarWindow::updateStatusItemLimits()
@@ -295,10 +373,21 @@ void MenuBarWindow::updateLook()
     const bool opaque = render::opaqueBackdrop().has_value();
     bool light = m_backdrop->isValid() ? m_backdrop->useLightForeground() : dark;
     m_fill = {0, 0, 0, 0};
+    m_divider = {0, 0, 0, 0};
     if (opaque) {
         m_fill = dark ? ui::Color::rgb(0x202020) : ui::Color::rgb(0xDADADA);
         light = dark;
+    } else if (m_windowsOpen) {
+        // Acrylic, only while a maximized or fullscreen window is on this screen: a dense
+        // translucent fill over the glass, its foreground following the fill rather than
+        // the wallpaper. With floating, snapped or minimized windows the bar stays clear.
+        m_fill = dark ? ui::Color::rgb(0x1E1E20) : ui::Color::rgb(0xF2F2F4);
+        m_fill.a = dark ? 0xD6 : 0xD9;
+        m_divider = dark ? ui::Color::rgb(0x000000) : ui::Color::rgb(0x000000);
+        m_divider.a = dark ? 0x80 : 0x24;
+        light = dark;
     }
+    m_root->requestPaint();
     m_window->window()->setBackgroundColor(m_fill);
     m_lightContents = light;
     if (m_appMenus)
@@ -311,8 +400,31 @@ void MenuBarWindow::updateLook()
     for (StatusIcon *icon : {m_volume, m_bluetooth, m_network, m_battery, m_control})
         icon->updateLook();
     m_clock->updateLook();
+    m_desks->updateLook();
     m_recording->updateLook();
     m_agentControl->updateLook();
+}
+
+bool MenuBarWindow::windowsOnScreen() const
+{
+    const wm::WindowManager *wm = m_shell->windowManager();
+    if (!wm)
+        return false;
+    const base::Rect bar = m_window->geometry();
+    return std::any_of(wm->windows().begin(), wm->windows().end(), [&](const wm::Window *window) {
+        return !window->isShellWindow() && !window->isPopup() && window->isVisible()
+                && (window->state()->isMaximized() || window->state()->isFullscreen())
+                && window->bounds().intersects(base::Rect(bar.x(), bar.y(), bar.width(), 1 << 16));
+    });
+}
+
+void MenuBarWindow::updateWindowsOpen()
+{
+    const bool open = windowsOnScreen();
+    if (open == m_windowsOpen)
+        return;
+    m_windowsOpen = open;
+    updateLook();
 }
 
 void MenuBarWindow::platePainted()
@@ -445,6 +557,7 @@ void MenuBarWindow::layoutRow()
     };
     preferred(m_recording, m_recording->preferredWidth());
     preferred(m_agentControl, m_agentControl->preferredWidth());
+    preferred(m_desks, m_desks->isVisible() ? m_desks->preferredWidth() : 0);
     m_statusItems->setVisible(m_statusItems->count() > 0);
     preferred(m_statusItems, m_statusItems->preferredWidth());
     m_tray->setVisible(m_tray->count() > 0);
@@ -453,6 +566,32 @@ void MenuBarWindow::layoutRow()
         preferred(icon, icon->preferredWidth());
     preferred(m_clock, m_clock->preferredWidth());
     m_root->requestLayout();
+}
+
+void MenuBarWindow::updateDesks()
+{
+    wm::WindowManager *manager = m_shell->windowManager();
+    wm::DesksController *desks = manager ? manager->desks() : nullptr;
+    const int count = desks ? int(desks->desks().size()) : 1;
+    if (count <= 1) {
+        if (m_desks->isVisible()) {
+            m_desks->setVisible(false);
+            layoutRow();
+        }
+        return;
+    }
+    const int active = desks->deskIndex(desks->targetActiveDesk());
+    std::string dots;
+    for (int i = 0; i < count; ++i) {
+        if (i)
+            dots += "\u2009"; // a thin space
+        dots += i == active ? "\u25CF" : "\u25CB";
+    }
+    m_desks->setText(dots);
+    if (!m_desks->isVisible()) {
+        m_desks->setVisible(true);
+        layoutRow();
+    }
 }
 
 void MenuBarWindow::updateClock()
@@ -546,6 +685,13 @@ void MenuBarWindow::togglePanel(Panel panel)
     const base::Rect anchor(int(std::lround(origin.x)), int(std::lround(origin.y)),
                             int(std::lround(item->geometry().width)), int(std::lround(item->geometry().height)));
     panels->openPanel(panel, m_window.get(), anchor);
+}
+
+void MenuBarWindow::openNotificationCenter()
+{
+    MenuBarPanels *panels = panelsFor(Panel::NotificationCenter);
+    if (panels && !panels->isOpen(Panel::NotificationCenter))
+        togglePanel(Panel::NotificationCenter);
 }
 
 void MenuBarWindow::closePanels()

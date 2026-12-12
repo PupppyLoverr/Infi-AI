@@ -193,6 +193,9 @@ pub struct AppearanceSettings {
     pub scroll_click: ScrollClick,
     pub tint_windows: bool,
     pub titlebar_double_click: TitlebarAction,
+    /// Every window's close, minimize and zoom as nexiloop's red, amber and green lights (on), or Cutefish's plain
+    /// plates (off). nexiloop-settingsd hands it to the Appearance service (`setColoredWindowControls`).
+    pub colored_window_controls: bool,
 }
 
 impl AppearanceSettings {
@@ -207,6 +210,7 @@ impl AppearanceSettings {
         scroll_click: ScrollClick::NextPage,
         tint_windows: true,
         titlebar_double_click: TitlebarAction::Zoom,
+        colored_window_controls: true,
     };
 
     /// Whether the dark look is due at `minutes` after midnight on the schedule: from `auto_dark_from` until
@@ -322,6 +326,12 @@ const KEYS: &[Key<AppearanceSettings>] = &[
         },
         write: |s| Some(s.titlebar_double_click.name().to_string()),
         keep: |s, g| s.titlebar_double_click = g.titlebar_double_click,
+    },
+    Key {
+        name: "colored_window_controls",
+        read: |s, v| parse_switch(v).map(|on| s.colored_window_controls = on),
+        write: |s| Some(switch_text(s.colored_window_controls)),
+        keep: |s, g| s.colored_window_controls = g.colored_window_controls,
     },
 ];
 

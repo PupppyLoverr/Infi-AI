@@ -4,7 +4,40 @@
 - **Base:** `grok-master-rewrite@f8e74b32208e6d05ee4cb60bfc990e3427cc8209`
 - **Verified CI Run:** [GitHub Actions run 47261237251](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47261237251) (`bdccd2971534fe2a2e143a80c9e55ba5f56ee95b`) — **5/5 jobs green**
 
-## Verified Locally & In CI (Passed)
+## Follow-up checks (Debian 13 amd64)
+
+* Toolkit: 746 passed, one theme-icon test skipped. Plate tests explicitly
+  select uncoloured controls; coloured tests check the 22 px cells and shared hover.
+* Terminal: 21 tests passed. Installer: 38. File manager: 34 with locale
+  configured. Hi-Fi: four suites. Store: catalog test. The catalog rendered
+  in the VM; this is not an end-to-end Flathub purchase/install test.
+* Agent Desktop: start, stop, pause, resume, network and drop options, file
+  round trip, Weston window and screenshot. Static isolation checks passed.
+* Branding: installation and removal with both Debian and Cutefish diversion owners.
+* The new UEFI check requires an actual serial login prompt, not a timeout.
+  Local smoke test with the **old** image: 3.20 s copy, 1,973 MiB root,
+  reached login. Only amd64 has the OVMF disk check. An ARM64 UTM bundle
+  passed `qemu-img check`, not a physical Apple Silicon boot.
+
+### Matched desktop run
+
+In a 1920×1080 KVM guest without accelerated 3D, restart the display
+manager, time its user Wayland socket, wait 15 seconds, read `smaps_rollup`
+and measure process ticks over the next 20 seconds (100 Hz). Only the
+compositor binary was switched. Results are not whole-system measurements.
+
+| Metric | Previous | Updated |
+|---|---:|---:|
+| Compositor PSS | 276,680 KiB | 115,314 KiB |
+| Compositor RSS | 299,012 KiB | 137,316 KiB |
+| CPU time through first sample | 9.46 s | 1.73 s |
+| CPU time over idle interval | 0.01 s | 0.02 s |
+| Display manager restart to socket | 457 ms | 556 ms |
+
+Less startup CPU work does not establish faster boot. The socket timing
+regressed in this sample and idle CPU is near the measurement limit.
+
+## Historical checks for the CI build above
 
 | Check | Command / Job | Result |
 |---|---|---|

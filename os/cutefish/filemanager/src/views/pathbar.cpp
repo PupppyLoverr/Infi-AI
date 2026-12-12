@@ -4,12 +4,14 @@
 #include "views/colors.h"
 #include "views/pathbar.h"
 #include "core/mounts.h"
+#include "core/pathcopy.h"
 #include "model/foldermodel.h"
 #include "views/completionpopup.h"
 #include "views/style.h"
 
 #include "base/i18n.h"
 #include "ui/color_provider.h"
+#include "ui/event.h"
 #include "ui/icon.h"
 #include "ui/keys.h"
 #include "ui/label.h"
@@ -262,6 +264,24 @@ void Breadcrumbs::pointerMove(const ui::PointerEvent& event)
     }
 }
 
+// nexiloop: Copy Path (and the name and file:// URI forms) for a crumb or the whole path.
+static void addCopyPathItems(ui::Menu& menu, const std::string& path, bool alt)
+{
+    if (pathcopy::localPath(path).empty())
+        return;
+    const std::vector<std::string> one {path};
+    menu.addItem(tr("Copy Path"), [one] { pathcopy::copy(one, pathcopy::Kind::Path); });
+    if (alt) {
+        menu.addItem(tr("Copy Name"), [one] { pathcopy::copy(one, pathcopy::Kind::Name); });
+        menu.addItem(tr("Copy as URI"), [one] { pathcopy::copy(one, pathcopy::Kind::Uri); });
+        return;
+    }
+    ui::Menu* as = menu.addSubmenu(tr("Copy Path As…"));
+    as->addItem(tr("Full Path"), [one] { pathcopy::copy(one, pathcopy::Kind::Path); });
+    as->addItem(tr("Name Only"), [one] { pathcopy::copy(one, pathcopy::Kind::Name); });
+    as->addItem(tr("file:// URI"), [one] { pathcopy::copy(one, pathcopy::Kind::Uri); });
+}
+
 void Breadcrumbs::pointerRelease(const ui::PointerEvent& event)
 {
     const int pressed = m_pressed;
@@ -269,6 +289,14 @@ void Breadcrumbs::pointerRelease(const ui::PointerEvent& event)
     requestPaint();
     if (!m_dragged && pressed == -1 && event.button == ui::MouseButton::Left && onEmptyClicked) {
         onEmptyClicked();
+        return;
+    }
+    // nexiloop: right-click on the bar beside the crumbs copies the folder's own path.
+    if (!m_dragged && pressed == -1 && event.button == ui::MouseButton::Right && !m_crumbs.empty()) {
+        const std::string path = m_crumbs.back().path;
+        m_menu = std::make_unique<ui::Menu>();
+        addCopyPathItems(*m_menu, path, (event.modifiers & ui::AltModifier) != 0);
+        m_menu->popup(window(), mapToWindow(event.position));
         return;
     }
     if (m_dragged || pressed == -1 || crumbAt(event.position) != pressed)
@@ -293,16 +321,20 @@ void Breadcrumbs::pointerRelease(const ui::PointerEvent& event)
     }
 
     const std::string path = m_crumbs[size_t(pressed)].path;
-    if (m_pressedButton == ui::MouseButton::Right && m_openActions) {
+    if (m_pressedButton == ui::MouseButton::Right) {
         m_menu = std::make_unique<ui::Menu>();
-        m_menu->addItem(tr("Open In New Tab"), [this, path] {
-            if (onOpenInNewTab)
-                onOpenInNewTab(path);
-        });
-        m_menu->addItem(tr("Open In New Window"), [this, path] {
-            if (onOpenInNewWindow)
-                onOpenInNewWindow(path);
-        });
+        if (m_openActions) {
+            m_menu->addItem(tr("Open In New Tab"), [this, path] {
+                if (onOpenInNewTab)
+                    onOpenInNewTab(path);
+            });
+            m_menu->addItem(tr("Open In New Window"), [this, path] {
+                if (onOpenInNewWindow)
+                    onOpenInNewWindow(path);
+            });
+            m_menu->addSeparator();
+        }
+        addCopyPathItems(*m_menu, path, (event.modifiers & ui::AltModifier) != 0);
         m_menu->popup(window(), mapToWindow(event.position));
     } else if (m_pressedButton == ui::MouseButton::Middle && m_openActions) {
         if (onOpenInNewTab)

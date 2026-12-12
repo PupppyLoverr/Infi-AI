@@ -16,6 +16,7 @@
 
 #include "core/logging.h"
 #include "render_shaders.h"
+#include "render/renderer.h"
 #include <cassert>
 #include "base/region.h"
 #include "base/transform.h"
@@ -98,8 +99,11 @@ bool EglRenderer::initPrograms(const char *fragmentOverride, const char *externa
                 << "GL_OES_EGL_image_external is unavailable; DMA-BUF buffers cannot be composited";
     // A driver that cannot build blur and glass still gets a desktop without
     // them.
+    // nexiloop: NEXILOOP_REDUCE_EFFECTS=1 draws the desktop without live blur.
     auto backdrop = std::make_unique<BackdropFilter>(m_context);
-    if (backdrop->initialize(backdropOverride))
+    if (reducedEffects() && !backdropOverride)
+        CF_INFO(cfRender) << "NEXILOOP_REDUCE_EFFECTS: drawing without blur";
+    else if (backdrop->initialize(backdropOverride))
         m_backdrop = std::move(backdrop);
     else
         CF_WARNING(cfRender) << "Blur and glass shaders are unavailable; drawing without them";
@@ -186,8 +190,9 @@ bool EglRenderer::makeContextCurrent()
     return m_context->makeCurrent();
 }
 
-void EglRenderer::releaseTarget(EglRenderTarget *target)
+void EglRenderer::releaseTarget(RenderTarget *renderTarget)
 {
+    auto *target = static_cast<EglRenderTarget *>(renderTarget);
     if (!target || target != m_lastTarget)
         return;
     if (!makeCurrent(target))

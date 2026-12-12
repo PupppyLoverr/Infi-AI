@@ -15,6 +15,7 @@
 #include "shell/shell.h"
 #include "shell/menubar/bar_item.h"
 #include "shell/menubar/menu_bar.h"
+#include "shell/nexiloop/liquid_glass.h"
 #include "ui/image_view.h"
 #include "ui/menu.h"
 #include "ui/painter.h"
@@ -163,15 +164,20 @@ BarItem *AppMenusView::entry(size_t index) const
 
 void AppMenusView::setUserIcon(const std::string &file)
 {
-    // nexiloop: the first entry is the nL menu, shown with the nL logo rather than the avatar.
+    // nexiloop: the first entry is the nL menu, shown with the nL logo unless
+    // shell.conf [MenuBar] Logo=avatar asks for the user picture.
     static const char *const nlLogo = "/usr/share/nexiloop/logo/nl-logo-32.png";
-    m_userIcon = access(nlLogo, R_OK) == 0 ? std::string(nlLogo) : file;
+    m_accountIcon = file;
+    m_avatarMenu = nexiloop::look().avatarMenu;
+    m_userIcon = !m_avatarMenu && access(nlLogo, R_OK) == 0 ? std::string(nlLogo) : file;
     if (!m_entries.empty())
         m_entries.front()->setAvatar(m_userIcon, m_userColor);
 }
 
 void AppMenusView::barChanged()
 {
+    if (nexiloop::look().avatarMenu != m_avatarMenu)
+        setUserIcon(m_accountIcon);
     for (Entry *entry : m_entries)
         entry->updateLook();
     requestLayout();

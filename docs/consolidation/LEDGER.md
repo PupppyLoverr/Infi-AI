@@ -2,6 +2,28 @@
 
 Tracks every migrated, adapted, reimplemented, excluded, or retired item on `consolidation/nexiloop-debian-cutefish`.
 
+## Follow-up audit against the original sources and newer work
+
+`SOURCES.md` is a baseline, not a list of moving heads. The newer Grok tip
+`5edf713bd` adds window controls beyond `f8e74b322`. The follow-up integrates
+compatible changes by subsystem, not by merging entire replacement desktops.
+The original untouched-notch check below predates the authorized widget/theme additions.
+
+| Additional `wip/nexiloop-*` refs | Integrated or reconciled |
+|---|---|
+| `store` 1a7a25d67 | Native Debian/Flatpak catalog, cache, search, launch, install/remove and updates. |
+| `spotlight` f28e9dae9, `browser` ddbb55dad | Search index, previews, calculator and Hi-Fi Ask dispatch. Keep the native Hi-Fi browser and its approval model, not a second browser. |
+| `perf` 4e0b9b3aa, `fix` 4a7f7b4f9 | CPU renderer, damage and blur work, shared-memory toolkit path, lazy services. Preserve the GL path on 3D hardware. |
+| `desktops` 11079b501, `gestures` 4eb5e7aa8, `dock` 60700df9d, `finder` ce6ff3469 | Desktop switcher, gestures, alternate taskbar, file manager and shell actions. |
+| `agentdesk` 5f99c3305 | Private Weston session, viewer, controls, network/drop switches and resource limits. |
+| `gpu`, `hw`, `lights`, `phone` 4b86d9a88 | Shared window controls, driver and health tools, pairing and setup options. |
+| `fontbatt`, `gaming`, `install` bf6f7902f, `brand` 0fef73a10 | Fonts, power profiles, controller mode, migration/installation entry points and branding. Optional large packages still install on demand. |
+
+The shared hashes are aliases, not independent implementations. See `TEST-REPORT.md`
+for what was actually exercised; inclusion is not hardware certification.
+
+## Original migration
+
 | Phase | Source | SHA | Item / Path | Action | Reason | Verification |
 |---|---|---|---|---|---|---|
 | 0 | A (`grok-master-rewrite`) | `f8e74b32` | Entire base tree including 9-file notch/island, lock, compositor, apps, compat | Base | Deepest modular notch, shell, WPE Ask, 16 Cupertino panes, Reef/Darling/Wine, Agent Desktop | Verified frozen SHA |

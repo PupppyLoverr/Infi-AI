@@ -18,6 +18,10 @@
 
 namespace cutefish::render {
 
+namespace {
+constexpr std::chrono::milliseconds kSoftwareBlurInterval {400};
+}
+
 bool BackdropFilter::initialize(const char *fragmentOverride)
 {
     GlProgram blur =
@@ -494,7 +498,16 @@ void BackdropFilter::draw(Renderer &renderer, const base::RectF &exactLens, int 
                                      int(std::ceil((changed.bottom() - coverage.top()) * sy)) + reach)
                        .intersected(reducedBounds);
     }
+    // nexiloop: on software GL a changed backdrop is re-blurred at most every
+    // kSoftwareBlurInterval; in between the kept blur is drawn and the change waits (it stays in
+    // `changed`), so an animation behind glass costs a capture a few times a second, not each frame.
+    const auto now = std::chrono::steady_clock::now();
+    if (!redo.isEmpty() && softwareRendering() && now - kept->redone < kSoftwareBlurInterval)
+        redo = base::Rect();
+    const bool deferred = reused && !kept->changed.isEmpty() && redo.isEmpty();
     const bool redoing = !redo.isEmpty();
+    if (kept && (redoing || !reused))
+        kept->redone = now;
     // Sized up to a step so a shrinking plain blur's textures last a whole
     // move; glass keeps exact sizes.
     const auto stepUp = [](int value) {
@@ -608,7 +621,7 @@ void BackdropFilter::draw(Renderer &renderer, const base::RectF &exactLens, int 
             kept->sigma = sigma;
         }
     }
-    if (kept)
+    if (kept && !deferred)
         kept->changed = base::Rect();
 
     glEnable(GL_SCISSOR_TEST);
