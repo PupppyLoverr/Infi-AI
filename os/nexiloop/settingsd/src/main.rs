@@ -97,7 +97,7 @@ fn accent_index(name: &str) -> Option<i32> {
 }
 
 /// The no-music lock layouts (and the first music ones, still accepted as Layout).
-const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyrics", "playing-next", "full-art"];
+const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "big", "banner", "corner", "lyrics", "playing-next", "full-art"];
 /// island.conf keys with a fixed set of values, kept under the same name.
 const ISLAND_CHOICES: &[(&str, &[&str])] = &[
     ("IdleShape", &["auto", "squircle", "dot", "hardware"]),
@@ -122,6 +122,8 @@ const ISLAND_NUMBERS: &[(&str, &str, f64, f64)] = &[
     ("Pomodoro.Focus", "Pomodoro.Focus", 1.0, 180.0),
     ("Pomodoro.Break", "Pomodoro.Break", 1.0, 60.0),
     ("AI.Refresh", "AIRefreshMinutes", 1.0, 120.0),
+    ("GlassStrength", "GlassStrength", 0.0, 100.0),
+    ("FrostStrength", "FrostStrength", 0.0, 100.0),
 ];
 /// island.conf comma lists.
 const ISLAND_LISTS: &[(&str, &str)] = &[

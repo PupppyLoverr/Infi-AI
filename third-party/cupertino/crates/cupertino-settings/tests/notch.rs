@@ -30,6 +30,7 @@ fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
             }
             let v = match r.control {
                 Control::Switch { on } => Value::Bool(!on),
+                Control::Slider { .. } => Value::Fraction(0.25),
                 _ => Value::Index(1),
             };
             assert_eq!(change(n, v, &mut s), vec![Effect::Store(File::Island)], "{n:?}");
@@ -103,4 +104,16 @@ fn choosing_frosted_glass_updates_the_preview_and_stores_the_material() {
     assert_eq!(s.island.material, "frosted");
     let sections = notch_sections(&s);
     assert!(matches!(sections[0].rows[0].control, Control::NotchPreview { material: 3, .. }));
+}
+
+#[test]
+fn the_glass_intensity_sliders_store_a_percentage_and_survive_a_round_trip() {
+    let mut s = settings();
+    assert_eq!((s.island.glass_strength, s.island.frost_strength), (60, 60));
+    assert_eq!(change(Notch::GlassStrength, Value::Fraction(0.85), &mut s), vec![Effect::Store(File::Island)]);
+    assert_eq!(change(Notch::FrostStrength, Value::Fraction(1.7), &mut s), vec![Effect::Store(File::Island)]);
+    assert_eq!((s.island.glass_strength, s.island.frost_strength), (85, 100));
+    let (read, problems) = cupertino_defaults::notch::IslandSettings::parse("GlassStrength = 85\nFrostStrength = 140\n", None);
+    assert_eq!((read.glass_strength, read.frost_strength), (85, 60));
+    assert_eq!(problems.len(), 1);
 }

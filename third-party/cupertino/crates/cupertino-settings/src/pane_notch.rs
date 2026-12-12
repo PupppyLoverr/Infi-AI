@@ -20,6 +20,8 @@ pub enum Notch {
     IdleShape,
     Material,
     GlassTone,
+    GlassStrength,
+    FrostStrength,
     Accent,
     Tint,
     Glow,
@@ -108,7 +110,7 @@ const WIDGET_NAMES: &[&str] = &[
     "Hi-Fi",
 ];
 const PROVIDER_NAMES: &[&str] = &["Claude", "Codex", "Cursor", "Gemini", "Grok"];
-const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance"];
+const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance", "Big Clock", "Banner", "Corner"];
 /// The music layouts as segments (ref-16); `off` keeps the no-music layout while music plays.
 const MEDIA_NAMES: &[&str] = &["Full Art", "Lyrics", "Playing Next", "Off"];
 const CLOCK_NAMES: &[&str] = &["One line", "Large"];
@@ -276,6 +278,7 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                 "",
                 Control::NotchPreview {
                     material: pos(MATERIALS, &s.material),
+                    strength: if s.material == "frosted" { s.frost_strength } else { s.glass_strength },
                     light: s.glass_tone == "light",
                     tint: pos(NOTCH_TINTS, &s.tint),
                     corners: pos(NOTCH_CORNERS, &s.corners),
@@ -304,6 +307,28 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                     "Liquid Glass tone",
                     popup(TONE_NAMES, pos(GLASS_TONES, &s.glass_tone)),
                     key("GlassTone"),
+                ),
+                row(
+                    id(Notch::GlassStrength),
+                    "Liquid Glass intensity",
+                    Control::Slider {
+                        value: f64::from(s.glass_strength) / 100.0,
+                        stops: None,
+                        marks: &[0.6],
+                        labels: ("Subtle", "Strong"),
+                    },
+                    key("GlassStrength"),
+                ),
+                row(
+                    id(Notch::FrostStrength),
+                    "Frosted Glass intensity",
+                    Control::Slider {
+                        value: f64::from(s.frost_strength) / 100.0,
+                        stops: None,
+                        marks: &[0.6],
+                        labels: ("Subtle", "Strong"),
+                    },
+                    key("FrostStrength"),
                 ),
             ],
             footer: None,
@@ -816,6 +841,10 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         Value::Index(i) => i,
         other => panic!("{n:?} is a choice, not {other:?}"),
     };
+    let percent = || match value {
+        Value::Fraction(f) => (f.clamp(0.0, 1.0) * 100.0).round() as u32,
+        other => panic!("{n:?} is a slider, not {other:?}"),
+    };
     let island = vec![Effect::Store(File::Island)];
     let lock = vec![Effect::Store(File::Lock)];
     let dock = vec![Effect::Store(File::Dock)];
@@ -851,6 +880,14 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
         Notch::IdleShape => choose!(s.idle_shape, IDLE_SHAPES, island),
         Notch::Material => choose!(s.material, MATERIALS, island),
         Notch::GlassTone => choose!(s.glass_tone, GLASS_TONES, island),
+        Notch::GlassStrength => {
+            s.glass_strength = percent();
+            island
+        }
+        Notch::FrostStrength => {
+            s.frost_strength = percent();
+            island
+        }
         Notch::Accent => choose!(s.accent, NOTCH_ACCENTS, island),
         Notch::Tint => choose!(s.tint, NOTCH_TINTS, island),
         Notch::Glow => {

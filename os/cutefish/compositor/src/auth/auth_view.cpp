@@ -1356,7 +1356,8 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
 std::string nexiloopLockLayout()
 {
     const std::string layout = nexiloopLockOption("Layout", "classic");
-    if (layout == "depth" || layout == "editorial" || layout == "glance")
+    if (layout == "depth" || layout == "editorial" || layout == "glance" || layout == "big" || layout == "banner"
+        || layout == "corner")
         return layout;
     return "classic";
 }
@@ -1881,6 +1882,39 @@ void AuthScreen::tick()
         m_time->setWeight(600);
         m_date->setText(date);
         m_time->setText(time);
+    } else if (m_layout == "big") {
+        // A very large, light clock in the upper middle with the date under it.
+        m_date->setVisible(true);
+        m_date->setFontSize(28);
+        m_date->setWeight(500);
+        m_date->setOpacity(0.85);
+        m_time->setFontSize(196);
+        m_time->setWeight(300);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "dddd, d MMMM"));
+        m_time->setText(time);
+    } else if (m_layout == "banner") {
+        // Time and date on one heavy line.
+        m_date->setVisible(true);
+        m_time->setFontSize(72);
+        m_time->setWeight(800);
+        m_date->setFontSize(72);
+        m_date->setWeight(300);
+        m_date->setOpacity(0.75);
+        m_time->setText(time);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "ddd d MMM"));
+    } else if (m_layout == "corner") {
+        // Bottom left, out of the wallpaper's way.
+        m_date->setVisible(true);
+        m_date->setFontSize(22);
+        m_date->setWeight(500);
+        m_date->setOpacity(0.8);
+        m_time->setFontSize(104);
+        m_time->setWeight(700);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "dddd, d MMMM"));
+        m_time->setText(time);
     } else if (m_layout == "glance") {
         m_date->setVisible(true);
         m_date->setFontSize(15);
@@ -1955,6 +1989,19 @@ void AuthScreen::placeClock()
         // Left-aligned, magazine style: date over a very large time.
         m_date->setGeometry({72, height * 0.22, date.width, date.height});
         m_time->setGeometry({64, height * 0.22 + date.height - 8, time.width, time.height});
+    } else if (m_layout == "big") {
+        const double top = std::max(48.0, height * 0.10);
+        m_time->setGeometry({centeredStart(width, timeWidth), top, time.width, time.height});
+        m_date->setGeometry({centeredStart(width, date.width), top + time.height - 18, date.width, date.height});
+    } else if (m_layout == "banner") {
+        const double gap = 24;
+        const double x = centeredStart(width, timeWidth + gap + date.width);
+        m_time->setGeometry({x, 64, time.width, time.height});
+        m_date->setGeometry({x + timeWidth + gap, 64, date.width, date.height});
+    } else if (m_layout == "corner") {
+        const double bottom = height - 64;
+        m_date->setGeometry({64, bottom - date.height, date.width, date.height});
+        m_time->setGeometry({58, bottom - date.height - time.height + 10, time.width, time.height});
     } else if (m_layout == "glance") {
         // Small, top-right, out of the way of the art.
         m_date->setGeometry({width - 48 - date.width, 44, date.width, date.height});

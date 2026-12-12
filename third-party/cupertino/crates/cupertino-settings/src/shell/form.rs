@@ -328,8 +328,8 @@ fn control(row: &Row, name: &str, view: &View<'_>) -> Option<Element<Message>> {
             ],
         }),
         Control::Text { value } => styled(value, TextRole::Body, true)?,
-        Control::NotchPreview { material, light, tint, corners, size, shape, enabled } =>
-            notch_preview(*material, *light, *tint, *corners, *size, *shape, *enabled),
+        Control::NotchPreview { material, strength, light, tint, corners, size, shape, enabled } =>
+            notch_preview(*material, *strength, *light, *tint, *corners, *size, *shape, *enabled),
         Control::Preview {
             image,
             title,
@@ -527,15 +527,22 @@ const NO_PICTURE_GAP: f64 = 3.0;
 /// still being made.
 const NO_PICTURE_SHARE: f32 = 0.08;
 
-fn notch_preview(material: usize, light: bool, tint: usize, corners: usize, size: usize, shape: usize, enabled: bool) -> Element<Message> {
+fn notch_preview(material: usize, strength: u32, light: bool, tint: usize, corners: usize, size: usize, shape: usize, enabled: bool) -> Element<Message> {
     use cupertino_kit::theme::Color;
     let tints = [[0, 0, 0], [28, 28, 30], [10, 16, 36], [28, 15, 36], [11, 28, 19], [30, 21, 16], [6, 28, 38]];
     let [r, g, b] = tints[tint];
+    let at = f64::from(strength.min(100)) / 100.0;
+    let mix = |from: f64, to: f64| (from + (to - from) * at).round() as u8;
+    let rim = match material {
+        1 => mix(30.0, 110.0),
+        3 => mix(50.0, 150.0),
+        _ => 55,
+    };
     let body = match (material, light) {
-        (1, true) => [245, 245, 247, 74],
-        (1, false) => [r, g, b, 138],
+        (1, true) => [245, 245, 247, mix(50.0, 110.0)],
+        (1, false) => [r, g, b, mix(190.0, 60.0)],
         (2, _) => [r, g, b, 220],
-        (3, _) => [169, 187, 205, 196],
+        (3, _) => [mix(110.0, 215.0), mix(125.0, 228.0), mix(145.0, 242.0), mix(170.0, 215.0)],
         _ => [r, g, b, 255],
     };
     let names = ["Black", "Liquid Glass", "Acrylic", "Frosted Glass"];
@@ -563,7 +570,7 @@ fn notch_preview(material: usize, light: bool, tint: usize, corners: usize, size
                 cx.push(PaintOp::Stroke {
                     shape: Shape::RoundedRect { rect, radius },
                     width: 1.0,
-                    paint: Paint::Solid(Color::from_rgba8([255, 255, 255, if material == 3 { 100 } else { 55 }])),
+                    paint: Paint::Solid(Color::from_rgba8([255, 255, 255, rim])),
                 });
             }
         }),

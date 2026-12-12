@@ -148,6 +148,9 @@ public:
     std::string idleShape() const;
     std::string material() const;
     bool lightTone() const;
+    // 0..1, Settings > Notch.
+    double glassStrength() const;
+    double frostStrength() const;
     double animationValue() const { return m_anim; }
     std::string toastTitle, toastDetail, toastIcon;
     std::chrono::steady_clock::time_point toastAt;

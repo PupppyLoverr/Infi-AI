@@ -529,12 +529,16 @@ private:
     {
         const std::string mat = m_island->material();
         const Color tint = island::theme().tint;
-        if (mat == "glass")
-            return m_island->lightTone() ? tok::white.withAlpha(0.18) : tint.withAlpha(0.42);
+        if (mat == "glass") {
+            // Stronger glass shows more of what is behind it.
+            const double strength = m_island->glassStrength();
+            return m_island->lightTone() ? tok::white.withAlpha(0.10 + 0.14 * strength)
+                                         : tint.withAlpha(0.52 - 0.40 * strength);
+        }
         if (mat == "acrylic")
             return tint.withAlpha(0.72);
         if (mat == "frosted")
-            return Color::rgb(0xE6EFFA).withAlpha(0.18);
+            return Color::rgb(0xE6EFFA).withAlpha(0.06 + 0.24 * m_island->frostStrength());
         return tint;
     }
 
@@ -557,7 +561,8 @@ private:
         }
         if (is.material() != "black")
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r),
-                         is.material() == "frosted" ? tok::white.withAlpha(0.30) : tok::rim, 1);
+                         is.material() == "frosted" ? tok::white.withAlpha(0.15 + 0.45 * is.frostStrength())
+                         : is.material() == "glass" ? tok::white.withAlpha(0.10 + 0.30 * is.glassStrength()) : tok::rim, 1);
         else if (is.m_state != Island::State::Idle && !is.flush())
             // A hairline so black stays defined over dark wallpapers and windows.
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), ui::Color {255, 255, 255, 14}, 1);
@@ -1281,6 +1286,21 @@ std::string Island::material() const
     return m == "glass" || m == "acrylic" || m == "frosted" ? m : "black";
 }
 
+static double strengthOf(const char *key)
+{
+    return std::clamp(nexiloop::Config::instance().number(key, 60), 0.0, 100.0) / 100.0;
+}
+
+double Island::glassStrength() const
+{
+    return strengthOf("Island/GlassStrength");
+}
+
+double Island::frostStrength() const
+{
+    return strengthOf("Island/FrostStrength");
+}
+
 bool Island::lightTone() const
 {
     return nexiloop::Config::instance().value("Island/GlassTone", "dark") == "light";
@@ -1582,22 +1602,39 @@ void Island::applyGlass()
     }
     const double tint = lightTone() ? 0.92 : 0.06;
     render::GlassParams glass;
+    const auto mix = [](double from, double to, double at) { return float(from + (to - from) * at); };
     if (mat == "frosted") {
+        // Milky: the stronger, the blurrier and paler, with no lens.
+        const double f = frostStrength();
         glass = popupGlass(0.25, 0.29, 0.36, 0.56);
-        glass.blurSigma = 24;
-        glass.plainSigma = 24;
+        glass.blurSigma = mix(12, 46, f);
+        glass.plainSigma = glass.blurSigma;
         glass.displacement = 0;
         glass.chroma = 0;
-        glass.saturation = 0.75;
+        glass.saturation = mix(0.7, 1.25, f);
         glass.specularIntensity = 0;
-        glass.sheen = 0;
+        glass.sheen = mix(0, 0.12, f);
         glass.rim = 0;
-        glass.tintRed = 0.25;
-        glass.tintGreen = 0.29;
-        glass.tintBlue = 0.36;
-        glass.tintAlpha = 0.56;
+        glass.tintRed = mix(0.18, 0.64, f);
+        glass.tintGreen = mix(0.21, 0.69, f);
+        glass.tintBlue = mix(0.27, 0.78, f);
+        glass.tintAlpha = mix(0.62, 0.40, f);
     } else {
         glass = nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, mat == "acrylic" ? 0.7 : 0.42), "Notch");
+        if (mat == "glass") {
+            // A lens: the stronger, the clearer the body and the harder it bends and catches light.
+            const double g = glassStrength();
+            glass.tintAlpha = lightTone() ? mix(0.30, 0.52, g) : mix(0.50, 0.10, g);
+            glass.blurSigma = mix(7, 3, g);
+            glass.displacement = mix(10, 48, g);
+            glass.chroma = mix(0.01, 0.09, g);
+            glass.bevel = mix(12, 22, g);
+            glass.ior = mix(1.4, 1.9, g);
+            glass.saturation = mix(1.1, 1.9, g);
+            glass.specularIntensity = mix(0.15, 1.0, g);
+            glass.sheen = mix(0.04, 0.3, g);
+            glass.rim = mix(0.6, 1.6, g);
+        }
     }
     if (rects == m_glassRects && glass == m_glassParams)
         return;

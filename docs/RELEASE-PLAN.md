@@ -16,9 +16,9 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
 
 ## 1. Branding sweep
 
-- [~] `fastfetch`: nexiloop logo and colours, "nexiloop Desktop", "nexiloop Compositor (Wayland)"
+- [x] `fastfetch`: nexiloop logo and colours, "nexiloop Desktop", "nexiloop Compositor (Wayland)"
       (`os/nexiloop/iso/includes.chroot/etc/xdg/fastfetch/config.jsonc`).
-- [~] Live session `/etc/os-release` says Debian (live-build copies it before branding is
+- [~] (works in the VM with the file overlaid; the hook itself needs a full ISO build) Live session `/etc/os-release` says Debian (live-build copies it before branding is
       installed); rewrite it from ours in `0500-nexiloop.hook.chroot`.
 - [~] Login session picker says "Cutefish (Wayland)"; branding package diverts the session file and
       shows "nexiloop".
@@ -28,23 +28,30 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
       `.desktop` names in the built image; override what still says Cutefish.
 - [ ] Audio stream names ("Cutefish Audio"), default icon theme display name.
 - [ ] Settings > About: name, logo, version.
+- [ ] Live user is shown as "Debian Live user" in Settings and on the lock screen; name it for nexiloop.
 - [ ] Grep the built image for user-visible "Cutefish" and record what remains and why.
 
 ## 2. Notch glass
 
 - [x] Frosted Glass material (commit `cf35cbfc3`).
-- [ ] Stronger defaults: Liquid Glass more refraction and shine, Frosted Glass visibly white and
-      milky rather than dark.
-- [ ] Settings > Notch sliders: Liquid Glass intensity, Frosted Glass intensity (blur, tint and
-      shine follow one slider each), applied live, shown in the preview.
-- [ ] Keys persisted through `nexiloop-settingsd` into `shell.conf [Island]`.
-- [ ] Tests for range clamping and persistence; VM screenshots at low, default and high.
+- [x] Stronger defaults (60 of 100): Liquid Glass is clearer and bends more, Frosted Glass is pale
+      and milky.
+- [x] Settings > Notch sliders "Liquid Glass intensity" and "Frosted Glass intensity", applied
+      live, shown in the preview. Keys `GlassStrength` / `FrostStrength` in `island.conf`, passed
+      by `nexiloop-settingsd` to `shell.conf [Island]`.
+- [x] Tests for clamping and round trip; VM screenshots at 0, 60 and 100.
+- [ ] Same two sliders for the Dock, menu bar and desktop widgets (system-wide glass strength).
 
 ## 3. Lock screen and login screen
 
 - [x] Overlapping boot logo and greeting removed (commit `cf35cbfc3`).
-- [ ] Styles, shared by lock and login: Classic (current), Big Clock (centred large clock, controls
-      at the bottom), Minimal (left-aligned clock and field), Glass Card (controls in a frosted card).
+Already there before this plan (Settings > Lock Screen): Classic, Depth, Editorial, Glance, and
+three music layouts (Full Art, Lyrics, Playing Next).
+
+- [~] New clock layouts Big Clock, Banner, Corner (Banner and Corner seen in the VM; Big Clock
+      screenshot came out black once, recheck).
+- [ ] Glass Card style: avatar, name and password field in a frosted card.
+- [ ] Login screen follows the chosen style (it runs as another user, so it needs a shared file).
 - [ ] Options: clock font weight, 12/24 h, show date, show greeting, wallpaper blur amount.
 - [ ] Lock-screen widgets row: battery, next event, weather, now playing.
 - [ ] Settings > Lock Screen page with preview; login screen reads the same system-wide setting.
@@ -75,6 +82,9 @@ Baseline: 552 MiB in use at first login, 0.80% busy CPU idle (KVM, 4 vCPU, 4 GiB
 
 Existing: clock, calendar, weather.
 
+- [ ] Bug: calendar and weather text is almost unreadable over a bright wallpaper; give the cards a
+      real glass body.
+
 - [ ] New: Battery, Notes, Reminders, Now Playing, System stats (CPU/RAM/disk), World clock,
       Photos, Hi-Fi tabs.
 - [ ] Sizes small / medium / large; glass material follows the system.
@@ -83,9 +93,10 @@ Existing: clock, calendar, weather.
 
 ## 7. Dock and taskbar styles
 
-Existing: Floating, Docked; position, size, magnification, hide modes, glass slider.
+Existing: macOS Dock and Taskbar layouts (Settings > Desktop & Dock), Floating / Docked, position,
+size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 
-- [ ] Taskbar style: full width, running apps with labels, system tray at the end.
+- [ ] Check the Taskbar layout live and fix what is off.
 - [ ] Minimal style: icons only, no plate.
 - [ ] Settings > Dock & Desktop: style picker with previews.
 

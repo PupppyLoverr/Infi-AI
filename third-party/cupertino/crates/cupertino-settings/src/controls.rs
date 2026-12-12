@@ -62,6 +62,8 @@ pub enum Control {
     },
     NotchPreview {
         material: usize,
+        /// The chosen material's intensity, 0–100 (Liquid Glass and Frosted Glass).
+        strength: u32,
         light: bool,
         tint: usize,
         corners: usize,

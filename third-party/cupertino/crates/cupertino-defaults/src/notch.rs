@@ -67,7 +67,7 @@ pub const WIDGETS: &[&str] = &[
     "calculator", "hifi",
 ];
 pub const AI_PROVIDERS: &[&str] = &["claude", "codex", "cursor", "gemini", "grok"];
-pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance"];
+pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "big", "banner", "corner"];
 /// Full Art is `depth` in the file (the plan's name).
 pub const MEDIA_LAYOUTS: &[&str] = &["depth", "lyrics", "playing-next", "off"];
 pub const CLOCK_STYLES: &[&str] = &["line", "large"];
@@ -140,6 +140,9 @@ pub struct IslandSettings {
     pub idle_shape: String,
     pub material: String,
     pub glass_tone: String,
+    /// How strong Liquid Glass and Frosted Glass look, 0–100.
+    pub glass_strength: u32,
+    pub frost_strength: u32,
     pub accent: String,
     pub tint: String,
     pub glow: bool,
@@ -174,6 +177,8 @@ const ISLAND_KEYS: &[Key<IslandSettings>] = &[
     choice_key!("IdleShape", idle_shape, IDLE_SHAPES),
     choice_key!("Material", material, MATERIALS),
     choice_key!("GlassTone", glass_tone, GLASS_TONES),
+    number_key!("GlassStrength", glass_strength, 0, 100),
+    number_key!("FrostStrength", frost_strength, 0, 100),
     choice_key!("Accent", accent, NOTCH_ACCENTS),
     choice_key!("Tint", tint, NOTCH_TINTS),
     switch_key!("Glow", glow),
@@ -208,6 +213,8 @@ impl IslandSettings {
             idle_shape: "auto".into(),
             material: "black".into(),
             glass_tone: "auto".into(),
+            glass_strength: 60,
+            frost_strength: 60,
             accent: "none".into(),
             tint: "black".into(),
             glow: false,
