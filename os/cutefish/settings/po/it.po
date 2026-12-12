@@ -1235,8 +1235,8 @@ msgid "Lock Screen"
 msgstr "Blocca schermo"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Gli angoli attivi sono gestiti dal compositor di Cutefish, che non è in esecuzione."
+msgid "Hot corners are managed by the nexiloop compositor, which is not running."
+msgstr "Gli angoli attivi sono gestiti dal compositor di nexiloop, che non è in esecuzione."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1273,8 +1273,8 @@ msgid "Input method"
 msgstr "Metodo di input"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "I metodi di input si possono scegliere solo in una sessione Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloop Wayland session."
+msgstr "I metodi di input si possono scegliere solo in una sessione nexiloop Wayland."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2045,8 +2045,8 @@ msgid "Computer control"
 msgstr "Controllo del computer"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Il controllo del computer è gestito dal compositor di Cutefish, che non è in esecuzione."
+msgid "Computer control is managed by the nexiloop compositor, which is not running."
+msgstr "Il controllo del computer è gestito dal compositor di nexiloop, che non è in esecuzione."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2444,8 +2444,8 @@ msgid "The shortcut could not be changed."
 msgstr "Impossibile modificare la scorciatoia."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Le scorciatoie da tastiera sono gestite dal compositor di Cutefish, che non è in esecuzione."
+msgid "Keyboard shortcuts are managed by the nexiloop compositor, which is not running."
+msgstr "Le scorciatoie da tastiera sono gestite dal compositor di nexiloop, che non è in esecuzione."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

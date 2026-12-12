@@ -1240,8 +1240,8 @@ msgid "Lock Screen"
 msgstr "Zablokuj ekran"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Aktywnymi narożnikami zarządza kompozytor Cutefish, który nie jest uruchomiony."
+msgid "Hot corners are managed by the nexiloop compositor, which is not running."
+msgstr "Aktywnymi narożnikami zarządza kompozytor nexiloop, który nie jest uruchomiony."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1278,8 +1278,8 @@ msgid "Input method"
 msgstr "Metoda wprowadzania"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Metodę wprowadzania można wybrać tylko w sesji Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloop Wayland session."
+msgstr "Metodę wprowadzania można wybrać tylko w sesji nexiloop Wayland."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2051,8 +2051,8 @@ msgid "Computer control"
 msgstr "Sterowanie komputerem"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "Sterowaniem komputerem zarządza kompozytor Cutefish, który nie jest uruchomiony."
+msgid "Computer control is managed by the nexiloop compositor, which is not running."
+msgstr "Sterowaniem komputerem zarządza kompozytor nexiloop, który nie jest uruchomiony."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2450,8 +2450,8 @@ msgid "The shortcut could not be changed."
 msgstr "Nie można zmienić skrótu."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Skrótami klawiszowymi zarządza kompozytor Cutefish, który nie jest uruchomiony."
+msgid "Keyboard shortcuts are managed by the nexiloop compositor, which is not running."
+msgstr "Skrótami klawiszowymi zarządza kompozytor nexiloop, który nie jest uruchomiony."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

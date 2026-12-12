@@ -190,7 +190,7 @@ TEST(TerminalTest, PasteCannotEndTheBracketEarly)
 TEST(TerminalTest, RepliesToTheQueriesProgramsSend)
 {
     Pty pty;
-    EXPECT_EQ(pty.print("\033[>q"), "\033P>|cutefish-terminal 1.0\033\\");
+    EXPECT_EQ(pty.print("\033[>q"), "\033P>|nexiloop-terminal 1.0\033\\");
     EXPECT_EQ(pty.print("\033[c"), "\033[?62;22c");
     EXPECT_EQ(pty.print("\033[6n"), "\033[1;1R");
     // Light or dark, from the scheme's background.
@@ -328,7 +328,7 @@ TEST(TerminalTest, ColorSchemesFallBackToTheDefault)
     EXPECT_EQ(colorScheme("Dracula").label, "Dracula");
     EXPECT_EQ(colorScheme("").name, "TokyoNight");
     EXPECT_EQ(colorScheme("Linux").name, "TokyoNight");
-    EXPECT_EQ(colorSchemes().size(), 13u);
+    EXPECT_EQ(colorSchemes().size(), 14u);
 }
 
 TEST(TerminalTest, TheShellsReportedDirectoryIsAPath)

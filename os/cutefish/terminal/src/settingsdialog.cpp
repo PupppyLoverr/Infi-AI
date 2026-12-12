@@ -204,7 +204,7 @@ public:
         // A point size on a 96 dpi screen.
         m_sample->setFontSize(settings.fontPointSize() * 4.0 / 3.0);
         m_sample->setColor(text);
-        m_sample->setSpans({{"user@cutefish", 0, green},
+        m_sample->setSpans({{"nexi@nexiloop", 0, green},
                             {" ", 0, {}},
                             {"~", 0, blue},
                             {" $ ls\n", 0, {}},

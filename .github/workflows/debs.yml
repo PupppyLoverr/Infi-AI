@@ -109,7 +109,7 @@ jobs:
                 libwebkit2gtk-4.1-dev libweston-14-dev libx11-xcb-dev libseccomp-dev wayland-protocols \
                 libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev \
                 ninja-build pkg-config python3 python3-pil rsync xz-utils libexpat1-dev zlib1g-dev libgl1-mesa-dri dbus-daemon flatpak libflatpak0 \
-                cutefish-toolkit cutefish-framework cutefish-webkit cutefish-core >/dev/null
+                cutefish-toolkit cutefish-framework cutefish-webkit cutefish-core cutefish-ghostty-vt-dev zsh fish >/dev/null
 
               # Install Cutefish compositor/filemanager/installer build deps
               bash ci/install-build-deps.sh
@@ -142,6 +142,11 @@ jobs:
               cmake -S os/cutefish/filemanager -B /work/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-fm -j"$(nproc)"
               BUILD=/work/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
+
+              cmake -S os/cutefish/terminal -B /work/build-term -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-term -j"$(nproc)"
+              ctest --test-dir /work/build-term --output-on-failure -j"$(nproc)"
+              BUILD=/work/build-term OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-terminal.sh
 
               cmake -S os/nexiloop/hifi -B /work/build-hifi -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-hifi -j"$(nproc)"

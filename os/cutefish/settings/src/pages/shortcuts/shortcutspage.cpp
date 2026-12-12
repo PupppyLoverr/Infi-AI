@@ -130,7 +130,7 @@ public:
         : Page(window, tr("Keyboard Shortcuts"))
     {
         m_unavailable = content()->addChild<NoteCard>(
-                tr("Keyboard shortcuts are managed by the Cutefish compositor, which is not running."));
+                tr("Keyboard shortcuts are managed by the nexiloop compositor, which is not running."));
         m_intro = content()->addChild<Footnote>();
         for (const std::string& category : ShortcutsModel::categories()) {
             Section* section = content()->addChild<Section>(tr(category.c_str()));

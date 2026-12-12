@@ -1230,8 +1230,8 @@ msgid "Lock Screen"
 msgstr "画面をロック"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "ホットコーナーは Cutefish コンポジタが管理していますが、コンポジタが実行されていません。"
+msgid "Hot corners are managed by the nexiloop compositor, which is not running."
+msgstr "ホットコーナーは nexiloop コンポジタが管理していますが、コンポジタが実行されていません。"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1268,8 +1268,8 @@ msgid "Input method"
 msgstr "入力方式"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "入力方式は Cutefish Wayland セッションでのみ選択できます。"
+msgid "Input methods can only be selected in a nexiloop Wayland session."
+msgstr "入力方式は nexiloop Wayland セッションでのみ選択できます。"
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2039,8 +2039,8 @@ msgid "Computer control"
 msgstr "コンピュータの操作"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "コンピュータの操作は Cutefish コンポジタが管理していますが、コンポジタが実行されていません。"
+msgid "Computer control is managed by the nexiloop compositor, which is not running."
+msgstr "コンピュータの操作は nexiloop コンポジタが管理していますが、コンポジタが実行されていません。"
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2438,8 +2438,8 @@ msgid "The shortcut could not be changed."
 msgstr "ショートカットを変更できませんでした。"
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "キーボードショートカットは Cutefish コンポジタが管理していますが、コンポジタが実行されていません。"
+msgid "Keyboard shortcuts are managed by the nexiloop compositor, which is not running."
+msgstr "キーボードショートカットは nexiloop コンポジタが管理していますが、コンポジタが実行されていません。"
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

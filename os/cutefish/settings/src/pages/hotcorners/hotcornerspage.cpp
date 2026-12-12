@@ -39,7 +39,7 @@ public:
         m_unavailable = content()->addChild<Card>();
         m_unavailable->setName("hotcorners:unavailable");
         m_unavailableLabel = m_unavailable->addChild<Label>(
-                tr("Hot corners are managed by the Cutefish compositor, which is not running."));
+                tr("Hot corners are managed by the nexiloop compositor, which is not running."));
         m_unavailableLabel->setWrap(true);
         m_unavailableLabel->setLayoutHints({.fillWidth = true});
 

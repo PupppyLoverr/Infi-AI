@@ -72,10 +72,15 @@ Baseline: 552 MiB in use at first login, 0.80% busy CPU idle (KVM, 4 vCPU, 4 GiB
 
 ## 5. Terminal
 
-- [ ] nexiloop branding everywhere (title, About, welcome line, `fastfetch`).
+- [x] nexiloop branding (title, `--help`, version reply, settings sample, `fastfetch`). The Terminal is
+      now built from this tree as `nexiloop-terminal` and replaces the stock binary.
+- [ ] Other Cutefish apps (Clock, Calendar, Calculator, Text Editor, Preview, System Monitor, Disk
+      Utility, Video Player, session, audio, icon theme) still ship as stock packages, so their
+      renamed `--help` and audio labels in this tree do not reach the ISO yet.
 - [ ] Tabs and splits polish, readable glass, selection and scrollback behaviour.
 - [ ] Measure startup time, RAM, scroll throughput; fix what is slow.
-- [ ] Settings: font, size, material, cursor style, colour scheme presets.
+- [x] Settings: font, size, opacity, blur, cursor shape and 13 colour schemes already existed; added
+      a `nexiloop` colour scheme (default stays Tokyo Night).
 - [ ] Agents sidebar: empty state and running state checked live.
 
 ## 6. Desktop widgets

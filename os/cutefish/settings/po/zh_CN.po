@@ -1230,8 +1230,8 @@ msgid "Lock Screen"
 msgstr "锁定屏幕"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "触发角由 Cutefish 合成器管理，但合成器未在运行。"
+msgid "Hot corners are managed by the nexiloop compositor, which is not running."
+msgstr "触发角由 nexiloop 合成器管理，但合成器未在运行。"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1268,8 +1268,8 @@ msgid "Input method"
 msgstr "输入法"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "只能在 Cutefish Wayland 会话中选择输入法。"
+msgid "Input methods can only be selected in a nexiloop Wayland session."
+msgstr "只能在 nexiloop Wayland 会话中选择输入法。"
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2039,8 +2039,8 @@ msgid "Computer control"
 msgstr "电脑控制"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "电脑控制由 Cutefish 合成器管理，但合成器未在运行。"
+msgid "Computer control is managed by the nexiloop compositor, which is not running."
+msgstr "电脑控制由 nexiloop 合成器管理，但合成器未在运行。"
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2438,8 +2438,8 @@ msgid "The shortcut could not be changed."
 msgstr "无法更改快捷键。"
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "键盘快捷键由 Cutefish 合成器管理，但合成器未在运行。"
+msgid "Keyboard shortcuts are managed by the nexiloop compositor, which is not running."
+msgstr "键盘快捷键由 nexiloop 合成器管理，但合成器未在运行。"
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

@@ -1235,8 +1235,8 @@ msgid "Lock Screen"
 msgstr "Bloquear tela"
 
 #: src/pages/hotcorners/hotcornerspage.cpp
-msgid "Hot corners are managed by the Cutefish compositor, which is not running."
-msgstr "Os cantos ativos são gerenciados pelo compositor do Cutefish, que não está em execução."
+msgid "Hot corners are managed by the nexiloop compositor, which is not running."
+msgstr "Os cantos ativos são gerenciados pelo compositor do nexiloop, que não está em execução."
 
 #: src/pages/hotcorners/hotcornerspage.cpp
 msgid "Top left"
@@ -1273,8 +1273,8 @@ msgid "Input method"
 msgstr "Método de entrada"
 
 #: src/pages/keyboard/keyboardpage.cpp
-msgid "Input methods can only be selected in a Cutefish Wayland session."
-msgstr "Métodos de entrada só podem ser selecionados em uma sessão Cutefish Wayland."
+msgid "Input methods can only be selected in a nexiloop Wayland session."
+msgstr "Métodos de entrada só podem ser selecionados em uma sessão nexiloop Wayland."
 
 #: src/pages/keyboard/keyboardpage.cpp
 msgid "The selected input method is not running."
@@ -2045,8 +2045,8 @@ msgid "Computer control"
 msgstr "Controle do computador"
 
 #: src/pages/privacy/privacypage.cpp
-msgid "Computer control is managed by the Cutefish compositor, which is not running."
-msgstr "O controle do computador é gerenciado pelo compositor do Cutefish, que não está em execução."
+msgid "Computer control is managed by the nexiloop compositor, which is not running."
+msgstr "O controle do computador é gerenciado pelo compositor do nexiloop, que não está em execução."
 
 #: src/pages/privacy/privacypage.cpp
 msgid "No apps are allowed to control this computer without asking."
@@ -2444,8 +2444,8 @@ msgid "The shortcut could not be changed."
 msgstr "Não foi possível alterar o atalho."
 
 #: src/pages/shortcuts/shortcutspage.cpp
-msgid "Keyboard shortcuts are managed by the Cutefish compositor, which is not running."
-msgstr "Os atalhos de teclado são gerenciados pelo compositor do Cutefish, que não está em execução."
+msgid "Keyboard shortcuts are managed by the nexiloop compositor, which is not running."
+msgstr "Os atalhos de teclado são gerenciados pelo compositor do nexiloop, que não está em execução."
 
 #: src/pages/shortcuts/shortcutspage.cpp
 msgid "Restore all defaults"

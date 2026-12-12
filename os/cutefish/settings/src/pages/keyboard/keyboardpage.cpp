@@ -72,7 +72,7 @@ public:
     {
         Section* inputMethods = content()->addChild<Section>(tr("Input method"));
         m_noInputMethods = inputMethods->addChild<NoteCard>(
-                tr("Input methods can only be selected in a Cutefish Wayland session."));
+                tr("Input methods can only be selected in a nexiloop Wayland session."));
         m_inputMethodCard = inputMethods->addChild<Card>(Card::Style::List);
         m_inputMethodCard->setName("keyboard:inputMethods");
         m_notRunning = inputMethods->addChild<Footnote>(tr("The selected input method is not running."));

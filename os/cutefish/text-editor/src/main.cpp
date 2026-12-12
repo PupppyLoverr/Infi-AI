@@ -21,7 +21,7 @@ namespace dbus = cutefish::base::dbus;
 
 static void printHelp(const char *program)
 {
-    std::printf("Usage: %s [options] [+LINE] [FILE...] [-]\nCutefish Text Editor\n\nOptions:\n"
+    std::printf("Usage: %s [options] [+LINE] [FILE...] [-]\nnexiloop Text Editor\n\nOptions:\n"
                 "  -h, --help     Displays help on commandline options.\n"
                 "  --help-all     Displays help.\n"
                 "  -v, --version  Displays version information.\n"
