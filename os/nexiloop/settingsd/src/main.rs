@@ -101,7 +101,7 @@ const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyri
 /// island.conf keys with a fixed set of values, kept under the same name.
 const ISLAND_CHOICES: &[(&str, &[&str])] = &[
     ("IdleShape", &["auto", "squircle", "dot", "hardware"]),
-    ("Material", &["black", "glass", "acrylic"]),
+    ("Material", &["black", "glass", "acrylic", "frosted"]),
     ("GlassTone", &["auto", "light", "dark"]),
     ("OpenOn", &["hover", "click"]),
     ("Accent", &["none", "blue", "indigo", "purple", "pink", "red", "orange", "yellow", "green", "teal"]),
@@ -928,6 +928,12 @@ mod tests {
         let lay = translate("keyboard.conf", &map(&[("layouts", "us, gb, de(nodeadkeys)")]));
         assert_eq!(lay, vec![k("setLayouts", Arg::S("us,gb,de(nodeadkeys)".into()))]);
         assert!(translate("keyboard.conf", &map(&[("layouts", ";rm -rf /")])).is_empty());
+    }
+
+    #[test]
+    fn frosted_notch_material_is_forwarded_unchanged() {
+        let actions = translate("island.conf", &map(&[("Material", "frosted")]));
+        assert!(matches!(actions.as_slice(), [Action::Shell { section: "Island", key: "Material", value }] if value == "frosted"));
     }
 
     #[test]

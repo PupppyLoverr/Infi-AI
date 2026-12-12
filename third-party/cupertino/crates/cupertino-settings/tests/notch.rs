@@ -91,5 +91,16 @@ fn the_weather_section_follows_the_notch_section() {
     let s = settings();
     let headers: Vec<Option<String>> =
         cupertino_settings::pane_notch::notch_sections(&s).into_iter().map(|x| x.header).collect();
-    assert_eq!(headers.get(1).cloned().flatten().as_deref(), Some("Weather"), "{headers:?}");
+    let layout = headers.iter().position(|h| h.as_deref() == Some("Layout")).unwrap();
+    let weather = headers.iter().position(|h| h.as_deref() == Some("Weather")).unwrap();
+    assert!(layout < weather, "{headers:?}");
+}
+
+#[test]
+fn choosing_frosted_glass_updates_the_preview_and_stores_the_material() {
+    let mut s = settings();
+    assert_eq!(change(Notch::Material, Value::Index(3), &mut s), vec![Effect::Store(File::Island)]);
+    assert_eq!(s.island.material, "frosted");
+    let sections = notch_sections(&s);
+    assert!(matches!(sections[0].rows[0].control, Control::NotchPreview { material: 3, .. }));
 }

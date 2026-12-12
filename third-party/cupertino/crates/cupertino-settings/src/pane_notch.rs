@@ -69,7 +69,7 @@ pub enum Notch {
 }
 
 const SHAPE_NAMES: &[&str] = &["Automatic", "Squircle", "Dot", "Hardware notch"];
-const MATERIAL_NAMES: &[&str] = &["Black", "Liquid Glass", "Acrylic"];
+const MATERIAL_NAMES: &[&str] = &["Black", "Liquid Glass", "Acrylic", "Frosted Glass"];
 const TONE_NAMES: &[&str] = &["Automatic", "Light", "Dark"];
 const ACCENT_NAMES: &[&str] = &[
     "None", "Blue", "Indigo", "Purple", "Pink", "Red", "Orange", "Yellow", "Green", "Teal",
@@ -244,23 +244,17 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             row(id(Notch::Accent), "Accent colour", popup(ACCENT_NAMES, pos(NOTCH_ACCENTS, &s.accent)), key("Accent")),
             row(id(Notch::Tint), "Body tint", popup(TINT_NAMES, pos(NOTCH_TINTS, &s.tint)), key("Tint")),
             row(id(Notch::Glow), "Accent glow when open", switch(s.glow), key("Glow")),
-            row(
-                id(Notch::Corners),
-                "Corners",
-                Control::Segmented { segments: CORNER_NAMES.to_vec(), selected: pos(NOTCH_CORNERS, &s.corners) },
-                key("Corners"),
-            ),
+        ],
+        footer: None,
+    };
+    let icons = Section {
+        header: header("Icons"),
+        rows: vec![
             row(
                 id(Notch::Icons),
                 "Icon style",
                 Control::Segmented { segments: ICON_NAMES.to_vec(), selected: pos(NOTCH_ICONS, &s.icons) },
                 key("Icons"),
-            ),
-            row(
-                id(Notch::IdleSize),
-                "Size when idle",
-                Control::Segmented { segments: IDLE_SIZE_NAMES.to_vec(), selected: pos(NOTCH_IDLE_SIZES, &s.idle_size) },
-                key("IdleSize"),
             ),
             row(
                 id(Notch::WidgetColors),
@@ -276,15 +270,26 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
     };
     let mut out = vec![
         Section {
-            header: None,
+            header: header("Preview"),
+            rows: vec![row(
+                ControlId::Reading,
+                "",
+                Control::NotchPreview {
+                    material: pos(MATERIALS, &s.material),
+                    light: s.glass_tone == "light",
+                    tint: pos(NOTCH_TINTS, &s.tint),
+                    corners: pos(NOTCH_CORNERS, &s.corners),
+                    size: pos(NOTCH_IDLE_SIZES, &s.idle_size),
+                    shape: pos(IDLE_SHAPES, &s.idle_shape),
+                    enabled: s.enabled,
+                },
+                key("Material"),
+            )],
+            footer,
+        },
+        Section {
+            header: header("Material"),
             rows: vec![
-                row(id(Notch::Enabled), "Show the notch", switch(s.enabled), key("Enabled")),
-                row(
-                    id(Notch::IdleShape),
-                    "Shape when idle",
-                    popup(SHAPE_NAMES, pos(IDLE_SHAPES, &s.idle_shape)),
-                    key("IdleShape"),
-                ),
                 row(
                     id(Notch::Material),
                     "Material",
@@ -296,10 +301,25 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                 ),
                 row(
                     id(Notch::GlassTone),
-                    "Glass tone",
+                    "Liquid Glass tone",
                     popup(TONE_NAMES, pos(GLASS_TONES, &s.glass_tone)),
                     key("GlassTone"),
                 ),
+            ],
+            footer: None,
+        },
+        theme,
+        Section {
+            header: header("Layout"),
+            rows: vec![
+                row(id(Notch::Enabled), "Show the notch", switch(s.enabled), key("Enabled")),
+                row(id(Notch::IdleShape), "Shape when idle", popup(SHAPE_NAMES, pos(IDLE_SHAPES, &s.idle_shape)), key("IdleShape")),
+                row(id(Notch::IdleSize), "Size when idle",
+                    Control::Segmented { segments: IDLE_SIZE_NAMES.to_vec(), selected: pos(NOTCH_IDLE_SIZES, &s.idle_size) },
+                    key("IdleSize")),
+                row(id(Notch::Corners), "Corners",
+                    Control::Segmented { segments: CORNER_NAMES.to_vec(), selected: pos(NOTCH_CORNERS, &s.corners) },
+                    key("Corners")),
                 row(
                     id(Notch::OpenOn),
                     "Open on",
@@ -329,8 +349,9 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                     key("HUD"),
                 ),
             ],
-            footer: footer.clone(),
+            footer: None,
         },
+        icons,
     ];
     // the dashboard: three slots, each any enabled widget or none
     let mut dash_names: Vec<String> = vec!["None".to_string()];
@@ -374,7 +395,6 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             key("Catalog"),
         )
     }));
-    out.push(theme);
     out.push(Section {
         header: header("Widgets"),
         rows,

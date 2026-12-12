@@ -31,6 +31,7 @@
 #include "shell/snaplayouts/snap_assist.h"
 #include "shell/notification/notification_centre.h"
 #include "auth/login_sessions.h"
+#include "backend/drm/boot_logo_state.h"
 #include "backend/drm/drm_backend.h"
 #include "backend/drm/drm_output.h"
 #include "backend/headless/headless_backend.h"
@@ -588,6 +589,9 @@ void CompositorShell::onThemeChanged()
 
 bool CompositorShell::init()
 {
+    if (m_options.login)
+        nexiloop::suppressBootLogo();
+
     m_sessionTeardown.setCursorReset([this] {
         m_cursor.refresh();
     });

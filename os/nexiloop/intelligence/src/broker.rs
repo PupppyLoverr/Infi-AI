@@ -193,9 +193,10 @@ impl CapabilityBroker {
                 let norm = match raw.to_lowercase().as_str() {
                     "liquid glass" | "glass" => "glass",
                     "acrylic" => "acrylic",
+                    "frosted glass" | "frosted" => "frosted",
                     _ => "black",
                 };
-                self.write_cupertino_reversible("island.conf", "material", norm, base)
+                self.write_cupertino_reversible("island.conf", "Material", norm, base)
             }
             "settings.set_volume" => {
                 let pct = arg
@@ -372,7 +373,7 @@ impl CapabilityBroker {
             .collect();
         let mut replaced = false;
         for line in &mut lines {
-            if line.starts_with(&format!("{key}=")) {
+            if line.split_once('=').is_some_and(|(name, _)| name.trim().eq_ignore_ascii_case(key)) {
                 *line = format!("{key}={value}");
                 replaced = true;
             }
@@ -509,11 +510,15 @@ pub fn collect_live_snapshot(git_dir: Option<&Path>) -> LiveSystemSnapshot {
         .ok()
         .and_then(|s| {
             s.lines()
-                .find_map(|l| l.strip_prefix("material=").map(str::to_string))
+                .filter_map(|line| line.split_once('='))
+                .filter(|(name, _)| name.trim().eq_ignore_ascii_case("Material"))
+                .map(|(_, value)| value.trim().trim_matches('"').to_owned())
+                .last()
         })
         .map(|m| match m.as_str() {
             "glass" => "Liquid Glass".into(),
             "acrylic" => "Acrylic".into(),
+            "frosted" => "Frosted Glass".into(),
             _ => "Black".into(),
         })
         .unwrap_or_else(|| "Black".into());

@@ -769,7 +769,7 @@ bool DrmOutput::fillModesetBuffer(render::RenderTarget *target, const base::Size
     // desktop can take a long time on a slow (software-rendered) machine. The first mode set of
     // the session shows the nL mark on black, as the boot splash does, instead of an empty screen.
     // NEXILOOP_BOOT_LOGO=0 turns it off.
-    if (!nexiloop::desktopShown() && bootLogoWanted()) {
+    if (!nexiloop::bootLogoFinished() && bootLogoWanted()) {
         drawBootLogo(m_renderer, viewport);
     }
     return m_renderer->endFrame();
@@ -1133,7 +1133,7 @@ bool DrmOutput::renderAttempt(uint64_t frame, bool modeset, bool allowPromotion,
         if (m_renderCallback)
             m_renderCallback(*m_renderer, frame);
         // nexiloopOS: the nL mark stays on screen until a desktop-sized client buffer arrives.
-        if (!nexiloop::desktopShown() && bootLogoWanted()) {
+        if (!m_secureScanout && !nexiloop::bootLogoFinished() && bootLogoWanted()) {
             const auto logoView = m_renderer->outputContext().logicalViewport;
             drawBootLogo(m_renderer, logoView.isEmpty() ? base::Rect(size()) : logoView);
         }

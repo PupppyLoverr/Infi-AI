@@ -8,6 +8,12 @@ namespace nexiloop {
 // Until then each DRM frame carries the nL boot mark on black, so the screen is not empty
 // between Plymouth quitting and the desktop's first frame.
 inline std::atomic<bool> g_desktopShown {false};
+inline bool g_bootLogoSuppressed = false;
+
+inline void suppressBootLogo()
+{
+    g_bootLogoSuppressed = true;
+}
 
 inline void noteClientBuffer(int width, int height)
 {
@@ -15,9 +21,9 @@ inline void noteClientBuffer(int width, int height)
         g_desktopShown.store(true, std::memory_order_relaxed);
 }
 
-inline bool desktopShown()
+inline bool bootLogoFinished()
 {
-    return g_desktopShown.load(std::memory_order_relaxed);
+    return g_bootLogoSuppressed || g_desktopShown.load(std::memory_order_relaxed);
 }
 
 } // namespace nexiloop

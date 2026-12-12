@@ -69,6 +69,12 @@ void Config::reload()
     }
 }
 
+long long Config::revision()
+{
+    reload();
+    return m_mtime;
+}
+
 std::string Config::value(const std::string &key, const std::string &fallback)
 {
     reload();

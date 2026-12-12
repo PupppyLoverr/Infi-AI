@@ -460,7 +460,7 @@ pub fn appearance_tuner_canvas(s: &LiveSystemSnapshot) -> CanvasSpec {
                     id: Some("notch-mat".into()),
                     props: json!({
                         "label": "Notch Material",
-                        "options": ["Black", "Liquid Glass", "Acrylic"],
+                        "options": ["Black", "Liquid Glass", "Acrylic", "Frosted Glass"],
                         "value": if s.notch_material.is_empty() { "Black" } else { &s.notch_material }
                     }),
                     provenance: Some("live".into()),

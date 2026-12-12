@@ -328,6 +328,8 @@ fn control(row: &Row, name: &str, view: &View<'_>) -> Option<Element<Message>> {
             ],
         }),
         Control::Text { value } => styled(value, TextRole::Body, true)?,
+        Control::NotchPreview { material, light, tint, corners, size, shape, enabled } =>
+            notch_preview(*material, *light, *tint, *corners, *size, *shape, *enabled),
         Control::Preview {
             image,
             title,
@@ -524,6 +526,50 @@ const NO_PICTURE_GAP: f64 = 3.0;
 /// How strongly the place of a picture that cannot be shown is filled, a share of the label colour: the fill of one
 /// still being made.
 const NO_PICTURE_SHARE: f32 = 0.08;
+
+fn notch_preview(material: usize, light: bool, tint: usize, corners: usize, size: usize, shape: usize, enabled: bool) -> Element<Message> {
+    use cupertino_kit::theme::Color;
+    let tints = [[0, 0, 0], [28, 28, 30], [10, 16, 36], [28, 15, 36], [11, 28, 19], [30, 21, 16], [6, 28, 38]];
+    let [r, g, b] = tints[tint];
+    let body = match (material, light) {
+        (1, true) => [245, 245, 247, 74],
+        (1, false) => [r, g, b, 138],
+        (2, _) => [r, g, b, 220],
+        (3, _) => [169, 187, 205, 196],
+        _ => [r, g, b, 255],
+    };
+    let names = ["Black", "Liquid Glass", "Acrylic", "Frosted Glass"];
+    let label = if enabled { format!("Idle notch preview: {}", names[material]) } else { "Idle notch preview: notch hidden".into() };
+    Element::new(Canvas {
+        size: Some(Size::new(232.0, 80.0)),
+        label,
+        paint: Box::new(move |cx: &mut PaintCx<'_>| {
+            let mut fill = |rect, radius, color| cx.push(PaintOp::Fill {
+                shape: Shape::RoundedRect { rect, radius },
+                paint: Paint::Solid(Color::from_rgba8(color)),
+            });
+            fill(Rect::new(0.0, 0.0, 232.0, 80.0), 12.0, [59, 77, 105, 255]);
+            fill(Rect::new(0.0, 0.0, 232.0, 28.0), 12.0, [82, 102, 131, 255]);
+            if !enabled {
+                return;
+            }
+            let width = if shape == 2 { [14.0, 18.0, 22.0][size] } else { [90.0, 114.0, 138.0][size] };
+            let x = (232.0 - width) / 2.0;
+            let height = if shape == 2 { width } else { 20.0 };
+            let radius = if shape == 2 { height / 2.0 } else { [9.0, 7.0, 4.0][corners] };
+            let rect = Rect::new(x, 4.0, width, height);
+            fill(rect, radius, body);
+            if material != 0 {
+                cx.push(PaintOp::Stroke {
+                    shape: Shape::RoundedRect { rect, radius },
+                    width: 1.0,
+                    paint: Paint::Solid(Color::from_rgba8([255, 255, 255, if material == 3 { 100 } else { 55 }])),
+                });
+            }
+        }),
+        children: vec![],
+    })
+}
 
 /// The place of a picture `size` big with corners of `radius` that shows no picture: filled while it is being made, and
 /// with a symbol and words saying `why` when it cannot be shown. Named `title` for assistive technology.
@@ -884,6 +930,7 @@ fn row(row: &Row, names: &Names, view: &View<'_>) -> Element<Message> {
             | Control::Chart(_)
             | Control::Tiles { .. }
             | Control::Preview { .. }
+            | Control::NotchPreview { .. }
     ) {
         let mut children = Vec::new();
         if !label.is_empty() {

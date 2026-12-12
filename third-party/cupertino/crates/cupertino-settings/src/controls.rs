@@ -60,6 +60,15 @@ pub enum Control {
     Text {
         value: String,
     },
+    NotchPreview {
+        material: usize,
+        light: bool,
+        tint: usize,
+        corners: usize,
+        size: usize,
+        shape: usize,
+        enabled: bool,
+    },
     /// The picture the desktop shows: large, with its name and a note (a pair of light and dark pictures).
     Preview {
         image: Option<std::path::PathBuf>,

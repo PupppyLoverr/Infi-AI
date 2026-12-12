@@ -533,6 +533,8 @@ private:
             return m_island->lightTone() ? tok::white.withAlpha(0.18) : tint.withAlpha(0.42);
         if (mat == "acrylic")
             return tint.withAlpha(0.72);
+        if (mat == "frosted")
+            return Color::rgb(0xE6EFFA).withAlpha(0.18);
         return tint;
     }
 
@@ -554,7 +556,8 @@ private:
             p.fillPath(squircle(b, r), fill);
         }
         if (is.material() != "black")
-            p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), tok::rim, 1);
+            p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r),
+                         is.material() == "frosted" ? tok::white.withAlpha(0.30) : tok::rim, 1);
         else if (is.m_state != Island::State::Idle && !is.flush())
             // A hairline so black stays defined over dark wallpapers and windows.
             p.strokePath(squircle(b.adjusted(0.5, 0.5, -0.5, -0.5), r), ui::Color {255, 255, 255, 14}, 1);
@@ -1275,7 +1278,7 @@ std::string Island::idleShape() const
 std::string Island::material() const
 {
     const std::string m = nexiloop::Config::instance().value("Island/Material", "black");
-    return m == "glass" || m == "acrylic" ? m : "black";
+    return m == "glass" || m == "acrylic" || m == "frosted" ? m : "black";
 }
 
 bool Island::lightTone() const
@@ -1545,7 +1548,8 @@ void Island::applyGlass()
 {
     if (!m_window)
         return;
-    if (material() == "black") {
+    const auto mat = material();
+    if (mat == "black") {
         if (!m_glassRects.empty()) {
             m_glassRects.clear();
             m_window->setBackgroundBlur(base::Rect(), 0, render::GlassParams {});
@@ -1576,12 +1580,30 @@ void Island::applyGlass()
             items.push_back(close);
         }
     }
-    if (rects == m_glassRects)
-        return;
-    m_glassRects = rects;
     const double tint = lightTone() ? 0.92 : 0.06;
-    m_window->setBackgroundBlurItems(
-            items, nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, material() == "acrylic" ? 0.7 : 0.42), "Notch"));
+    render::GlassParams glass;
+    if (mat == "frosted") {
+        glass = popupGlass(0.25, 0.29, 0.36, 0.56);
+        glass.blurSigma = 24;
+        glass.plainSigma = 24;
+        glass.displacement = 0;
+        glass.chroma = 0;
+        glass.saturation = 0.75;
+        glass.specularIntensity = 0;
+        glass.sheen = 0;
+        glass.rim = 0;
+        glass.tintRed = 0.25;
+        glass.tintGreen = 0.29;
+        glass.tintBlue = 0.36;
+        glass.tintAlpha = 0.56;
+    } else {
+        glass = nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.1, mat == "acrylic" ? 0.7 : 0.42), "Notch");
+    }
+    if (rects == m_glassRects && glass == m_glassParams)
+        return;
+    m_glassRects = std::move(rects);
+    m_glassParams = glass;
+    m_window->setBackgroundBlurItems(items, glass);
 }
 
 void Island::setSuppressed(bool suppressed)
@@ -1703,6 +1725,13 @@ void Island::releaseKeyboard()
 
 void Island::tick()
 {
+    const auto revision = nexiloop::Config::instance().revision();
+    if (revision != m_configRevision) {
+        m_configRevision = revision;
+        apply();
+        if (m_shown)
+            applyGlass();
+    }
     ++m_ticks;
     Services &sv = *m_services;
     if (m_recording) {

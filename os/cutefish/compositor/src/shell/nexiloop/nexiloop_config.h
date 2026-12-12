@@ -22,6 +22,7 @@ public:
     std::string value(const std::string &key, const std::string &fallback = {});
     double number(const std::string &key, double fallback);
     bool flag(const std::string &key, bool fallback);
+    long long revision();
 
     // Tests and the bridge test point this elsewhere.
     void setPathForTesting(std::string path);

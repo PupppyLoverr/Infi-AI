@@ -1186,6 +1186,13 @@ TEST(AuthUiTest, LoginUsesSameOffscreenScreenAndStaysBlockedForHandoff)
     ui.refresh();
     EXPECT_TRUE(!ui.renderImage().isNull());
     EXPECT_EQ(ui.controller()->mode(), auth::AuthController::Login);
+    auto *screen = ui.window()->contentView();
+    EXPECT_NE(findView(screen, "time"), nullptr);
+    EXPECT_NE(findView(screen, "user-avatar"), nullptr);
+    EXPECT_NE(findView(screen, "password-field"), nullptr);
+    EXPECT_NE(findView(screen, "session-menu-button"), nullptr);
+    EXPECT_EQ(findView(screen, "nl-logo"), nullptr);
+    EXPECT_EQ(findView(screen, "greeting"), nullptr);
     ui.controller()->authenticate("valid");
     backend.succeed();
     EXPECT_EQ(backend.acceptCount, 1);

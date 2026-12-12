@@ -15,7 +15,7 @@ pub const ISLAND_CONF_ENV: &str = "CUPERTINO_ISLAND_CONF";
 pub const LOCK_CONF_ENV: &str = "CUPERTINO_LOCK_CONF";
 
 pub const IDLE_SHAPES: &[&str] = &["auto", "squircle", "dot", "hardware"];
-pub const MATERIALS: &[&str] = &["black", "glass", "acrylic"];
+pub const MATERIALS: &[&str] = &["black", "glass", "acrylic", "frosted"];
 pub const GLASS_TONES: &[&str] = &["auto", "light", "dark"];
 /// Notch theme (the compositor's island theme): "none" keeps the stock colours.
 pub const NOTCH_ACCENTS: &[&str] = &[

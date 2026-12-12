@@ -14,6 +14,7 @@
 
 #include "base/signal.h"
 #include "base/timer.h"
+#include "render/glass.h"
 #include "shell/shell.h"
 #include "ui/geometry.h"
 
@@ -234,6 +235,8 @@ private:
     bool m_windowStale = false; // frames painted after a morph or resize, so the last state lands
     double m_windowHeight = 0;
     std::vector<ui::RectF> m_glassRects;
+    render::GlassParams m_glassParams;
+    long long m_configRevision = -1;
     base::Rect m_windowRect;
     std::unique_ptr<base::dbus::Object> m_service;
     std::vector<base::Subscription> m_subscriptions;
