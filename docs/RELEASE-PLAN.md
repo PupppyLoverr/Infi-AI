@@ -28,7 +28,7 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
       `.desktop` names in the built image; override what still says Cutefish.
 - [ ] Audio stream names ("Cutefish Audio"), default icon theme display name.
 - [ ] Settings > About: name, logo, version.
-- [ ] Live user is shown as "Debian Live user" in Settings and on the lock screen; name it for nexiloop.
+- [~] (boot parameter added; needs a fresh ISO to confirm) Live user is shown as "Debian Live user" in Settings and on the lock screen; name it for nexiloop.
 - [ ] Grep the built image for user-visible "Cutefish" and record what remains and why.
 
 ## 2. Notch glass
@@ -48,8 +48,8 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
 Already there before this plan (Settings > Lock Screen): Classic, Depth, Editorial, Glance, and
 three music layouts (Full Art, Lyrics, Playing Next).
 
-- [~] New clock layouts Big Clock, Banner, Corner (Banner and Corner seen in the VM; Big Clock
-      screenshot came out black once, recheck).
+- [x] New clock layouts Big Clock, Banner, Corner (all three seen in the VM; the black Big Clock
+      frame was the capture racing the layout switch).
 - [ ] Glass Card style: avatar, name and password field in a frosted card.
 - [ ] Login screen follows the chosen style (it runs as another user, so it needs a shared file).
 - [ ] Options: clock font weight, 12/24 h, show date, show greeting, wallpaper blur amount.
@@ -82,21 +82,24 @@ Baseline: 552 MiB in use at first login, 0.80% busy CPU idle (KVM, 4 vCPU, 4 GiB
 
 Existing: clock, calendar, weather.
 
-- [ ] Bug: calendar and weather text is almost unreadable over a bright wallpaper; give the cards a
+- [x] Bug: calendar and weather text is almost unreadable over a bright wallpaper; give the cards a
       real glass body.
 
-- [ ] New: Battery, Notes, Reminders, Now Playing, System stats (CPU/RAM/disk), World clock,
-      Photos, Hi-Fi tabs.
-- [ ] Sizes small / medium / large; glass material follows the system.
-- [ ] Edit mode: add from a gallery, drag to move, remove; layout persisted.
-- [ ] No timers running for hidden or covered widgets.
+- [x] New: Battery, Notes, Reminders, Now Playing, System stats (CPU/RAM), World clock (seen in the VM).
+- [ ] New: Photos, Hi-Fi tabs, disk in System stats.
+- [x] Sizes small / medium / large (seen in the VM).
+- [ ] Widget glass follows the system material and strength sliders.
+- [~] Add / remove and size from Settings > Desktop & Dock, persisted (the Settings page itself not
+      yet seen in the VM). Drag to move on the desktop is not done.
+
+- [~] Covered widgets refresh once a minute instead of every 5 s; not yet measured.
 
 ## 7. Dock and taskbar styles
 
 Existing: macOS Dock and Taskbar layouts (Settings > Desktop & Dock), Floating / Docked, position,
 size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 
-- [ ] Check the Taskbar layout live and fix what is off.
+- [x] Check the Taskbar layout live (launcher, tasks, weather, tray and clock capsules render).
 - [ ] Minimal style: icons only, no plate.
 - [ ] Settings > Dock & Desktop: style picker with previews.
 

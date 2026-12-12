@@ -1137,6 +1137,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
             sections.push(crate::pane_extras::windows_section(settings));
             sections.extend(crate::pane_extras::browser_section(live));
             sections.insert(0, crate::pane_notch::dock_layout_section(settings));
+            sections.insert(1, crate::pane_notch::desktop_widgets_section(settings));
             sections.push(Section {
                 header: header("Hot Corners"),
                 rows: corners,

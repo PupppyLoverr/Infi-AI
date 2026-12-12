@@ -1027,9 +1027,10 @@ void CompositorShell::initShell()
                                      : nullptr));
     // nexiloop: the decoration scene (Appearance/Scene).
     m_shell->addComponent(std::make_unique<shell::Scenes>(m_shell.get()));
+    shell::DesktopWidgets *desktopWidgets = nullptr;
     // nexiloop: desktop widgets, unless turned off (Appearance/DesktopWidgets).
     if (shell::nexiloop::Config::instance().flag("Appearance/DesktopWidgets", true))
-        m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
+        desktopWidgets = m_shell->addComponent(std::make_unique<shell::DesktopWidgets>(m_shell.get()));
     // nexiloop: rounded screen corners, off unless Appearance/ScreenCorners=true.
     if (shell::ScreenCorners::enabled())
         m_shell->addComponent(std::make_unique<shell::ScreenCorners>(m_shell.get()));
@@ -1072,6 +1073,16 @@ void CompositorShell::initShell()
     };
     auto *spotlight = m_shell->addComponent(std::make_unique<shell::Spotlight>(m_shell.get(), spotlightSources));
     // nexiloop (W01): the Taskbar Dock layout, shown instead of the macOS Dock when [Dock] Layout=taskbar.
+    if (desktopWidgets)
+        desktopWidgets->setMediaSource([island] {
+            shell::DesktopMedia media;
+            if (shell::MprisPlayer *player = island->player()) {
+                media.title = player->title();
+                media.artist = player->artist();
+                media.playing = player->playbackStatus() == shell::MprisPlayer::PlaybackStatus::Playing;
+            }
+            return media;
+        });
     shell::TaskbarSources taskbarSources;
     taskbarSources.player = [island] { return island->player(); };
     taskbarSources.weather = [island] { return island->services().weather(); };

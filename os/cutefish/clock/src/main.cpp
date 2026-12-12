@@ -20,7 +20,7 @@ using namespace std::chrono_literals;
 int main(int argc, char** argv)
 {
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Clock");
+    parser.setApplicationDescription("nexiloop Clock");
     parser.setApplicationVersion(CLOCK_VERSION);
     parser.addHelpOption();
     parser.addVersionOption();

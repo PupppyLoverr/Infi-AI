@@ -64,7 +64,7 @@ lb config \
   --chroot-squashfs-compression-level "${SQUASHFS_LEVEL:-19}" \
   --debootstrap-options "--include=ca-certificates" \
   --iso-application "nexiloopOS" --iso-volume "nexiloopOS" --iso-publisher "nexiloopOS" \
-  --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1"
+  --bootappend-live "boot=live components quiet loglevel=3 splash plymouth.force-scale=1 username=nexi user-fullname=nexiloop hostname=nexiloop nouveau.atomic=1"
 start=$(date +%s)
 # A warm tree can hold a box-store snapshot copy of the squashfs (filesystem.squashfs.box-store-snap-*):
 # live-build packs everything in binary/live (and lists it in sha256sum.txt), +~650 MB. Drop it first.

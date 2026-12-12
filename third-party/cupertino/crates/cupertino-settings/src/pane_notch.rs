@@ -65,6 +65,9 @@ pub enum Notch {
     TaskbarClock,
     WeatherPlace,
     BigClock,
+    /// A card of [`cupertino_defaults::dock::DESKTOP_WIDGETS`] on the desktop.
+    DesktopWidget(usize),
+    DesktopWidgetSize,
     IntelligenceEnabled,
     IntelligenceLaunchCanvas,
     IntelligenceClearMemory,
@@ -122,6 +125,9 @@ const DOCK_LAYOUT_NAMES: &[&str] = &["macOS Dock", "Taskbar"];
 const ALIGNS: &[&str] = &["center", "left"];
 const ALIGN_NAMES: &[&str] = &["Centre", "Left"];
 pub const TASKBAR_WIDGETS: &[&str] = &["weather", "stocks", "media"];
+const DESKTOP_WIDGET_NAMES: &[&str] =
+    &["Calendar", "Weather", "Battery", "System", "World Clock", "Reminders", "Notes", "Now Playing"];
+const DESKTOP_WIDGET_SIZE_NAMES: &[&str] = &["Small", "Medium", "Large"];
 const TASKBAR_WIDGET_NAMES: &[&str] = &["Weather", "Stocks", "Now Playing"];
 
 /// An on-demand component: its id for `ondemand-install`, its name, what it brings, its approximate size, and the file
@@ -819,6 +825,35 @@ pub fn dock_layout_section(settings: &Settings) -> Section {
     }
 }
 
+fn desktop_widget_list(settings: &Settings) -> Vec<String> {
+    settings.dock.desktop_widgets.clone().unwrap_or_else(|| vec!["calendar".to_string(), "weather".to_string()])
+}
+
+/// The cards on the desktop: which ones show, and how large.
+pub fn desktop_widgets_section(settings: &Settings) -> Section {
+    use cupertino_defaults::dock::{DESKTOP_WIDGETS, DESKTOP_WIDGET_SIZES};
+    let key = |k| Backend::Key(File::Dock, k);
+    let id = ControlId::Notch;
+    let shown = desktop_widget_list(settings);
+    let mut rows = vec![row(
+        id(Notch::DesktopWidgetSize),
+        "Widget size",
+        Control::Segmented {
+            segments: DESKTOP_WIDGET_SIZE_NAMES.to_vec(),
+            selected: pos(DESKTOP_WIDGET_SIZES, settings.dock.desktop_widget_size.as_deref().unwrap_or("medium")),
+        },
+        key("DesktopWidgetSize"),
+    )];
+    rows.extend(DESKTOP_WIDGETS.iter().enumerate().map(|(i, w)| {
+        row(id(Notch::DesktopWidget(i)), DESKTOP_WIDGET_NAMES[i], switch(shown.iter().any(|x| x == w)), key("DesktopWidgets"))
+    }));
+    Section {
+        header: header("Desktop Widgets"),
+        rows,
+        footer: Some("Glass cards on the right of the desktop. They dim while a window is open.".to_string()),
+    }
+}
+
 fn toggle(list: &mut Vec<String>, item: &str, on: bool, order: &[&str]) {
     list.retain(|x| x != item);
     if on {
@@ -1052,6 +1087,22 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
             settings.dock.taskbar_widgets = Some(list);
             dock
         }
+        Notch::DesktopWidget(w) => {
+            let Some(name) = cupertino_defaults::dock::DESKTOP_WIDGETS.get(w) else {
+                return Vec::new();
+            };
+            let mut list = desktop_widget_list(settings);
+            toggle(&mut list, name, b(), cupertino_defaults::dock::DESKTOP_WIDGETS);
+            settings.dock.desktop_widgets = Some(list);
+            dock
+        }
+        Notch::DesktopWidgetSize => match pick(cupertino_defaults::dock::DESKTOP_WIDGET_SIZES, i()) {
+            Some(v) => {
+                settings.dock.desktop_widget_size = Some(v);
+                dock
+            }
+            None => Vec::new(),
+        },
         Notch::TaskbarTray => {
             settings.dock.taskbar_tray = Some(b());
             dock

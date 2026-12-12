@@ -235,7 +235,15 @@ pub struct DockSettings {
     pub taskbar_clock: Option<bool>,
     /// nexiloop (W09): the desktop's big clock layer; unset is off.
     pub big_clock: Option<bool>,
+    /// The cards on the desktop, in order ([`DESKTOP_WIDGETS`]); unset is calendar and weather.
+    pub desktop_widgets: Option<Vec<String>>,
+    /// small, medium (unset) or large.
+    pub desktop_widget_size: Option<String>,
 }
+
+pub const DESKTOP_WIDGETS: &[&str] =
+    &["calendar", "weather", "battery", "system", "worldclock", "reminders", "notes", "media"];
+pub const DESKTOP_WIDGET_SIZES: &[&str] = &["small", "medium", "large"];
 
 fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {
     choices
@@ -438,6 +446,22 @@ const KEYS: &[Key<DockSettings>] = &[
         read: |s, v| parse_switch(v).map(|on| s.big_clock = Some(on)),
         write: |s| s.big_clock.map(switch_text),
         keep: |s, g| s.big_clock = g.big_clock,
+    },
+    Key {
+        name: "DesktopWidgets",
+        read: |s, v| {
+            s.desktop_widgets =
+                Some(conf::parse_list(v).into_iter().filter(|w| DESKTOP_WIDGETS.contains(&w.as_str())).collect());
+            Ok(())
+        },
+        write: |s| s.desktop_widgets.as_ref().map(|l| l.join(",")),
+        keep: |s, g| s.desktop_widgets = g.desktop_widgets.clone(),
+    },
+    Key {
+        name: "DesktopWidgetSize",
+        read: |s, v| one_of(v, DESKTOP_WIDGET_SIZES).map(|l| s.desktop_widget_size = Some(l)),
+        write: |s| s.desktop_widget_size.clone(),
+        keep: |s, g| s.desktop_widget_size = g.desktop_widget_size.clone(),
     },
 ];
 

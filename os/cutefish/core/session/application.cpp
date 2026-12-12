@@ -90,7 +90,7 @@ Application::Application(int argc, char **argv, base::EventLoop &loop)
     exportSession();
 
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Session");
+    parser.setApplicationDescription("nexiloop Session");
     parser.addHelpOption();
 
     parser.process(argc, argv);

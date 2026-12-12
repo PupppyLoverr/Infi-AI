@@ -216,6 +216,13 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                     out.push(shell("Dock", key, items.join(",")));
                 }
             }
+            if let Some(v) = get("DesktopWidgets") {
+                let items: Vec<&str> = v.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
+                out.push(shell("Desktop", "Widgets", items.join(",")));
+            }
+            if let Some(v) = get("DesktopWidgetSize").filter(|v| ["small", "medium", "large"].contains(v)) {
+                out.push(shell("Desktop", "WidgetSize", v));
+            }
             // Desktop & Dock > Big clock on the desktop (W09).
             if let Some(v) = on("BigClock") {
                 out.push(shell("Desktop", "BigClock", v.to_string()));

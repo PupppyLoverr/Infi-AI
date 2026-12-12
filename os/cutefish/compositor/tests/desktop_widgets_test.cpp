@@ -32,4 +32,33 @@ TEST(DesktopWidgets, RejectsReportsWithoutCurrentWeather)
     EXPECT_EQ(weatherSummary(95), "Thunderstorm");
 }
 
+TEST(DesktopWidgets, ListsKnownWidgetsOnceInTheOrderGiven)
+{
+    EXPECT_EQ(desktopWidgetList("weather, system,bogus,weather,media"),
+              (std::vector<std::string> {"weather", "system", "media"}));
+    EXPECT_TRUE(desktopWidgetList("").empty());
+    EXPECT_DOUBLE_EQ(desktopWidgetScale("small"), 0.85);
+    EXPECT_DOUBLE_EQ(desktopWidgetScale("anything"), 1.0);
+    EXPECT_DOUBLE_EQ(desktopWidgetScale("large"), 1.2);
+}
+
+TEST(DesktopWidgets, StartsANewColumnToTheLeftWhenTheScreenIsFull)
+{
+    const auto cards = layoutDesktopWidgets({"calendar", "weather", "system", "notes"}, 1.0, 520);
+    ASSERT_EQ(cards.size(), 4u);
+    EXPECT_EQ(cards[0], base::Rect(0, 0, 300, 236));
+    EXPECT_EQ(cards[1], base::Rect(0, 250, 300, 128));
+    EXPECT_EQ(cards[2], base::Rect(0, 392, 300, 128));
+    EXPECT_EQ(cards[3], base::Rect(-314, 0, 300, 150));
+    EXPECT_EQ(layoutDesktopWidgets({"battery"}, 1.2, 50).front(), base::Rect(0, 0, 360, 115));
+}
+
+TEST(DesktopWidgets, ReadsIdleAndTotalCpuTime)
+{
+    const auto [idle, total] = parseCpuTimes("cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 1 2 3 4\n");
+    EXPECT_EQ(idle, 850u);
+    EXPECT_EQ(total, 1000u);
+    EXPECT_EQ(parseCpuTimes("intr 5").second, 0u);
+}
+
 } // namespace cutefish::shell
