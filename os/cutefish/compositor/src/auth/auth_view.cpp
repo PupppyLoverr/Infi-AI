@@ -1173,6 +1173,19 @@ private:
     bool m_keyboardFocused = false;
 };
 
+// The Glass Card layout's plate behind the avatar, name and field: a dark veil
+// with a light rim, like the discs over the music art.
+class GlassCard final : public ui::View
+{
+protected:
+    void paint(ui::Painter &painter) override
+    {
+        drawPanelRect(painter, localRect(), 30, kBlack.withAlpha(0.30), 1, white(0.24));
+        const ui::RectF sheen {1, 1, localRect().width - 2, localRect().height * 0.5};
+        painter.drawRoundedRect(sheen, {29, 0, ui::Corners::Circular}, white(0.05), 0, {});
+    }
+};
+
 class ErrorLabel final : public ui::View
 {
 public:
@@ -1189,9 +1202,12 @@ public:
     void setMessage(const std::string &message, bool shown)
     {
         m_label->setText(message);
+        m_shown = shown && !message.empty() ? message : std::string();
         m_opacity.setTarget(shown && !message.empty() ? 1 : 0);
         requestLayout();
     }
+
+    const std::string &shown() const { return m_shown; }
 
     ui::SizeF sizeHint() const override { return {0, 20}; }
 
@@ -1205,6 +1221,7 @@ protected:
 private:
     NumberBehavior m_opacity;
     RaisedLabel *m_label;
+    std::string m_shown;
 };
 
 // The neutral counterpart of ErrorLabel, under the password field: it says the
@@ -1357,7 +1374,7 @@ std::string nexiloopLockLayout()
 {
     const std::string layout = nexiloopLockOption("Layout", "classic");
     if (layout == "depth" || layout == "editorial" || layout == "glance" || layout == "big" || layout == "banner"
-        || layout == "corner")
+        || layout == "corner" || layout == "card")
         return layout;
     return "classic";
 }
@@ -1552,6 +1569,9 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_mediaTimer.setSingleShot(false);
     m_mediaTimer.onTimeout = [this] { updateMedia(); };
 
+    m_card = addChild<GlassCard>();
+    m_card->setName("glass-card");
+    m_card->setVisible(false);
     m_pod = addChild<ui::ColumnLayout>();
     m_pod->setSpacing(18);
     // The lists are added after the column, so they open over everything in it.
@@ -1662,7 +1682,7 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
         m_userName->input()->setEnabled(enabled);
         m_sessions->setMenuEnabled(enabled);
         updateSwappable();
-        m_error->setMessage(m_controller->errorMessage(), m_controller->failed());
+        updateMessage();
     };
     m_subscriptions.push_back(m_controller->userChanged.connect(userChanged));
     m_subscriptions.push_back(m_controller->usersChanged.connect(usersChanged));
@@ -1690,6 +1710,28 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_clockTimer.setSingleShot(true);
     m_clockTimer.onTimeout = [this] { tick(); };
     tick();
+}
+
+std::string AuthScreen::message() const
+{
+    return m_error->shown();
+}
+
+void AuthScreen::setCapsLock(bool on)
+{
+    if (on == m_capsLock)
+        return;
+    m_capsLock = on;
+    updateMessage();
+}
+
+void AuthScreen::updateMessage()
+{
+    const bool failed = m_controller->failed() && !m_controller->errorMessage().empty();
+    if (failed)
+        m_error->setMessage(m_controller->errorMessage(), true);
+    else
+        m_error->setMessage(tr("Caps Lock is on"), m_capsLock && m_controller->passwordRequired());
 }
 
 AuthScreen::~AuthScreen()
@@ -2077,8 +2119,15 @@ void AuthScreen::layout()
         const ui::RectF column = m_scene->clusterColumn();
         podLeft = column.x + centeredStart(column.width, podWidth);
     }
-    m_pod->setGeometry({podLeft, height - 64 - podHeight, podWidth, podHeight});
-    m_scene->setPodTop(height - 64 - podHeight);
+    // Glass Card: the pod in the middle of the screen on a plate.
+    const bool card = m_layout == "card" && !(m_scene->showsArt() && mediaLayout());
+    const double podTop = card ? std::max(centeredStart(height, podHeight), m_time->geometry().y + m_time->geometry().height + 72)
+                               : height - 64 - podHeight;
+    m_card->setVisible(card);
+    if (card)
+        m_card->setGeometry({podLeft - 36, podTop - 32, podWidth + 72, podHeight + 56});
+    m_pod->setGeometry({podLeft, podTop, podWidth, podHeight});
+    m_scene->setPodTop(podTop);
     m_scene->setPodRevealed(true);
 
     const ui::SizeF grid = m_picker->sizeFor(width - 48);

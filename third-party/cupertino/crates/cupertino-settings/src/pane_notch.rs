@@ -113,7 +113,7 @@ const WIDGET_NAMES: &[&str] = &[
     "Hi-Fi",
 ];
 const PROVIDER_NAMES: &[&str] = &["Claude", "Codex", "Cursor", "Gemini", "Grok"];
-const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance", "Big Clock", "Banner", "Corner"];
+const LAYOUT_NAMES: &[&str] = &["Classic", "Depth", "Editorial", "Glance", "Big Clock", "Banner", "Corner", "Glass Card"];
 /// The music layouts as segments (ref-16); `off` keeps the no-music layout while music plays.
 const MEDIA_NAMES: &[&str] = &["Full Art", "Lyrics", "Playing Next", "Off"];
 const CLOCK_NAMES: &[&str] = &["One line", "Large"];

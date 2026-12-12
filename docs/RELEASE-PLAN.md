@@ -50,12 +50,18 @@ three music layouts (Full Art, Lyrics, Playing Next).
 
 - [x] New clock layouts Big Clock, Banner, Corner (all three seen in the VM; the black Big Clock
       frame was the capture racing the layout switch).
-- [ ] Glass Card style: avatar, name and password field in a frosted card.
+- [x] Glass Card style: avatar, name and password field on a glass plate in the middle of the
+      screen (seen on an installed VM). The plate is a dark veil with a rim, not a live blur.
 - [ ] Login screen follows the chosen style (it runs as another user, so it needs a shared file).
 - [ ] Options: clock font weight, 12/24 h, show date, show greeting, wallpaper blur amount.
 - [ ] Lock-screen widgets row: battery, next event, weather, now playing.
 - [ ] Settings > Lock Screen page with preview; login screen reads the same system-wide setting.
-- [ ] Test the password variant (not only Enter to unlock), wrong password, caps lock hint.
+- [x] Password variant tested on an installed VM (not the live medium, which never asks): login
+      with wrong then right password, lock with wrong then right password, Caps Lock hint on both.
+- [x] Release blocker found by that test: CI built the compositor with the default `/usr/local`
+      prefix, so the lock screen looked for its password helper in `/usr/local/libexec` and
+      answered "Authentication service unavailable" to every password. CI now builds with
+      `/usr`. Needs confirming on the next CI ISO.
 
 ## 4. RAM and CPU
 

@@ -111,6 +111,10 @@ public:
     // Brings out the password field the reader's prompt holds back; any key
     // asks for it.
     void revealPassword();
+    // A hint under the field, where a failure otherwise shows.
+    void setCapsLock(bool on);
+    // The failure or hint showing under the field; empty when none.
+    std::string message() const;
 
     // In panel coordinates; it moves with the shake.
     base::RectF fieldBounds() const;
@@ -139,6 +143,9 @@ private:
     std::vector<base::Subscription> m_subscriptions;
     std::optional<std::time_t> m_fixedClock;
     bool m_blocked = false;
+    bool m_capsLock = false;
+    ui::View *m_card = nullptr;
+    void updateMessage();
     std::string m_layout = "classic";
     // nexiloop lock v2: the music scene (L01-L14) while a track is loaded.
     bool mediaLayout() const { return m_layout == "full-art" || m_layout == "lyrics" || m_layout == "playing-next"; }

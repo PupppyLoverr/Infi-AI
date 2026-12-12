@@ -126,7 +126,7 @@ jobs:
               BUILD=/tmp/pkg-build OUT=/work/out/debs os/nexiloop/build-debs.sh
 
               os/cutefish/toolkit/scripts/fetch-skia.sh
-              cmake -S os/cutefish/toolkit -B /work/build-tk -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/cutefish/toolkit -B /work/build-tk -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-tk -j"$(nproc)" --target cutefish-toolkit-gl-interface-tests cutefish-toolkit-wayland-tests cutefish-toolkit-translations
               ctest --test-dir /work/build-tk -R "^(RenderDeviceTest|ShmBuffersTest)" --no-tests=error --output-on-failure
               BUILD=/work/build-tk OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-toolkit.sh
@@ -134,26 +134,26 @@ jobs:
 
               # Build and package the native Cutefish apps.
               # Build under /work/build-* (not /tmp) so Cutefish CTest isolate namespaces see the test binaries
-              cmake -S os/cutefish/compositor -B /work/build-comp -G Ninja -DCUTEFISH_SHELL_INSTALL_DIR=/usr/share/nexiloop/shell -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/cutefish/compositor -B /work/build-comp -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCUTEFISH_SHELL_INSTALL_DIR=/usr/share/nexiloop/shell -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-comp -j"$(nproc)"
               ctest --test-dir /work/build-comp --output-on-failure -R "protocol_binding_test|notification_view_test|cpu_renderer_test|drm_cpu_target_test|drm_output_cpu_test|drm_selection_test|output_scheduler_test"
               BUILD=/work/build-comp OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-compositor.sh
 
-              cmake -S os/cutefish/filemanager -B /work/build-fm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/cutefish/filemanager -B /work/build-fm -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-fm -j"$(nproc)"
               BUILD=/work/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
 
-              cmake -S os/cutefish/terminal -B /work/build-term -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/cutefish/terminal -B /work/build-term -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-term -j"$(nproc)"
               ctest --test-dir /work/build-term --output-on-failure -j"$(nproc)"
               BUILD=/work/build-term OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-terminal.sh
 
-              cmake -S os/nexiloop/hifi -B /work/build-hifi -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/nexiloop/hifi -B /work/build-hifi -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-hifi -j"$(nproc)"
               ctest --test-dir /work/build-hifi --output-on-failure
               BUILD=/work/build-hifi OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-hifi.sh
 
-              cmake -S os/nexiloop/store -B /work/build-store -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake -S os/nexiloop/store -B /work/build-store -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-store -j"$(nproc)"
               ctest --test-dir /work/build-store --output-on-failure
               BUILD=/work/build-store OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-store.sh

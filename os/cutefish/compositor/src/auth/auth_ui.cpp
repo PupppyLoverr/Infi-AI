@@ -339,6 +339,8 @@ void AuthUi::refresh()
         m_screen->setKeyboardFocused(m_focused);
     }
     m_screen->setBlocked(m_session->isBlocked());
+    if (m_xkb)
+        m_screen->setCapsLock(m_xkb->leds() & input::KeyboardLed::CapsLock);
     const session::SecureOutput &target = panelOutput(secure->outputs());
     m_panelOutput = target.name;
     refreshStatus(target);
@@ -390,6 +392,11 @@ AuthUi::panelOutput(const std::vector<session::SecureOutput> &outputs) const
             return output;
     }
     return outputs.front();
+}
+
+std::string AuthUi::message() const
+{
+    return m_screen ? m_screen->message() : std::string();
 }
 
 base::RectF AuthUi::fieldBounds() const
@@ -568,6 +575,7 @@ bool AuthUi::sendKey(uint32_t code, bool pressed, bool repeat)
             event.text = text;
     }
     m_window->key(event, pressed);
+    m_screen->setCapsLock(m_xkb->leds() & input::KeyboardLed::CapsLock);
     return true;
 }
 

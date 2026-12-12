@@ -93,6 +93,8 @@ public:
 
     // In panel coordinates.
     base::RectF fieldBounds() const;
+    // The failure or hint under the field; empty when none.
+    std::string message() const;
     double fieldOpacity() const;
 
     ui::Bitmap renderImage();

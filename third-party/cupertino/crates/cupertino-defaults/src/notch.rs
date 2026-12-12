@@ -67,7 +67,7 @@ pub const WIDGETS: &[&str] = &[
     "calculator", "hifi",
 ];
 pub const AI_PROVIDERS: &[&str] = &["claude", "codex", "cursor", "gemini", "grok"];
-pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "big", "banner", "corner"];
+pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "big", "banner", "corner", "card"];
 /// Full Art is `depth` in the file (the plan's name).
 pub const MEDIA_LAYOUTS: &[&str] = &["depth", "lyrics", "playing-next", "off"];
 pub const CLOCK_STYLES: &[&str] = &["line", "large"];
