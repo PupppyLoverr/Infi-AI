@@ -231,6 +231,14 @@ std::pair<unsigned long long, unsigned long long> parseCpuTimes(const std::strin
     return {idle, total};
 }
 
+// The local calendar day, so the calendar card repaints at local midnight.
+static int localOffsetDay(std::time_t now)
+{
+    std::tm t {};
+    localtime_r(&now, &t);
+    return t.tm_yday;
+}
+
 class DesktopWidgetsView final : public ui::View
 {
 public:
@@ -504,6 +512,7 @@ void DesktopWidgets::place()
     m_scale = desktopWidgetScale(config.value("Desktop/WidgetSize", "medium"));
     const base::Rect area = m_shell->workArea(outputs.front());
     m_cards = layoutDesktopWidgets(m_ids, m_scale, area.height() - 48);
+    m_shown.clear();
     int left = 0, bottom = 1;
     for (const base::Rect &card : m_cards) {
         left = std::min(left, card.x());
@@ -528,7 +537,60 @@ void DesktopWidgets::tick()
     const bool live = !m_dimmed && (shows("system") || shows("media"));
     if (live || m_ticks % 12 == 0) {
         refresh();
+        repaintChanged();
+    }
+}
+
+// What a card shows, as text: a card is repainted only when this changes.
+std::string DesktopWidgets::shown(const std::string &id) const
+{
+    const std::time_t now = m_fixedClock.value_or(std::time(nullptr));
+    std::string text;
+    const auto add = [&text](const std::string &part) { text += part + '\x1f'; };
+    if (id == "calendar") {
+        add(std::to_string(now / 86400) + std::to_string(localOffsetDay(now)));
+    } else if (id == "weather") {
+        if (m_data.weather)
+            add(std::to_string(m_data.weather->updated));
+    } else if (id == "battery") {
+        add(std::to_string(m_data.battery) + (m_data.charging ? "+" : ""));
+    } else if (id == "system") {
+        add(std::to_string(std::lround(m_data.cpu * 100)));
+        add(std::to_string(std::lround(m_data.memUsed / 107374182.4)));
+    } else if (id == "worldclock") {
+        add(std::to_string(now / 60));
+        for (const std::string &zone : m_data.zones)
+            add(zone);
+    } else if (id == "reminders") {
+        for (const auto &[item, done] : m_data.reminders)
+            add(item + (done ? "1" : "0"));
+    } else if (id == "notes") {
+        for (const std::string &line : m_data.note)
+            add(line);
+    } else if (id == "media") {
+        add(m_data.media.title);
+        add(m_data.media.artist);
+        add(m_data.media.playing ? "1" : "0");
+    }
+    return text;
+}
+
+void DesktopWidgets::repaintChanged()
+{
+    if (m_shown.size() != m_ids.size()) {
+        m_shown.assign(m_ids.size(), {});
+        for (size_t i = 0; i < m_ids.size(); ++i)
+            m_shown[i] = shown(m_ids[i]);
         m_view->requestPaint();
+        return;
+    }
+    for (size_t i = 0; i < m_ids.size() && i < m_cards.size(); ++i) {
+        std::string now = shown(m_ids[i]);
+        if (now == m_shown[i])
+            continue;
+        m_shown[i] = std::move(now);
+        const base::Rect &card = m_cards[i];
+        m_view->requestPaint(ui::RectF {double(card.x()), double(card.y()), double(card.width()), double(card.height())});
     }
 }
 

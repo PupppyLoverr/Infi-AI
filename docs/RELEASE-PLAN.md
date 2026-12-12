@@ -61,7 +61,14 @@ three music layouts (Full Art, Lyrics, Playing Next).
 
 Baseline: 552 MiB in use at first login, 0.80% busy CPU idle (KVM, 4 vCPU, 4 GiB, no 3D).
 
-- [ ] Per-process PSS and CPU table at idle desktop; record in `docs/consolidation/TEST-REPORT.md`.
+- [x] Per-process PSS and CPU table at idle desktop; recorded in `docs/consolidation/TEST-REPORT.md`
+      (single boots, not three).
+- [x] Xwayland (59 MiB, second largest process) stayed up for the whole session after one X11
+      client probed the display. It now stops after 60 s without a client and starts again for
+      the next one (seen in the VM; unit test added).
+- [x] Desktop widget cards repaint only when what they show changes: all eight widgets went from
+      331 to 13 compositor CPU ticks per minute.
+- [ ] `packagekitd` (28 MiB) is running at idle; find what starts it.
 - [ ] Start on demand, not at login: Store catalog, Agent Desktop, nL Intelligence broker, weather,
       phone pairing, printers.
 - [ ] Share blur buffers between notch, dock, menu bar and widgets; drop buffers of hidden surfaces.
@@ -97,7 +104,8 @@ Existing: clock, calendar, weather.
 - [~] Add / remove and size from Settings > Desktop & Dock, persisted (the Settings page itself not
       yet seen in the VM). Drag to move on the desktop is not done.
 
-- [~] Covered widgets refresh once a minute instead of every 5 s; not yet measured.
+- [x] Covered widgets refresh once a minute instead of every 5 s, and a card repaints only when
+      its content changes (measured, see section 4).
 
 ## 7. Dock and taskbar styles
 

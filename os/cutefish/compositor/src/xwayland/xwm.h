@@ -63,6 +63,9 @@ public:
     void setWindowLimit(size_t limit) { m_windowLimit = limit; }
     // Xwayland's own process, never reported as a window's owner nor killed.
     void setServerProcess(int64_t pid) { m_serverPid = pid; }
+    // Reports how many X11 clients other than the window manager are
+    // connected; nothing is reported if the server goes first.
+    void countClients(std::function<void(size_t)> done);
     std::function<void(bool)> initialized;
     std::function<void()> failed;
 

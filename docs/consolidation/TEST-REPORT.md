@@ -85,6 +85,29 @@ of one core). Notes itself used 19 vs 61 ticks. Wayland tracing confirmed
 callbacks continued, and the final compositor PSS with Notes visible was
 130,045 vs 125,079 KiB before. These are single runs, not system-wide results.
 
+## Idle desktop: widgets and Xwayland (12 December)
+
+amd64 KVM guest, 4 vCPU, 4 GiB, software rendering, live session with a Terminal open. Compositor
+CPU is user + system ticks (100 Hz) over 60 s. Single boots.
+
+| Desktop widgets | CPU ticks / 60 s before | after | Compositor PSS after |
+|---|---:|---:|---:|
+| None | 4 | not rerun | 120,979 KiB (before) |
+| Six static (calendar, weather, battery, world clock, reminders, notes) | 31 | 23 | 126,107 KiB |
+| All eight (adds System and Now Playing) | 331 | 13 | 127,810 KiB |
+
+Before, every 5 s refresh repainted all cards and their blur. Now a card is repainted only when
+its text changes. The "default" row of the earlier run (105 ticks) is not comparable: it includes
+login settling.
+
+Xwayland was started about a minute after login by a client that connected and left, and then
+stayed for the session at 59,366 KiB PSS (65,420 KiB RSS). With the idle stop it logged
+`Xwayland idle: stopped until the next X11 client` 60 s after becoming ready and was gone from the
+process list. Largest processes afterwards: compositor 128,259 KiB, packagekitd 27,922,
+file manager 20,757, cutefish-services 9,179, NetworkManager 9,117, wireplumber 7,275,
+xdg-desktop-portal 6,524 (PSS). Not tested live: an X11 app started after the stop (covered by
+the unit test only).
+
 ## Historical checks for the CI build above
 
 | Check | Command / Job | Result |

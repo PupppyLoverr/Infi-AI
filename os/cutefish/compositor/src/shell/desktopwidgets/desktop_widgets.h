@@ -92,6 +92,8 @@ private:
     void update();
     void place();
     void refresh();
+    std::string shown(const std::string &id) const;
+    void repaintChanged();
     void tick();
     bool shows(const char *id) const;
 
@@ -102,6 +104,7 @@ private:
     bool m_dimmed = false;
     long long m_revision = -1;
     int m_ticks = 0;
+    std::vector<std::string> m_shown;
     double m_scale = 1;
     std::vector<std::string> m_ids;
     std::vector<base::Rect> m_cards;
