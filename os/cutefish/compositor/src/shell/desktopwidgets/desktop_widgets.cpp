@@ -629,6 +629,8 @@ void DesktopWidgets::tick()
 {
     ++m_ticks;
     if (nexiloop::Config::instance().revision() != m_revision) {
+        // The glass is made again as well: the material or its strength may be what changed.
+        m_blur.clear();
         place();
         refresh();
         return;
