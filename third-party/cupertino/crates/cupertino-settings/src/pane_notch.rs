@@ -1092,7 +1092,11 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
                 return Vec::new();
             };
             let mut list = desktop_widget_list(settings);
-            toggle(&mut list, name, b(), cupertino_defaults::dock::DESKTOP_WIDGETS);
+            // The cards keep the order they were dragged into; a card turned on goes last.
+            list.retain(|x| x != name);
+            if b() {
+                list.push(name.to_string());
+            }
             settings.dock.desktop_widgets = Some(list);
             dock
         }

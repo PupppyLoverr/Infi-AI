@@ -266,6 +266,34 @@ std::vector<base::Rect> layoutDesktopWidgets(const std::vector<std::string> &ids
     return cards;
 }
 
+int desktopWidgetAt(const std::vector<base::Rect> &cards, double x, double y)
+{
+    int best = -1;
+    double nearest = 0;
+    for (size_t i = 0; i < cards.size(); ++i) {
+        const base::Rect &c = cards[i];
+        const double dx = std::max({c.x() - x, 0.0, x - (c.x() + c.width())});
+        const double dy = std::max({c.y() - y, 0.0, y - (c.y() + c.height())});
+        const double distance = dx * dx + dy * dy;
+        if (best < 0 || distance < nearest) {
+            best = int(i);
+            nearest = distance;
+        }
+    }
+    return best;
+}
+
+std::vector<std::string> moveDesktopWidget(std::vector<std::string> ids, int from, int to)
+{
+    const int count = int(ids.size());
+    if (from < 0 || to < 0 || from >= count || to >= count || from == to)
+        return ids;
+    std::string id = std::move(ids[from]);
+    ids.erase(ids.begin() + from);
+    ids.insert(ids.begin() + to, std::move(id));
+    return ids;
+}
+
 std::pair<unsigned long long, unsigned long long> parseCpuTimes(const std::string &stat)
 {
     std::istringstream in(stat);
@@ -313,6 +341,10 @@ protected:
             // A dark veil over the blurred wallpaper keeps white text readable on any picture.
             p.fillRoundedRect(r, 22 * m_k, kCard.withAlpha(0.46 * m_fade));
             p.strokeRoundedRect(r, 22 * m_k, kWhite.withAlpha(0.14 * m_fade));
+            if (m_dragging && int(i) == m_target && m_target != m_pressed)
+                p.strokeRoundedRect(r, 22 * m_k, kBlue, 2);
+            if (m_dragging && int(i) == m_pressed)
+                m_fade *= 0.45;
             const std::string &id = ids[i];
             if (id == "calendar")
                 calendar(p);
@@ -334,7 +366,56 @@ protected:
                 photos(p);
             else if (id == "hifi")
                 hifi(p);
+            m_fade = m_widgets->isDimmed() ? 0.35 : 1.0;
         }
+    }
+
+    // Dragging a card onto another moves it there.
+    bool acceptsPointer() const override { return true; }
+
+    void pointerPress(const ui::PointerEvent &e) override
+    {
+        m_dragging = false;
+        m_pressed = -1;
+        if (e.button != ui::MouseButton::Left)
+            return;
+        const auto &cards = m_widgets->cards();
+        for (size_t i = 0; i < cards.size(); ++i)
+            if (cards[i].contains(base::Point(int(e.position.x), int(e.position.y))))
+                m_pressed = int(i);
+        m_from = e.position;
+    }
+
+    void pointerMove(const ui::PointerEvent &e) override
+    {
+        if (m_pressed < 0)
+            return;
+        if (!m_dragging && std::hypot(e.position.x - m_from.x, e.position.y - m_from.y) < 8)
+            return;
+        const int target = desktopWidgetAt(m_widgets->cards(), e.position.x, e.position.y);
+        if (m_dragging && target == m_target)
+            return;
+        m_dragging = true;
+        m_target = target;
+        requestPaint();
+    }
+
+    void pointerRelease(const ui::PointerEvent &) override
+    {
+        const bool moved = m_dragging && m_target != m_pressed;
+        const int from = m_pressed, to = m_target;
+        m_dragging = false;
+        m_pressed = -1;
+        if (moved)
+            m_widgets->move(from, to);
+        else
+            requestPaint();
+    }
+
+    void pointerLeave() override
+    {
+        if (!m_dragging)
+            m_pressed = -1;
     }
 
 private:
@@ -548,6 +629,9 @@ private:
     DesktopWidgets *m_widgets;
     ui::RectF m_at;
     double m_k = 1, m_fade = 1;
+    int m_pressed = -1, m_target = -1;
+    bool m_dragging = false;
+    ui::PointF m_from;
 };
 
 DesktopWidgets::DesktopWidgets(Shell *shell)
@@ -608,6 +692,16 @@ void DesktopWidgets::place()
     auto &config = nexiloop::Config::instance();
     m_revision = config.revision();
     m_ids = desktopWidgetList(config.value("Desktop/Widgets", "calendar,weather"));
+    if (!m_dragged.empty()) {
+        // Settings takes a moment to pass a dragged order on; until then the drag stands.
+        auto was = m_ids, now = m_dragged;
+        std::sort(was.begin(), was.end());
+        std::sort(now.begin(), now.end());
+        if (m_ids == m_dragged || was != now)
+            m_dragged.clear();
+        else
+            m_ids = m_dragged;
+    }
     m_scale = desktopWidgetScale(config.value("Desktop/WidgetSize", "medium"));
     const base::Rect area = m_shell->workArea(outputs.front());
     m_cards = layoutDesktopWidgets(m_ids, m_scale, area.height() - 48);
@@ -623,6 +717,20 @@ void DesktopWidgets::place()
     m_window->setOutput(outputs.front().name);
     m_window->setGeometry(base::Rect(area.x() + area.width() - width - 28 + left, area.y() + 24, width - left, bottom));
     update();
+}
+
+void DesktopWidgets::move(int from, int to)
+{
+    const auto ids = moveDesktopWidget(m_ids, from, to);
+    if (ids == m_ids)
+        return;
+    std::string list;
+    for (const std::string &id : ids)
+        list += (list.empty() ? "" : ",") + id;
+    nexiloop::writeCupertino("dock.conf", "DesktopWidgets", list);
+    m_dragged = ids;
+    m_blur.clear();
+    place();
 }
 
 void DesktopWidgets::tick()

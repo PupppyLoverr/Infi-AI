@@ -35,6 +35,19 @@ TEST(DesktopWidgets, RejectsReportsWithoutCurrentWeather)
     EXPECT_EQ(weatherSummary(95), "Thunderstorm");
 }
 
+TEST(DesktopWidgets, DraggingACardMovesItInTheOrder)
+{
+    const std::vector<std::string> ids {"calendar", "weather", "system"};
+    EXPECT_EQ(moveDesktopWidget(ids, 0, 2), (std::vector<std::string>{"weather", "system", "calendar"}));
+    EXPECT_EQ(moveDesktopWidget(ids, 2, 0), (std::vector<std::string>{"system", "calendar", "weather"}));
+    EXPECT_EQ(moveDesktopWidget(ids, 1, 1), ids);
+    EXPECT_EQ(moveDesktopWidget(ids, 0, 3), ids);
+    const auto cards = layoutDesktopWidgets(ids, 1.0, 2000);
+    EXPECT_EQ(desktopWidgetAt(cards, 10, cards[1].y() + 5), 1);
+    EXPECT_EQ(desktopWidgetAt(cards, -500, cards[2].y() + 5), 2);
+    EXPECT_EQ(desktopWidgetAt({}, 0, 0), -1);
+}
+
 TEST(DesktopWidgets, ListsKnownWidgetsOnceInTheOrderGiven)
 {
     EXPECT_EQ(desktopWidgetList("weather, system,bogus,weather,media"),

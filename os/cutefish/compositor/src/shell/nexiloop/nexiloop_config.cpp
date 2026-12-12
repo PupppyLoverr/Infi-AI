@@ -7,7 +7,9 @@
 #include <sys/stat.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <vector>
 
 namespace cutefish::shell::nexiloop {
 
@@ -98,6 +100,49 @@ bool Config::flag(const std::string &key, bool fallback)
     if (v.empty())
         return fallback;
     return v == "true" || v == "1" || v == "yes" || v == "on";
+}
+
+bool writeCupertino(const std::string &file, const std::string &key, const std::string &value)
+{
+    const char *config = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    const std::string dir = config && *config ? std::string(config) + "/cupertino"
+                                              : std::string(home ? home : "") + "/.config/cupertino";
+    std::error_code error;
+    std::filesystem::create_directories(dir, error);
+    const std::string path = dir + "/" + file;
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line))
+            lines.push_back(line);
+    }
+    bool found = false;
+    for (std::string &line : lines) {
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos || line.rfind('#', 0) == 0)
+            continue;
+        std::string name = line.substr(0, eq);
+        name.erase(name.find_last_not_of(" \t") + 1);
+        name.erase(0, name.find_first_not_of(" \t"));
+        if (name == key) {
+            line = key + " = " + value;
+            found = true;
+        }
+    }
+    if (!found)
+        lines.push_back(key + " = " + value);
+    const std::string temporary = path + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::trunc);
+        for (const std::string &line : lines)
+            out << line << "\n";
+        if (!out)
+            return false;
+    }
+    std::filesystem::rename(temporary, path, error);
+    return !error;
 }
 
 } // namespace cutefish::shell::nexiloop

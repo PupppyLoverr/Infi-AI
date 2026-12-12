@@ -35,6 +35,9 @@ private:
     std::map<std::string, std::string> m_values;
 };
 
+// Sets `key = value` in a Cupertino flat conf file (what Settings writes), keeping the other lines.
+bool writeCupertino(const std::string &file, const std::string &key, const std::string &value);
+
 } // namespace cutefish::shell::nexiloop
 
 #endif

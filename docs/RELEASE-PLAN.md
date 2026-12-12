@@ -110,9 +110,12 @@ Existing: clock, calendar, weather.
       agents, approvals waiting) and disk in System stats. Seen in the VM, with their switches in
       Settings > Desktop & Dock working live.
 - [x] Sizes small / medium / large (seen in the VM).
-- [ ] Widget glass follows the system material and strength sliders.
-- [~] Add / remove and size from Settings > Desktop & Dock, persisted (the Settings page itself not
-      yet seen in the VM). Drag to move on the desktop is not done.
+- [x] Widget glass follows the system material (it goes through the same material code as the
+      menus) and is remade when the material changes. It has no strength slider of its own.
+- [x] Add / remove and size from Settings > Desktop & Dock, persisted (seen in the VM).
+- [x] Drag a card onto another to reorder; the order is saved and Settings keeps it (seen in the
+      VM). Cards stay in the right-hand column; free placement anywhere is not built.
+- [ ] Widget gallery / edit mode on the desktop itself.
 
 - [x] Covered widgets refresh once a minute instead of every 5 s, and a card repaints only when
       its content changes (measured, see section 4).

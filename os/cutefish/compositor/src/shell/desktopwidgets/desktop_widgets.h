@@ -68,6 +68,10 @@ double desktopWidgetScale(const std::string &size);
 // The cards in columns filled top to bottom, the first column at x = 0 and the next ones to its
 // left (negative x); a column starts when the next card would pass `available`.
 std::vector<base::Rect> layoutDesktopWidgets(const std::vector<std::string> &ids, double scale, int available);
+// The card under a point, or the nearest one; -1 with no cards.
+int desktopWidgetAt(const std::vector<base::Rect> &cards, double x, double y);
+// `ids` with the card at `from` moved to position `to`.
+std::vector<std::string> moveDesktopWidget(std::vector<std::string> ids, int from, int to);
 // The idle and total jiffies of /proc/stat's first line; {0, 0} when unreadable.
 std::pair<unsigned long long, unsigned long long> parseCpuTimes(const std::string &stat);
 
@@ -101,6 +105,8 @@ public:
     const std::vector<std::string> &ids() const { return m_ids; }
     const std::vector<base::Rect> &cards() const { return m_cards; }
     double scale() const { return m_scale; }
+    // Reorders the cards and saves the order (dragging a card onto another).
+    void move(int from, int to);
     void setMediaSource(std::function<DesktopMedia()> source) { m_media = std::move(source); }
     // Seconds since the epoch; for tests.
     void setClockForTesting(std::time_t now);
@@ -125,6 +131,8 @@ private:
     std::vector<std::string> m_shown;
     double m_scale = 1;
     std::vector<std::string> m_ids;
+    // The order just dragged into, until the setting catches up.
+    std::vector<std::string> m_dragged;
     std::vector<base::Rect> m_cards;
     std::vector<render::BackdropItem> m_blur;
     Data m_data;
