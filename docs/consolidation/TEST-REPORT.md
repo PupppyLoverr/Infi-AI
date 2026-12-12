@@ -27,6 +27,29 @@
   reached login. Only amd64 has the OVMF disk check. An ARM64 UTM bundle
   passed `qemu-img check`, not a physical Apple Silicon boot.
 
+### Whole guest at first login
+
+Compared the [previous amd64 Hi-Fi release](https://github.com/PupppyLoverr/Infi-AI/actions/runs/47634919323)
+with a local build of `c0fae1615` (same ISO size and extracted root size as
+[the CI build](https://github.com/PupppyLoverr/Infi-AI/actions/runs/48941311801)).
+Both disposable UEFI disks showed the Setup Assistant on first boot.
+KVM, 4 vCPUs, 4 GiB, 1920×1080 virtio VGA without 3D, no network.
+Three snapshot boots per disk, alternating the order, median values:
+
+| Guest metric | Before | After |
+|---|---:|---:|
+| Total minus available RAM around 62 s after kernel start | 831 MiB | 552 MiB |
+| Busy CPU time through that sample | 28.21 s | 14.05 s |
+| Busy CPU over the next 20 s (% of one core) | 1.25% | 0.80% |
+| Kernel start to Setup Assistant process start | 8.84 s | 6.52 s |
+
+Busy time sums the user, nice, system, IRQ, soft IRQ and steal fields in
+`/proc/stat` at 100 Hz. The short idle intervals are noisy. Process start
+is field 22 of `/proc/PID/stat` in a separate three boots per disk; this
+doesn't measure time to first interaction. The single ISO builds measured
+932,184,064 vs 924,844,032 bytes, and `du -sm` on the unpacked ext4 roots
+reported 1,980 vs 1,973 MiB. The new build includes Mesa Vulkan and Flatpak.
+
 ### Matched desktop run
 
 In a 1920×1080 KVM guest without accelerated 3D, restart the display
