@@ -5,3 +5,9 @@ plymouth-set-default-theme nexiloop || true
 find /usr/share/doc -type f ! -name copyright -delete || true
 rm -rf /usr/share/man/* /usr/share/info/* || true
 find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.alias' -exec rm -rf {} + || true
+# live-build copies Debian's os-release to /etc before the branding package is installed; keep its
+# image fields and take everything else from ours, so the live session names nexiloopOS too.
+if [ -f /etc/os-release ] && [ ! -L /etc/os-release ] && [ -f /usr/lib/nexiloop/os-release ]; then
+  { cat /usr/lib/nexiloop/os-release; grep -E '^(IMAGE_ID|BUILD_ID)=' /etc/os-release || true; } > /etc/os-release.new
+  mv /etc/os-release.new /etc/os-release
+fi

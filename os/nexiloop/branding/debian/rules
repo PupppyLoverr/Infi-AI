@@ -26,5 +26,6 @@ override_dh_auto_install:
 	install -m644 logo/*.png debian/nexiloop-branding/usr/share/nexiloop/logo/
 	install -m644 logo/*.svg debian/nexiloop-branding/usr/share/nexiloop/logo/
 	install -Dm644 fastfetch/logo.txt debian/nexiloop-branding/usr/share/nexiloop/fastfetch/logo.txt
+	install -Dm644 session/nexiloop.desktop debian/nexiloop-branding/usr/share/nexiloop/session/nexiloop.desktop
 	install -Dm644 issue/issue debian/nexiloop-branding/usr/lib/nexiloop/issue
 	install -Dm644 issue/issue.net debian/nexiloop-branding/usr/lib/nexiloop/issue.net

@@ -6,6 +6,11 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
         rm -f "$wallpaper"
         dpkg-divert --package nexiloop-branding --remove --rename --divert "$wallpaper.cutefish" "$wallpaper"
     fi
+    session=/usr/share/wayland-sessions/cutefish-wayland.desktop
+    if [ "$(dpkg-divert --listpackage "$session")" = nexiloop-branding ]; then
+        [ ! -L "$session" ] || rm -f "$session"
+        dpkg-divert --package nexiloop-branding --remove --rename --divert "$session.cutefish" "$session"
+    fi
     backup=/var/lib/nexiloop-branding/os-release.cutefish
     if [ "$(readlink /usr/lib/os-release || true)" = nexiloop/os-release ]; then
         if [ "$(dpkg-divert --listpackage /usr/lib/os-release)" = cutefish-release ]; then

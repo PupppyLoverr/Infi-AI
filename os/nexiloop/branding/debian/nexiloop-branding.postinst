@@ -33,6 +33,12 @@ if [ "$1" = configure ]; then
             ln -sf "/usr/lib/nexiloop/$name" "/etc/$name"
         fi
     done
+    # The session keeps Cutefish's file name and desktop id; only what the login screen shows changes.
+    session=/usr/share/wayland-sessions/cutefish-wayland.desktop
+    divert "$session.cutefish" "$session"
+    if [ "$(dpkg-divert --listpackage "$session")" = nexiloop-branding ]; then
+        ln -sf /usr/share/nexiloop/session/nexiloop.desktop "$session"
+    fi
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
         plymouth-set-default-theme nexiloop || true
     fi
