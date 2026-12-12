@@ -22,6 +22,14 @@ transparent Zstd firmware support in every installed kernel and skips aliases,
 small files and blobs that do not shrink. This is not a net image-size claim:
 the image now includes Mesa Vulkan for Notes and Flatpak for the Store.
 
+The first local amd64 rebuild (256 KiB blocks) installed in 1,994 MiB and
+reached a serial login on OVMF. The follow-up uses 512 KiB SquashFS blocks
+and shares duplicate copyright and Intel microcode files without dropping
+paths. The latter saved 12.7 MiB in the build tree; expanding the firmware
+allowlist to wireless, accelerator and sensor blobs saved a further 8 MiB.
+All 2,069 regular files in the test firmware and documentation trees matched
+their original SHA-256 after transparent or manual decompression.
+
 For repeat Debian builds, set `NEXILOOP_CARGO_CACHE` to an absolute path
 outside the build directory, e.g. `/var/cache/nexiloop/cargo-targets`.
 `os/nexiloop/build-debs.sh` still refreshes the source and package staging

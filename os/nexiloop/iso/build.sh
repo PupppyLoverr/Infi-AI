@@ -69,7 +69,7 @@ start=$(date +%s)
 # A warm tree can hold a box-store snapshot copy of the squashfs (filesystem.squashfs.box-store-snap-*):
 # live-build packs everything in binary/live (and lists it in sha256sum.txt), +~650 MB. Drop it first.
 find binary chroot -maxdepth 3 -name '*.box-store-snap-*' -print -delete 2>/dev/null || true
-MKSQUASHFS_OPTIONS="-b 256K ${MKSQUASHFS_OPTIONS:-}" lb build
+MKSQUASHFS_OPTIONS="-b 512K ${MKSQUASHFS_OPTIONS:-}" lb build
 ISO="live-image-$ARCH.hybrid.iso"
 [[ -f "$ISO" ]] || { echo "no ISO produced" >&2; exit 1; }
 NAME="${ISO_NAME:-nexiloopos-debian-13-$ARCH-$(date +%Y%m%d)}"

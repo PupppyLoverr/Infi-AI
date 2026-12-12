@@ -42,7 +42,14 @@ print(f"nexiloop-slim: iwlwifi firmware pruned, {freed >> 20} MiB freed, {len(to
 PY
 done
 
-# Compress only kernel-loaded graphics and Wi-Fi blobs. Keep raw files for
+# Share identical read-only package data, preserving paths, modes and timestamps.
+if command -v hardlink >/dev/null; then
+  for tree in /usr/share/doc /usr/lib/firmware/intel-ucode; do
+    [ ! -d "$tree" ] || hardlink "$tree"
+  done
+fi
+
+# Compress only kernel-loaded graphics, accelerator, sensor and wireless blobs. Keep raw files for
 # aliases and early boot, and on kernels without transparent Zstd support.
 if command -v zstd >/dev/null; then
   python3 - <<'PY'
@@ -59,12 +66,13 @@ if not kernels:
 
 root = Path('/usr/lib/firmware')
 aliases = {p.resolve() for p in root.rglob('*') if p.is_symlink()}
-drivers = {'amdgpu', 'radeon', 'i915', 'xe', 'rtw88', 'rtw89', 'rtlwifi'}
+drivers = {'amdgpu', 'radeon', 'i915', 'xe', 'rtw88', 'rtw89', 'rtlwifi', 'rtl_bt',
+           'amdnpu', 'intel/vpu', 'intel/vsc', 'intel/ipu', 'intel/ish'}
 saved = 0
 for p in root.rglob('*'):
-    if p.parent.name not in drivers and not p.name.startswith('iwlwifi-'):
+    if str(p.parent.relative_to(root)) not in drivers and not str(p.relative_to(root)).startswith(('iwlwifi-', 'intel/ibt-')):
         continue
-    if p.is_symlink() or not p.is_file() or p in aliases or p.suffix not in {'.bin', '.ucode', '.pnvm'}:
+    if p.is_symlink() or not p.is_file() or p in aliases or p.suffix not in {'.bin', '.ucode', '.pnvm', '.sfi'}:
         continue
     size = p.stat().st_size
     archive = Path(str(p) + '.zst')
