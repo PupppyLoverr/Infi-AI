@@ -44,6 +44,21 @@ struct DesktopMedia
     bool playing = false;
 };
 
+// What the Hi-Fi card shows, from the status file the browser keeps in the runtime directory.
+struct DesktopHifi
+{
+    bool running = false;
+    long long pid = 0;
+    int tabs = 0, sleeping = 0, agents = 0, memory = 0, pending = 0;
+    std::string title;
+};
+// nullopt when the text is not Hi-Fi's status.
+std::optional<DesktopHifi> parseHifiStatus(const std::string &json);
+// "5 tabs · 4 asleep · 300 MB".
+std::string hifiSummary(const DesktopHifi &hifi);
+// The pictures directly in a folder, sorted by name, at most `limit`.
+std::vector<std::string> desktopPhotos(const std::string &dir, size_t limit = 500);
+
 // Desktop/Widgets: the known ids in the order given, without repeats. Unset is calendar and weather.
 std::vector<std::string> desktopWidgetList(const std::string &setting);
 // A card's height at medium size; 0 for an unknown id.
@@ -68,6 +83,9 @@ public:
         int battery = -1; // percent, -1 without a battery
         bool charging = false;
         double cpu = 0, memUsed = 0, memTotal = 0; // 0..1, bytes
+        double diskUsed = 0, diskTotal = 0;        // bytes, of the home folder's disk
+        std::string photo;                         // path; empty without pictures
+        DesktopHifi hifi;
         std::vector<std::string> zones;
         std::vector<std::pair<std::string, bool>> reminders;
         std::vector<std::string> note;
@@ -112,6 +130,7 @@ private:
     Data m_data;
     unsigned long long m_cpuIdle = 0, m_cpuTotal = 0;
     std::function<DesktopMedia()> m_media;
+    std::vector<std::string> m_photos;
     std::optional<std::time_t> m_fixedClock;
     std::vector<base::Subscription> m_subscriptions;
 };

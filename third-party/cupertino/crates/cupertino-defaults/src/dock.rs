@@ -242,7 +242,7 @@ pub struct DockSettings {
 }
 
 pub const DESKTOP_WIDGETS: &[&str] =
-    &["calendar", "weather", "battery", "system", "worldclock", "reminders", "notes", "media"];
+    &["calendar", "weather", "battery", "system", "worldclock", "reminders", "notes", "media", "photos", "hifi"];
 pub const DESKTOP_WIDGET_SIZES: &[&str] = &["small", "medium", "large"];
 
 fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {

@@ -126,7 +126,7 @@ const ALIGNS: &[&str] = &["center", "left"];
 const ALIGN_NAMES: &[&str] = &["Centre", "Left"];
 pub const TASKBAR_WIDGETS: &[&str] = &["weather", "stocks", "media"];
 const DESKTOP_WIDGET_NAMES: &[&str] =
-    &["Calendar", "Weather", "Battery", "System", "World Clock", "Reminders", "Notes", "Now Playing"];
+    &["Calendar", "Weather", "Battery", "System", "World Clock", "Reminders", "Notes", "Now Playing", "Photos", "Hi-Fi"];
 const DESKTOP_WIDGET_SIZE_NAMES: &[&str] = &["Small", "Medium", "Large"];
 const TASKBAR_WIDGET_NAMES: &[&str] = &["Weather", "Stocks", "Now Playing"];
 

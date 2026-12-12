@@ -73,7 +73,7 @@ fn the_taskbar_options_show_only_with_the_taskbar() {
 #[test]
 fn desktop_widgets_are_switched_on_and_off_in_order() {
     let mut s = settings();
-    assert_eq!(desktop_widgets_section(&s).rows.len(), 1 + 8);
+    assert_eq!(desktop_widgets_section(&s).rows.len(), 1 + 10);
     change(Notch::DesktopWidget(3), Value::Bool(true), &mut s);
     change(Notch::DesktopWidget(0), Value::Bool(false), &mut s);
     assert_eq!(s.dock.desktop_widgets.as_deref().unwrap(), ["weather", "system"]);

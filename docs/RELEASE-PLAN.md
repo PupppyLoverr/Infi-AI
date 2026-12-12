@@ -74,7 +74,9 @@ Baseline: 552 MiB in use at first login, 0.80% busy CPU idle (KVM, 4 vCPU, 4 GiB
       the next one (seen in the VM; unit test added).
 - [x] Desktop widget cards repaint only when what they show changes: all eight widgets went from
       331 to 13 compositor CPU ticks per minute.
-- [ ] `packagekitd` (28 MiB) is running at idle; find what starts it.
+- [x] `packagekitd` (28 MiB): started at login by the software-update check in
+      `cutefish-services`; it exits by itself after 5 idle minutes (seen in the VM) and comes back
+      for the hourly check. Left as is.
 - [ ] Start on demand, not at login: Store catalog, Agent Desktop, nL Intelligence broker, weather,
       phone pairing, printers.
 - [ ] Share blur buffers between notch, dock, menu bar and widgets; drop buffers of hidden surfaces.
@@ -104,7 +106,9 @@ Existing: clock, calendar, weather.
       real glass body.
 
 - [x] New: Battery, Notes, Reminders, Now Playing, System stats (CPU/RAM), World clock (seen in the VM).
-- [ ] New: Photos, Hi-Fi tabs, disk in System stats.
+- [x] New: Photos (a picture from ~/Pictures, changing every 5 minutes), Hi-Fi (tabs, asleep, RAM,
+      agents, approvals waiting) and disk in System stats. Seen in the VM, with their switches in
+      Settings > Desktop & Dock working live.
 - [x] Sizes small / medium / large (seen in the VM).
 - [ ] Widget glass follows the system material and strength sliders.
 - [~] Add / remove and size from Settings > Desktop & Dock, persisted (the Settings page itself not

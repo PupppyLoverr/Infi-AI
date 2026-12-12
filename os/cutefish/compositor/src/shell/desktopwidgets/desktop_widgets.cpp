@@ -11,9 +11,12 @@
 #include <fstream>
 #include <sstream>
 
+#include <sys/statvfs.h>
+
 #include "base/json.h"
 
 #include "core/main_loop.h"
+#include "shell/island/island_kit.h"
 #include "shell/nexiloop/liquid_glass.h"
 #include "shell/nexiloop/nexiloop_config.h"
 #include "shell/shell_data.h"
@@ -118,8 +121,9 @@ struct Kind {
     const char *id;
     int height;
 };
-const Kind kKinds[] = {{"calendar", 236}, {"weather", 128}, {"battery", 96},    {"system", 128},
-                       {"worldclock", 132}, {"reminders", 150}, {"notes", 150}, {"media", 96}};
+const Kind kKinds[] = {{"calendar", 236}, {"weather", 128}, {"battery", 96},    {"system", 166},
+                       {"worldclock", 132}, {"reminders", 150}, {"notes", 150}, {"media", 96},
+                       {"photos", 200},     {"hifi", 112}};
 const ui::Color kGreen = ui::Color::rgb(0x30D158);
 const ui::Color kBlue = ui::Color::rgb(0x0A84FF);
 const ui::Color kOrange = ui::Color::rgb(0xFF9F0A);
@@ -182,6 +186,53 @@ std::vector<std::string> desktopWidgetList(const std::string &setting)
             ids.push_back(id);
     }
     return ids;
+}
+
+std::optional<DesktopHifi> parseHifiStatus(const std::string &json)
+{
+    const auto v = base::json::Value::parse(json);
+    if (!v || !v->isObject() || (*v)["pid"].toInt() <= 0)
+        return std::nullopt;
+    DesktopHifi h;
+    h.running = true;
+    h.pid = (*v)["pid"].toInt();
+    h.tabs = int((*v)["tabs"].toInt());
+    h.sleeping = int((*v)["sleeping"].toInt());
+    h.agents = int((*v)["agents"].toInt());
+    h.memory = int((*v)["memory_mb"].toInt());
+    h.title = (*v)["title"].toString();
+    if ((*v)["pending"].isArray())
+        h.pending = int((*v)["pending"].toArray().size());
+    return h;
+}
+
+std::string hifiSummary(const DesktopHifi &h)
+{
+    std::string line = std::to_string(h.tabs) + (h.tabs == 1 ? " tab" : " tabs");
+    if (h.sleeping > 0)
+        line += " · " + std::to_string(h.sleeping) + " asleep";
+    if (h.memory > 0)
+        line += " · " + std::to_string(h.memory) + " MB";
+    return line;
+}
+
+std::vector<std::string> desktopPhotos(const std::string &dir, size_t limit)
+{
+    static const char *const kTypes[] = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".avif", ".bmp", ".gif"};
+    std::vector<std::string> files;
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (!entry.is_regular_file(ec))
+            continue;
+        std::string ext = entry.path().extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        if (std::find_if(std::begin(kTypes), std::end(kTypes), [&ext](const char *t) { return ext == t; }) != std::end(kTypes))
+            files.push_back(entry.path().string());
+    }
+    std::sort(files.begin(), files.end());
+    if (files.size() > limit)
+        files.resize(limit);
+    return files;
 }
 
 int desktopWidgetHeight(const std::string &id)
@@ -279,6 +330,10 @@ protected:
                 notes(p);
             else if (id == "media")
                 media(p);
+            else if (id == "photos")
+                photos(p);
+            else if (id == "hifi")
+                hifi(p);
         }
     }
 
@@ -389,6 +444,46 @@ private:
         text(p, "Memory", 18, 80, 80, 10, true);
         text(p, line, 122, 80, 160, 10, false, 0.85, Align::Right);
         bar(p, 18, 102, 264, d.memTotal > 0 ? d.memUsed / d.memTotal : 0, kOrange);
+        snprintf(line, sizeof line, "%.0f GB free of %.0f GB", (d.diskTotal - d.diskUsed) / gib, d.diskTotal / gib);
+        text(p, "Disk", 18, 118, 80, 10, true);
+        text(p, line, 102, 118, 180, 10, false, 0.85, Align::Right);
+        bar(p, 18, 140, 264, d.diskTotal > 0 ? d.diskUsed / d.diskTotal : 0, kGreen);
+    }
+
+    void photos(ui::Painter &p)
+    {
+        const std::string &path = m_widgets->data().photo;
+        const ui::RasterImage *image = path.empty() ? nullptr : island::picture(path, 512);
+        if (!image) {
+            title(p, "Photos");
+            text(p, path.empty() ? "Pictures you keep in Pictures show here" : "Loading…", 18, 90, 264, 10, false, 0.8,
+                 Align::Center);
+            return;
+        }
+        p.save();
+        p.multiplyOpacity(m_fade);
+        p.clipRoundedRect(m_at, 22 * m_k);
+        island::drawCover(p, *image, m_at);
+        p.restore();
+    }
+
+    void hifi(ui::Painter &p)
+    {
+        const DesktopHifi &h = m_widgets->data().hifi;
+        title(p, "Hi-Fi", ui::Color::rgb(0x5E5CE6));
+        if (!h.running) {
+            text(p, "Not open", 18, 42, 264, 13, true, 0.8);
+            text(p, "Open Hi-Fi to see its tabs and agents", 18, 72, 264, 9.5, false, 0.7);
+            return;
+        }
+        text(p, h.title.empty() ? "New Tab" : h.title, 18, 38, 264, 12.5, true);
+        text(p, hifiSummary(h), 18, 62, 264, 9.5, false, 0.8);
+        if (h.pending > 0)
+            text(p, std::to_string(h.pending) + (h.pending == 1 ? " action needs" : " actions need") + " your approval", 18,
+                 84, 264, 9.5, true, 1, Align::Left, kOrange);
+        else if (h.agents > 0)
+            text(p, std::to_string(h.agents) + (h.agents == 1 ? " agent working" : " agents working"), 18, 84, 264, 9.5,
+                 false, 0.8, Align::Left, kGreen);
     }
 
     void worldClock(ui::Painter &p)
@@ -476,6 +571,10 @@ DesktopWidgets::DesktopWidgets(Shell *shell)
     // else (the day, the weather file, the lists) is read once a minute.
     m_tick.setInterval(std::chrono::seconds(5));
     m_tick.onTimeout = [this] { tick(); };
+    m_subscriptions.push_back(island::picturesLoaded().connect([this] {
+        if (shows("photos"))
+            m_view->requestPaint();
+    }));
     m_tick.start();
     place();
     refresh();
@@ -534,7 +633,7 @@ void DesktopWidgets::tick()
         refresh();
         return;
     }
-    const bool live = !m_dimmed && (shows("system") || shows("media"));
+    const bool live = !m_dimmed && (shows("system") || shows("media") || shows("hifi"));
     if (live || m_ticks % 12 == 0) {
         refresh();
         repaintChanged();
@@ -557,6 +656,7 @@ std::string DesktopWidgets::shown(const std::string &id) const
     } else if (id == "system") {
         add(std::to_string(std::lround(m_data.cpu * 100)));
         add(std::to_string(std::lround(m_data.memUsed / 107374182.4)));
+        add(std::to_string(std::lround(m_data.diskUsed / 1073741824.0)));
     } else if (id == "worldclock") {
         add(std::to_string(now / 60));
         for (const std::string &zone : m_data.zones)
@@ -571,6 +671,12 @@ std::string DesktopWidgets::shown(const std::string &id) const
         add(m_data.media.title);
         add(m_data.media.artist);
         add(m_data.media.playing ? "1" : "0");
+    } else if (id == "photos") {
+        add(m_data.photo);
+    } else if (id == "hifi") {
+        add(m_data.hifi.title);
+        add(m_data.hifi.running ? hifiSummary(m_data.hifi) : "");
+        add(std::to_string(m_data.hifi.pending) + "/" + std::to_string(m_data.hifi.agents));
     }
     return text;
 }
@@ -628,6 +734,11 @@ void DesktopWidgets::refresh()
         };
         m_data.memTotal = kib("MemTotal:");
         m_data.memUsed = m_data.memTotal - kib("MemAvailable:");
+        struct statvfs disk {};
+        if (m_ticks % 12 == 0 && statvfs(homeDir().c_str(), &disk) == 0) {
+            m_data.diskTotal = double(disk.f_blocks) * double(disk.f_frsize);
+            m_data.diskUsed = m_data.diskTotal - double(disk.f_bavail) * double(disk.f_frsize);
+        }
     }
     if (shows("worldclock"))
         m_data.zones = [] {
@@ -658,6 +769,21 @@ void DesktopWidgets::refresh()
     }
     if (shows("media"))
         m_data.media = m_media ? m_media() : DesktopMedia {};
+    if (shows("photos")) {
+        // The folder is listed once a minute; the picture changes every five.
+        if (m_ticks % 12 == 0 || m_photos.empty())
+            m_photos = desktopPhotos(homeDir() + "/Pictures");
+        m_data.photo = m_photos.empty() ? std::string() : m_photos[size_t(now() / 300) % m_photos.size()];
+    }
+    if (shows("hifi")) {
+        const char *runtime = getenv("XDG_RUNTIME_DIR");
+        auto status = parseHifiStatus(slurp(std::string(runtime && *runtime ? runtime : "/tmp") + "/hifi-status.json"));
+        // The file outlives a Hi-Fi that was killed: it counts only while that process is there.
+        std::error_code ec;
+        if (status && !std::filesystem::exists("/proc/" + std::to_string(status->pid), ec))
+            status.reset();
+        m_data.hifi = status.value_or(DesktopHifi {});
+    }
 }
 
 void DesktopWidgets::update()
