@@ -19,7 +19,11 @@
 #include "shell/island/island_kit.h"
 #include "shell/nexiloop/liquid_glass.h"
 #include "shell/nexiloop/nexiloop_config.h"
+#include "base/i18n.h"
+#include "shell/common/app_launcher.h"
 #include "shell/shell_data.h"
+#include "ui/embedded_window.h"
+#include "ui/menu.h"
 #include "shell/shell_window.h"
 #include "ui/painter.h"
 #include "ui/view.h"
@@ -377,12 +381,16 @@ protected:
     {
         m_dragging = false;
         m_pressed = -1;
-        if (e.button != ui::MouseButton::Left)
-            return;
         const auto &cards = m_widgets->cards();
+        int card = -1;
         for (size_t i = 0; i < cards.size(); ++i)
             if (cards[i].contains(base::Point(int(e.position.x), int(e.position.y))))
-                m_pressed = int(i);
+                card = int(i);
+        if (e.button == ui::MouseButton::Right && card >= 0)
+            return m_widgets->showMenu(card, e.position.x, e.position.y);
+        if (e.button != ui::MouseButton::Left)
+            return;
+        m_pressed = card;
         m_from = e.position;
     }
 
@@ -702,7 +710,12 @@ void DesktopWidgets::place()
         else
             m_ids = m_dragged;
     }
-    m_scale = desktopWidgetScale(config.value("Desktop/WidgetSize", "medium"));
+    std::string size = config.value("Desktop/WidgetSize", "medium");
+    if (size == m_picked)
+        m_picked.clear();
+    else if (!m_picked.empty())
+        size = m_picked;
+    m_scale = desktopWidgetScale(size);
     const base::Rect area = m_shell->workArea(outputs.front());
     m_cards = layoutDesktopWidgets(m_ids, m_scale, area.height() - 48);
     m_shown.clear();
@@ -727,10 +740,59 @@ void DesktopWidgets::move(int from, int to)
     std::string list;
     for (const std::string &id : ids)
         list += (list.empty() ? "" : ",") + id;
-    nexiloop::writeCupertino("dock.conf", "DesktopWidgets", list);
     m_dragged = ids;
+    save("DesktopWidgets", list);
+}
+
+void DesktopWidgets::save(const std::string &key, const std::string &value)
+{
+    nexiloop::writeCupertino("dock.conf", key, value);
     m_blur.clear();
     place();
+}
+
+void DesktopWidgets::showMenu(int card, double x, double y)
+{
+    if (card < 0 || card >= int(m_ids.size()))
+        return;
+    auto *window = m_window->window();
+    if (!window)
+        return;
+    if (m_menu)
+        m_menu->close();
+    m_menu = std::make_unique<ui::Menu>();
+    m_menu->addItem(i18n::tr("Remove Widget"), [this, card] {
+        // The rest keep their order; Settings then shows this one switched off.
+        std::string list;
+        for (int i = 0; i < int(m_ids.size()); ++i)
+            if (i != card)
+                list += (list.empty() ? "" : ",") + m_ids[i];
+        m_dragged.clear();
+        save("DesktopWidgets", list);
+    });
+    m_menu->addSeparator();
+    const std::string size = m_scale < 1 ? "small" : m_scale > 1 ? "large" : "medium";
+    const std::pair<const char *, std::string> sizes[] = {
+        {"small", i18n::tr("Small")}, {"medium", i18n::tr("Medium")}, {"large", i18n::tr("Large")}};
+    for (const auto &[id, name] : sizes) {
+        const size_t item = m_menu->addItem(name, [this, id = std::string(id)] {
+            m_picked = id;
+            save("DesktopWidgetSize", id);
+        });
+        m_menu->setItemChecked(item, size == id);
+    }
+    m_menu->addSeparator();
+    m_menu->addItem(i18n::tr("Edit Widgets…"), [] {
+        ApplicationLauncher::startDetached("cupertino-settings", {"--pane", "desktop-dock"});
+    });
+    m_menu->setContinuousCorners(true);
+    const ui::SizeF wanted = m_menu->implicitSize(window);
+    const base::Rect g = m_window->geometry();
+    const base::Rect area = m_shell->workArea(m_shell->outputs().front());
+    // The menu may leave the column of cards, but not the screen.
+    m_menu->setAvailableGeometry(ui::RectF {double(area.x() - g.x()), double(area.y() - g.y()),
+                                            double(area.width()), double(area.height())});
+    m_menu->popupAt(window, {std::round(x - wanted.width), std::round(y)});
 }
 
 void DesktopWidgets::tick()

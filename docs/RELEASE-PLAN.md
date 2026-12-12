@@ -115,7 +115,9 @@ Existing: clock, calendar, weather.
 - [x] Add / remove and size from Settings > Desktop & Dock, persisted (seen in the VM).
 - [x] Drag a card onto another to reorder; the order is saved and Settings keeps it (seen in the
       VM). Cards stay in the right-hand column; free placement anywhere is not built.
-- [ ] Widget gallery / edit mode on the desktop itself.
+- [x] Right-click a card: Remove Widget, Small / Medium / Large, Edit Widgets… (opens Settings >
+      Desktop & Dock). All three seen in the VM.
+- [ ] A widget gallery on the desktop itself (adding is done from Settings).
 
 - [x] Covered widgets refresh once a minute instead of every 5 s, and a card repaints only when
       its content changes (measured, see section 4).

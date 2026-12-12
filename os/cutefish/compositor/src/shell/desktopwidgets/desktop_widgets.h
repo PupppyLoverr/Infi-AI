@@ -17,6 +17,10 @@
 #include "render/glass.h"
 #include "shell/shell.h"
 
+namespace cutefish::ui {
+class Menu;
+}
+
 namespace cutefish::shell {
 
 class ShellWindow;
@@ -107,6 +111,10 @@ public:
     double scale() const { return m_scale; }
     // Reorders the cards and saves the order (dragging a card onto another).
     void move(int from, int to);
+    // The menu of a card: remove it, change the size, or open Settings.
+    void showMenu(int card, double x, double y);
+    // Saves a Desktop & Dock setting and applies it at once.
+    void save(const std::string &key, const std::string &value);
     void setMediaSource(std::function<DesktopMedia()> source) { m_media = std::move(source); }
     // Seconds since the epoch; for tests.
     void setClockForTesting(std::time_t now);
@@ -124,6 +132,7 @@ private:
     Shell *m_shell;
     std::unique_ptr<ShellWindow> m_window;
     DesktopWidgetsView *m_view = nullptr;
+    std::unique_ptr<ui::Menu> m_menu;
     base::Timer m_tick;
     bool m_dimmed = false;
     long long m_revision = -1;
@@ -133,6 +142,8 @@ private:
     std::vector<std::string> m_ids;
     // The order just dragged into, until the setting catches up.
     std::vector<std::string> m_dragged;
+    // The size just picked from a card's menu, until the setting catches up.
+    std::string m_picked;
     std::vector<base::Rect> m_cards;
     std::vector<render::BackdropItem> m_blur;
     Data m_data;
