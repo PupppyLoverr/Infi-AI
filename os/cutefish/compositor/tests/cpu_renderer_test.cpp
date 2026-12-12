@@ -150,7 +150,7 @@ private:
 };
 
 void expectSame(const std::pair<ui::Bitmap, ui::Bitmap> &images, int tolerance, const char *name,
-                int allowedOver = 0)
+                int allowedOver = 0, int maxDifference = 255)
 {
     ASSERT_FALSE(images.first.isNull()) << name;
     ASSERT_FALSE(images.second.isNull()) << name;
@@ -159,12 +159,24 @@ void expectSame(const std::pair<ui::Bitmap, ui::Bitmap> &images, int tolerance, 
         images.first.savePng(std::string(directory) + "/" + name + "-gl.png");
         images.second.savePng(std::string(directory) + "/" + name + "-cpu.png");
     }
+    EXPECT_LE(difference.largest, maxDifference) << name;
     EXPECT_LE(difference.over, allowedOver)
             << name << ": largest difference " << difference.largest << ", first at " << difference.firstX << ","
             << difference.firstY << " gl " << hex(images.first.pixel(std::max(difference.firstX, 0), std::max(difference.firstY, 0)))
             << " cpu " << hex(images.second.pixel(std::max(difference.firstX, 0), std::max(difference.firstY, 0)));
     std::printf("%s: largest difference %d, %d pixels over %d\n", name, difference.largest, difference.over,
                 tolerance);
+}
+
+void expectFiltered(const std::pair<ui::Bitmap, ui::Bitmap> &images, int tolerance, const char *name)
+{
+    // On arm64 llvmpipe, multistage filtering can round one 8-bit step
+    // differently. Bound both the magnitude and the fraction of outliers.
+    int allowedOver = 0;
+#if defined(__aarch64__)
+    allowedOver = (images.first.width() * images.first.height() + 999) / 1000;
+#endif
+    expectSame(images, tolerance, name, allowedOver, tolerance + 1);
 }
 
 // A pattern with every kind of edge: hard colour steps, a gradient, a
@@ -368,7 +380,7 @@ TEST_F(CpuRendererPixels, Shadows)
         ASSERT_TRUE(shadow);
         renderer.drawTexture(shadow.get(), {5, 5, 141, 101}, 1);
     });
-    expectSame(images, 2, "shadow");
+    expectFiltered(images, 2, "shadow");
 }
 
 TEST_F(CpuRendererPixels, PlainBlur)
@@ -410,7 +422,7 @@ TEST_F(CpuRendererPixels, BlurFillModes)
             backdrop(renderer, base::Rect(size));
             renderer.drawBackgroundBlur({10, 10, 100, 60}, 10, base::Rect(size), params);
         });
-        expectSame(images, 3, ("fill-mode-" + std::to_string(mode)).c_str());
+        expectFiltered(images, 3, ("fill-mode-" + std::to_string(mode)).c_str());
     }
 }
 
