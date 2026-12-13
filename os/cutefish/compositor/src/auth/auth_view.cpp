@@ -23,6 +23,8 @@
 #include "auth/lock_media_scene.h"
 #include "shell/island/island_kit.h"
 #include "shell/nexiloop/nexiloop_config.h"
+#include "shell/desktopwidgets/desktop_widgets.h"
+#include "base/json.h"
 #include "base/i18n.h"
 #include "base/locale.h"
 #include "cutefish/accounts/account_picture.h"
@@ -1406,6 +1408,70 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
     return shared.empty() ? fallback : shared;
 }
 
+} // namespace
+
+std::string lockScreenOption(const std::string &key, const std::string &fallback)
+{
+    return nexiloopLockOption(key, fallback);
+}
+
+namespace {
+std::string fileText(const std::string &path, size_t limit = 1 << 16)
+{
+    std::ifstream in(path);
+    std::string text(limit, '\0');
+    in.read(text.data(), std::streamsize(limit));
+    text.resize(size_t(std::max<std::streamsize>(0, in.gcount())));
+    return text;
+}
+
+// The lock screen's widget line: what is known of battery, weather, the next reminder and,
+// when the music layout is off, the track. Parts with nothing to say are left out.
+std::string lockGlanceLine(const LockMedia &media, bool mediaShown)
+{
+    std::vector<std::string> parts;
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator("/sys/class/power_supply", ec)) {
+        const std::string dir = entry.path().string();
+        if (fileText(dir + "/type", 32).rfind("Battery", 0) != 0 || fileText(dir + "/scope", 32).rfind("Device", 0) == 0)
+            continue;
+        const int level = std::clamp(atoi(fileText(dir + "/capacity", 16).c_str()), 0, 100);
+        const bool charging = fileText(dir + "/status", 32).rfind("Charging", 0) == 0;
+        parts.push_back(std::to_string(level) + "%" + (charging ? std::string(" ") + tr("charging") : std::string()));
+        break;
+    }
+    if (const char *home = getenv("HOME")) {
+        const char *cache = getenv("XDG_CACHE_HOME");
+        const std::string weather = fileText(cache && *cache ? std::string(cache) + "/nexiloop/weather.json"
+                                                             : std::string(home) + "/.cache/nexiloop/weather.json");
+        if (const auto report = weather.empty() ? std::nullopt : shell::parseWeather(weather))
+            parts.push_back(std::to_string(int(std::lround(report->temperature))) + "\u00b0 "
+                            + shell::weatherSummary(report->code));
+        const auto list = base::json::Value::parse(fileText(std::string(home) + "/.local/share/nexiloop/reminders.json"));
+        if (list && list->isArray()) {
+            for (const base::json::Value &item : list->toArray()) {
+                if (!item.isObject() || !item["text"].isString() || item["done"].toBool())
+                    continue;
+                std::string text = item["text"].toString();
+                if (text.size() > 40) {
+                    size_t cut = 40;
+                    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80)
+                        --cut;
+                    text = text.substr(0, cut) + "\u2026";
+                }
+                parts.push_back(text);
+                break;
+            }
+        }
+    }
+    if (!mediaShown && media.present && !media.title.empty())
+        parts.push_back("\u266a " + media.title + (media.artist.empty() ? "" : " \u2013 " + media.artist));
+    std::string line;
+    for (const std::string &part : parts)
+        line += (line.empty() ? "" : "  \u00b7  ") + part;
+    return line;
+}
+
 // The layout with no music playing: classic, depth, editorial or glance.
 std::string nexiloopLockLayout()
 {
@@ -1593,6 +1659,9 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_scene->onBackgroundPressed = [this] { focusPassword(); };
     m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));
     m_date->setName("date");
+    m_glance = addChild<RaisedLabel>(15, 600, kWhite, kBlack.withAlpha(0.3));
+    m_glance->setName("glance");
+    m_glance->setOpacity(0.9);
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
@@ -1916,7 +1985,10 @@ void AuthScreen::tick()
     const base::Locale &locale = base::Locale::system();
     const std::string date = locale.toString(
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
-    const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
+    // nexiloop: Settings > Lock Screen > Time: 24-hour unless 12 is chosen.
+    const bool twelve = nexiloopLockOption("TimeFormat", "24") == "12";
+    const std::string time =
+            locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, twelve ? "h:mm AP" : "hh:mm");
     // With a track loaded the music layout shows (unless MediaLayout is off); otherwise the
     // user's own layout over their wallpaper (L10).
     const LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
@@ -2012,6 +2084,43 @@ void AuthScreen::tick()
         m_date->setText(date);
         m_time->setText(time);
     }
+    // nexiloop: the options of Settings > Lock Screen, over whichever layout shows.
+    const std::string weight = nexiloopLockOption("ClockWeight", "auto");
+    if (weight == "light")
+        m_time->setWeight(300);
+    else if (weight == "regular")
+        m_time->setWeight(500);
+    else if (weight == "bold")
+        m_time->setWeight(800);
+    const bool showDate = nexiloopLockFlag("ShowDate", true);
+    // The date has a line of its own in these; the others put it beside the time.
+    const bool ownLine = m_layout == "classic" || m_layout == "card" || m_layout == "editorial" || m_layout == "big"
+            || m_layout == "corner" || m_layout == "glance";
+    std::string greeting;
+    if (ownLine && nexiloopLockFlag("ShowGreeting", false)) {
+        greeting = local.tm_hour < 5    ? tr("Good night")
+                   : local.tm_hour < 12 ? tr("Good morning")
+                   : local.tm_hour < 18 ? tr("Good afternoon")
+                                        : tr("Good evening");
+        std::string name = m_controller->displayName();
+        if (const size_t space = name.find(' '); space != std::string::npos)
+            name.resize(space);
+        if (!name.empty())
+            greeting += ", " + name;
+    }
+    if (m_layout == "depth") {
+        if (!showDate)
+            m_time->setText(time);
+    } else if (!greeting.empty()) {
+        m_date->setText(showDate ? greeting + "  \u00b7  " + m_date->text() : greeting);
+    } else if (!showDate) {
+        m_date->setVisible(false);
+    }
+    const bool mediaShown = m_layout == "full-art" || m_layout == "lyrics" || m_layout == "playing-next";
+    const std::string glance = ownLine && nexiloopLockFlag("ShowWidgets", true) ? lockGlanceLine(media, mediaShown)
+                                                                                : std::string();
+    m_glance->setText(glance);
+    m_glance->setVisible(!glance.empty());
     // The media is read every second while locked: the scene follows the track, and the lock
     // switches between the music and the no-music layout as playback starts and ends.
     if (m_blocked) {
@@ -2090,6 +2199,22 @@ void AuthScreen::placeClock()
         m_date->setGeometry({left + centeredStart(column, date.width), 56, date.width, date.height});
         m_time->setGeometry({left + centeredStart(column, timeWidth), 56 + date.height - 4, time.width,
                              time.height});
+    }
+    if (m_glance->isVisible()) {
+        const ui::SizeF glance = m_glance->sizeHint();
+        const ui::RectF clock = m_time->geometry();
+        const ui::RectF day = m_date->geometry();
+        if (m_layout == "editorial")
+            m_glance->setGeometry({72, clock.y + clock.height - 6, glance.width, glance.height});
+        else if (m_layout == "corner")
+            m_glance->setGeometry({64, day.y + day.height + 6, glance.width, glance.height});
+        else if (m_layout == "glance")
+            m_glance->setGeometry({width - 48 - glance.width, clock.y + clock.height, glance.width, glance.height});
+        else if (m_layout == "big")
+            m_glance->setGeometry({centeredStart(width, glance.width), day.y + day.height + 10, glance.width, glance.height});
+        else
+            m_glance->setGeometry({centeredStart(width, glance.width), clock.y + clock.height + 2, glance.width,
+                                   glance.height});
     }
 
 }

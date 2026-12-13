@@ -88,6 +88,8 @@ public:
     ui::Bitmap wallpaperImage(const std::string &output) const;
     // Possibly before its node is in place.
     base::Signal<> wallpaperLoaded;
+    // nexiloop: how much the lock and login wallpaper is blurred, 0..100; unset is none.
+    static std::function<int()> wallpaperBlur;
 
     // `done` runs while the returned handle is kept; unset, the lock screen decodes on
     // its own.

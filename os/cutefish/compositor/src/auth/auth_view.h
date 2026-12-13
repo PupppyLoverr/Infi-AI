@@ -90,6 +90,9 @@ std::vector<LyricLine> parseLyrics(const std::string &text);
 size_t currentLyric(const std::vector<LyricLine> &lines, int64_t positionUs);
 // The local path of a file:// URL, percent-decoded; empty for other schemes.
 std::string localPathOfUrl(const std::string &url);
+// nexiloop: a [Lock] option of Settings > Lock Screen: the user's own, or on the login screen
+// what the picked user published.
+std::string lockScreenOption(const std::string &key, const std::string &fallback);
 // The lyrics beside a local track: <name>.lrc, then <name>.txt.
 std::vector<LyricLine> lyricsForTrack(const std::string &url);
 // The media files after the track in its folder, by name, at most count of them.
@@ -160,6 +163,8 @@ private:
     LockMediaScene *m_scene = nullptr;
     LockDepthLayer *m_depth = nullptr;
     RaisedLabel *m_date = nullptr;
+    // nexiloop: battery, weather, the next reminder and what plays, on one line by the clock.
+    RaisedLabel *m_glance = nullptr;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;
     UserView *m_user = nullptr;

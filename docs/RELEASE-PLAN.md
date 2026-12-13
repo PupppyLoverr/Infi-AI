@@ -65,9 +65,9 @@ three music layouts (Full Art, Lyrics, Playing Next).
 - [x] Glass Card style: avatar, name and password field on a glass plate in the middle of the
       screen (seen on an installed VM). The plate is a dark veil with a rim, not a live blur.
 - [x] Login screen follows the chosen style: settingsd publishes it to `/var/lib/nexiloop/lock-style/<user>.conf`, which the login screen reads. Glass Card seen on the login screen in the VM.
-- [ ] Options: clock font weight, 12/24 h, show date, show greeting, wallpaper blur amount.
-- [ ] Lock-screen widgets row: battery, next event, weather, now playing.
-- [ ] Settings > Lock Screen page with preview; login screen reads the same system-wide setting.
+- [x] Options in Settings > Lock Screen > Clock & Date: clock weight, 12/24 h, show date, show greeting, wallpaper blur. Seen on the lock and login screens in the VM.
+- [x] Lock-screen widget line by the clock: battery, weather, next reminder, and the song when the music layout is off. Weather and reminder seen in the VM; battery and song not (the VM has neither).
+- [ ] Settings > Lock Screen page with preview. The page and the shared setting are done; a live preview picture on the page is not.
 - [x] Password variant tested on an installed VM (not the live medium, which never asks): login
       with wrong then right password, lock with wrong then right password, Caps Lock hint on both.
 - [x] Release blocker found by that test: CI built the compositor with the default `/usr/local`

@@ -291,7 +291,16 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(w) = get("Wallpaper").filter(|w| w.is_empty() || w.starts_with('/')) {
                 out.push(shell("Lock", "Wallpaper", w));
             }
-            for key in ["Depth", "MotionArt", "ShowLyricsLocked", "ShowQueueLocked", "ShowControlsLocked"] {
+            if let Some(w) = get("ClockWeight").filter(|w| ["auto", "light", "regular", "bold"].contains(w)) {
+                out.push(shell("Lock", "ClockWeight", w));
+            }
+            if let Some(t) = get("TimeFormat").filter(|t| ["24", "12"].contains(t)) {
+                out.push(shell("Lock", "TimeFormat", t));
+            }
+            if let Some(b) = get("WallpaperBlur").and_then(|b| b.parse::<u32>().ok()) {
+                out.push(shell("Lock", "WallpaperBlur", b.min(100).to_string()));
+            }
+            for key in ["Depth", "MotionArt", "ShowLyricsLocked", "ShowQueueLocked", "ShowControlsLocked", "ShowDate", "ShowGreeting", "ShowWidgets"] {
                 if let Some(v) = on(key) {
                     out.push(shell("Lock", key, v.to_string()));
                 }

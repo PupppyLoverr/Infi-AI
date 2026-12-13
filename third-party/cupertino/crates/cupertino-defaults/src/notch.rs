@@ -71,6 +71,8 @@ pub const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "
 /// Full Art is `depth` in the file (the plan's name).
 pub const MEDIA_LAYOUTS: &[&str] = &["depth", "lyrics", "playing-next", "off"];
 pub const CLOCK_STYLES: &[&str] = &["line", "large"];
+pub const CLOCK_WEIGHTS: &[&str] = &["auto", "light", "regular", "bold"];
+pub const TIME_FORMATS: &[&str] = &["24", "12"];
 
 fn choice(value: &str, choices: &[&str]) -> Result<String, String> {
     choices
@@ -308,6 +310,16 @@ pub struct LockSettings {
     pub show_lyrics_locked: bool,
     pub show_queue_locked: bool,
     pub show_controls_locked: bool,
+    /// nexiloop: auto (the layout's own), light, regular or bold.
+    pub clock_weight: String,
+    /// 24 or 12.
+    pub time_format: String,
+    pub show_date: bool,
+    pub show_greeting: bool,
+    /// The line of battery, weather, next reminder and track by the clock.
+    pub show_widgets: bool,
+    /// 0 (sharp) to 100.
+    pub wallpaper_blur: u32,
 }
 
 const LOCK_KEYS: &[Key<LockSettings>] = &[
@@ -332,6 +344,12 @@ const LOCK_KEYS: &[Key<LockSettings>] = &[
     switch_key!("ShowLyricsLocked", show_lyrics_locked),
     switch_key!("ShowQueueLocked", show_queue_locked),
     switch_key!("ShowControlsLocked", show_controls_locked),
+    choice_key!("ClockWeight", clock_weight, CLOCK_WEIGHTS),
+    choice_key!("TimeFormat", time_format, TIME_FORMATS),
+    switch_key!("ShowDate", show_date),
+    switch_key!("ShowGreeting", show_greeting),
+    switch_key!("ShowWidgets", show_widgets),
+    number_key!("WallpaperBlur", wallpaper_blur, 0, 100),
 ];
 
 impl LockSettings {
@@ -347,6 +365,12 @@ impl LockSettings {
             show_lyrics_locked: true,
             show_queue_locked: true,
             show_controls_locked: true,
+            clock_weight: "auto".into(),
+            time_format: "24".into(),
+            show_date: true,
+            show_greeting: false,
+            show_widgets: true,
+            wallpaper_blur: 0,
         }
     }
 

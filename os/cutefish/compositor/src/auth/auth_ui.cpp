@@ -145,6 +145,9 @@ AuthUi::AuthUi(session::SessionController *session, const input::XkbTracker *xkb
 {
     // Before the observer is added: adding it reports the state, which
     // schedules a refresh.
+    session::SecureContainer::wallpaperBlur = [] {
+        return std::atoi(lockScreenOption("WallpaperBlur", "0").c_str());
+    };
     m_refresh.setSingleShot(true);
     m_refresh.onTimeout = [this] { refresh(); };
     m_session->addObserver(this);

@@ -146,6 +146,51 @@ ui::Bitmap loadWallpaper(const std::string &settingsFile, const base::Size &size
     return image.converted(ui::Bitmap::Format::Rgba8888Premultiplied);
 }
 
+// One box-blur pass along rows or columns of 4-byte pixels.
+void boxBlurPass(const uint8_t *source, uint8_t *result, size_t stride, int width, int height, int radius,
+                 bool horizontal)
+{
+    const int lines = horizontal ? height : width;
+    const int length = horizontal ? width : height;
+    const size_t step = horizontal ? 4 : stride;
+    const int samples = radius * 2 + 1;
+    for (int line = 0; line < lines; ++line) {
+        const size_t start = horizontal ? size_t(line) * stride : size_t(line) * 4;
+        const auto at = [&](int position) { return source + start + size_t(std::clamp(position, 0, length - 1)) * step; };
+        int sums[4] = {};
+        for (int offset = -radius; offset <= radius; ++offset)
+            for (int c = 0; c < 4; ++c)
+                sums[c] += at(offset)[c];
+        for (int position = 0; position < length; ++position) {
+            uint8_t *out = result + start + size_t(position) * step;
+            const uint8_t *leaving = at(position - radius);
+            const uint8_t *entering = at(position + radius + 1);
+            for (int c = 0; c < 4; ++c) {
+                out[c] = uint8_t(sums[c] / samples);
+                sums[c] += entering[c] - leaving[c];
+            }
+        }
+    }
+}
+
+// nexiloop: the picture blurred by `amount` of 1..100: blurred at a quarter of its size, which
+// costs a few milliseconds, and the blur hides the lost detail.
+ui::Bitmap blurredWallpaper(const ui::Bitmap &image, int amount)
+{
+    const base::Size full = image.size();
+    ui::Bitmap small = image.scaled(std::max(1, full.width() / 4), std::max(1, full.height() / 4));
+    ui::Bitmap scratch(small.size(), small.format());
+    if (small.isNull() || scratch.isNull() || small.stride() != scratch.stride())
+        return image;
+    const int radius = std::max(1, amount * 12 / 100);
+    for (int pass = 0; pass < 3; ++pass) {
+        boxBlurPass(small.constBits(), scratch.bits(), small.stride(), small.width(), small.height(), radius, true);
+        boxBlurPass(scratch.constBits(), small.bits(), small.stride(), small.width(), small.height(), radius, false);
+    }
+    ui::Bitmap result = small.scaled(full);
+    return result.isNull() || result.format() != image.format() ? image : result;
+}
+
 class WallpaperNode final : public scene::Node
 {
 public:
@@ -215,6 +260,9 @@ private:
     void loaded()
     {
         m_loaded = true;
+        const int blur = SecureContainer::wallpaperBlur ? std::clamp(SecureContainer::wallpaperBlur(), 0, 100) : 0;
+        if (blur > 0 && !m_image.isNull())
+            m_image = blurredWallpaper(m_image, blur);
         // One that cannot be read leaves the wallpaper below it up.
         if (m_fadesIn && !m_image.isNull()) {
             m_fadeStart = steadyNow();
@@ -291,6 +339,8 @@ private:
 };
 
 } // namespace
+
+std::function<int()> SecureContainer::wallpaperBlur;
 
 SecureContainer::SecureContainer(scene::Node *root)
     : m_settingsFile(preferencesFile("services"))

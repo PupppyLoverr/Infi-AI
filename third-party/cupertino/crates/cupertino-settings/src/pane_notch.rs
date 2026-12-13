@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use cupertino_defaults::notch::{
-    AI_PROVIDERS, CLOCK_STYLES, GLASS_TONES, NOTCH_ACCENTS, NOTCH_CORNERS, NOTCH_ICONS, NOTCH_IDLE_SIZES, NOTCH_TINTS,
+    AI_PROVIDERS, CLOCK_STYLES, CLOCK_WEIGHTS, TIME_FORMATS, GLASS_TONES, NOTCH_ACCENTS, NOTCH_CORNERS, NOTCH_ICONS, NOTCH_IDLE_SIZES, NOTCH_TINTS,
     NOTCH_WIDGET_COLORS, IDLE_SHAPES, LOCK_LAYOUTS, MATERIALS, MEDIA_LAYOUTS,
     OPEN_ON, WEATHER_PLACE_NAMES, WIDGETS,
 };
@@ -57,6 +57,12 @@ pub enum Notch {
     ShowLyrics,
     ShowQueue,
     ShowControls,
+    ClockWeight,
+    TimeFormat,
+    ShowDate,
+    ShowGreeting,
+    ShowWidgets,
+    WallpaperBlur,
     DockLayout,
     TaskbarAlign,
     /// A widget of [`TASKBAR_WIDGETS`] on the taskbar's widget strip.
@@ -733,6 +739,47 @@ pub fn lock_sections(settings: &Settings) -> Vec<Section> {
             footer: None,
         },
         Section {
+            header: header("Clock & Date"),
+            rows: vec![
+                row(
+                    id(Notch::ClockWeight),
+                    "Clock weight",
+                    Control::Segmented {
+                        segments: vec!["Auto", "Light", "Regular", "Bold"],
+                        selected: pos(CLOCK_WEIGHTS, &s.clock_weight),
+                    },
+                    key("ClockWeight"),
+                ),
+                row(
+                    id(Notch::TimeFormat),
+                    "Time",
+                    Control::Segmented {
+                        segments: vec!["24-hour", "12-hour"],
+                        selected: pos(TIME_FORMATS, &s.time_format),
+                    },
+                    key("TimeFormat"),
+                ),
+                row(id(Notch::ShowDate), "Show date", switch(s.show_date), key("ShowDate")),
+                row(id(Notch::ShowGreeting), "Show greeting", switch(s.show_greeting), key("ShowGreeting")),
+                with_detail(
+                    row(id(Notch::ShowWidgets), "Show widgets", switch(s.show_widgets), key("ShowWidgets")),
+                    "Battery, weather, your next reminder and the song, on one line by the clock.",
+                ),
+                row(
+                    id(Notch::WallpaperBlur),
+                    "Wallpaper blur",
+                    Control::Slider {
+                        value: f64::from(s.wallpaper_blur) / 100.0,
+                        stops: None,
+                        marks: &[],
+                        labels: ("Sharp", "Blurred"),
+                    },
+                    key("WallpaperBlur"),
+                ),
+            ],
+            footer: Some("These apply to the lock screen and, for your account, the login screen. The blur shows from the next lock.".to_string()),
+        },
+        Section {
             header: header("While Locked"),
             rows: vec![
                 row(
@@ -1046,6 +1093,24 @@ pub fn change(n: Notch, value: Value, settings: &mut Settings) -> Vec<Effect> {
                     None => return Vec::new(),
                 }
             }
+            lock
+        }
+        Notch::ClockWeight => choose!(l.clock_weight, CLOCK_WEIGHTS, lock),
+        Notch::TimeFormat => choose!(l.time_format, TIME_FORMATS, lock),
+        Notch::ShowDate => {
+            l.show_date = b();
+            lock
+        }
+        Notch::ShowWidgets => {
+            l.show_widgets = b();
+            lock
+        }
+        Notch::ShowGreeting => {
+            l.show_greeting = b();
+            lock
+        }
+        Notch::WallpaperBlur => {
+            l.wallpaper_blur = percent();
             lock
         }
         Notch::ShowLyrics => {
