@@ -60,6 +60,8 @@ Look look()
     l.rim = std::clamp(config.number("Appearance/Rim", l.rim), 0.0, 1.0);
     l.vibrancy = std::clamp(config.number("Appearance/Vibrancy", l.vibrancy), 0.0, 1.0);
     l.specular = std::clamp(config.number("Appearance/Specular", l.specular), 0.0, 1.0);
+    l.glassStrength = std::clamp(config.number("Appearance/GlassStrength", 50), 0.0, 100.0) / 100.0;
+    l.frostStrength = std::clamp(config.number("Appearance/FrostStrength", 50), 0.0, 100.0) / 100.0;
     l.avatarMenu = config.value("MenuBar/Logo", "nexiloop") == "avatar";
     return l;
 }
@@ -85,12 +87,16 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
     case Material::Acrylic:
         glass.displacement = 0;
         glass.chroma = 0;
-        glass.blurSigma = glassFixed(18.0);
-        glass.plainSigma = glassFixed(40.0);
+    {
+        // 0.5 is the designed frost; below it the blur narrows and the body thins, above both grow.
+        const double f = knobs.frostStrength * 2;
+        glass.blurSigma = glassFixed(18.0 * (0.35 + 0.65 * f));
+        glass.plainSigma = glassFixed(40.0 * (0.35 + 0.65 * f));
         glass.saturation = glassFixed(1.0 + 0.5 * knobs.vibrancy);
-        glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12, 0.0, 0.92));
+        glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12 * f, 0.0, 0.92));
         glass.rim = 0;
         return glass;
+    }
     case Material::Glass:
         break;
     }
@@ -104,9 +110,17 @@ render::GlassParams applyMaterial(render::GlassParams glass, const std::string &
     glass.tintAlpha = glassFixed(glassBodyAlpha(glass.tintAlpha, level));
     glass.rim = glassFixed(GlassTokens::kRimWidth * knobs.rim);
     glass.saturation = glassFixed(1.0 + 0.9 * knobs.vibrancy);
-    glass.specularIntensity = glassFixed(knobs.specular);
-    glass.sheen = glassFixed(std::min(0.3, GlassTokens::kSheen * knobs.specular / GlassTokens::kSpecular));
-    glass.bevel = glassFixed(std::max<double>(glass.bevel, 16));
+    // 0.5 is the designed glass; the strength scales what makes it read as glass: the highlight,
+    // the sheen, the rim, the lens edge and how much the backdrop's colour comes through.
+    const double g = knobs.glassStrength * 2;
+    glass.rim = glassFixed(GlassTokens::kRimWidth * knobs.rim * (0.4 + 0.6 * g));
+    glass.saturation = glassFixed(1.0 + 0.9 * knobs.vibrancy * (0.5 + 0.5 * g));
+    glass.specularIntensity = glassFixed(std::min(1.0, knobs.specular * g));
+    glass.sheen = glassFixed(std::min(0.3, GlassTokens::kSheen * knobs.specular / GlassTokens::kSpecular * g));
+    glass.bevel = glassFixed(std::max<double>(glass.bevel, 16) * (0.5 + 0.5 * g));
+    // Stronger glass bends the backdrop more and carries a thinner body.
+    glass.displacement = glassFixed(glass.displacement * (0.4 + 0.6 * g));
+    glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha * (1.3 - 0.3 * g), 0.0, 1.0));
     glass.ior = glassFixed(1.6);
     return glass;
 }

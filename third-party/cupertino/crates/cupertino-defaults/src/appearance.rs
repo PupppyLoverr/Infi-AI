@@ -196,6 +196,10 @@ pub struct AppearanceSettings {
     /// Every window's close, minimize and zoom as nexiloop's red, amber and green lights (on), or Cutefish's plain
     /// plates (off). nexiloop-settingsd hands it to the Appearance service (`setColoredWindowControls`).
     pub colored_window_controls: bool,
+    /// nexiloop: how strong Liquid Glass and Frosted Glass are on the Dock, menu bar, panels and desktop widgets,
+    /// 0 to 100. 50 is the look as designed. nexiloop-settingsd hands both to the shell.
+    pub glass_strength: u32,
+    pub frost_strength: u32,
 }
 
 impl AppearanceSettings {
@@ -211,6 +215,8 @@ impl AppearanceSettings {
         tint_windows: true,
         titlebar_double_click: TitlebarAction::Zoom,
         colored_window_controls: true,
+        glass_strength: 50,
+        frost_strength: 50,
     };
 
     /// Whether the dark look is due at `minutes` after midnight on the schedule: from `auto_dark_from` until
@@ -333,6 +339,18 @@ const KEYS: &[Key<AppearanceSettings>] = &[
         write: |s| Some(switch_text(s.colored_window_controls)),
         keep: |s, g| s.colored_window_controls = g.colored_window_controls,
     },
+    Key {
+        name: "glass_strength",
+        read: |s, v| parse_strength(v).map(|n| s.glass_strength = n),
+        write: |s| Some(s.glass_strength.to_string()),
+        keep: |s, g| s.glass_strength = g.glass_strength,
+    },
+    Key {
+        name: "frost_strength",
+        read: |s, v| parse_strength(v).map(|n| s.frost_strength = n),
+        write: |s| Some(s.frost_strength.to_string()),
+        keep: |s, g| s.frost_strength = g.frost_strength,
+    },
 ];
 
 impl AppearanceSettings {
@@ -369,4 +387,9 @@ impl AppearanceSettings {
     pub fn store(&self, path: &Path) -> io::Result<Vec<Problem>> {
         conf::store(path, KEYS, &Self::UNSET, None, self)
     }
+}
+
+/// A strength of 0 to 100; a larger number is the strongest.
+fn parse_strength(value: &str) -> Result<u32, String> {
+    value.parse::<u32>().map(|n| n.min(100)).map_err(|_| format!("expected a number from 0 to 100, got {value:?}"))
 }

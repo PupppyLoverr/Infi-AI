@@ -52,7 +52,7 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
       live, shown in the preview. Keys `GlassStrength` / `FrostStrength` in `island.conf`, passed
       by `nexiloop-settingsd` to `shell.conf [Island]`.
 - [x] Tests for clamping and round trip; VM screenshots at 0, 60 and 100.
-- [ ] Same two sliders for the Dock, menu bar and desktop widgets (system-wide glass strength).
+- [x] Same two sliders for the Dock, menu bar, panels and desktop widgets: Settings > Appearance > Materials. Checked live (software rendering; the Liquid Glass range is subtle there).
 
 ## 3. Lock screen and login screen
 

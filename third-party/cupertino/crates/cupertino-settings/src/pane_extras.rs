@@ -188,13 +188,35 @@ pub fn appearance_sections(settings: &Settings, dark: bool) -> Vec<Section> {
                     Backend::Key(File::Compositor, "material_density"),
                 ),
                 row(
+                    ControlId::GlassStrength,
+                    "Liquid Glass intensity",
+                    Control::Slider {
+                        value: f64::from(a.glass_strength) / 100.0,
+                        stops: None,
+                        marks: &[0.5],
+                        labels: ("Subtle", "Strong"),
+                    },
+                    file("glass_strength"),
+                ),
+                row(
+                    ControlId::FrostStrength,
+                    "Frosted Glass intensity",
+                    Control::Slider {
+                        value: f64::from(a.frost_strength) / 100.0,
+                        stops: None,
+                        marks: &[0.5],
+                        labels: ("Subtle", "Strong"),
+                    },
+                    file("frost_strength"),
+                ),
+                row(
                     ControlId::TintWindows,
                     "Tint window background with wallpaper colour",
                     Control::Switch { on: a.tint_windows },
                     file("tint_windows"),
                 ),
             ],
-            None,
+            Some("The intensity sliders set the Dock, menu bar, panels and desktop widgets. The notch has its own in Notch.".into()),
         ),
         section(
             Some("Accent"),

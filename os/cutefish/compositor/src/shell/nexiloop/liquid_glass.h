@@ -47,6 +47,10 @@ struct Look {
     double rim = GlassTokens::kDefaultRim;
     double vibrancy = GlassTokens::kDefaultVibrancy;
     double specular = GlassTokens::kDefaultSpecular;
+    // nexiloop: how strong each material is, 0..1; at 0.5 the look is exactly the tokens above.
+    //   [Appearance] GlassStrength=0..100  FrostStrength=0..100
+    double glassStrength = 0.5;
+    double frostStrength = 0.5;
     bool avatarMenu = false; // the menu bar's first item shows the user picture
 };
 Look look();

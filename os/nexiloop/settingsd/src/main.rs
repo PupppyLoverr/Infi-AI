@@ -160,6 +160,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
                 out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
             }
+            // How strong the two glass materials are across the shell, 0..100.
+            for (key, target) in [("glass_strength", "GlassStrength"), ("frost_strength", "FrostStrength")] {
+                if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
+                    out.push(shell("Appearance", target, format!("{:.0}", v.clamp(0.0, 100.0))));
+                }
+            }
             // Rounded screen corners (off by default).
             if let Some(v) = on("screen_corners") {
                 out.push(shell("Appearance", "ScreenCorners", v.to_string()));
