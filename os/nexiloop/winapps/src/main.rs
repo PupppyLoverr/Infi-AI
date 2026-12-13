@@ -99,11 +99,11 @@ fn ensure_wine() -> Result<PathBuf, String> {
         return Ok(w);
     }
     if !wine_on_demand() {
-        return Err("Wine is not installed".into());
+        return Err("Windows app support is not installed".into());
     }
     if core::which("notify-send").is_some() {
         let _ = Command::new("notify-send")
-            .args(["-a", "Windows Apps", "Getting Wine", "The first Windows app needs Wine and Vulkan drivers (about 800 MB). You will be asked for your password."])
+            .args(["-a", "Windows Apps", "Getting Windows app support", "The first Windows app needs the Windows app runtime and graphics drivers (about 800 MB). You will be asked for your password."])
             .status();
     }
     // The live image ships without APT package lists (fetched first when missing) and without
@@ -120,9 +120,9 @@ fn ensure_wine() -> Result<PathBuf, String> {
         .status()
         .map_err(|e| format!("could not start pkexec: {e}"))?;
     if !status.success() {
-        return Err(format!("installing Wine failed ({status})"));
+        return Err(format!("installing Windows app support failed ({status})"));
     }
-    wine().ok_or_else(|| "Wine is still not installed".into())
+    wine().ok_or_else(|| "Windows app support is still not installed".into())
 }
 
 fn wine_env(c: &mut Command, id: &str, recipe: &Recipe) {
@@ -291,8 +291,8 @@ fn assess(info: Option<&pe::PeInfo>, product: &str) -> Outcome {
     let reason = match info {
         None => Some("it is not a Windows program".to_string()),
         Some(i) if i.machine == "arm64" || i.machine == "arm" => Some(format!("it is built only for Windows on {}", i.machine)),
-        Some(_) if wine().is_none() && !wine_on_demand() => Some("Wine is not installed".to_string()),
-        Some(_) => row.filter(|r| r.status.as_deref() == Some("broken")).map(|r| format!("known not to work under Wine yet{}", r.notes.as_ref().map(|n| format!(": {n}")).unwrap_or_default())),
+        Some(_) if wine().is_none() && !wine_on_demand() => Some("Windows app support is not installed".to_string()),
+        Some(_) => row.filter(|r| r.status.as_deref() == Some("broken")).map(|r| format!("known not to work on our Windows layer yet{}", r.notes.as_ref().map(|n| format!(": {n}")).unwrap_or_default())),
     };
     match (reason, linux) {
         (None, Some(l)) if row.map(|r| r.status.as_deref() != Some("runs")).unwrap_or(true) => l,
@@ -465,7 +465,7 @@ fn run(target: &str, args: &[String]) -> ExitCode {
             let started = std::time::Instant::now();
             match c.status() {
                 Ok(s) if !s.success() && started.elapsed().as_secs() < 5 => {
-                    core::notify(&format!("{} quit unexpectedly", entry.name), &format!("Wine reported {s}. Report it: {}", core::REPORT_URL), "dialog-warning");
+                    core::notify(&format!("{} quit unexpectedly", entry.name), &format!("It ended with {s}. Report it: {}", core::REPORT_URL), "dialog-warning");
                     ExitCode::FAILURE
                 }
                 _ => ExitCode::SUCCESS,

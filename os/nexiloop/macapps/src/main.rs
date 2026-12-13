@@ -181,7 +181,7 @@ fn assess(bundle: &Bundle) -> (Outcome, Option<Box<dyn Backend>>) {
     } else {
         let available: Vec<Box<dyn Backend>> = backends().into_iter().filter(|b| b.available()).collect();
         if available.is_empty() {
-            "no Mac app runtime is installed (install cutefish-reef or darling)".to_string()
+            "the Mac app runtime is not installed".to_string()
         } else {
             for b in available {
                 if bundle.cpus.iter().any(|c| b.cpus().contains(c)) {
@@ -377,7 +377,7 @@ fn ensure_runtime(bundle: &Bundle) {
     }
     core::notify(
         "Getting Mac app support",
-        "The first Mac app needs Reef, the Mac app runtime (about 140 MB). You will be asked for your password.",
+        "The first Mac app needs the Mac app runtime (about 140 MB). You will be asked for your password.",
         "system-software-install",
     );
     // The live image ships without APT package lists; they are fetched first when missing.
@@ -393,7 +393,7 @@ fn ensure_runtime(bundle: &Bundle) {
         .map(|s| s.success())
         .unwrap_or(false);
     if !installed {
-        core::notify("Mac app support was not installed", "Reef could not be installed. Try again when online.", "dialog-warning");
+        core::notify("Mac app support was not installed", "The Mac app runtime could not be downloaded. Try again when online.", "dialog-warning");
     }
 }
 
