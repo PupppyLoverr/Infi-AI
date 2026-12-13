@@ -64,7 +64,7 @@ three music layouts (Full Art, Lyrics, Playing Next).
       frame was the capture racing the layout switch).
 - [x] Glass Card style: avatar, name and password field on a glass plate in the middle of the
       screen (seen on an installed VM). The plate is a dark veil with a rim, not a live blur.
-- [ ] Login screen follows the chosen style (it runs as another user, so it needs a shared file).
+- [x] Login screen follows the chosen style: settingsd publishes it to `/var/lib/nexiloop/lock-style/<user>.conf`, which the login screen reads. Glass Card seen on the login screen in the VM.
 - [ ] Options: clock font weight, 12/24 h, show date, show greeting, wallpaper blur amount.
 - [ ] Lock-screen widgets row: battery, next event, weather, now playing.
 - [ ] Settings > Lock Screen page with preview; login screen reads the same system-wide setting.

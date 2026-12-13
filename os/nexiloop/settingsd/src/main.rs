@@ -576,8 +576,54 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     }
 }
 
+/// The [Lock] section the login screen reads for this user: every lock.conf value the shell accepts.
+pub fn lock_style_text(values: &BTreeMap<String, String>) -> String {
+    let mut text = String::from("[Lock]\n");
+    for action in translate("lock.conf", values) {
+        if let Action::Shell { section: "Lock", key, value } = action {
+            if !value.contains('\n') {
+                text.push_str(&format!("{key}={value}\n"));
+            }
+        }
+    }
+    text
+}
+
+/// The login screen runs as another user and cannot read this home, so the lock style is also
+/// written to /var/lib/nexiloop/lock-style/<user>.conf (a sticky directory; the shell only
+/// trusts a file its user owns). Missing directory or name: nothing is published.
+fn publish_lock_style(values: &BTreeMap<String, String>) {
+    let dir = PathBuf::from(std::env::var_os("NEXILOOP_LOCK_STYLE_DIR").unwrap_or_else(|| "/var/lib/nexiloop/lock-style".into()));
+    let Some(user) = std::env::var("USER").ok().filter(|u| !u.is_empty() && !u.contains('/') && !u.starts_with('.')) else {
+        return;
+    };
+    if !dir.is_dir() {
+        return;
+    }
+    let path = dir.join(format!("{user}.conf"));
+    let temporary = dir.join(format!(".{user}.conf.new"));
+    // Others can create names here: a new file only, never through a link somebody left.
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let _ = std::fs::remove_file(&temporary);
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(&temporary)
+        .and_then(|mut file| file.write_all(lock_style_text(values).as_bytes()))
+        .and_then(|()| std::fs::rename(&temporary, &path));
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&temporary);
+        eprintln!("settingsd: lock style for the login screen: {e}");
+    }
+}
+
 fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, BTreeMap<String, String>>) {
     let values = if name.ends_with(".json") { read_json_flat(&cupertino(name)) } else { conf::read_flat(&cupertino(name)) };
+    if name == "lock.conf" && last.get(name) != Some(&values) {
+        publish_lock_style(&values);
+    }
     let previous = last.get(name).cloned().unwrap_or_default();
     // Only what changed since the last read, so a Cutefish-side change is not overwritten by stale values.
     let changed: BTreeMap<String, String> = values.iter().filter(|(k, v)| previous.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -990,6 +1036,8 @@ mod tests {
         assert!(a.contains(&shell("Lock", "Wallpaper", "/usr/share/backgrounds/x.jpg")));
         assert!(a.contains(&shell("Lock", "ShowLyricsLocked", "false")));
         assert!(translate("lock.conf", &map(&[("layout", "depth")])).contains(&shell("Lock", "Layout", "depth")));
+        // What the login screen is given: the accepted values only.
+        assert_eq!(lock_style_text(&map(&[("Layout", "card"), ("ClockStyle", "large"), ("MediaLayout", "nonsense")])), "[Lock]\nLayout=card\nClockStyle=large\n");
         assert!(translate("lock.conf", &map(&[("MediaLayout", "spin"), ("Wallpaper", "relative.jpg")])).is_empty());
     }
 

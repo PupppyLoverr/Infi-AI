@@ -7,6 +7,8 @@
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
+#include <pwd.h>
+#include <sys/stat.h>
 #include "auth/auth_view.h"
 
 #include <algorithm>
@@ -1329,20 +1331,22 @@ namespace {
 // change applies on the next lock (the lockLayout IPC goes through this file).
 // A [Lock] key of ~/.config/nexiloop/shell.conf (what Settings writes), then of the older
 // ~/.config/cutefish/shell.conf, or the fallback.
-std::string nexiloopLockOption(const std::string &key, const std::string &fallback)
+// The user the screen is for; the login screen sets it as the user is picked.
+std::string &nexiloopLockUser()
 {
-    const std::string own = shell::nexiloop::Config::instance().value("Lock/" + key);
-    if (!own.empty())
-        return own;
-    const char *home = getenv("HOME");
-    if (!home)
-        return fallback;
-    FILE *f = fopen((std::string(home) + "/.config/cutefish/shell.conf").c_str(), "r");
+    static std::string user;
+    return user;
+}
+
+// `key` of the [Lock] section of the ini file at `path`, or nothing.
+std::string lockKeyOf(const std::string &path, const std::string &key)
+{
+    FILE *f = fopen(path.c_str(), "r");
     if (!f)
-        return fallback;
+        return {};
     char line[512];
     bool inLock = false;
-    std::string value = fallback;
+    std::string value;
     while (fgets(line, sizeof line, f)) {
         std::string l(line);
         while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
@@ -1367,6 +1371,39 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
     }
     fclose(f);
     return value;
+}
+
+// What nexiloop-settingsd publishes for the login screen, which runs as another user and cannot
+// read a home: /var/lib/nexiloop/lock-style/<user>.conf. Anyone may write in that directory, so
+// only a plain small file owned by the user it is named after counts.
+std::string sharedLockOption(const std::string &key)
+{
+    const std::string &user = nexiloopLockUser();
+    if (user.empty() || user.find('/') != std::string::npos || user.front() == '.')
+        return {};
+    const struct passwd *entry = getpwnam(user.c_str());
+    if (!entry)
+        return {};
+    const std::string path = "/var/lib/nexiloop/lock-style/" + user + ".conf";
+    struct stat info;
+    if (lstat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != entry->pw_uid
+        || info.st_size > 4096)
+        return {};
+    return lockKeyOf(path, key);
+}
+
+std::string nexiloopLockOption(const std::string &key, const std::string &fallback)
+{
+    const std::string own = shell::nexiloop::Config::instance().value("Lock/" + key);
+    if (!own.empty())
+        return own;
+    if (const char *home = getenv("HOME")) {
+        const std::string older = lockKeyOf(std::string(home) + "/.config/cutefish/shell.conf", key);
+        if (!older.empty())
+            return older;
+    }
+    const std::string shared = sharedLockOption(key);
+    return shared.empty() ? fallback : shared;
 }
 
 // The layout with no music playing: classic, depth, editorial or glance.
@@ -1659,6 +1696,7 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     };
 
     const auto userChanged = [this] {
+        nexiloopLockUser() = m_controller->userName();
         m_user->setUser(m_controller->displayName(), m_controller->userName(), m_controller->iconSource());
         m_picker->setCurrentIndex(m_controller->userIndex());
         NameInput *input = m_userName->input();
