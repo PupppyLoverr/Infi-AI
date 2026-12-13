@@ -71,6 +71,18 @@ pub enum Control {
         shape: usize,
         enabled: bool,
     },
+    /// A small drawing of the lock screen: where the clock, date, widget line and password field sit.
+    LockPreview {
+        layout: usize,
+        /// 0 automatic, 1 light, 2 regular, 3 bold.
+        weight: usize,
+        twelve_hour: bool,
+        date: bool,
+        greeting: bool,
+        widgets: bool,
+        /// 0–100.
+        blur: u32,
+    },
     /// The picture the desktop shows: large, with its name and a note (a pair of light and dark pictures).
     Preview {
         image: Option<std::path::PathBuf>,

@@ -330,6 +330,8 @@ fn control(row: &Row, name: &str, view: &View<'_>) -> Option<Element<Message>> {
         Control::Text { value } => styled(value, TextRole::Body, true)?,
         Control::NotchPreview { material, strength, light, tint, corners, size, shape, enabled } =>
             notch_preview(*material, *strength, *light, *tint, *corners, *size, *shape, *enabled),
+        Control::LockPreview { layout, weight, twelve_hour, date, greeting, widgets, blur } =>
+            lock_preview(*layout, *weight, *twelve_hour, *date, *greeting, *widgets, *blur),
         Control::Preview {
             image,
             title,
@@ -573,6 +575,96 @@ fn notch_preview(material: usize, strength: u32, light: bool, tint: usize, corne
                     paint: Paint::Solid(Color::from_rgba8([255, 255, 255, rim])),
                 });
             }
+        }),
+        children: vec![],
+    })
+}
+
+/// The lock screen in small: bars stand for the clock's digits and the lines of text, placed as the layout places them.
+fn lock_preview(layout: usize, weight: usize, twelve_hour: bool, date: bool, greeting: bool, widgets: bool, blur: u32) -> Element<Message> {
+    use cupertino_kit::theme::Color;
+    const W: f64 = 264.0;
+    const H: f64 = 150.0;
+    let names = ["Classic", "Depth", "Editorial", "Glance", "Big Clock", "Banner", "Corner", "Glass Card"];
+    let label = format!("Lock screen preview: {}", names.get(layout).copied().unwrap_or("Classic"));
+    Element::new(Canvas {
+        size: Some(Size::new(W, H)),
+        label,
+        paint: Box::new(move |cx: &mut PaintCx<'_>| {
+            let mut fill = |rect, radius, color| cx.push(PaintOp::Fill {
+                shape: Shape::RoundedRect { rect, radius },
+                paint: Paint::Solid(Color::from_rgba8(color)),
+            });
+            // The wallpaper: sea and sand, with less detail the more it is blurred.
+            fill(Rect::new(0.0, 0.0, W, H), 12.0, [38, 110, 140, 255]);
+            let detail = (255.0 * (1.0 - f64::from(blur.min(100)) / 125.0)) as u8;
+            fill(Rect::new(168.0, 0.0, 96.0, 96.0), 12.0, [226, 178, 160, detail]);
+            fill(Rect::new(96.0, 70.0, 22.0, 9.0), 4.0, [240, 244, 246, detail]);
+            fill(Rect::new(124.0, 104.0, 22.0, 9.0), 4.0, [240, 244, 246, detail]);
+            // Clock: digit height and stroke follow the layout and the weight.
+            let (digit_h, digit_w) = match layout {
+                4 => (40.0, 22.0),
+                2 | 5 => (30.0, 16.0),
+                6 => (16.0, 9.0),
+                _ => (22.0, 12.0),
+            };
+            let digit_w = digit_w * [1.0, 0.8, 1.0, 1.25][weight.min(3)];
+            let gap = digit_w * 0.35;
+            let digits = 4.0;
+            let suffix = if twelve_hour { gap * 2.0 + digit_w * 1.2 } else { 0.0 };
+            let clock_w = digits * digit_w + 4.0 * gap + suffix;
+            // Left edge and top of the clock block.
+            let (x, y) = match layout {
+                2 => (18.0, 18.0),
+                3 => (W - 18.0 - clock_w, 18.0),
+                5 => ((W - clock_w) / 2.0, 34.0),
+                6 => (16.0, H - 56.0),
+                7 => ((W - clock_w) / 2.0, 44.0),
+                4 => ((W - clock_w) / 2.0, 30.0),
+                _ => ((W - clock_w) / 2.0, 26.0),
+            };
+            if layout == 7 {
+                fill(Rect::new(52.0, 22.0, W - 104.0, H - 44.0), 14.0, [255, 255, 255, 60]);
+            }
+            if layout == 5 {
+                fill(Rect::new(0.0, 26.0, W, digit_h + 30.0), 0.0, [0, 0, 0, 70]);
+            }
+            let white = [255, 255, 255, 240];
+            let soft = [255, 255, 255, 170];
+            let line = |w: f64| match layout {
+                2 | 6 => x,
+                3 => x + clock_w - w,
+                _ => x + (clock_w - w) / 2.0,
+            };
+            let mut top = y;
+            if date || greeting {
+                let w = if date && greeting { 86.0 } else { 46.0 };
+                fill(Rect::new(line(w), top - 9.0, w, 4.0), 2.0, soft);
+            }
+            let mut at = x;
+            for i in 0..4 {
+                fill(Rect::new(at, top, digit_w, digit_h), digit_w.min(5.0) / 2.0 + 1.0, white);
+                at += digit_w + gap;
+                if i == 1 {
+                    fill(Rect::new(at, top + digit_h * 0.25, gap, gap), gap / 2.0, white);
+                    fill(Rect::new(at, top + digit_h * 0.65, gap, gap), gap / 2.0, white);
+                    at += gap * 2.0;
+                }
+            }
+            if twelve_hour {
+                fill(Rect::new(at + gap, top + digit_h * 0.45, digit_w * 1.2, digit_h * 0.55), 2.0, white);
+            }
+            top += digit_h + 6.0;
+            if widgets {
+                fill(Rect::new(line(34.0) - if matches!(layout, 2 | 6) { 0.0 } else { 20.0 }, top, 34.0, 3.0), 1.5, soft);
+                fill(Rect::new(line(34.0) + if matches!(layout, 2 | 6) { 40.0 } else { 20.0 }, top, 34.0, 3.0), 1.5, soft);
+            }
+            // Picture, name and password field, always at the bottom centre.
+            if layout != 6 {
+                fill(Rect::new(W / 2.0 - 7.0, H - 44.0, 14.0, 14.0), 7.0, [201, 112, 74, 255]);
+            }
+            let field_x = if layout == 6 { W - 100.0 } else { W / 2.0 - 34.0 };
+            fill(Rect::new(field_x, H - 22.0, 68.0, 9.0), 4.5, [255, 255, 255, 110]);
         }),
         children: vec![],
     })
@@ -938,6 +1030,7 @@ fn row(row: &Row, names: &Names, view: &View<'_>) -> Element<Message> {
             | Control::Tiles { .. }
             | Control::Preview { .. }
             | Control::NotchPreview { .. }
+            | Control::LockPreview { .. }
     ) {
         let mut children = Vec::new();
         if !label.is_empty() {

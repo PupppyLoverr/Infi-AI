@@ -692,6 +692,24 @@ pub fn lock_sections(settings: &Settings) -> Vec<Section> {
     };
     vec![
         Section {
+            header: header("Preview"),
+            rows: vec![row(
+                ControlId::Reading,
+                "",
+                Control::LockPreview {
+                    layout: pos(LOCK_LAYOUTS, &s.layout),
+                    weight: pos(CLOCK_WEIGHTS, &s.clock_weight),
+                    twelve_hour: s.time_format == "12",
+                    date: s.show_date,
+                    greeting: s.show_greeting,
+                    widgets: s.show_widgets,
+                    blur: s.wallpaper_blur,
+                },
+                key("Layout"),
+            )],
+            footer: None,
+        },
+        Section {
             header: header("Layout"),
             rows: vec![
                 row(
