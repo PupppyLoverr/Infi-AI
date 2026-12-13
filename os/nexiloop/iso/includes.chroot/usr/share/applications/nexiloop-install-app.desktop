@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Install App
+NoDisplay=true
 Exec=env NEXILOOP_NOTIFY=1 nexiloop-control install %F
 Icon=system-software-install
 Categories=System;Settings;

@@ -2,5 +2,5 @@
 Type=Application
 Name=Battery Mode
 Exec=env NEXILOOP_NOTIFY=1 nexiloop-control battery toggle
-Icon=battery
+Icon=nexiloop-battery-mode
 Categories=System;Settings;

@@ -2,6 +2,6 @@
 Type=Application
 Name=App Store
 Exec=nexiloop-store
-Icon=system-software-install
+Icon=nexiloop-store
 Categories=System;PackageManager;
 Keywords=Software;Applications;Updates;Flatpak;

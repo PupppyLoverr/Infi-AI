@@ -62,6 +62,9 @@ mount "$p1" "$root_mnt/boot/efi"
 # Mark first boot and remove live-only autologin/installer hooks so installed system boots cleanly.
 echo "pending" > "$root_mnt/etc/nexiloop-first-boot"
 rm -f "$root_mnt/etc/xdg/autostart/cutefish-installer.desktop"
+# The installed system has nothing left to install.
+f="$root_mnt/usr/share/applications/cutefish-installer.desktop"
+[ -f "$f" ] && ! grep -q "^NoDisplay=" "$f" && sed -i "/^\\[Desktop Entry\\]/a NoDisplay=true" "$f"
 
 root_uuid="$(blkid -s UUID -o value "$p2")"
 efi_uuid="$(blkid -s UUID -o value "$p1")"
