@@ -37,7 +37,7 @@ static double colorComponent(double value)
     return std::round(value * 65535.0) / 65535.0;
 }
 
-render::GlassParams fishuiGlass()
+render::GlassParams fishuiGlassBase()
 {
     render::GlassParams glass;
     glass.enabled = true;
@@ -60,8 +60,12 @@ render::GlassParams fishuiGlass()
     glass.tintGreen = glassFixed(1);
     glass.tintBlue = glassFixed(1);
     glass.tintAlpha = glassFixed(colorComponent(0.12));
-    // nexiloop: the selected material (Normal leaves Cutefish's as it is).
-    return nexiloop::applyMaterial(glass);
+    return glass;
+}
+
+render::GlassParams fishuiGlass()
+{
+    return nexiloop::applyMaterial(fishuiGlassBase());
 }
 
 render::GlassParams popupGlass(double red, double green, double blue, double alpha)

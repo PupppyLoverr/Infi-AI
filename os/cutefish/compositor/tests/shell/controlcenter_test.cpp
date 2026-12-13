@@ -308,7 +308,7 @@ protected:
 
 } // namespace
 
-TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
+TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles)
 {
     int changes = 0;
     base::Subscription subscription = center->panelsChanged.connect([&] { ++changes; });
@@ -325,8 +325,18 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
     EXPECT_EQ(base::Rect(1440 - 360 - 6, 38, 360, bounds.height()), bounds);
     EXPECT_GT(bounds.height(), 400);
     EXPECT_TRUE(window->surface()->glass().enabled);
-    EXPECT_EQ(base::Rect(0, 0, 360, bounds.height()), window->surface()->backgroundBlurRect());
-    EXPECT_EQ(16, window->surface()->backgroundBlurRadius());
+    const auto &tiles = window->surface()->backgroundBlurItems();
+    ASSERT_EQ(12u, tiles.size());
+    const auto &wifi = tiles[0];
+    const auto &bluetooth = tiles[1];
+    const auto &media = tiles[2];
+    EXPECT_TRUE(wifi.circular);
+    EXPECT_LT(wifi.rect.right(), media.rect.x());
+    EXPECT_EQ(wifi.rect.y(), media.rect.y());
+    EXPECT_EQ(bluetooth.rect.bottom(), media.rect.bottom());
+    EXPECT_EQ(tiles[9].rect.width(), tiles[10].rect.width());
+    EXPECT_GT(tiles[9].rect.width(), media.rect.width());
+    EXPECT_LT(tiles.back().rect.width(), media.rect.width());
 
     key(KEY_ESC);
     test::runFor(std::chrono::milliseconds(20));
@@ -358,6 +368,10 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_FALSE(center->controlCenterPager()->isShowingDetail());
     clickView(Panel::ControlCenter, view->doNotDisturbCard());
     clickView(Panel::ControlCenter, view->cameraCard());
+    EXPECT_FALSE(view->darkModeCard()->isVisible());
+    clickView(Panel::ControlCenter, view->editButton());
+    frame();
+    ASSERT_TRUE(view->darkModeCard()->isVisible());
     // nexiloop: the dark mode card has the Appearance detail; its plate toggles.
     clickPlate(view->darkModeCard());
     test::runFor(std::chrono::milliseconds(5));
@@ -365,6 +379,8 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_TRUE(services->camera);
     EXPECT_EQ(1, services->darkRequested);
     EXPECT_TRUE(view->doNotDisturbCard()->isChecked());
+    clickView(Panel::ControlCenter, view->editButton());
+    frame();
 
     const int before = center->popupWindow(Panel::ControlCenter)->drawnBounds().height();
     services->hardware = false;
@@ -372,7 +388,10 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     services->changed();
     test::runFor(std::chrono::milliseconds(5));
     frame();
-    EXPECT_FALSE(view->wirelessCard()->isVisible());
+    EXPECT_TRUE(view->wirelessCard()->isVisible());
+    EXPECT_FALSE(view->wirelessCard()->isEnabled());
+    clickPlate(view->wirelessCard());
+    EXPECT_TRUE(services->wireless);
     EXPECT_EQ(before, center->popupWindow(Panel::ControlCenter)->drawnBounds().height());
 }
 
@@ -490,6 +509,8 @@ TEST_F(ControlCenterTest, SlidersMoveTheLevelsAndTheMediaCardControlsThePlayer)
     shell::ControlCenterView *view = center->controlCenterView();
     shell::LevelSlider *sound = view->soundSlider()->slider();
     EXPECT_NEAR(0.36, sound->position(), 1e-9);
+    clickView(Panel::ControlCenter, view->muteButton());
+    EXPECT_TRUE(services->mutedValue);
 
     const ui::PointF origin = sound->mapToWindow({0, 0});
     const base::Rect popup = center->popupWindow(Panel::ControlCenter)->drawnBounds();

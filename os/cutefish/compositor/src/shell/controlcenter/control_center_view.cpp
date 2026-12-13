@@ -60,10 +60,10 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
 
     m_doNotDisturb = addChild<CardItem>();
     m_doNotDisturb->setArtwork("do-not-disturb");
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_doNotDisturb->onClicked = [this] { m_services.setDoNotDisturb(!m_services.doNotDisturb()); };
 
-    m_camera = addChild<CardItem>();
+    m_camera = addChild<CardItem>(true);
     m_camera->setArtwork("camera");
     m_camera->setTitle(tr("Camera"));
     m_camera->onClicked = [this] { m_services.setCameraEnabled(!m_camera->isChecked()); };
@@ -93,12 +93,13 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
     // TRANSLATORS: the title of the screen brightness slider.
     m_brightness = addChild<TileSlider>(tr("Display"));
     m_brightness->slider()->setRange(1, 100, 1);
-    m_brightness->slider()->setIcon(panel::artwork("brightness", false));
+    m_brightness->setEndpoints("brightness", "brightness");
     m_brightness->slider()->onMoved = [this](double value) {
         m_services.setBrightness(int(std::lround(value)));
     };
 
     m_sound = addChild<TileSlider>(tr("Sound"));
+    m_sound->setEndpoints("audio-volume-low-symbolic", "audio-volume-high-symbolic");
     m_sound->setHasDetail(true);
     m_sound->onDetail = [this] {
         if (onSoundDetail)
@@ -112,7 +113,39 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
         m_services.setMuted(value == 0);
     };
 
-    refresh();
+    m_screenshot = addChild<IconButton>(true);
+    m_screenshot->setName("screenshot");
+    m_screenshot->setFile(panel::artwork("screenshot"));
+    m_screenshot->onClicked = [this] {
+        if (onScreenshot)
+            onScreenshot();
+    };
+    m_lock = addChild<IconButton>(true);
+    m_lock->setName("lock");
+    m_lock->setFile(panel::artwork("lock"));
+    m_lock->onClicked = [this] {
+        if (onLock)
+            onLock();
+    };
+    m_mute = addChild<IconButton>(true);
+    m_mute->setName("mute");
+    m_mute->onClicked = [this] {
+        if (m_services.hasSink())
+            m_services.setMuted(!m_services.muted());
+    };
+    m_edit = addChild<IconButton>(true);
+    m_edit->onClicked = [this] {
+        m_editing = !m_editing;
+        retranslate();
+        if (onHeightChanged)
+            onHeightChanged();
+    };
+    m_settings = addChild<IconButton>(true);
+    m_settings->onClicked = [this] {
+        if (onEditSettings)
+            onEditSettings();
+    };
+    retranslate();
 }
 
 ControlCenterView::~ControlCenterView() = default;
@@ -122,7 +155,7 @@ void ControlCenterView::retranslate()
     m_wireless->setTitle(tr("Wi-Fi"));
     m_bluetooth->setTitle(tr("Bluetooth"));
     m_darkMode->setTitle(tr("Dark Mode"));
-    m_doNotDisturb->setTitle(tr("Do Not Disturb"));
+    m_doNotDisturb->setTitle(tr("Focus"));
     m_camera->setTitle(tr("Camera"));
     m_microphone->setTitle(tr("Microphone"));
     m_stageManager->setTitle(tr("Stage Manager"));
@@ -130,6 +163,8 @@ void ControlCenterView::retranslate()
     m_brightness->setTitle(tr("Display"));
     m_sound->setTitle(tr("Sound"));
     m_users->retranslate();
+    m_edit->setText(m_editing ? tr("Done") : tr("Edit Controls"));
+    m_settings->setText(tr("Control Panel Settings"));
     refresh();
 }
 
@@ -140,72 +175,123 @@ void ControlCenterView::refresh()
     m_users->setUsers(m_services.deviceUsers());
     m_users->setVisible(!m_users->users().empty());
 
-    m_wireless->setVisible(m_services.wirelessHardwareEnabled());
-    m_wireless->setChecked(m_services.wirelessEnabled());
+    const bool wirelessAvailable = m_services.wirelessHardwareEnabled();
+    m_wireless->setEnabled(wirelessAvailable);
+    m_wireless->setChecked(wirelessAvailable && m_services.wirelessEnabled());
     const std::string network = m_services.wirelessName();
-    m_wireless->setStatus(!m_wireless->isChecked() ? tr("Off") : !network.empty() ? network : tr("On"));
+    m_wireless->setStatus(!wirelessAvailable ? tr("Unavailable")
+                           : !m_wireless->isChecked() ? tr("Off") : !network.empty() ? network : tr("On"));
 
-    m_bluetooth->setVisible(m_services.bluetoothAvailable());
-    m_bluetooth->setChecked(m_services.bluetoothEnabled());
-    m_bluetooth->setStatus(m_bluetooth->isChecked() ? tr("On") : tr("Off"));
+    const bool bluetoothAvailable = m_services.bluetoothAvailable();
+    m_bluetooth->setEnabled(bluetoothAvailable);
+    m_bluetooth->setChecked(bluetoothAvailable && m_services.bluetoothEnabled());
+    m_bluetooth->setStatus(!bluetoothAvailable ? tr("Unavailable") : m_bluetooth->isChecked() ? tr("On") : tr("Off"));
 
     m_darkMode->setChecked(ui::Theme::current().darkMode);
     m_darkMode->setStatus(m_darkMode->isChecked() ? tr("On") : tr("Off"));
     m_doNotDisturb->setChecked(m_services.doNotDisturb());
-    m_doNotDisturb->setStatus(m_doNotDisturb->isChecked() ? tr("On") : tr("Off"));
     m_camera->setChecked(m_services.cameraEnabled());
     m_camera->setStatus(m_camera->isChecked() ? tr("On") : tr("Off"));
     m_microphone->setChecked(m_services.microphoneEnabled());
     m_microphone->setStatus(m_microphone->isChecked() ? tr("On") : tr("Off"));
-    m_stageManager->setVisible(StageManager::instance() != nullptr);
     m_stageManager->setChecked(StageManager::instance() && StageManager::instance()->isEnabled());
     m_stageManager->setStatus(m_stageManager->isChecked() ? tr("On") : tr("Off"));
 
     m_media->setState(m_services.media());
 
-    m_brightness->setVisible(true);
     m_brightness->setEnabled(m_services.brightnessEnabled());
     m_brightness->setOpacity(m_services.brightnessEnabled() ? 1 : 0.55);
     m_brightness->slider()->setValue(m_services.brightness());
 
     const bool sink = m_services.hasSink();
-    m_sound->setVisible(true);
     m_sound->setEnabled(sink);
     m_sound->setOpacity(sink ? 1 : 0.55);
     m_sound->slider()->setValue(sink ? m_services.volume() : 0);
-    m_sound->slider()->setIcon(panel::artwork(volumeIconName(sink, m_services.volume()), false));
+    const bool muted = m_services.muted();
+    m_mute->setEnabled(sink);
+    m_mute->setHighlighted(muted);
+    m_mute->setFile(panel::artwork(muted || !sink ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", true));
+
+    for (ui::View *view : std::initializer_list<ui::View *> {
+             m_wireless, m_bluetooth, m_microphone, m_media, m_screenshot, m_lock, m_mute,
+             m_camera, m_doNotDisturb, m_brightness, m_sound})
+        view->setVisible(!m_editing);
+    m_darkMode->setVisible(m_editing);
+    m_stageManager->setVisible(m_editing && StageManager::instance());
+    m_settings->setVisible(m_editing);
 
     requestLayout();
     if (layoutHeight() != before && onHeightChanged)
         onHeightChanged();
 }
 
-double ControlCenterView::layoutHeight() const
+std::vector<ControlCenterView::Tile> ControlCenterView::tiles() const
 {
     const double width = kWidth - 2 * kGap;
-    std::vector<double> heights;
-    if (m_users->isVisible())
-        heights.push_back(m_users->heightForWidth(width));
-    int cards = 0;
-    for (const CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_stageManager})
-        cards += card->isVisible();
-    const int rows = (cards + 1) / 2;
-    if (rows > 0)
-        heights.push_back(rows * CardItem::kHeight + (rows - 1) * kGap);
-    heights.push_back(MediaTile::kHeight);
-    if (m_brightness->isVisible())
-        heights.push_back(m_brightness->heightForWidth(width));
-    if (m_sound->isVisible())
-        heights.push_back(m_sound->heightForWidth(width));
-    double height = 0;
-    for (double value : heights)
-        height += value;
-    return height + (heights.size() - 1) * kGap;
+    const double column = (width - kGap) / 2;
+    const double right = kGap + column + kGap;
+    const double buttonInset = (column - 2 * CardItem::kHeight - kGap) / 2;
+    const double row = CardItem::kHeight + kGap;
+    const double pill = CardItem::kHeight / 2;
+    std::vector<Tile> out;
+    double y = kGap;
+    if (m_users->isVisible()) {
+        const double height = m_users->heightForWidth(width);
+        out.push_back({m_users, {kGap, y, width, height}, panel::kTileRadius});
+        y += height + kGap;
+    }
+    const auto footer = [&](IconButton *view) {
+        const double w = std::min(width, std::ceil(view->textWidth()) + 18);
+        out.push_back({view, {(kWidth - w) / 2, y, w, 26}, 13, true});
+        y += 26 + kGap;
+    };
+    if (m_editing) {
+        out.push_back({m_darkMode, {kGap, y, column, CardItem::kHeight}, pill, true});
+        if (StageManager::instance())
+            out.push_back({m_stageManager, {right, y, column, CardItem::kHeight}, pill, true});
+        y += row;
+        footer(m_settings);
+    } else {
+        out.push_back({m_wireless, {kGap, y, column, CardItem::kHeight}, pill, true});
+        out.push_back({m_bluetooth, {kGap, y + row, column, CardItem::kHeight}, pill, true});
+        out.push_back({m_media, {right, y, column, MediaTile::kHeight}, MediaTile::kRadius});
+        y += 2 * row;
+        out.push_back({m_microphone, {kGap, y, column, CardItem::kHeight}, pill, true});
+        out.push_back({m_screenshot, {right + buttonInset, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
+        out.push_back({m_lock, {right + buttonInset + row, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
+        y += row;
+        out.push_back({m_mute, {kGap + buttonInset, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
+        out.push_back({m_camera, {kGap + buttonInset + row, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
+        out.push_back({m_doNotDisturb, {right, y, column, CardItem::kHeight}, pill, true});
+        y += row;
+        for (TileSlider *slider : {m_brightness, m_sound}) {
+            const double height = slider->heightForWidth(width);
+            out.push_back({slider, {kGap, y, width, height}, TileSlider::kRadius});
+            y += height + kGap;
+        }
+    }
+    footer(m_edit);
+    return out;
+}
+
+double ControlCenterView::layoutHeight() const
+{
+    return tiles().back().rect.bottom();
+}
+
+std::vector<render::BackdropItem> ControlCenterView::backdropItems() const
+{
+    std::vector<render::BackdropItem> items;
+    for (const Tile &tile : tiles()) {
+        const auto &r = tile.rect;
+        items.push_back({base::RectF(r.x, r.y, r.width, r.height), tile.radius, 1, tile.circular, {}});
+    }
+    return items;
 }
 
 double ControlCenterView::windowHeight(double scale) const
 {
-    double size = std::ceil(layoutHeight() + kGap * 2);
+    double size = std::ceil(layoutHeight() + kGap);
     for (int i = 0; i < 120 && std::abs(size * scale - std::round(size * scale)) > 0.001; ++i)
         ++size;
     return size;
@@ -220,40 +306,8 @@ void ControlCenterView::layout()
         m_media->setState(m_services.media());
     }
 
-    const double width = kWidth - 2 * kGap;
-    double y = kGap;
-
-    if (m_users->isVisible()) {
-        const double height = m_users->heightForWidth(width);
-        m_users->setGeometry({kGap, y, width, height});
-        y += height + kGap;
-    }
-
-    const double cellWidth = (width - kGap) / 2;
-    int index = 0;
-    for (CardItem *card : {m_wireless, m_bluetooth, m_darkMode, m_doNotDisturb, m_camera, m_microphone, m_stageManager}) {
-        if (!card->isVisible())
-            continue;
-        const int row = index / 2;
-        const int column = index % 2;
-        card->setGeometry({kGap + column * (cellWidth + kGap), y + row * (CardItem::kHeight + kGap), cellWidth,
-                           CardItem::kHeight});
-        ++index;
-    }
-    const int rows = (index + 1) / 2;
-    if (rows > 0)
-        y += rows * CardItem::kHeight + (rows - 1) * kGap + kGap;
-
-    m_media->setGeometry({kGap, y, width, MediaTile::kHeight});
-    y += MediaTile::kHeight + kGap;
-
-    for (TileSlider *slider : {m_brightness, m_sound}) {
-        if (!slider->isVisible())
-            continue;
-        const double height = slider->heightForWidth(width);
-        slider->setGeometry({kGap, y, width, height});
-        y += height + kGap;
-    }
+    for (const Tile &tile : tiles())
+        tile.view->setGeometry(tile.rect);
 }
 
 static double windowScale(const ui::View *view)
@@ -374,6 +428,24 @@ double ControlCenterPager::windowHeight(double scale) const
     if (m_progress >= 1)
         return detail;
     return std::round(main + (detail - main) * m_progress);
+}
+
+std::vector<render::BackdropItem> ControlCenterPager::backdropItems(double scale, double height) const
+{
+    auto items = m_main->backdropItems();
+    if (!m_detail || m_progress == 0)
+        return items;
+    const base::RectF clip(0, 0, windowWidth(), height);
+    const double offset = std::round(-kSlide * m_progress * scale) / scale;
+    for (auto &item : items) {
+        item.rect = item.rect.translated(offset, 0);
+        item.opacity = float(1 - m_progress);
+        item.clip = clip;
+    }
+    const double detailOffset = std::round(kSlide * (1 - m_progress) * scale) / scale;
+    items.push_back({base::RectF(detailOffset, 0, status_panel::kWidth, std::ceil(m_detail->shownBottom())),
+                     panel::kPanelRadius, float(m_progress), false, clip});
+    return items;
 }
 
 void ControlCenterPager::layout()

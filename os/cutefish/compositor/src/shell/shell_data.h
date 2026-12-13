@@ -20,6 +20,7 @@ void setShellDataDirectoryForTesting(std::string directory);
 float glassFixed(double value);
 
 render::GlassParams fishuiGlass();
+render::GlassParams fishuiGlassBase();
 // `tint` is premultiplied, from rgba components rounded to 16 bits each.
 render::GlassParams popupGlass(double red, double green, double blue, double alpha);
 

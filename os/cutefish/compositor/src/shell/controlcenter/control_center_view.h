@@ -7,7 +7,9 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
+#include "render/glass.h"
 #include "ui/view.h"
 
 namespace cutefish::ui {
@@ -19,6 +21,7 @@ namespace cutefish::shell {
 class CardItem;
 class ControlCenterServices;
 class DeviceUsersTile;
+class IconButton;
 class MediaTile;
 class StatusPanelView;
 class TileSlider;
@@ -35,6 +38,7 @@ public:
     void refresh();
     void retranslate();
     double windowHeight(double scale) const;
+    std::vector<render::BackdropItem> backdropItems() const;
 
     CardItem *wirelessCard() const { return m_wireless; }
     CardItem *bluetoothCard() const { return m_bluetooth; }
@@ -44,17 +48,29 @@ public:
     MediaTile *media() const { return m_media; }
     TileSlider *brightnessSlider() const { return m_brightness; }
     TileSlider *soundSlider() const { return m_sound; }
+    IconButton *editButton() const { return m_edit; }
+    IconButton *muteButton() const { return m_mute; }
 
     std::function<void()> onWirelessDetail;
     std::function<void()> onBluetoothDetail;
     std::function<void()> onSoundDetail;
     std::function<void()> onAppearanceDetail;
+    std::function<void()> onScreenshot;
+    std::function<void()> onLock;
+    std::function<void()> onEditSettings;
     std::function<void()> onHeightChanged;
 
 protected:
     void layout() override;
 
 private:
+    struct Tile {
+        ui::View *view;
+        ui::RectF rect;
+        double radius;
+        bool circular = false;
+    };
+    std::vector<Tile> tiles() const;
     double layoutHeight() const;
 
     ControlCenterServices &m_services;
@@ -69,6 +85,12 @@ private:
     MediaTile *m_media;
     TileSlider *m_brightness;
     TileSlider *m_sound;
+    IconButton *m_screenshot;
+    IconButton *m_lock;
+    IconButton *m_mute;
+    IconButton *m_edit;
+    IconButton *m_settings;
+    bool m_editing = false;
     bool m_darkModeShown = false;
 };
 
@@ -93,6 +115,7 @@ public:
 
     double windowWidth() const;
     double windowHeight(double scale) const;
+    std::vector<render::BackdropItem> backdropItems(double scale, double height) const;
 
     std::function<void()> onSizeChanged;
 

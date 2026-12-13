@@ -80,8 +80,13 @@ double glassBodyAlpha(double requestedAlpha, double level)
 
 render::GlassParams applyMaterial(render::GlassParams glass, const std::string &surface)
 {
+    return applyMaterial(glass, material(surface));
+}
+
+render::GlassParams applyMaterial(render::GlassParams glass, Material material)
+{
     const Look knobs = look();
-    switch (material(surface)) {
+    switch (material) {
     case Material::Normal:
         return glass;
     case Material::Acrylic:

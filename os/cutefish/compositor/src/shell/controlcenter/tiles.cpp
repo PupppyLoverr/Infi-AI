@@ -26,7 +26,6 @@ namespace cutefish::shell {
 
 static constexpr std::chrono::milliseconds kChevronFade {150};
 
-static constexpr ui::Color kLightArtwork = ui::Color::rgb(0x383838);
 static constexpr ui::Color kWhite = ui::Color::rgb(0xFFFFFF);
 
 void SvgIcon::setFile(std::string file)
@@ -83,7 +82,8 @@ void DetailChevron::setShown(bool shown)
     m_fade->start();
 }
 
-CardItem::CardItem()
+CardItem::CardItem(bool round)
+    : m_round(round)
 {
     m_svg = addChild<SvgIcon>();
     m_glyph = addChild<ui::Icon>(std::string(), kIconSize);
@@ -91,8 +91,12 @@ CardItem::CardItem()
     m_chevron = addChild<DetailChevron>();
     m_chevron->setVisible(false);
     m_title = addChild<ui::Label>();
+    m_title->setWeight(600);
+    m_title->setColor(kWhite);
+    m_title->setFadesWhenDisabled(false);
     m_title->setElide(ui::Label::Elide::Right);
     m_status = addChild<ui::Label>();
+    m_status->setFadesWhenDisabled(false);
     m_status->setElide(ui::Label::Elide::Right);
 }
 
@@ -153,7 +157,8 @@ void CardItem::setHasDetail(bool detail)
 ui::RectF CardItem::plateRect() const
 {
     const double padding = ui::Theme::current().largeSpacing;
-    return {padding, (geometry().height - kPlateSize) / 2, kPlateSize, kPlateSize};
+    return {m_round ? (geometry().width - kPlateSize) / 2 : padding,
+            (geometry().height - kPlateSize) / 2, kPlateSize, kPlateSize};
 }
 
 bool CardItem::onPlate(const ui::PointF &point) const
@@ -171,10 +176,12 @@ void CardItem::hoverChanged()
 
 void CardItem::updateIcon()
 {
-    const bool white = panel::dark() || m_checked;
-    if (!m_artwork.empty())
-        m_svg->setFile(panel::artwork(m_artwork, white));
-    m_glyph->setColor(white ? kWhite : kLightArtwork);
+    const auto ink = m_checked ? ui::Color::rgb(0x007AFF) : kWhite.withAlpha(isEnabled() ? 0.92 : 0.46);
+    if (!m_artwork.empty()) {
+        m_svg->setFile(panel::artwork(m_artwork, true));
+        m_svg->setTint(ink);
+    }
+    m_glyph->setColor(ink);
 }
 
 void CardItem::layout()
@@ -190,12 +197,13 @@ void CardItem::layout()
     m_glyph->setGeometry(icon);
 
     m_status->setFontSize(theme.smallFontSize());
-    m_status->setColor(panel::secondaryTextColor());
-    m_status->setVisible(!m_status->text().empty());
+    m_title->setVisible(!m_round);
+    m_status->setColor(kWhite.withAlpha(isEnabled() ? 0.76 : 0.65));
+    m_status->setVisible(!m_round && !m_status->text().empty());
     double right = geometry().width - padding;
     if (m_hasDetail) {
         const double size = DetailChevron::kSize;
-        m_chevron->setColor(panel::secondaryTextColor());
+        m_chevron->setColor(kWhite.withAlpha(0.75));
         m_chevron->setGeometry({right - size, (height - size) / 2, size, size});
         right -= size + theme.smallSpacing;
     }
@@ -210,23 +218,20 @@ void CardItem::layout()
 
 void CardItem::paint(ui::Painter &painter)
 {
-    panel::paintTile(painter, localRect());
-    const ui::Color surface = panel::tileInkColor();
-    const bool darkSurface = panel::isDark(surface);
-    const ui::Color highlight = ui::Theme::current().highlight;
+    panel::paintGlassTile(painter, localRect(), geometry().height / 2, true);
     const bool pressed = m_pressed && m_platePressed;
     ui::Color plate;
     if (m_checked)
-        plate = pressed ? panel::shade(highlight, 0.2) : highlight;
+        plate = kWhite.withAlpha(pressed ? 0.8 : 1);
     else
-        plate = panel::on(surface, pressed ? (darkSurface ? 0.25 : 0.2) : (darkSurface ? 0.15 : 0.1));
+        plate = kWhite.withAlpha(pressed ? 0.21 : 0.08);
     const ui::RectF rect = panel::parityPlate(plateRect(), kIconSize, painter.scale());
     painter.fillRoundedRect(rect, rect.width / 2, plate);
 }
 
 void CardItem::pointerPress(const ui::PointerEvent &event)
 {
-    if (event.button != ui::MouseButton::Left)
+    if (event.button != ui::MouseButton::Left || !isEnabled())
         return;
     m_pressed = true;
     m_platePressed = !m_hasDetail || onPlate(event.position);
@@ -242,7 +247,7 @@ void CardItem::pointerRelease(const ui::PointerEvent &event)
     const ui::RectF rect = localRect();
     const bool inside = event.position.x >= 0 && event.position.y >= 0 && event.position.x < rect.width
             && event.position.y < rect.height;
-    if (!inside)
+    if (!inside || !isEnabled())
         return;
     if (m_platePressed) {
         if ((!m_hasDetail || onPlate(event.position)) && onClicked)
@@ -252,8 +257,9 @@ void CardItem::pointerRelease(const ui::PointerEvent &event)
     }
 }
 
-IconButton::IconButton()
+IconButton::IconButton(bool glass)
     : m_surface(ui::Theme::current().background)
+    , m_glass(glass)
 {
     m_icon = addChild<SvgIcon>();
     setTracksHover(true);
@@ -262,25 +268,63 @@ IconButton::IconButton()
 void IconButton::setFile(std::string file)
 {
     m_icon->setFile(std::move(file));
+    if (m_glass)
+        m_icon->setTint(kWhite.withAlpha(isEnabled() ? 1 : 0.44));
+}
+
+void IconButton::setText(std::string text)
+{
+    if (!m_label) {
+        m_label = addChild<ui::Label>();
+        m_label->setColor(kWhite);
+        m_label->setWeight(600);
+        m_label->setTextAlignment(ui::Label::TextAlignment::Center);
+        m_label->setVerticallyCentered(true);
+        m_icon->setVisible(false);
+    }
+    m_label->setText(std::move(text));
+}
+
+void IconButton::setHighlighted(bool highlighted)
+{
+    if (m_highlighted == highlighted)
+        return;
+    m_highlighted = highlighted;
+    requestPaint();
+}
+
+double IconButton::textWidth() const
+{
+    return m_label ? m_label->sizeHint().width : 0;
 }
 
 void IconButton::setSurfaceColor(ui::Color color)
 {
+    if (m_surface == color)
+        return;
     m_surface = color;
     requestPaint();
 }
 
 void IconButton::layout()
 {
-    const double size = geometry().height * 0.75;
-    m_icon->setGeometry({(geometry().width - size) / 2, (geometry().height - size) / 2, size, size});
+    const double size = m_glass ? 22 : geometry().height * 0.75;
+    const ui::RectF icon {(geometry().width - size) / 2, (geometry().height - size) / 2, size, size};
+    m_icon->setGeometry(icon);
+    if (m_label)
+        m_label->setGeometry(localRect());
 }
 
 void IconButton::paint(ui::Painter &painter)
 {
+    if (m_glass) {
+        panel::paintGlassTile(painter, localRect(), geometry().height / 2, true);
+        if (m_highlighted)
+            painter.fillRoundedRect(localRect(), geometry().height / 2, kWhite.withAlpha(0.15));
+    }
     if (!isEnabled() || !isHovered())
         return;
-    const bool dark = panel::isDark(m_surface);
+    const bool dark = m_glass || panel::isDark(m_surface);
     const bool pressed = m_pressed && m_inside;
     const ui::Color color = panel::on(m_surface, pressed ? (dark ? 0.3 : 0.2) : (dark ? 0.2 : 0.1));
     const ui::RectF rect = localRect();
@@ -296,6 +340,8 @@ void IconButton::enabledChanged()
 {
     if (!isEnabled())
         m_pressed = false;
+    if (m_glass)
+        m_icon->setTint(kWhite.withAlpha(isEnabled() ? 1 : 0.44));
     requestPaint();
 }
 
@@ -349,8 +395,11 @@ MediaTile::MediaTile()
     };
     m_title = addChild<ui::Label>();
     m_title->setElide(ui::Label::Elide::Right);
+    m_title->setWeight(600);
+    m_title->setColor(kWhite);
     m_artist = addChild<ui::Label>();
     m_artist->setElide(ui::Label::Elide::Right);
+    m_artist->setColor(kWhite);
     m_artist->setOpacity(0.6);
     m_previous = addChild<IconButton>();
     m_play = addChild<IconButton>();
@@ -390,15 +439,14 @@ void MediaTile::setState(const MediaState &state)
 
 void MediaTile::updateArtwork()
 {
-    const bool white = panel::dark();
-    m_cover->setFile(panel::artwork("media-cover", white));
-    m_previous->setFile(panel::artwork("media-skip-backward-symbolic", white));
+    m_cover->setFile(panel::artwork("media-cover", true));
+    m_previous->setFile(panel::artwork("media-skip-backward-symbolic", true));
     m_play->setFile(panel::artwork(m_state.playing ? "media-playback-pause-symbolic"
                                                    : "media-playback-start-symbolic",
-                                   white));
-    m_next->setFile(panel::artwork("media-skip-forward-symbolic", white));
+                                   true));
+    m_next->setFile(panel::artwork("media-skip-forward-symbolic", true));
     for (IconButton *button : {m_previous, m_play, m_next})
-        button->setSurfaceColor(panel::tileInkColor());
+        button->setSurfaceColor(ui::Color::rgb(0x202639));
 
     std::string path;
     if (m_state.hasPlayer && base::url::isLocalFile(m_state.artUrl))
@@ -417,43 +465,37 @@ void MediaTile::layout()
 {
     const ui::Theme &theme = ui::Theme::current();
     updateArtwork();
-    const double padding = theme.largeSpacing;
-    const double content = geometry().height - 2 * padding;
+    constexpr double padding = 15;
+    constexpr double content = 44;
     const ui::RectF art {padding, padding, content, content};
     m_cover->setGeometry(art);
     m_art->setGeometry(art);
     m_art->setSourceSize({content, content});
 
-    const double iconInset = (kButtonSize - kButtonSize * 0.75) / 2;
-    const double rightMargin = -iconInset - (kButtonSize - iconInset * 2) * 3.125 / 16 + 2;
-    const double spacing = theme.smallSpacing;
-    const double buttonsWidth = 3 * kButtonSize + 2 * spacing;
-    const double buttonsX = geometry().width - padding - rightMargin - buttonsWidth;
-    const double buttonY = padding + (content - kButtonSize) / 2;
+    const double width = geometry().width - padding * 2;
+    const double step = width / 3;
+    const double buttonsX = padding + (step - kButtonSize) / 2;
+    const double buttonY = geometry().height - padding - kButtonSize;
     m_previous->setGeometry({buttonsX, buttonY, kButtonSize, kButtonSize});
-    m_play->setGeometry({buttonsX + kButtonSize + spacing, buttonY, kButtonSize, kButtonSize});
-    m_next->setGeometry({buttonsX + 2 * (kButtonSize + spacing), buttonY, kButtonSize, kButtonSize});
+    m_play->setGeometry({buttonsX + step, buttonY, kButtonSize, kButtonSize});
+    m_next->setGeometry({buttonsX + 2 * step, buttonY, kButtonSize, kButtonSize});
 
     m_artist->setFontSize(theme.smallFontSize());
     m_artist->setVisible(!m_artist->text().empty());
-    const double x = art.x + art.width + padding;
-    const double width = std::max(0.0, buttonsX - padding - x);
     const double titleHeight = m_title->sizeHint().height;
     const double artistHeight = m_artist->isVisible() ? m_artist->sizeHint().height : 0;
-    const double top = padding + (content - titleHeight - artistHeight) / 2;
-    m_title->setGeometry({x, top, width, titleHeight});
-    m_artist->setGeometry({x, top + titleHeight, width, artistHeight});
+    const double top = art.bottom() + (buttonY - art.bottom() - titleHeight - artistHeight) / 2;
+    m_title->setGeometry({padding, top, width, titleHeight});
+    m_artist->setGeometry({padding, top + titleHeight, width, artistHeight});
 }
 
 void MediaTile::paint(ui::Painter &painter)
 {
-    panel::paintTile(painter, localRect());
+    panel::paintGlassTile(painter, localRect(), kRadius);
     if (m_artReady)
         return;
-    const ui::Color surface = panel::tileInkColor();
     const ui::RectF art = m_cover->geometry();
-    painter.fillRoundedRect(art, ui::Theme::current().smallRadius,
-                            panel::on(surface, panel::isDark(surface) ? 0.15 : 0.1), ui::Corners::Continuous);
+    painter.fillRoundedRect(art, 11, kWhite.withAlpha(0.12), ui::Corners::Continuous);
 }
 
 std::string deviceUsageText(const DeviceUser &user)
@@ -495,6 +537,7 @@ void DeviceUsersTile::setUsers(const std::vector<DeviceUser> &users)
         row.icon = addChild<ui::ThemeIcon>(user.icon.empty() ? "application-x-executable" : user.icon,
                                            kIconSize);
         row.sentence = addChild<ui::Label>(deviceUsageText(user));
+        row.sentence->setColor(kWhite);
         row.sentence->setWrap(true);
         row.sentence->setMaximumLineCount(2);
         row.dot = user.camera ? ui::accent::green : user.microphone ? ui::accent::orange : ui::accent::purple;
@@ -512,14 +555,14 @@ void DeviceUsersTile::retranslate()
 
 double DeviceUsersTile::inset() const
 {
-    return ui::Theme::current().largeSpacing + (CardItem::kPlateSize - kIconSize) / 2;
+    return ui::Theme::current().largeSpacing + (kSlotSize - kIconSize) / 2;
 }
 
 double DeviceUsersTile::sentenceWidth(double width) const
 {
     const ui::Theme &theme = ui::Theme::current();
     const double spacing = theme.smallSpacing * 1.5;
-    const double sentenceX = theme.largeSpacing + CardItem::kPlateSize + spacing;
+    const double sentenceX = theme.largeSpacing + kSlotSize + spacing;
     return std::max(0.0, width - inset() - 6 - spacing - sentenceX);
 }
 
@@ -548,10 +591,10 @@ void DeviceUsersTile::layout()
     double y = inset();
     for (const Row &row : m_rows) {
         const double height = rowHeight(row, geometry().width);
-        row.icon->setGeometry({left + (CardItem::kPlateSize - kIconSize) / 2, y + (height - kIconSize) / 2,
+        row.icon->setGeometry({left + (kSlotSize - kIconSize) / 2, y + (height - kIconSize) / 2,
                                kIconSize, kIconSize});
         const double sentenceHeight = row.sentence->heightForWidth(width);
-        row.sentence->setGeometry({left + CardItem::kPlateSize + spacing, y + (height - sentenceHeight) / 2,
+        row.sentence->setGeometry({left + kSlotSize + spacing, y + (height - sentenceHeight) / 2,
                                    width, sentenceHeight});
         y += height + spacing;
     }
@@ -559,7 +602,7 @@ void DeviceUsersTile::layout()
 
 void DeviceUsersTile::paint(ui::Painter &painter)
 {
-    panel::paintTile(painter, localRect());
+    panel::paintGlassTile(painter, localRect(), panel::kTileRadius);
     const double spacing = ui::Theme::current().smallSpacing * 1.5;
     double y = inset();
     for (const Row &row : m_rows) {
