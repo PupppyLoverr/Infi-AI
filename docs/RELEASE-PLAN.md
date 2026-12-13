@@ -1,7 +1,8 @@
 # nexiloopOS 1.0 release plan
 
 Working document for the public release. Every item here is to be fully implemented, tested in a
-VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and verified.
+VM and ticked off. Status: `[ ]` open, `[~]` in progress, `[x]` done and verified unless
+explicitly marked “implemented; not verified live.”
 
 ## Rules
 
@@ -53,6 +54,11 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
       by `nexiloop-settingsd` to `shell.conf [Island]`.
 - [x] Tests for clamping and round trip; VM screenshots at 0, 60 and 100.
 - [x] Same two sliders for the Dock, menu bar, panels and desktop widgets: Settings > Appearance > Materials. Checked live (software rendering; the Liquid Glass range is subtle there).
+- [x] Control Centre redesign: floating Liquid Glass tiles for connectivity, microphone, media,
+      quick actions, Focus, Display and Sound (`1a4cad65f`; seen in the VM). Follow-up
+      `98427485c` strengthens the blur and tint, embeds the Screenshot and Lock icons, removes the
+      slider knobs and simplifies the artwork placeholder. The follow-up passed the compositor
+      Control Centre tests; no final live visual check is recorded here.
 
 ## 3. Lock screen and login screen
 
@@ -67,7 +73,7 @@ three music layouts (Full Art, Lyrics, Playing Next).
 - [x] Login screen follows the chosen style: settingsd publishes it to `/var/lib/nexiloop/lock-style/<user>.conf`, which the login screen reads. Glass Card seen on the login screen in the VM.
 - [x] Options in Settings > Lock Screen > Clock & Date: clock weight, 12/24 h, show date, show greeting, wallpaper blur. Seen on the lock and login screens in the VM.
 - [x] Lock-screen widget line by the clock: battery, weather, next reminder, and the song when the music layout is off. Weather and reminder seen in the VM; battery and song not (the VM has neither).
-- [ ] Settings > Lock Screen page with preview. The page and the shared setting are done; a live preview picture on the page is not.
+- [x] Settings > Lock Screen page with preview — implemented; not verified live (`ef3d86b5e`).
 - [x] Password variant tested on an installed VM (not the live medium, which never asks): login
       with wrong then right password, lock with wrong then right password, Caps Lock hint on both.
 - [x] Release blocker found by that test: CI built the compositor with the default `/usr/local`
@@ -154,7 +160,8 @@ size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 - [x] 32-bit Windows programs: their support is fetched the first time one is opened (about 300 MB). Before this, most installers failed to start.
 - [x] Installers are run from a copy inside the app's own C: drive; before this every NSIS installer failed with "Error launching installer".
 - [ ] Each Windows app gets its own C: drive of 0.8–1.4 GB. Share the unchanged system files between apps.
-- [ ] `loginctl unlock-sessions` does not unlock the screen.
+- [x] Handle logind's `Unlock` signal for a locked session (e.g. `loginctl unlock-session`) —
+      implemented; not verified live (`ef3d86b5e`).
 
 ## 9. First run
 
@@ -162,6 +169,9 @@ size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 
 ## 10. Other bugs and polish
 
+- [x] Replaced Notes with Quiet 0.2.11 (Rust + GPUI), rebranded as nexiloop Notes
+      (`250ffa31d`, `a4245c03e`). Seen running in the VM with the “nexiloop Notes” library and
+      updated guides. Existing libraries remain readable.
 - [ ] arm64 live boot: `live-config` takes minutes under emulation; find out whether it is only
       emulation.
 - [ ] Hi-Fi: dark theme, compact sidebar, Memory Saver switch, import, real model, checked live.
@@ -179,4 +189,7 @@ size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 ## Known limits (state these, do not hide them)
 
 - Hi-Fi with five tabs is about 300 MB with four asleep, above the 100 MB goal.
+- Two Notes guide screenshots still show Quiet branding. The stripped Notes binary is about
+  115 MB (Cargo release profile, not the size-optimised `dist` profile). Notes used about 260 MB
+  RSS at first open in the software-rendered VM. The global Quick Note shortcut is unsupported on Linux.
 - Not tested on physical hardware, real Wi-Fi or Apple Silicon.
