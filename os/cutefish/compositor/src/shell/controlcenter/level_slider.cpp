@@ -49,10 +49,11 @@ static double angleNotches(const ui::ScrollEvent &event)
     return (y != 0 ? y : -x) / 120;
 }
 
-LevelSlider::LevelSlider()
+LevelSlider::LevelSlider(bool capsule)
 {
     m_track = addChild<LevelTrack>();
     m_track->setSunken(true);
+    m_track->setCapsule(capsule);
     m_settle.setSingleShot(true);
     m_settle.setInterval(kSettle);
     m_settle.onTimeout = [this] {
@@ -169,7 +170,7 @@ TileSlider::TileSlider(std::string title)
     m_title->setColor(ui::Color::rgb(0xFFFFFF));
     m_chevron = addChild<DetailChevron>();
     m_chevron->setVisible(false);
-    m_slider = addChild<LevelSlider>();
+    m_slider = addChild<LevelSlider>(true);
     m_low = addChild<SvgIcon>();
     m_high = addChild<SvgIcon>();
 }

@@ -26,7 +26,7 @@ class LevelSlider : public ui::View
 public:
     static constexpr double kHeight = 22;
 
-    LevelSlider();
+    explicit LevelSlider(bool capsule = false);
 
     void setRange(double from, double to, double stepSize);
     void setValue(double value);

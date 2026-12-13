@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include "base/dbus.h"
+#include "compositor/buffer.h"
 #include "compositor/compositor.h"
 #include "core/main_loop.h"
 #include "compositor/surface.h"
@@ -325,6 +326,7 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles
     EXPECT_EQ(base::Rect(1440 - 360 - 6, 38, 360, bounds.height()), bounds);
     EXPECT_GT(bounds.height(), 400);
     EXPECT_TRUE(window->surface()->glass().enabled);
+    EXPECT_GE(window->surface()->glass().blurSigma, 16);
     const auto &tiles = window->surface()->backgroundBlurItems();
     ASSERT_EQ(12u, tiles.size());
     const auto &wifi = tiles[0];
@@ -349,6 +351,52 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles
     click(700, 600);
     test::runFor(std::chrono::milliseconds(20));
     EXPECT_FALSE(center->isOpen(Panel::ControlCenter));
+}
+
+TEST_F(ControlCenterTest, TheFloatingTilesPaintActionGlyphsArtworkAndLevels)
+{
+    services->brightnessValue = 1;
+    center->openPanel(Panel::ControlCenter, bar.get(), item(178));
+    frame();
+    auto *window = center->popupWindow(Panel::ControlCenter);
+    auto *view = center->controlCenterView();
+    const auto buffer = window->surface()->buffer();
+    ASSERT_TRUE(buffer);
+    const auto texture = std::dynamic_pointer_cast<testsupport::FakeTexture>(buffer->texture());
+    ASSERT_TRUE(texture);
+    const auto white = [&](int x, int y) {
+        const auto *pixel = &texture->pixels().at(4 * (y * texture->size().width() + x));
+        return pixel[0] > 215 && pixel[1] > 215 && pixel[2] > 215;
+    };
+    for (const std::string name : {"screenshot", "lock"}) {
+        const auto button = std::find_if(view->children().begin(), view->children().end(),
+                                         [&](const auto &child) { return child->name() == name; });
+        ASSERT_NE(button, view->children().end());
+        const auto rect = (*button)->geometry();
+        const auto midpoint = (*button)->mapToWindow({rect.width / 2, rect.height / 2});
+        int whitePixels = 0;
+        for (int dy = -11; dy < 11; ++dy)
+            for (int dx = -11; dx < 11; ++dx)
+                whitePixels += white(int(midpoint.x) + dx, int(midpoint.y) + dy);
+        EXPECT_GT(whitePixels, 12) << name;
+    }
+    const auto *sound = view->soundSlider()->slider();
+    const auto pointAt = [&](double fraction) {
+        return sound->mapToWindow({sound->geometry().width * fraction, sound->geometry().height / 2});
+    };
+    const auto filled = pointAt(0.15);
+    const auto empty = pointAt(0.62);
+    EXPECT_TRUE(white(int(filled.x), int(filled.y)));
+    EXPECT_FALSE(white(int(empty.x), int(empty.y)));
+
+    const auto *display = view->brightnessSlider()->slider();
+    const auto start = display->mapToWindow({display->geometry().height / 2, display->geometry().height / 2});
+    EXPECT_FALSE(white(int(start.x), int(start.y)));
+
+    const auto art = view->media()->mapToWindow({15, 15});
+    for (int y = 8; y < 36; ++y)
+        for (int x = 8; x < 36; ++x)
+            ASSERT_FALSE(white(int(art.x) + x, int(art.y) + y));
 }
 
 TEST_F(ControlCenterTest, CardsToggleTheirServices)

@@ -272,6 +272,16 @@ void IconButton::setFile(std::string file)
         m_icon->setTint(kWhite.withAlpha(isEnabled() ? 1 : 0.44));
 }
 
+void IconButton::setGlyph(std::string name)
+{
+    if (!m_glyph) {
+        m_glyph = addChild<ui::Icon>(std::string(), 22);
+        m_icon->setVisible(false);
+    }
+    m_glyph->setIconName(std::move(name));
+    m_glyph->setColor(kWhite);
+}
+
 void IconButton::setText(std::string text)
 {
     if (!m_label) {
@@ -311,6 +321,8 @@ void IconButton::layout()
     const double size = m_glass ? 22 : geometry().height * 0.75;
     const ui::RectF icon {(geometry().width - size) / 2, (geometry().height - size) / 2, size, size};
     m_icon->setGeometry(icon);
+    if (m_glyph)
+        m_glyph->setGeometry(icon);
     if (m_label)
         m_label->setGeometry(localRect());
 }
@@ -382,15 +394,13 @@ static constexpr double kButtonSize = 28;
 
 MediaTile::MediaTile()
 {
-    m_cover = addChild<SvgIcon>();
     m_art = addChild<ui::ImageView>();
     m_art->setFillMode(ui::ImageView::FillMode::PreserveAspectFit);
-    m_art->setCornerRadius(ui::Theme::current().smallRadius, ui::Corners::Continuous);
+    m_art->setCornerRadius(11, ui::Corners::Continuous);
     m_art->setVisible(false);
     m_art->onStatusChanged = [this](ui::ImageView::Status status) {
         m_artReady = status == ui::ImageView::Status::Ready;
         m_art->setVisible(m_artReady);
-        m_cover->setVisible(!m_artReady);
         requestPaint();
     };
     m_title = addChild<ui::Label>();
@@ -439,7 +449,6 @@ void MediaTile::setState(const MediaState &state)
 
 void MediaTile::updateArtwork()
 {
-    m_cover->setFile(panel::artwork("media-cover", true));
     m_previous->setFile(panel::artwork("media-skip-backward-symbolic", true));
     m_play->setFile(panel::artwork(m_state.playing ? "media-playback-pause-symbolic"
                                                    : "media-playback-start-symbolic",
@@ -456,7 +465,7 @@ void MediaTile::updateArtwork()
     if (path != m_art->source()) {
         m_artReady = false;
         m_art->setVisible(false);
-        m_cover->setVisible(true);
+        requestPaint();
         m_art->setSource(path);
     }
 }
@@ -468,7 +477,6 @@ void MediaTile::layout()
     constexpr double padding = 15;
     constexpr double content = 44;
     const ui::RectF art {padding, padding, content, content};
-    m_cover->setGeometry(art);
     m_art->setGeometry(art);
     m_art->setSourceSize({content, content});
 
@@ -494,8 +502,7 @@ void MediaTile::paint(ui::Painter &painter)
     panel::paintGlassTile(painter, localRect(), kRadius);
     if (m_artReady)
         return;
-    const ui::RectF art = m_cover->geometry();
-    painter.fillRoundedRect(art, 11, kWhite.withAlpha(0.12), ui::Corners::Continuous);
+    painter.fillRoundedRect(m_art->geometry(), 11, kWhite.withAlpha(0.14), ui::Corners::Continuous);
 }
 
 std::string deviceUsageText(const DeviceUser &user)

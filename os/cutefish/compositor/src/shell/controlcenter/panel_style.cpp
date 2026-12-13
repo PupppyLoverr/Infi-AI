@@ -37,21 +37,21 @@ render::GlassParams panelGlass()
 render::GlassParams tileGlass()
 {
     auto glass = fishuiGlassBase();
-    glass.blurSigma = 7;
+    glass.blurSigma = 18;
     glass.displacement = 23;
-    glass.tintRed = 0.12;
-    glass.tintGreen = 0.16;
-    glass.tintBlue = 0.23;
+    glass.tintRed = 0.04;
+    glass.tintGreen = 0.06;
+    glass.tintBlue = 0.12;
     glass.tintAlpha = 0.56;
     glass = nexiloop::applyMaterial(glass, nexiloop::Material::Glass);
-    glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.30));
+    glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.48));
     return glass;
 }
 
 void paintGlassTile(ui::Painter &painter, const ui::RectF &rect, double radius, bool circular)
 {
     const auto corners = circular ? ui::Corners::Circular : ui::Corners::Continuous;
-    painter.fillRoundedRect(rect, radius, rgba(0.035, 0.055, 0.105, 0.44), corners);
+    painter.fillRoundedRect(rect, radius, rgba(0.035, 0.055, 0.105, 0.61), corners);
     painter.strokeRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5,
                               rgba(0.87, 0.92, 1, 0.24), 1, corners);
 }

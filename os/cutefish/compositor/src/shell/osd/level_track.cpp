@@ -54,6 +54,14 @@ void LevelTrack::setSunken(bool sunken)
     requestPaint();
 }
 
+void LevelTrack::setCapsule(bool capsule)
+{
+    if (capsule == m_capsule)
+        return;
+    m_capsule = capsule;
+    requestPaint();
+}
+
 void LevelTrack::setIcon(std::string file)
 {
     if (file == m_icon)
@@ -73,13 +81,22 @@ void LevelTrack::paint(ui::Painter &painter)
     const ui::Color outline = ui::color(m_sunken ? toolkit::CompositorColor::LevelTrackSunkenOutline
                                                  : toolkit::CompositorColor::LevelTrackOutline);
     const ui::RoundedShape pill {height / 2, 0, ui::Corners::Circular};
+    const ui::Color white = ui::Color::rgb(0xFFFFFF);
+    if (m_capsule) {
+        painter.drawRoundedRect(rect, pill, ui::Color::rgb(0).withAlpha(0.25), hairline, white.withAlpha(0.09));
+        if (m_drawn > 0) {
+            const double width = rect.width * m_drawn;
+            painter.fillRoundedRect({0, 0, width, height}, std::min(width, height) / 2, white,
+                                    ui::Corners::Circular);
+        }
+        return;
+    }
 
     painter.drawRoundedRect(rect, pill,
                             ui::color(m_sunken ? toolkit::CompositorColor::LevelTrackSunkenBackground
                                                : toolkit::CompositorColor::LevelTrackBackground),
                             hairline, outline);
 
-    const ui::Color white = ui::Color::rgb(0xFFFFFF);
     const ui::Color fill = m_sunken ? white : ui::color(toolkit::CompositorColor::LevelTrackFill);
     const ui::RectF fillRect {0, 0, height + travel * m_drawn, height};
     painter.drawRoundedRect(fillRect, pill, fill, hairline, outline);

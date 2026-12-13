@@ -15,12 +15,26 @@
 #include "shell/controlcenter/status_panel.h"
 #include "shell/controlcenter/tiles.h"
 #include "ui/animation.h"
+#include "ui/icon.h"
 #include "ui/theme.h"
 #include "ui/window.h"
 
 using cutefish::i18n::tr;
 
 namespace cutefish::shell {
+
+static const char *screenshotGlyph()
+{
+    static const bool registered = [] {
+        ui::Icon::registerGlyph("control-center-screenshot",
+                                R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 2.5v9m-4-4 4 4 4-4M3 17.5h18v4H3z"/>
+</svg>)svg");
+        return true;
+    }();
+    (void)registered;
+    return "control-center-screenshot";
+}
 
 ControlCenterView::ControlCenterView(ControlCenterServices &services)
     : m_services(services)
@@ -115,14 +129,14 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
 
     m_screenshot = addChild<IconButton>(true);
     m_screenshot->setName("screenshot");
-    m_screenshot->setFile(panel::artwork("screenshot"));
+    m_screenshot->setGlyph(screenshotGlyph());
     m_screenshot->onClicked = [this] {
         if (onScreenshot)
             onScreenshot();
     };
     m_lock = addChild<IconButton>(true);
     m_lock->setName("lock");
-    m_lock->setFile(panel::artwork("lock"));
+    m_lock->setGlyph("lock");
     m_lock->onClicked = [this] {
         if (onLock)
             onLock();

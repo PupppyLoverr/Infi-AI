@@ -111,6 +111,7 @@ public:
     explicit IconButton(bool glass = false);
 
     void setFile(std::string file);
+    void setGlyph(std::string name);
     void setText(std::string text);
     void setHighlighted(bool highlighted);
     double textWidth() const;
@@ -131,6 +132,7 @@ protected:
 
 private:
     SvgIcon *m_icon;
+    ui::Icon *m_glyph = nullptr;
     ui::Label *m_label = nullptr;
     ui::Color m_surface;
     bool m_glass;
@@ -167,7 +169,6 @@ private:
     void updateArtwork();
 
     MediaState m_state;
-    SvgIcon *m_cover;
     ui::ImageView *m_art;
     ui::Label *m_title;
     ui::Label *m_artist;
