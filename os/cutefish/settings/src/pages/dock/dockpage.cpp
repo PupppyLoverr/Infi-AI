@@ -185,7 +185,7 @@ public:
         updateGlass();
 
         SegmentedRow* style = sliders->addChild<SegmentedRow>(
-                tr("Style"), std::vector<std::string>{tr("Floating"), tr("Docked")});
+                tr("Style"), std::vector<std::string>{tr("Floating"), tr("Docked"), tr("Minimal")});
         SegmentedControl* dockStyle = style->control();
         dockStyle->setName("dock:style");
         dockStyle->setCurrentIndex(m_settings.style());

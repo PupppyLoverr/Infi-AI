@@ -142,7 +142,7 @@ Existing: macOS Dock and Taskbar layouts (Settings > Desktop & Dock), Floating /
 size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 
 - [x] Check the Taskbar layout live (launcher, tasks, weather, tray and clock capsules render).
-- [ ] Minimal style: icons only, no plate.
+- [x] Minimal style: icons only, no plate (Settings > Dock & Desktop > Style; seen live, switches without restart).
 - [ ] Settings > Dock & Desktop: style picker with previews.
 
 ## 8. Mac and Windows apps
