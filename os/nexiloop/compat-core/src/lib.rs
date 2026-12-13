@@ -31,7 +31,8 @@ impl Outcome {
     }
     pub fn summary(&self) -> String {
         match self {
-            Outcome::Runs { backend } => format!("runs ({backend})"),
+            // nexiloop: the layer underneath (Wine, Reef) is not named to the user.
+            Outcome::Runs { .. } => "ready to open".to_string(),
             Outcome::LinuxBuild { name, how } => format!("official Linux build: {name} ({how})"),
             Outcome::Unsupported { reason, .. } => format!("installed, cannot run: {reason}"),
         }

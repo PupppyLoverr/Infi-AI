@@ -402,7 +402,7 @@ fn install(file: &Path, name: Option<&str>) -> Result<Installed, String> {
     let desktop = core::write_desktop_entry(&DesktopEntry {
         id: &format!("nexiloop-win-{id}"),
         name: &display,
-        comment: &format!("Windows app — {}", outcome.summary()),
+        comment: "Windows app",
         exec,
         icon: Some(&icon_name),
         categories: "Wine;",
