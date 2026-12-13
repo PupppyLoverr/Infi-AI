@@ -143,6 +143,10 @@ jobs:
               cmake --build /work/build-fm -j"$(nproc)"
               BUILD=/work/build-fm OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-filemanager.sh
 
+              cmake -S os/cutefish/settings -B /work/build-set -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              cmake --build /work/build-set -j"$(nproc)"
+              BUILD=/work/build-set OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-settings.sh
+
               cmake -S os/cutefish/terminal -B /work/build-term -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake --build /work/build-term -j"$(nproc)"
               ctest --test-dir /work/build-term --output-on-failure -j"$(nproc)"
@@ -163,7 +167,7 @@ jobs:
               BUILD=/work/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-installer.sh
               BUILD=/work/build-inst OUT=/work/out/debs ARCH="${ARCH}" bash ci/pack-setup-assistant.sh
 
-              rm -rf /work/build-comp /work/build-fm /work/build-hifi /work/build-inst /work/build-store /work/build-tk
+              rm -rf /work/build-comp /work/build-fm /work/build-set /work/build-hifi /work/build-inst /work/build-store /work/build-tk
 
               ccache -s
               # Exclude debug packages before hashing the exact upload set.

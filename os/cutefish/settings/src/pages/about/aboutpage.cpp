@@ -45,7 +45,9 @@ public:
         Picture* logo = brand->addChild<Picture>(dataPath("images/logo.svg"));
         logo->setLayoutHints({.preferredWidth = 140, .preferredHeight = 72,
                               .horizontalAlignment = Alignment::Center, .verticalAlignment = Alignment::Start});
-        Label* name = brand->addChild<Label>("Cutefish");
+        // nexiloop: the product name comes from os-release (nexiloopOS on our image).
+        const std::string product = about::productName();
+        Label* name = brand->addChild<Label>(product.empty() ? std::string("nexiloopOS") : product);
         name->setFontSize(metrics::points(22));
         name->setWeight(700);
         name->setColor(Color::rgb(0x3385FF));

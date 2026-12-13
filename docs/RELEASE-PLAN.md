@@ -18,18 +18,30 @@ VM and ticked off. Status: `[ ]` not started, `[~]` in progress, `[x]` done and 
 
 - [x] `fastfetch`: nexiloop logo and colours, "nexiloop Desktop", "nexiloop Compositor (Wayland)"
       (`os/nexiloop/iso/includes.chroot/etc/xdg/fastfetch/config.jsonc`).
-- [~] (works in the VM with the file overlaid; the hook itself needs a full ISO build) Live session `/etc/os-release` says Debian (live-build copies it before branding is
+- [x] (confirmed in the CI ISO of 12 Dec: `/etc/os-release` there names nexiloopOS) Live session `/etc/os-release` says Debian (live-build copies it before branding is
       installed); rewrite it from ours in `0500-nexiloop.hook.chroot`.
-- [~] Login session picker says "Cutefish (Wayland)"; branding package diverts the session file and
-      shows "nexiloop".
+- [x] Login session picker says "Cutefish (Wayland)"; branding package diverts the session file and
+      shows "nexiloop" (seen on the login screen in the VM). The Weston entry is removed from the picker.
 - [ ] `--help` and description text of source-built apps (Terminal, installer, compositor tools).
 - [ ] Upstream Cutefish apps installed from APT (Calculator, Clock, Calendar, Preview, System
       Monitor, Disk Utility, Video Player, Text Editor): check window titles, About dialogs and
       `.desktop` names in the built image; override what still says Cutefish.
 - [ ] Audio stream names ("Cutefish Audio"), default icon theme display name.
-- [ ] Settings > About: name, logo, version.
+- [x] Settings > About: name, logo, version. New `nexiloop-settings` package (our build of
+      `os/cutefish/settings`, `ci/pack-settings.sh`); seen in the VM: nL logo, "nexiloopOS",
+      "nexiloopOS 1.0 (trixie)".
+- [x] Launchpad no longer lists Fcitx setup, keyboard layout viewer, htop and vim (hook; needs a
+      fresh ISO to see).
+- [ ] Two settings apps are installed: "Settings" (Cutefish: Wi-Fi, display, sound…) and "System
+      Settings" (ours: Notch, Desktop & Dock, Lock Screen…). Not merged.
 - [~] (boot parameter added; needs a fresh ISO to confirm) Live user is shown as "Debian Live user" in Settings and on the lock screen; name it for nexiloop.
-- [ ] Grep the built image for user-visible "Cutefish" and record what remains and why.
+- [x] Grep the built image for user-visible "Cutefish" (CI ISO of 12 Dec). `.desktop` names,
+      session name and os-release are clean. What remains, all in packages taken from Cutefish's
+      APT repository and not rebuilt by us: the `--help` line of Calculator, Calendar, Clock,
+      Preview, Disk Utility, System Monitor, Text Editor and Video Player; the audio stream names
+      "Cutefish Audio" / "Cutefish volume monitor" (`libcutefish-audio-client`); the icon theme's
+      name "Cutefish" (it is also the theme's id, so it stays); `XDG_CURRENT_DESKTOP=Cutefish`
+      (apps and portals match on it, so it stays).
 
 ## 2. Notch glass
 

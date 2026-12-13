@@ -35,7 +35,8 @@ static std::string unquoted(std::string value)
 
 static std::string osRelease(const std::string& key)
 {
-    for (const char* path : {"/etc/os-release", "/usr/lib/os-release"}) {
+    // nexiloop: our own file first; an image built by live-build can keep Debian's /etc/os-release.
+    for (const char* path : {"/usr/lib/nexiloop/os-release", "/etc/os-release", "/usr/lib/os-release"}) {
         std::ifstream file(path);
         if (!file)
             continue;
@@ -47,6 +48,11 @@ static std::string osRelease(const std::string& key)
         return {};
     }
     return {};
+}
+
+std::string productName()
+{
+    return osRelease("NAME");
 }
 
 std::string prettyProductName()

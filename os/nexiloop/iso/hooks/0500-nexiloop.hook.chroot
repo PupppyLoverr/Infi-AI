@@ -11,3 +11,11 @@ if [ -f /etc/os-release ] && [ ! -L /etc/os-release ] && [ -f /usr/lib/nexiloop/
   { cat /usr/lib/nexiloop/os-release; grep -E '^(IMAGE_ID|BUILD_ID)=' /etc/os-release || true; } > /etc/os-release.new
   mv /etc/os-release.new /etc/os-release
 fi
+# Launchpad shows only apps people open: input-method setup stays reachable from Settings and
+# htop/vim from Terminal. The weston session is only there as Agent Desktop's nested compositor.
+for app in fcitx5-configtool org.fcitx.Fcitx5 org.fcitx.fcitx5-migrator kbd-layout-viewer5 htop vim; do
+  f=/usr/share/applications/$app.desktop
+  [ -f "$f" ] || continue
+  grep -q '^NoDisplay=' "$f" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f" || sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"
+done
+rm -f /usr/share/wayland-sessions/weston.desktop
