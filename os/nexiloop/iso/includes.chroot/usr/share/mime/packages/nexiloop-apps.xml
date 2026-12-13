@@ -13,4 +13,12 @@
     <comment>Windows installer</comment>
     <glob pattern="*.msi" weight="90"/>
   </mime-type>
+  <mime-type type="application/vnd.microsoft.portable-executable">
+    <comment>Windows app</comment>
+    <icon name="application-x-msdownload"/>
+  </mime-type>
+  <mime-type type="application/x-ms-dos-executable">
+    <comment>Windows app</comment>
+    <icon name="application-x-msdownload"/>
+  </mime-type>
 </mime-info>

@@ -1,0 +1,17 @@
+#!/bin/sh
+# nexiloop: xdg-open and xdg-mime ask this for a file's type. It answers from the shared MIME
+# database, so a Mac disk image is one and not the compressed archive inside it.
+case "${1:-}" in
+    --version) echo "mimetype (nexiloop) 1.0"; exit 0 ;;
+esac
+file=
+for arg in "$@"; do
+    case "$arg" in
+        -*) ;;
+        *) file=$arg ;;
+    esac
+done
+[ -n "$file" ] || { echo "usage: mimetype [--brief] [--dereference] FILE" >&2; exit 2; }
+type=$(gio info -a standard::content-type -- "$file" 2>/dev/null | sed -n 's/^ *standard::content-type: *//p')
+[ -n "$type" ] || type=$(file --brief --dereference --mime-type -- "$file")
+echo "$type"

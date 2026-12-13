@@ -125,6 +125,36 @@ fn ensure_wine() -> Result<PathBuf, String> {
     wine().ok_or_else(|| "Windows app support is still not installed".into())
 }
 
+fn has_wine32() -> bool {
+    ["/usr/lib/i386-linux-gnu/wine", "/usr/lib/wine/wine"].iter().any(|p| Path::new(p).exists())
+        || std::env::var_os("NEXILOOP_WINE32_PRESENT").is_some()
+}
+
+/// 32-bit Windows programs, which most installers are, need the 32-bit half of the runtime.
+fn ensure_wine32() -> Result<(), String> {
+    if has_wine32() {
+        return Ok(());
+    }
+    if !wine_on_demand() {
+        return Err("support for 32-bit Windows apps is not installed".into());
+    }
+    if core::which("notify-send").is_some() {
+        let _ = Command::new("notify-send")
+            .args(["-a", "Windows Apps", "Getting support for older Windows apps", "This app is 32-bit and needs one more download (about 300 MB). You will be asked for your password."])
+            .status();
+    }
+    let status = Command::new("pkexec")
+        .args(["sh", "-c", "dpkg --add-architecture i386 && apt-get update -q && apt-get install -y --no-install-recommends wine32:i386"])
+        .env("DEBIAN_FRONTEND", "noninteractive")
+        .status()
+        .map_err(|e| format!("could not start pkexec: {e}"))?;
+    if status.success() && has_wine32() {
+        Ok(())
+    } else {
+        Err("getting support for 32-bit Windows apps failed; check the internet connection and try again".into())
+    }
+}
+
 fn wine_env(c: &mut Command, id: &str, recipe: &Recipe) {
     c.env("WINEPREFIX", prefix(id)).env("WINEDEBUG", "-all").env("WINEARCH", "win64");
     let mut overrides = recipe.dll_overrides.clone();
@@ -226,7 +256,7 @@ fn install_translation_layers(id: &str, recipe: &Recipe) -> Vec<String> {
                 }
                 notes.push(format!("{name} from {}", dir.display()));
             }
-            None => notes.push(format!("{name} requested but not installed (Wine's own Direct3D is used)")),
+            None => notes.push(format!("{name} requested but not installed (the built-in Direct3D is used)")),
         }
     }
     notes
@@ -356,6 +386,10 @@ fn install(file: &Path, name: Option<&str>) -> Result<Installed, String> {
     let mut program: Option<PathBuf> = None;
 
     if matches!(outcome, Outcome::Runs { .. }) {
+        if info.as_ref().is_some_and(|i| i.machine == "i386") {
+            ensure_wine()?;
+            ensure_wine32()?;
+        }
         make_prefix(&id, &recipe)?;
         notes.extend(winetricks(&id, &recipe));
         notes.extend(install_translation_layers(&id, &recipe));
@@ -372,13 +406,21 @@ fn install(file: &Path, name: Option<&str>) -> Result<Installed, String> {
                 "installshield" => vec!["/s".into(), "/v/qn".into()],
                 _ => vec![],
             });
+            // The app's C: drive is all it can see, so the installer is run from a copy inside it.
+            let staging = drive.join("nexiloop-setup");
+            fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+            let leaf = file.file_name().ok_or("the installer has no file name")?;
+            fs::copy(file, staging.join(leaf)).map_err(|e| format!("could not copy the installer: {e}"))?;
+            let inside = format!("C:\\nexiloop-setup\\{}", leaf.to_string_lossy());
             let mut c = wine_command(&id, &recipe)?;
             if msi {
-                c.arg("msiexec").arg("/i").arg(file).arg("/qn");
+                c.arg("msiexec").arg("/i").arg(&inside).arg("/qn");
             } else {
-                c.arg(file).args(&silent);
+                c.arg(&inside).args(&silent);
             }
-            let status = c.status().map_err(|e| e.to_string())?;
+            let status = c.status().map_err(|e| e.to_string());
+            let _ = fs::remove_dir_all(&staging);
+            let status = status?;
             notes.push(format!("{kind} installer exited {status}"));
             program = recipe.program.as_ref().map(|p| drive.join(p)).filter(|p| p.is_file()).or_else(|| find_installed_program(&id, &before));
             if program.is_none() {

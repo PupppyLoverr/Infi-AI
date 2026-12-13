@@ -147,10 +147,14 @@ size, magnification, hide modes, taskbar alignment, widgets, tray and clock.
 
 ## 8. Mac and Windows apps
 
-- [ ] User-facing names "nexiloop Mac Apps" and "nexiloop Windows Apps"; Reef and Wine not shown.
-- [ ] Double-click `.dmg`, `.app`, `.exe`, `.msi` opens the right installer flow.
-- [ ] App Store section for both; first-use download with progress.
-- [ ] Test one real app of each kind and record the result.
+- [x] User-facing names "Mac Apps" and "Windows Apps"; Reef and Wine not shown in status text, notifications or icons.
+- [x] Double-click `.dmg`, `.exe` opens the right installer flow, from Files and from `xdg-open`. Seen in the VM for `.dmg` and `.exe`; `.msi`, `.pkg` and `.app` are associated but not run there.
+- [x] App Store sections "Mac Apps" and "Windows Apps": list, add from a file, open, remove. First-use download shows a notification and a status line, not a progress bar.
+- [x] Test one real app of each kind: Hex Fiend 2.18.1 (`.dmg`) installs and opens; Notepad++ 8.6.9 (32-bit installer, 64-bit program) installs by double-click and opens.
+- [x] 32-bit Windows programs: their support is fetched the first time one is opened (about 300 MB). Before this, most installers failed to start.
+- [x] Installers are run from a copy inside the app's own C: drive; before this every NSIS installer failed with "Error launching installer".
+- [ ] Each Windows app gets its own C: drive of 0.8–1.4 GB. Share the unchanged system files between apps.
+- [ ] `loginctl unlock-sessions` does not unlock the screen.
 
 ## 9. First run
 

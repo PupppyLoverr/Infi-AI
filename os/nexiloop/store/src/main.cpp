@@ -1,7 +1,11 @@
 #include "store.h"
+#include "base/json.h"
+#include "base/paths.h"
+#include "base/process.h"
 #include "ui/application.h"
 #include "ui/button.h"
 #include "ui/combo_box.h"
+#include "ui/file_chooser.h"
 #include "ui/icon_image.h"
 #include "ui/label.h"
 #include "ui/text_field.h"
@@ -9,6 +13,8 @@
 #include "ui/window_header.h"
 #include <algorithm>
 #include <array>
+#include <fstream>
+#include <sstream>
 
 using namespace cutefish;
 
@@ -42,8 +48,146 @@ class Browser final : public ui::View
     std::string confirm;
     std::string message;
 
+    // Mac and Windows apps: what the two installers have recorded, shown in place of the catalog.
+    struct Foreign {
+        std::string id;
+        std::string name;
+        std::string path;
+        std::string icon;
+        std::string note;
+        bool runs = false;
+    };
+    enum class Layer { None, Mac, Windows };
+    Layer layer = Layer::None;
+    std::vector<Foreign> foreign;
+    ui::Button* add = addChild<ui::Button>("Add…");
+    std::unique_ptr<ui::FileChooser> chooser;
+    std::unique_ptr<base::Process> installer;
+
+    const char* layerTool() const { return layer == Layer::Mac ? "nexiloop-macapps" : "nexiloop-winapps"; }
+
+    void loadForeign()
+    {
+        foreign.clear();
+        std::ifstream in(base::paths::dataHome() + "/nexiloop/" + (layer == Layer::Mac ? "macapps" : "winapps") + "/installed.json");
+        std::stringstream text;
+        text << in.rdbuf();
+        const auto json = base::json::Value::parse(text.str());
+        if (!json || !json->isArray())
+            return;
+        const std::string needle = lower(query->text());
+        for (const auto& row : json->toArray()) {
+            if (!row.isObject())
+                continue;
+            Foreign app{row["id"].toString(), row["name"].toString(), row["path"].toString(), row["icon"].toString()};
+            const auto& outcome = row["outcome"];
+            const std::string kind = outcome["outcome"].toString();
+            app.runs = kind == "runs";
+            app.note = app.runs ? (layer == Layer::Mac ? "Mac app · ready to open" : "Windows app · ready to open") :
+                kind == "linux-build" ? "A Linux version is available: " + outcome["name"].toString() :
+                "Can’t run here: " + outcome["reason"].toString();
+            if (!app.id.empty() && (needle.empty() || lower(app.name).find(needle) != std::string::npos))
+                foreign.push_back(std::move(app));
+        }
+    }
+
+    static std::string lower(std::string text)
+    {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
+        return text;
+    }
+
+    void install(const std::string& file)
+    {
+        const std::string name = file.substr(file.rfind('/') + 1);
+        installer = std::make_unique<base::Process>();
+        installer->onFinished = [this, name](int code, bool crashed) {
+            message = code == 0 && !crashed ? name + " is installed" : "Couldn’t install " + name;
+            add->setEnabled(true);
+            search();
+        };
+        if (!installer->start(layerTool(), {"install", file})) {
+            message = "The installer for this kind of app is missing";
+            installer.reset();
+        } else {
+            // The first app of a kind also fetches what it needs to run.
+            message = "Installing " + name + "… the first one can take a few minutes";
+            add->setEnabled(false);
+        }
+        refresh();
+    }
+
+    void chooseFile()
+    {
+        chooser = std::make_unique<ui::FileChooser>(window());
+        chooser->setMode(ui::FileChooser::Mode::OpenFile);
+        chooser->setTitle(layer == Layer::Mac ? "Add a Mac App" : "Add a Windows App");
+        chooser->setAcceptLabel("Install");
+        chooser->setFilters({layer == Layer::Mac
+            ? ui::FileChooser::Filter{"Mac apps", {"*.dmg", "*.pkg", "*.app"}, {}}
+            : ui::FileChooser::Filter{"Windows apps", {"*.exe", "*.msi"}, {}}});
+        chooser->onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
+            if (!paths.empty())
+                install(paths.front());
+        };
+        chooser->open();
+    }
+
+    void changeForeign(size_t index)
+    {
+        if (index >= foreign.size())
+            return;
+        const Foreign app = foreign[index];
+        if (confirm != "remove:" + app.id) {
+            confirm = "remove:" + app.id;
+            message = "Remove " + app.name + "?";
+            refresh();
+            return;
+        }
+        confirm.clear();
+        base::Process remove;
+        const bool gone = remove.start(layerTool(), {"remove", app.id}) && remove.waitForFinished(std::chrono::seconds(20));
+        message = gone ? app.name + " was removed" : "Couldn’t remove " + app.name;
+        search();
+    }
+
+    void refreshForeign()
+    {
+        const auto end = std::min(offset + rows.size(), foreign.size());
+        back->setEnabled(offset != 0);
+        next->setEnabled(end < foreign.size());
+        const std::string kind = layer == Layer::Mac ? "Mac" : "Windows";
+        status->setText(!message.empty() ? message : foreign.empty()
+            ? "No " + kind + " apps yet. Choose Add… or open one from Files."
+            : std::to_string(offset + 1) + "–" + std::to_string(end) + " of " + std::to_string(foreign.size()));
+        for (size_t i = 0; i < rows.size(); ++i) {
+            auto& row = rows[i];
+            const bool show = i + offset < end;
+            row.icon->setVisible(show);
+            row.name->setVisible(show);
+            row.summary->setVisible(show);
+            row.action->setVisible(show);
+            row.open->setVisible(show && foreign[i + offset].runs);
+            if (!show)
+                continue;
+            const Foreign& app = foreign[i + offset];
+            row.icon->setName(app.icon.empty() ? "system-software-install" : app.icon);
+            row.name->setText(app.name);
+            row.summary->setText(app.note);
+            row.action->setEnabled(true);
+            row.action->setText(confirm == "remove:" + app.id ? "Confirm" : "Remove");
+        }
+    }
+
     void search()
     {
+        if (layer != Layer::None) {
+            loadForeign();
+            if (offset >= foreign.size())
+                offset = 0;
+            refresh();
+            return;
+        }
         catalog = model.catalog();
         results.clear();
         if (catalog) {
@@ -94,6 +238,13 @@ class Browser final : public ui::View
 
     void refresh()
     {
+        add->setVisible(layer != Layer::None);
+        installed->setVisible(layer == Layer::None);
+        updates->setVisible(layer == Layer::None);
+        if (layer != Layer::None) {
+            refreshForeign();
+            return;
+        }
         const auto end = std::min(offset + rows.size(), results.size());
         back->setEnabled(offset != 0);
         next->setEnabled(end < results.size());
@@ -149,10 +300,11 @@ class Browser final : public ui::View
         const auto r = localRect();
         header->setGeometry({0, 0, r.width, 44});
         title->setGeometry({r.width / 2 - 40, 6, 120, 32});
-        query->setGeometry({22, 55, r.width - 450, 34});
-        category->setGeometry({r.width - 418, 55, 130, 34});
+        query->setGeometry({22, 55, r.width - 470, 34});
+        category->setGeometry({r.width - 438, 55, 150, 34});
         installed->setGeometry({r.width - 278, 55, 102, 34});
         updates->setGeometry({r.width - 166, 55, 144, 34});
+        add->setGeometry({r.width - 278, 55, 256, 34});
         const auto step = (r.height - 165) / rows.size();
         for (size_t i = 0; i < rows.size(); ++i) {
             const auto y = 105 + i * step + (step - 44) / 2;
@@ -176,9 +328,15 @@ public:
         std::vector<std::string> options{"Categories"};
         for (const auto& item : categories())
             options.emplace_back(item.name);
+        const int native = static_cast<int>(options.size());
+        options.emplace_back("Mac Apps");
+        options.emplace_back("Windows Apps");
         category->setItems(std::move(options));
-        category->onActivated = [this](int index) {
-            categoryMask = index > 0 ? categories().at(index - 1).bit : 0;
+        add->onClicked = [this] { chooseFile(); };
+        category->onActivated = [this, native](int index) {
+            layer = index == native ? Layer::Mac : index == native + 1 ? Layer::Windows : Layer::None;
+            add->setText(layer == Layer::Mac ? "Add a Mac App…" : "Add a Windows App…");
+            categoryMask = index > 0 && index < native ? categories().at(index - 1).bit : 0;
             query->onTextChanged();
         };
         installed->onClicked = [this] { installedOnly = !installedOnly; query->onTextChanged(); };
@@ -205,8 +363,20 @@ public:
             row.icon->setFallbackName("system-software-install");
             row.name->setWeight(600);
             row.summary->setFontSize(13);
-            row.action->onClicked = [this, i] { change(i + offset); };
+            row.action->onClicked = [this, i] {
+                if (layer != Layer::None)
+                    changeForeign(i + offset);
+                else
+                    change(i + offset);
+            };
             row.open->onClicked = [this, i] {
+                if (layer != Layer::None) {
+                    if (offset + i < foreign.size()) {
+                        const Foreign& app = foreign[offset + i];
+                        base::Process::startDetached(layerTool(), {"run", layer == Layer::Mac ? app.path : app.id});
+                    }
+                    return;
+                }
                 if (offset + i < results.size())
                     model.launch(*results[offset + i]);
             };
@@ -229,7 +399,7 @@ public:
         refresh();
     }
 
-    bool busy() const { return model.busy(); }
+    bool busy() const { return model.busy() || (installer && installer->isRunning()); }
 };
 }
 
