@@ -1,0 +1,11 @@
+# nexiloop: Mac and Windows apps and loose packages open in the app installer.
+[Default Applications]
+application/x-apple-diskimage=nexiloop-install-app.desktop
+application/x-xar=nexiloop-install-app.desktop
+application/x-msi=nexiloop-install-app.desktop
+application/x-msdownload=nexiloop-install-app.desktop
+application/x-ms-dos-executable=nexiloop-install-app.desktop
+application/vnd.microsoft.portable-executable=nexiloop-install-app.desktop
+application/x-appimage=nexiloop-install-app.desktop
+application/vnd.flatpak.ref=nexiloop-install-app.desktop
+application/x-apple-app=nexiloop-macapps.desktop

@@ -195,7 +195,7 @@ pub fn description(pane: PaneId, has_battery: Option<bool>) -> &'static str {
     match pane {
         PaneId::Account => "Your name, picture and how you sign in.",
         PaneId::MacApps => "Mac apps you installed, and whether each runs, has a Linux build, or can’t run.",
-        PaneId::WindowsApps => "Windows apps you installed, each in its own sandboxed Wine prefix.",
+        PaneId::WindowsApps => "Windows apps you installed, each in its own sandbox.",
         PaneId::DefaultApps => "Choose the apps that open links, terminals and documents.",
         PaneId::General => {
             "See what this computer is, and set its time, language and startup items."

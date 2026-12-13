@@ -15,6 +15,8 @@ install -d "$root/usr/share/cutefish-settings/images"
 sed 's|<rect width="160" height="160" fill="#000000"/>|<rect width="160" height="160" rx="36" fill="#000000"/>|' \
   "$(dirname "$0")/../os/nexiloop/branding/logo/nl-logo-dark.svg" > "$root/usr/share/cutefish-settings/images/logo.svg"
 grep -q 'rx="36"' "$root/usr/share/cutefish-settings/images/logo.svg"
+# The icon of the fork's own page, which the stock package does not carry.
+install -Dm644 "$(dirname "$0")/../os/cutefish/settings/src/images/sidebar/dark/extras.svg" "$root/usr/share/cutefish-settings/images/sidebar/dark/extras.svg"
 strip --strip-unneeded "$root/usr/bin/cutefish-settings"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL

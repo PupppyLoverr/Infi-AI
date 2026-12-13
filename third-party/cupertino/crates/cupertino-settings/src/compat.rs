@@ -36,7 +36,8 @@ pub struct InstalledApp {
 pub fn outcome_text(outcome: &serde_json::Value) -> String {
     let field = |k: &str| outcome.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     match outcome.get("outcome").and_then(|v| v.as_str()) {
-        Some("runs") => format!("Runs ({})", field("backend")),
+        // nexiloop: the layer underneath is not named to the user.
+        Some("runs") => "Ready to open".into(),
         Some("linux-build") => format!("Linux build: {}", field("name")),
         Some("unsupported") => format!("Can’t run: {}", field("reason")),
         _ => "Unknown".into(),
@@ -90,12 +91,13 @@ fn app_rows(layer: &str, backend: &'static str, empty: &str) -> Vec<Row> {
 pub fn mac_sections() -> Vec<Section> {
     vec![
         section(
-            "Compatibility Layer",
-            vec![
-                text_row("Reef", yes(on_path("reef")), "nexiloop-macapps backends"),
-                text_row("Darling", yes(on_path("darling")), "nexiloop-macapps backends"),
-            ],
-            Some("Open a .dmg, .app or .pkg to install it. Each app runs on Reef or Darling, gets its official Linux build, or is kept with the reason it can’t run."),
+            "Mac App Support",
+            vec![text_row(
+                "Mac app runtime",
+                yes(on_path("reef") || on_path("darling")),
+                "nexiloop-macapps backends",
+            )],
+            Some("Open a .dmg, .app or .pkg to install it. Each app runs here, gets its official Linux build, or is kept with the reason it can’t run."),
         ),
         section("Installed Mac Apps", app_rows("macapps", "macapps/installed.json", "No Mac apps installed"), None),
     ]
@@ -104,13 +106,13 @@ pub fn mac_sections() -> Vec<Section> {
 pub fn windows_sections() -> Vec<Section> {
     vec![
         section(
-            "Compatibility Layer",
+            "Windows App Support",
             vec![
-                text_row("Wine", yes(on_path("wine")), "nexiloop-winapps"),
-                text_row("Proton (umu)", yes(on_path("umu-run")), "nexiloop-winapps"),
-                text_row("Winetricks", yes(on_path("winetricks")), "nexiloop-winapps"),
+                text_row("Windows app runtime", yes(on_path("wine")), "nexiloop-winapps"),
+                text_row("Game runtime", yes(on_path("umu-run")), "nexiloop-winapps"),
+                text_row("Extra components", yes(on_path("winetricks")), "nexiloop-winapps"),
             ],
-            Some("Every Windows app gets its own sandboxed prefix in ~/.local/share/nexiloop/winapps/prefixes."),
+            Some("Open a .exe or .msi to install it. Every Windows app is kept in its own sandbox."),
         ),
         section(
             "Installed Windows Apps",

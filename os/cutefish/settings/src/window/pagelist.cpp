@@ -52,6 +52,10 @@ static std::vector<PageInfo> makePages()
     add({.id = "background", .name = "background", .title = trNoop("Wallpaper"), .icon = "wallpaper.svg",
          .iconColor = Color::rgb(0x34B4A7), .group = 2,
          .keywords = trNoop("background, desktop picture, image")});
+    // nexiloop: the way to the notch, lock screen, widget and Mac and Windows app panes.
+    add({.id = "extras", .name = "extras", .title = trNoop("Notch, Lock Screen & Apps"), .icon = "extras.svg",
+         .iconColor = Color::rgb(0x1C1C1E), .group = 2,
+         .keywords = trNoop("notch, island, lock screen, login, widgets, Mac apps, Windows apps, dmg, exe, msi")});
     add({.id = "notifications", .name = "notifications", .title = trNoop("Notifications"),
          .icon = "notifications.svg", .iconColor = Color::rgb(0xF16884),
          .group = 3,

@@ -475,7 +475,7 @@ pub const PANES: [Pane; 28] = [
         "symbol.computer.fill",
         Enclosure::Gray,
         Tier::File,
-        &["Compatibility Layer", "Installed Mac Apps"],
+        &["Mac App Support", "Installed Mac Apps"],
         &["mac", "dmg", "app bundle", "reef", "darling", "compatibility"],
     ),
     pane(
@@ -484,7 +484,7 @@ pub const PANES: [Pane; 28] = [
         "symbol.desktop.fill",
         Enclosure::Blue,
         Tier::File,
-        &["Compatibility Layer", "Installed Windows Apps"],
+        &["Windows App Support", "Installed Windows Apps"],
         &["windows", "exe", "msi", "wine", "proton", "dxvk", "compatibility"],
     ),
     pane(

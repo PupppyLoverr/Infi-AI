@@ -16,7 +16,7 @@ fn registry_rows_read_the_three_outcomes() {
         {"id":"b","name":"Slack","path":"/y","outcome":{"outcome":"linux-build","name":"Slack","how":"flatpak"}},
         {"id":"c","name":"Final Cut","path":"/z","outcome":{"outcome":"unsupported","reason":"needs Metal","report":"u"}}]"#;
     let rows = parse_registry(text);
-    assert_eq!(rows[0].status, "Runs (reef)");
+    assert_eq!(rows[0].status, "Ready to open");
     assert_eq!(rows[1].status, "Linux build: Slack");
     assert_eq!(rows[2].status, "Can’t run: needs Metal");
     assert!(parse_registry("not json").is_empty());

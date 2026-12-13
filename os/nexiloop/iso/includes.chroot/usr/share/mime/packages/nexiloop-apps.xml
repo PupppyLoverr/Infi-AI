@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- nexiloop: a compressed Mac disk image or installer is opened as one, not as the archive inside it. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-apple-diskimage">
+    <comment>Mac disk image</comment>
+    <glob pattern="*.dmg" weight="90"/>
+  </mime-type>
+  <mime-type type="application/x-xar">
+    <comment>Mac installer package</comment>
+    <glob pattern="*.pkg" weight="90"/>
+  </mime-type>
+  <mime-type type="application/x-msi">
+    <comment>Windows installer</comment>
+    <glob pattern="*.msi" weight="90"/>
+  </mime-type>
+</mime-info>
