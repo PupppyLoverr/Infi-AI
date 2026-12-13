@@ -757,14 +757,14 @@ s1dashu/quiet-md) carries the same guide as its reference.
 
 `guide import` is Settings › About › Import the latest guide (设置 › 关于 ›
 导入最新的开始指南): the Getting started guide (开始指南) that comes with this
-version, as a new folder at the top of a top-level folder: \"Quiet Guide\",
-or \"Quiet 指南\" in Chinese, numbered when the name is taken. Nothing there
+version, as a new folder at the top of a top-level folder: \"Notes Guide\",
+or \"Notes 指南\" in Chinese, numbered when the name is taken. Nothing there
 is overwritten; pictures the library already has under another file of the
 same name go to .assets/guides-2/ (and so on). --in picks the top-level folder
 (default: the one Quiet first put the guide in, else the first); --lang
 the guide's language (default: Quiet's, Chinese for 简体中文, else English).
 
-  quiet guide import --in \"Quiet Notes\" --lang en"),
+  quiet guide import --in \"nexiloop Notes\" --lang en"),
 ];
 
 pub fn of(cmd: Option<&str>) -> R<String> {

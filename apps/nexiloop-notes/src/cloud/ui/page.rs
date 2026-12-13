@@ -60,9 +60,9 @@ pub fn drive_name(id: &str) -> String {
 pub fn drive_note(id: &str, on: bool) -> String {
     let n = drive_name(id);
     match (id == "icloud", on) {
-        (true, false) => crate::localized_format!("这个文件夹在{}里，已经在你的苹果设备之间同步。只在苹果设备上用，可以不开 Quiet 同步；要在 Windows、安卓或网页上用，再打开。", "This folder is in {}, so your Apple devices already keep it in sync. If you only use Apple devices, you can leave Quiet sync off; turn it on to use it on Windows, Android or the web.", n),
-        (false, false) => crate::localized_format!("这个文件夹已经由 {} 同步。只在装了 {} 的电脑上用，可以不开 Quiet 同步；要在手机或网页上用，再打开。", "{} already keeps this folder in sync. If you only use it on computers with {}, you can leave Quiet sync off; turn it on to use it on your phone or the web.", n, n),
-        (_, true) => crate::localized_format!("这个文件夹也由 {} 同步，云端会各存一份。同一篇在两台设备上同时改时，Quiet 会合并，{} 可能另存一份冲突副本。", "{} also keeps this folder in sync, so there are two copies in the cloud. If the same note changes on two devices at once, Quiet merges it, and {} may keep a conflict copy.", n, n),
+        (true, false) => crate::localized_format!("这个文件夹在{}里，已经在你的苹果设备之间同步。只在苹果设备上用，可以不开 Notes 同步；要在 Windows、安卓或网页上用，再打开。", "This folder is in {}, so your Apple devices already keep it in sync. If you only use Apple devices, you can leave Notes sync off; turn it on to use it on Windows, Android or the web.", n),
+        (false, false) => crate::localized_format!("这个文件夹已经由 {} 同步。只在装了 {} 的电脑上用，可以不开 Notes 同步；要在手机或网页上用，再打开。", "{} already keeps this folder in sync. If you only use it on computers with {}, you can leave Notes sync off; turn it on to use it on your phone or the web.", n, n),
+        (_, true) => crate::localized_format!("这个文件夹也由 {} 同步，云端会各存一份。同一篇在两台设备上同时改时，Notes 会合并，{} 可能另存一份冲突副本。", "{} also keeps this folder in sync, so there are two copies in the cloud. If the same note changes on two devices at once, Notes merges it, and {} may keep a conflict copy.", n, n),
     }
 }
 
@@ -222,7 +222,7 @@ pub fn signed_out(error: Option<&str>, on: &OnAct) -> Card {
         .child(Button::link("sync-own-entry").sized(ButtonSize::Sm).label(tr("用你自己的 Cloudflare 账号免费同步", "Sync free through your own Cloudflare account")).on_click(send(on, Act::UseOwn)))));
     let Some(e) = error else { return card };
     let text = if e == fdl_core::remote::cloud::api::CLOSED_BETA {
-        tr("Quiet 云同步正在封闭测试，这个账号还不在测试名单里。可以换一个账号登录。", "Quiet sync is in a closed beta, and this account isn't on the list yet. You can sign in with another account.").to_string()
+        tr("Notes 云同步正在封闭测试，这个账号还不在测试名单里。可以换一个账号登录。", "Notes sync is in a closed beta, and this account isn't on the list yet. You can sign in with another account.").to_string()
     } else { unreachable_text(e, !web() && !cfg!(target_os = "ios")).unwrap_or_else(|| format!("{}{e}", tr("没能登录：", "Couldn’t sign in: "))) };
     card.child(div().w_full().max_w(px(420.)).child(Notice::new(text)))
 }
@@ -233,10 +233,10 @@ pub fn unreachable_text(e: &str, field: bool) -> Option<String> {
     let rest = e.strip_prefix("unreachable:")?;
     let (who, said) = rest.split_once(':').unwrap_or((rest, ""));
     let text = match (who == "google", field) {
-        (true, true) => tr("连不上 Google 的登录服务器。浏览器能打开 Google 而 Quiet 不行，多半是代理只对浏览器生效：请在 设置 › 网络与隐私 ›「网络代理」填代理软件的地址（如 127.0.0.1:7890），或打开代理软件的 TUN 模式，再登录一次。", "Couldn’t reach Google’s sign-in servers. If your browser can open Google but Quiet can’t, your proxy probably applies to the browser only: enter your proxy app’s address under Settings › Network & Privacy › Proxy (such as 127.0.0.1:7890), or turn on its TUN mode, then sign in again."),
+        (true, true) => tr("连不上 Google 的登录服务器。浏览器能打开 Google 而 Notes 不行，多半是代理只对浏览器生效：请在 设置 › 网络与隐私 ›「网络代理」填代理软件的地址（如 127.0.0.1:7890），或打开代理软件的 TUN 模式，再登录一次。", "Couldn’t reach Google’s sign-in servers. If your browser can open Google but Notes can’t, your proxy probably applies to the browser only: enter your proxy app’s address under Settings › Network & Privacy › Proxy (such as 127.0.0.1:7890), or turn on its TUN mode, then sign in again."),
         (true, false) => tr("连不上 Google 的登录服务器。如果用了代理，请打开代理软件的 TUN 模式，再登录一次。", "Couldn’t reach Google’s sign-in servers. If you use a proxy, turn on its TUN mode, then sign in again."),
-        (false, true) => tr("连不上 Quiet 的服务器（api.quiet.md）。请检查网络；如果用了代理，请在 设置 › 网络与隐私 ›「网络代理」填代理软件的地址（如 127.0.0.1:7890），或打开代理软件的 TUN 模式，再试一次。", "Couldn’t reach Quiet’s server (api.quiet.md). Check your connection; if you use a proxy, enter your proxy app’s address under Settings › Network & Privacy › Proxy (such as 127.0.0.1:7890), or turn on its TUN mode, then try again."),
-        (false, false) => tr("连不上 Quiet 的服务器（api.quiet.md）。请检查网络；如果用了代理，请打开代理软件的 TUN 模式，再试一次。", "Couldn’t reach Quiet’s server (api.quiet.md). Check your connection; if you use a proxy, turn on its TUN mode, then try again."),
+        (false, true) => tr("连不上同步服务的服务器（api.quiet.md）。请检查网络；如果用了代理，请在 设置 › 网络与隐私 ›「网络代理」填代理软件的地址（如 127.0.0.1:7890），或打开代理软件的 TUN 模式，再试一次。", "Couldn’t reach the sync server (api.quiet.md). Check your connection; if you use a proxy, enter your proxy app’s address under Settings › Network & Privacy › Proxy (such as 127.0.0.1:7890), or turn on its TUN mode, then try again."),
+        (false, false) => tr("连不上同步服务的服务器（api.quiet.md）。请检查网络；如果用了代理，请打开代理软件的 TUN 模式，再试一次。", "Couldn’t reach the sync server (api.quiet.md). Check your connection; if you use a proxy, turn on its TUN mode, then try again."),
     };
     Some(if said.trim().is_empty() { text.to_string() } else { format!("{text}\n{}", said.trim()) })
 }
@@ -256,7 +256,7 @@ pub fn own_unreachable_text(host: &str, said: &str, field: bool) -> String {
 pub fn signing_in(on: &OnAct) -> Card {
     hero(Spinner::new(22.).id("sync-signing-in").color(color::foreground()).into_any_element(),
         tr("请在浏览器中完成登录", "Finish signing in in your browser"),
-        tr("登录完成后回到这里，会自动继续。", "Come back here when you’re done; Quiet carries on by itself."),
+        tr("登录完成后回到这里，会自动继续。", "Come back here when you’re done; Notes carries on by itself."),
         vec![Button::outline("sync-cancel").label(tr("取消", "Cancel")).on_click(send(on, Act::CancelSignIn)).into_any_element()])
 }
 
@@ -319,7 +319,7 @@ pub fn added_text(provider: &str) -> String {
 /// Why a way to sign in wasn't added: `in_use`, `has_one`, `signed_out`, `failed`, or the service's words.
 pub fn link_error_text(code: &str) -> String {
     match code {
-        "in_use" => tr("这个账号已经用来登录另一个有文件夹的 Quiet 账号，不能合到这里。可以先用它登录那个账号，删掉那里的文件夹或注销它，再回来添加。", "That account already signs in to another Quiet account that has folders, so it can’t join this one. Sign in with it, remove that account’s folders or delete it, then add it here.").to_string(),
+        "in_use" => tr("这个账号已经用来登录另一个有文件夹的 Notes 账号，不能合到这里。可以先用它登录那个账号，删掉那里的文件夹或注销它，再回来添加。", "That account already signs in to another Notes account that has folders, so it can’t join this one. Sign in with it, remove that account’s folders or delete it, then add it here.").to_string(),
         "has_one" => tr("这个账号已经有一个同类的登录方式，先移除它再添加。", "This account already has a sign-in of that kind. Remove it first, then add the new one.").to_string(),
         "signed_out" => tr("登录已失效，请重新登录后再添加。", "You’re signed out. Sign in again, then add it.").to_string(),
         "failed" => tr("没能添加登录方式，请再试一次。", "Couldn’t add the sign-in. Please try again.").to_string(),
@@ -460,7 +460,7 @@ pub fn devices(list: &[Session], on: &OnAct) -> Div { devices_of(list, on, false
 /// [`devices`], for a server of one's own (`own`): 已连接的设备, each one 移除.
 pub fn devices_of(list: &[Session], on: &OnAct, own: bool) -> Div {
     let mut rows: Vec<AnyElement> = list.iter().map(|d| {
-        let kind = match d.kind.as_str() { "app" => tr("Quiet 应用", "Quiet app"), "cli" => tr("命令行", "Command line"), "web" => tr("网页", "Web"), k => k };
+        let kind = match d.kind.as_str() { "app" => tr("Notes 应用", "Notes app"), "cli" => tr("命令行", "Command line"), "web" => tr("网页", "Web"), k => k };
         let name = if d.device_name.is_empty() { kind.to_string() } else { d.device_name.clone() };
         let used = if d.current { if web() { tr("这个浏览器", "This browser") } else if phone_like() { tr("这台设备", "This device") } else { tr("这台电脑", "This computer") }.to_string() } else { crate::localized_format!("上次使用 {}", "Last used {}", ago(d.last_seen)) };
         let desc = [kind.to_string(), d.app_version.clone(), used].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -594,7 +594,7 @@ pub fn conflicts(s: &CloudStatus, on: &OnAct) -> Div {
     let g = geo();
     let mut out = div().w_full().flex().flex_col().gap(px(g.section_gap));
     out = out.child(div().text_size(px(g.text)).line_height(px(g.text * 1.5)).text_color(color::muted_foreground())
-        .child(crate::ui::ui_para(tr("两台设备改了同一段时，Quiet 先留这台设备的，另一台的版本记在这里，等你决定。打开文档能在冲突的地方看到两边，再选。", "When two devices change the same part, Quiet keeps this device’s and keeps the other one’s here for you to decide. Open the document to see both side by side where they differ, then choose.").to_string())));
+        .child(crate::ui::ui_para(tr("两台设备改了同一段时，Notes 先留这台设备的，另一台的版本记在这里，等你决定。打开文档能在冲突的地方看到两边，再选。", "When two devices change the same part, Notes keeps this device’s and keeps the other one’s here for you to decide. Open the document to see both side by side where they differ, then choose.").to_string())));
     let mut any = false;
     for f in &s.folders {
         let Some(list) = s.pending.get(&f.key).filter(|l| !l.is_empty()) else { continue };

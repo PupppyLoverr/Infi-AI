@@ -837,7 +837,8 @@ struct Local {
 }
 
 /// The default library's folder, in the user's Documents (`Store::default_in`).
-pub const DEFAULT_NAME: &str = "Quiet Notes";
+pub const DEFAULT_NAME: &str = "nexiloop Notes";
+const PREVIOUS_DEFAULT_NAME: &str = "Quiet Notes";
 /// What builds before 2026-11-26 named it; a library by that name stays the default.
 pub const OLD_DEFAULT_NAME: &str = "Quiet.md";
 
@@ -1333,13 +1334,10 @@ impl Store {
     /// The user's Documents, where the default library lives.
     fn documents() -> PathBuf { dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))).unwrap_or_else(|| PathBuf::from(".")) }
 
-    /// The default library in `docs` (the user's Documents): `Quiet Notes` for someone new
-    /// ("Quiet.md" read like a Markdown file in Finder, 2026-11-26), the `Quiet.md` builds
-    /// before that made wherever it is there, even beside a `Quiet Notes`: nobody's library
-    /// is renamed, moved or doubled.
+    /// Reuse either earlier default in Documents before making a nexiloop Notes library.
     pub fn default_in(docs: &Path) -> PathBuf {
-        let old = docs.join(OLD_DEFAULT_NAME);
-        if old.fs_is_dir() { old } else { docs.join(DEFAULT_NAME) }
+        [OLD_DEFAULT_NAME, PREVIOUS_DEFAULT_NAME].into_iter().map(|name| docs.join(name))
+            .find(|path| path.fs_is_dir()).unwrap_or_else(|| docs.join(DEFAULT_NAME))
     }
 
     /// 应用级设置: preferences, shortcuts, themes, emoji and the window's
@@ -1908,7 +1906,7 @@ impl Store {
         let flat = Self::flat_at(&root);
         if flat {
             let format = reread::<FormatMarker>(&root.join("format.json")).map_or(0, |m| m.format);
-            anyhow::ensure!(format <= FORMAT, "这个文档库由更新版本的 Quiet 创建，请升级后再打开");
+            anyhow::ensure!(format <= FORMAT, "这个文档库由更新版本的 Notes 创建，请升级后再打开");
             if !root.join("format.json").fs_exists() { write_atomic(&root.join("format.json"), &serde_json::to_vec_pretty(&FormatMarker { format, id: String::new() })?)?; }
         } else if hold_dataless(&marker) {
             // Still only in iCloud: opened as the layout on disk says, and
@@ -1916,7 +1914,7 @@ impl Store {
             warnings.push(not_downloaded("format.json"));
         } else {
             match crate::vfs::read(&marker).ok().and_then(|b| serde_json::from_slice::<FormatMarker>(&b).ok()) {
-                Some(m) if m.format > FORMAT => anyhow::bail!("这个文档库由更新版本的 Quiet 创建，请升级后再打开"),
+                Some(m) if m.format > FORMAT => anyhow::bail!("这个文档库由更新版本的 Notes 创建，请升级后再打开"),
                 // Moved to the new layout; what was left of the old one is set aside.
                 Some(m) => {
                     if migrate::legacy(&root) { migrate::finish(&root, &mut warnings); }
@@ -2801,10 +2799,10 @@ impl Store {
         crate::vfs::create_dir_all(self.internal())?;
         let lock = WriteLock(self.lock_files(self.v5)?, self.noting());
         // Another copy moved it to the new layout meanwhile: nothing more is written here.
-        anyhow::ensure!(!self.flat || !self.top_dir.join(INTERNAL).join("format.json").fs_exists(), "文档库已升级到新格式，请重新打开 Quiet");
+        anyhow::ensure!(!self.flat || !self.top_dir.join(INTERNAL).join("format.json").fs_exists(), "文档库已升级到新格式，请重新打开 Notes");
         let marker: FormatMarker = serde_json::from_slice(&crate::vfs::read(self.internal().join("format.json"))?)?;
-        anyhow::ensure!(marker.format <= FORMAT, "这个文档库由更新版本的 Quiet 创建，请升级后再打开");
-        anyhow::ensure!((self.v5 || marker.format < 5) && (self.v6 || marker.format < 6), "文档库已升级到新格式，请重新打开 Quiet");
+        anyhow::ensure!(marker.format <= FORMAT, "这个文档库由更新版本的 Notes 创建，请升级后再打开");
+        anyhow::ensure!((self.v5 || marker.format < 5) && (self.v6 || marker.format < 6), "文档库已升级到新格式，请重新打开 Notes");
         // An unreadable index is not judged here (that is `open`'s job): the
         // version in memory is written back unchanged.
         // Memory as the disk is already (`Synced`): nothing to take in.
@@ -5173,10 +5171,10 @@ mod tests {
     thread_local!(pub static STAY_5: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
     #[test]
-    fn someone_new_gets_quiet_notes_and_an_old_library_stays_the_default() {
+    fn someone_new_gets_nexiloop_notes_and_an_old_library_stays_the_default() {
         let docs = crate::vfs::TestDir::new("fdl-test-docs");
         crate::vfs::create_dir_all(&docs).unwrap();
-        assert_eq!(Store::default_in(&docs), docs.join("Quiet Notes"), "a new install");
+        assert_eq!(Store::default_in(&docs), docs.join("nexiloop Notes"), "a new install");
         crate::vfs::create_dir_all(docs.join("Quiet.md")).unwrap();
         assert_eq!(Store::default_in(&docs), docs.join("Quiet.md"), "a library builds before made, at the default place");
         crate::vfs::create_dir_all(docs.join("Quiet Notes").join(INTERNAL)).unwrap();
@@ -5187,6 +5185,8 @@ mod tests {
         // Earlier builds read only library.json and look in Quiet.md without it: anywhere else is written down.
         assert!(Store::needs_no_pointer(&docs.join("Quiet.md"), &docs));
         assert!(!Store::needs_no_pointer(&docs.join("Quiet Notes"), &docs) && !Store::needs_no_pointer(&elsewhere, &docs));
+        crate::vfs::remove_dir_all(docs.join("Quiet.md")).unwrap();
+        assert_eq!(Store::default_in(&docs), docs.join("Quiet Notes"), "keep the previous default with no pointer");
         let _ = crate::vfs::remove_dir_all(&docs);
     }
 

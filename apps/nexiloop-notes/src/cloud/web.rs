@@ -377,12 +377,14 @@ fn local_folders() -> Vec<PathBuf> {
     v
 }
 
+fn browser_guide_folder(chinese: bool) -> &'static str { if chinese { "Quiet 指南" } else { "Quiet Guide" } }
+
 /// The guides, as a folder of this browser: what a first visit opens on when nothing else is
 /// here (signed out, or no cloud folders yet). Their bundle must have come (src/web.rs).
 pub fn seed_guides(chinese: bool) -> anyhow::Result<()> {
-    let name = fdl_core::guides::folder_name(chinese);
+    let name = browser_guide_folder(chinese);
     let root = Path::new(LOCAL_ROOT).join(name);
-    for n in [false, true].map(fdl_core::guides::folder_name) { let r = Path::new(LOCAL_ROOT).join(n); if r.fs_exists() && !guides_mark(n).fs_exists() { let _ = vfs::remove_dir_all(&r); } }
+    for n in [false, true].map(browser_guide_folder) { let r = Path::new(LOCAL_ROOT).join(n); if r.fs_exists() && !guides_mark(n).fs_exists() { let _ = vfs::remove_dir_all(&r); } }
     if guides_mark(name).fs_exists() { return Ok(()) }
     crate::guides::initialize(&root, chinese)?;
     // Their pictures come after the first frame (assets-late.bin): meanwhile each is a lazy file of
@@ -433,7 +435,7 @@ pub fn editing() {
 fn drop_guides() {
     if !EDITING.with(|e| e.get()) { return }
     let mut gone = false;
-    for n in [false, true].map(fdl_core::guides::folder_name) {
+    for n in [false, true].map(browser_guide_folder) {
         let r = Path::new(LOCAL_ROOT).join(n);
         if r.fs_exists() { let _ = vfs::remove_dir_all(&r); gone = true }
         if guides_mark(n).fs_exists() { let _ = vfs::remove_file(guides_mark(n)); gone = true }
@@ -446,7 +448,7 @@ fn guides_mark(name: &str) -> PathBuf { Path::new(LOCAL_ROOT).join(format!(".who
 /// The guides here without their mark: a first visit closed before the worker had kept them
 /// all. They are put in again.
 pub fn guides_partial() -> bool {
-    [false, true].iter().map(|&zh| fdl_core::guides::folder_name(zh)).any(|n| Path::new(LOCAL_ROOT).join(n).fs_exists() && !guides_mark(n).fs_exists())
+    [false, true].iter().map(|&zh| browser_guide_folder(zh)).any(|n| Path::new(LOCAL_ROOT).join(n).fs_exists() && !guides_mark(n).fs_exists())
 }
 
 /// `folders.json` from the libraries open here and the folders of this browser (the app follows it).
@@ -1217,7 +1219,7 @@ pub fn connect(text: &str, _cx: &mut App) {
         return own_failed(super::ui::own::not_a_link());
     };
     if PAGE.with(|p| p.borrow().user.is_some()) {
-        return own_failed(crate::settings::tr("先退出 Quiet 账号，再连接自己的服务器。", "Sign out of your Quiet account first, then connect to your own server."));
+        return own_failed(crate::settings::tr("先退出 Notes 账号，再连接自己的服务器。", "Sign out of your Notes account first, then connect to your own server."));
     }
     set_setup(Some(Setup::Connecting));
     let host = super::ui::own::host(&c.base);
@@ -1242,7 +1244,7 @@ fn connect_error(e: &str, host: &str) -> String {
             let m = crate::localized_format!("连不上 {}。检查地址是否正确；如果服务器设置了 ALLOWED_ORIGINS，要把 https://app.quiet.md 加进去。", "Can’t reach {}. Check the address; if the server sets ALLOWED_ORIGINS, it needs to include https://app.quiet.md.", host);
             if host.ends_with(".workers.dev") { format!("{m}{}", crate::settings::tr("workers.dev 的地址在部分地区（比如中国大陆）连接不稳定，可以给服务器绑一个自己的域名。", " workers.dev addresses are unreliable in some regions (such as mainland China); a domain of your own for the server helps.")) } else { m }
         }
-        Some("signed_in") => crate::settings::tr("先退出 Quiet 账号，再连接自己的服务器。", "Sign out of your Quiet account first, then connect to your own server.").into(),
+        Some("signed_in") => crate::settings::tr("先退出 Notes 账号，再连接自己的服务器。", "Sign out of your Notes account first, then connect to your own server.").into(),
         _ => message,
     }
 }

@@ -348,9 +348,9 @@ fn offer(m: &Manifest, cx: &mut App) {
     p.update_offered = m.version.clone();
     if let Err(e) = crate::settings::save(&p) { crate::logging::write(&format!("update offer: {e}")); }
     let Some(w) = w else {
-        return crate::tray::notify(&crate::localized_format!("Quiet {} 已准备好", "Quiet {} is ready", m.version), tr("重启即可更新：在托盘菜单中选「重启以更新」。", "Choose Restart to Update in the tray menu."), cx);
+        return crate::tray::notify(&crate::localized_format!("Notes {} 已准备好", "Notes {} is ready", m.version), tr("重启即可更新：在托盘菜单中选「重启以更新」。", "Choose Restart to Update in the tray menu."), cx);
     };
-    let t = crate::design::Toast::new(crate::ui::ToastKind::Info, crate::localized_format!("Quiet {} 已准备好，重启即可更新", "Quiet {} is ready. Restart to update", m.version))
+    let t = crate::design::Toast::new(crate::ui::ToastKind::Info, crate::localized_format!("Notes {} 已准备好，重启即可更新", "Notes {} is ready. Restart to update", m.version))
         .action(tr("立即重启", "Restart now"), |_, cx| install(cx)).cancel(tr("稍后", "Later"), |_, _| {}).lasting();
     let _ = w.update(cx, |ws, _, cx| ws.show_toast_with(t, cx));
 }
@@ -615,8 +615,8 @@ pub fn prompt(window: &mut Window, cx: &mut Context<crate::app::Workspace>) -> O
     let state = state(cx);
     if blocking(cx) {
         let State::Ready(m, _) = &state else { return None };
-        let body = crate::localized_format!("这个版本需要更新后才能继续使用。{} 已下载好，重启即可完成更新，打开的文档会先保存。", "This version must be updated before you continue. Version {} is downloaded; Quiet restarts to finish, and open documents are saved first.", m.version);
-        let dialog = Dialog::alert("forced-update-dialog").title(tr("需要更新 Quiet", "Quiet needs to update"))
+        let body = crate::localized_format!("这个版本需要更新后才能继续使用。{} 已下载好，重启即可完成更新，打开的文档会先保存。", "This version must be updated before you continue. Version {} is downloaded; Notes restarts to finish, and open documents are saved first.", m.version);
+        let dialog = Dialog::alert("forced-update-dialog").title(tr("需要更新 Notes", "Notes needs to update"))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex().flex_col().gap(px(8.))
                 .children(f.message().map(|t| div().child(ui::ui_para(t.to_string()))))
@@ -1225,14 +1225,14 @@ fn start_installer(new: &Path) -> Result<(), String> {
     let app = app_bundle().ok_or_else(|| crate::settings::tr("找不到正在运行的应用", "Could not find the running app").to_string())?;
     let parent = app.parent().ok_or("parent")?;
     if app.to_string_lossy().contains("/AppTranslocation/") {
-        return Err(crate::settings::tr("请先把 Quiet 移到「应用程序」文件夹，再更新", "Move Quiet to the Applications folder first, then update").into());
+        return Err(crate::settings::tr("请先把 Notes 移到「应用程序」文件夹，再更新", "Move Notes to the Applications folder first, then update").into());
     }
     // The folder must take the new bundle (a standard user cannot write to /Applications).
     let probe = parent.join(format!(".quiet.md-update-{}", fdl_core::vfs::process_id()));
     if let Err(e) = std::fs::create_dir(&probe) {
         // Opened straight from the mounted .dmg (/Volumes/…, a read-only volume).
         if e.kind() == std::io::ErrorKind::ReadOnlyFilesystem {
-            return Err(crate::settings::tr("Quiet 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Quiet is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
+            return Err(crate::settings::tr("Notes 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Notes is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
         }
         return Err(crate::localized_format!("没有写入 {} 的权限，请从网站下载新版本", "No permission to write to {}. Download the new version from the website instead.", parent.display()));
     }

@@ -1043,8 +1043,8 @@ pub fn connect(http: Arc<dyn Http + Send + Sync>, c: &Connection, platform: &str
 /// [`connect`] in `home` (for `c.base`), without choosing it.
 pub fn connect_in(home: &Home, http: Arc<dyn Http + Send + Sync>, c: &Connection, platform: &str) -> Result<User> {
     let api = Api { http: http.clone(), base: c.base.clone(), token: None, app: app_header(platform) };
-    let st = api.status().map_err(|e| match e { Error::Offline(m) => Error::Offline(m), _ => Error::Other(format!("{} isn't a Quiet sync server", c.base)) })?;
-    if !st.self_hosted() { return Err(Error::Other(format!("{} is Quiet's own service: sign in instead", c.base))) }
+    let st = api.status().map_err(|e| match e { Error::Offline(m) => Error::Offline(m), _ => Error::Other(format!("{} isn't a compatible sync server", c.base)) })?;
+    if !st.self_hosted() { return Err(Error::Other(format!("{} is the upstream sync service: sign in instead", c.base))) }
     let device = home.device()?;
     // A server deployed a moment ago may still be setting up its database: a failure that isn't the key is tried again.
     let mut tries = 0;

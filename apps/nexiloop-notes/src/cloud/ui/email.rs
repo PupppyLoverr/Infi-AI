@@ -33,7 +33,7 @@ fn error_text(e: &str) -> String {
         "expired" => tr("验证码已过期或已经用过，请重新发送。", "That code has expired or was already used. Send a new one.").to_string(),
         "rate_limited" => tr("发送得太频繁了，请稍后再试。", "Too many codes asked for just now. Please try again later.").to_string(),
         "unavailable" => tr("现在发不了邮件，请稍后再试。", "The email can’t be sent right now. Please try again later.").to_string(),
-        e if e == fdl_core::remote::cloud::api::CLOSED_BETA => tr("Quiet 云同步正在封闭测试，这个邮箱还不在测试名单里。", "Quiet sync is in a closed beta, and this email isn’t on the list yet.").to_string(),
+        e if e == fdl_core::remote::cloud::api::CLOSED_BETA => tr("Notes 云同步正在封闭测试，这个邮箱还不在测试名单里。", "Notes sync is in a closed beta, and this email isn’t on the list yet.").to_string(),
         e => crate::localized_format!("没能登录：{}", "Couldn’t sign in: {}", e),
     }
 }

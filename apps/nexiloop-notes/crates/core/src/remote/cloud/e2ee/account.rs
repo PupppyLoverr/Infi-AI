@@ -195,7 +195,7 @@ pub fn unlock(svc: &dyn KeyService, device: DeviceKeys, trusted: &(u64, String))
         _ => return fail("this device isn't paired for end-to-end encryption yet"),
     }
     let arks = open_boxes(svc, &device.xwing, &members)?;
-    if !arks.contains_key(&members.epoch) { return fail("this device hasn't been given the newest key yet: open Quiet on another device") }
+    if !arks.contains_key(&members.epoch) { return fail("this device hasn't been given the newest key yet: open Notes on another device") }
     Ok(Unlocked { device, members, records, arks })
 }
 

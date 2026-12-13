@@ -85,7 +85,7 @@ pub fn left_running(cx: &mut App) {
     p.tray_hinted = true;
     if let Err(e) = crate::settings::save(&p) { crate::logging::write(&format!("tray: {e}")) }
     use crate::settings::tr;
-    notify(tr("Quiet 仍在后台运行", "Quiet is still running"), tr("可在系统托盘中找到。", "You can find it in the system tray."), cx);
+    notify(tr("Notes 仍在后台运行", "Notes is still running"), tr("可在系统托盘中找到。", "You can find it in the system tray."), cx);
 }
 
 /// A notice from the tray: Windows' balloon (a toast on Windows 10 and 11) from the icon, else the system's notification.
@@ -121,9 +121,9 @@ fn handle(cmd: Cmd, cx: &mut App) {
 /// The menu's items, in order: (command, label). 重启以更新 only while a package waits.
 fn items() -> Vec<(Cmd, &'static str)> {
     use crate::settings::tr;
-    let mut v = vec![(Cmd::Open, tr("打开 Quiet", "Open Quiet")), (Cmd::NewDoc, tr("新建文档", "New Document"))];
+    let mut v = vec![(Cmd::Open, tr("打开 Notes", "Open Notes")), (Cmd::NewDoc, tr("新建文档", "New Document"))];
     if UPDATE.load(Ordering::Acquire) { v.push((Cmd::Update, tr("重启以更新", "Restart to Update"))) }
-    v.push((Cmd::Quit, tr("退出 Quiet", "Quit Quiet")));
+    v.push((Cmd::Quit, tr("退出 Notes", "Quit Notes")));
     v
 }
 
@@ -160,7 +160,7 @@ mod imp {
             let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: instance(), lpszClassName: w!("QuietTray"), ..Default::default() };
             RegisterClassW(&class);
             TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
-            let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW, w!("QuietTray"), w!("Quiet"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(instance()), None) {
+            let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW, w!("QuietTray"), w!("Notes"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(instance()), None) {
                 Ok(h) => h,
                 Err(e) => { crate::logging::write(&format!("tray: window: {e}")); return false }
             };
@@ -177,7 +177,7 @@ mod imp {
         d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
         d.uCallbackMessage = WM_TRAY;
         d.hIcon = icon(LIM_SMALL);
-        fill(&mut d.szTip, "Quiet");
+        fill(&mut d.szTip, "Notes");
         unsafe {
             if !Shell_NotifyIconW(NIM_ADD, &d).as_bool() { crate::logging::write(&format!("tray: NIM_ADD: {}", windows::core::Error::from_win32())); return false }
             d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
@@ -257,7 +257,7 @@ mod imp {
     fn icons() -> Vec<ksni::Icon> {
         static ICONS: std::sync::OnceLock<Vec<ksni::Icon>> = std::sync::OnceLock::new();
         ICONS.get_or_init(|| {
-            let Ok(img) = image::load_from_memory_with_format(include_bytes!("../assets/branding/app-icon-352.png"), image::ImageFormat::Png) else { return vec![] };
+            let Ok(img) = image::load_from_memory_with_format(include_bytes!("../debian/nexiloop-notes.png"), image::ImageFormat::Png) else { return vec![] };
             [22u32, 32, 48, 64].into_iter().map(|n| {
                 let rgba = img.resize_exact(n, n, image::imageops::FilterType::Lanczos3).to_rgba8();
                 ksni::Icon { width: n as i32, height: n as i32, data: rgba.pixels().flat_map(|p| [p[3], p[0], p[1], p[2]]).collect() }
@@ -267,9 +267,9 @@ mod imp {
 
     impl ksni::Tray for Tray {
         fn id(&self) -> String { "quiet-md".into() }
-        fn title(&self) -> String { "Quiet".into() }
+        fn title(&self) -> String { "Notes".into() }
         fn icon_pixmap(&self) -> Vec<ksni::Icon> { icons() }
-        fn tool_tip(&self) -> ksni::ToolTip { ksni::ToolTip { title: "Quiet".into(), ..Default::default() } }
+        fn tool_tip(&self) -> ksni::ToolTip { ksni::ToolTip { title: "Notes".into(), ..Default::default() } }
         fn activate(&mut self, _x: i32, _y: i32) { send(Cmd::Open) }
         fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
             let mut v = vec![];

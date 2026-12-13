@@ -89,8 +89,8 @@ pub fn note(e: &E2ee) -> (Option<AnyElement>, String) {
 /// Why a browser waits for the account's first app: its folders already encrypted, or (synced in the clear so far,
 /// they go on syncing) the next ones will be once an app has made the keys.
 fn needs_app_text(e: &E2ee) -> &'static str {
-    if e.encrypted.is_empty() { tr("这个账号开启了端到端加密，但还没有设备生成密钥。现在的文件夹照常同步；在电脑或手机上打开 Quiet 之后，就能在那里允许这个浏览器。", "End-to-end encryption is on for this account, but no device has made the keys yet. Your folders keep syncing as they are. Once you open Quiet on a computer or phone, you can allow this browser from there.") }
-    else { tr("这个账号的文件夹是端到端加密的。在电脑或手机上登录 Quiet 之后，就能在那里允许这个浏览器。", "This account’s folders are end-to-end encrypted. Once you sign in to Quiet on a computer or phone, you can allow this browser from there.") }
+    if e.encrypted.is_empty() { tr("这个账号开启了端到端加密，但还没有设备生成密钥。现在的文件夹照常同步；在电脑或手机上打开 Notes 之后，就能在那里允许这个浏览器。", "End-to-end encryption is on for this account, but no device has made the keys yet. Your folders keep syncing as they are. Once you open Notes on a computer or phone, you can allow this browser from there.") }
+    else { tr("这个账号的文件夹是端到端加密的。在电脑或手机上登录 Notes 之后，就能在那里允许这个浏览器。", "This account’s folders are end-to-end encrypted. Once you sign in to Notes on a computer or phone, you can allow this browser from there.") }
 }
 
 /// The main area's note while this device (a browser above all) waits to be let in and no folder is open: what
@@ -99,7 +99,7 @@ pub fn waiting_note(e: &E2ee) -> Option<Notice> {
     if !e.on || !e.waiting { return None }
     if e.needs_app {
         return Some(Notice::new(needs_app_text(e))
-            .title(tr("先在电脑或手机上打开 Quiet", "Open Quiet on a computer or phone first")))
+            .title(tr("先在电脑或手机上打开 Notes", "Open Notes on a computer or phone first")))
     }
     Some(match &e.pairing {
         Some(Pairing::Asking { digits: Some(d) }) => Notice::new(tr("在另一台设备上核对这四位数，一样就点「允许」。", "Check these four digits on the other device, then tap Allow there.")).action(digits(d))
@@ -154,7 +154,7 @@ pub fn alerts(e: &E2ee, on: &OnAct) -> Vec<AnyElement> {
             .action(sm("sync-e2ee-retry", tr("再试一次", "Try Again")).on_click(act(on, E2eeAct::Retry))).action(recover_link(on)).into_any_element()),
         // the account's first device is an app, never a browser (cloud-e2ee.md §9.3)
         (_, true) if e.needs_app => out.push(Notice::new(needs_app_text(e))
-            .title(tr("先在电脑或手机上打开 Quiet", "Open Quiet on a computer or phone first")).into_any_element()),
+            .title(tr("先在电脑或手机上打开 Notes", "Open Notes on a computer or phone first")).into_any_element()),
         // the browser (the one that says which request is its own): 允许 on a signed-in device, or a phone scans it
         (_, true) if e.request.is_some() => {
             out.push(Notice::new(tr("打开同步的文件夹之前，要在一台已经登录的设备上允许这个浏览器：在那台设备上打开 设置 › 同步，点「允许」。", "Before it can open your synced folders, allow this browser on a device that’s already signed in: open Settings › Sync there and choose Allow."))
@@ -162,7 +162,7 @@ pub fn alerts(e: &E2ee, on: &OnAct) -> Vec<AnyElement> {
             if let Some(id) = &e.request {
                 out.push(Card::new("sync-e2ee-request").w_full().items_center().py(px(24.)).child(div().flex().flex_col().items_center().gap(px(12.))
                     .child(qr(&format!("quietmd://allow?p={id}")))
-                    .child(div().text_size(px(geo().text)).line_height(px(geo().text * 1.5)).text_color(color::muted_foreground()).child(tr("也可以用已登录 Quiet 的手机扫这个码。", "Or scan this code with a phone that’s signed in to Quiet."))))
+                    .child(div().text_size(px(geo().text)).line_height(px(geo().text * 1.5)).text_color(color::muted_foreground()).child(tr("也可以用已登录 Notes 的手机扫这个码。", "Or scan this code with a phone that’s signed in to Notes."))))
                     .into_any_element());
             }
         }
@@ -208,7 +208,7 @@ pub fn page(e: &E2ee, on: &OnAct) -> Vec<AnyElement> {
     out.push(group("sync-e2ee-about", None, vec![div().w_full().px(px(g.item_px)).py(px(g.item_py)).flex().items_start().gap(px(12.))
         .child(div().h(px(g.text * 1.5)).flex().items_center().child(icon("lock", 16., color::foreground())))
         .child(div().flex_1().min_w_0().text_size(px(g.text)).line_height(px(g.text * 1.5)).text_color(color::muted_foreground())
-            .child(crate::ui::ui_para(SharedString::from(tr("文件在你的设备上加密后才上传。Quiet 的服务器只存加密后的内容，只有你允许过的设备能打开。", "Files are encrypted on your devices before they upload. Quiet’s servers keep only the encrypted copy; only devices you’ve allowed can open it.")))))
+            .child(crate::ui::ui_para(SharedString::from(tr("文件在你的设备上加密后才上传。同步服务的服务器只存加密后的内容，只有你允许过的设备能打开。", "Files are encrypted on your devices before they upload. The sync servers keep only the encrypted copy; only devices you’ve allowed can open it.")))))
         .into_any_element()]).into_any_element());
     if let Some(Pairing::Showing { code, digits: d }) = &e.pairing { out.push(showing(code, d.as_deref(), on)) }
     if !e.devices.is_empty() {
@@ -261,7 +261,7 @@ fn showing(code: &str, d: Option<&str>, on: &OnAct) -> AnyElement {
         None if code.is_empty() => div().h(px(QR + 40.)).flex().items_center().justify_center().child(Spinner::new(16.).id("sync-e2ee-qr-wait")).into_any_element(),
         None => div().flex().flex_col().items_center().gap(px(12.))
             .child(qr(code))
-            .child(div().text_size(px(g.text)).line_height(px(g.text * 1.5)).text_color(color::muted_foreground()).child(tr("在手机上登录 Quiet，扫这个码。", "Sign in to Quiet on your phone and scan this code.")))
+            .child(div().text_size(px(g.text)).line_height(px(g.text * 1.5)).text_color(color::muted_foreground()).child(tr("在手机上登录 Notes，扫这个码。", "Sign in to Notes on your phone and scan this code.")))
             .child(Button::outline("sync-e2ee-qr-cancel").sized(ButtonSize::Sm).label(tr("取消", "Cancel")).on_click(act(on, E2eeAct::Cancel)))
             .into_any_element(),
     };
