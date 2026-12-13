@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Notes
-GenericName=Markdown Notes
-Comment=Write Markdown, preview it and view images
+GenericName=Notes
+Comment=Write notes, Markdown and whiteboards
 Exec=nexiloop-notes %F
 Icon=nexiloop-notes
-MimeType=text/plain;text/markdown;
-Categories=Utility;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+Categories=Office;Utility;TextEditor;
 StartupWMClass=nexiloop-notes

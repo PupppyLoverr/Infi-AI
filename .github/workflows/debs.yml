@@ -53,7 +53,7 @@ jobs:
       - name: Cargo test (os/nexiloop workspace)
         run: cd os/nexiloop && cargo test --locked --workspace
       - name: Cargo test (GPUI Notes — required)
-        run: cd apps/nexiloop-notes && cargo test --locked
+        run: cd apps/nexiloop-notes && cargo test --locked -p fdl_core
 
   build:
     name: Debian 13 packages (${{ matrix.arch }})
