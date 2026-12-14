@@ -41,9 +41,9 @@ Source of truth for every item: `docs/RELEASE-PLAN.md`. "Seen in the VM" = check
 - Dock layouts: Floating, Docked, Minimal (new), Taskbar (checked live).
 
 **Apps**
-- Notes is now Quiet 0.2.11 (Rust + GPUI) rebranded as nexiloop Notes: folders, rich text, Markdown, whiteboards, databases, compiled-in guides renamed. Update checks, usage counts and crash reports off by default. About credits "Based on Quiet by s1dashu, MIT". Seen running in the VM; 1,086 core tests and both guide round-trip tests pass.
+- Notes is now Quiet 0.2.11 (Rust + GPUI) rebranded as nexiloop Notes: folders, rich text, Markdown, tables, whiteboards; bundled English and Chinese guides renamed. Update checks, usage counts and crash reports off by default. About credits "Based on Quiet by s1dashu, MIT". Seen running in the VM; 1,086 core tests and both guide round-trip tests pass.
 - Mac Apps and Windows Apps: App Store sections (list, add from file, open, remove); double-click `.dmg` / `.exe` opens the right installer. Real apps installed and opened: Hex Fiend 2.18.1 (`.dmg`) and Notepad++ 8.6.9 (32-bit installer). 32-bit Windows support fetched on first use (about 300 MB). Reef and Wine never named in user-visible text.
-- Hi-Fi browser: native Zephium-style layout, blank tabs don't start the engine, tab sleeping, Memory Saver option.
+- Hi-Fi browser: native Zephium-style layout, blank tabs don't start the engine, tab sleeping.
 
 **Performance work shipped**
 - Xwayland stops after 60 s with no X11 app and restarts on demand.
@@ -61,7 +61,7 @@ Source of truth for every item: `docs/RELEASE-PLAN.md`. "Seen in the VM" = check
 | `.msi`, `.pkg`, `.app` | Associated with the right installer; never run with a real file |
 | First-use Mac/Windows download | Notification and status line, no progress bar |
 | Desktop widgets placement | Reorder works; cards stay in the right-hand column (no free placement) |
-| Notes branding | Two guide screenshots (`toolbar.jpg`, `slash.jpg`) still show "Quiet" |
+| Notes branding | Two bundled guide screenshots still show "Quiet" |
 | Branding of stock Cutefish apps | Calculator, Calendar, Clock, Preview, Disk Utility, System Monitor, Text Editor, Video Player: `--help` text, audio stream names "Cutefish Audio", icon theme name. Fixed in source, but the ISO uses the stock packages |
 | Two Settings apps | "Settings" (Wi-Fi, display, sound) and "System Settings" (Notch, Lock Screen, Dock…) both installed, not merged |
 | UEFI verification | Both ISO jobs pass; amd64 boots an installed disk to the login prompt under OVMF; arm64 only checks the disk image, no boot |
@@ -86,7 +86,7 @@ Source of truth for every item: `docs/RELEASE-PLAN.md`. "Seen in the VM" = check
 
 All in a KVM guest, 4 vCPU, 4 GiB, 1920×1080, no 3D, no network, unless stated.
 
-**Whole system at first login** (previous Hi-Fi release vs `c0fae1615`, three boots each, median)
+**Whole system at first login** (previous Hi-Fi release vs the 12 Dec performance build)
 
 | Metric | Before | After |
 |---|---:|---:|
@@ -97,7 +97,7 @@ All in a KVM guest, 4 vCPU, 4 GiB, 1920×1080, no 3D, no network, unless stated.
 | ISO size | 932,184,064 B | 924,844,032 B |
 | Installed root | 1,980 MiB | 1,973 MiB |
 
-A later build (`9c738aa24`) measured 549–563 MiB in use in three boots on a busy host; its root is 2,000 MiB and the disk install copy takes 3.06 s.
+A later build was re-measured in three boots on a busy host; the start times varied from 8.7 to 30.8 s, so those runs are too noisy to use.
 **The final ISO (`a4245c03e`) was not measured.** It adds Notes (about 115 MB binary), so expect a larger ISO and root: the zipped artifact grew from 921.7 MB to 963.7 MB.
 
 **Hi-Fi browser, 5 local test pages**
