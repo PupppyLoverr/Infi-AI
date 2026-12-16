@@ -13,6 +13,8 @@ inline constexpr double kCell = 22;
 inline constexpr double kGap = 8;
 inline constexpr double kLeadingInset = 12;
 inline constexpr double kRimWidth = 0.75;
+// True: every light is a disc (the classic round lights); false: square / triangle / circle.
+inline constexpr bool kRoundLights = true;
 inline constexpr double kSquareSide = 12;
 inline constexpr double kSquareRadius = 3;
 inline constexpr double kTriangleWidth = 14;
@@ -54,7 +56,7 @@ struct Glyph
 };
 
 inline constexpr Glyph kCloseGlyph = {2, 2, {{{-2.6, -2.6}, {2.6, 2.6}}, {{-2.6, 2.6}, {2.6, -2.6}}}, 1.25};
-inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-2.5, -2.2}, {2.5, -2.2}}}, 1.35};
+inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-2.5, 0}, {2.5, 0}}}, 1.35};
 inline constexpr Glyph kMaximizeGlyph = {2, 3, {{{0, -2.8}, {2.8, -2.8}, {2.8, 0}}, {{0, 2.8}, {-2.8, 2.8}, {-2.8, 0}}}, 1.2};
 inline constexpr Glyph kRestoreGlyph = {2, 3, {{{0.7, -3.1}, {0.7, -0.7}, {3.1, -0.7}}, {{-0.7, 3.1}, {-0.7, 0.7}, {-3.1, 0.7}}}, 1.2};
 

@@ -5,6 +5,10 @@
 #include "ui/window_controls_spec.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <string>
 #include <cmath>
 #include <iterator>
 #include <utility>
@@ -316,8 +320,66 @@ static const spec::Light& lightFor(const std::string& artwork)
 // os/nexiloop/window-controls/spec.json): a disc of one diameter in every
 // window, its rim a shade darker, grey while the window is inactive until the
 // pointer is on the row, and its glyph, stroked here, only under the pointer.
+// nexiloopOS: the window-button style, from ~/.config/nexiloop/window-buttons ("linux" or "mac",
+// written by "nexiloop-control window-buttons") or NEXILOOP_WINDOW_BUTTONS; read once a second at most.
+// "linux": plain grey glyph buttons (x, -, square) in the same place, a soft disc under the pointer.
+static bool linuxButtons()
+{
+    static bool linux = false;
+    static std::chrono::steady_clock::time_point checked{};
+    const auto now = std::chrono::steady_clock::now();
+    if (checked != std::chrono::steady_clock::time_point{} && now - checked < std::chrono::seconds(1))
+        return linux;
+    checked = now;
+    std::string value;
+    if (const char* env = std::getenv("NEXILOOP_WINDOW_BUTTONS"); env && *env) {
+        value = env;
+    } else if (const char* home = std::getenv("HOME"); home && *home) {
+        std::ifstream file(std::string(home) + "/.config/nexiloop/window-buttons");
+        std::getline(file, value);
+    }
+    linux = value.rfind("linux", 0) == 0;
+    return linux;
+}
+
+static void paintLinux(Painter& painter, const RectF& bounds, const State& state)
+{
+    const double d = std::min(spec::kDiameter + 6, sideOf(bounds));
+    const RectF disc{bounds.x + std::round((bounds.width - d) / 2), bounds.y + std::round((bounds.height - d) / 2), d,
+                     d};
+    const PointF centre{disc.x + disc.width / 2, disc.y + disc.height / 2};
+    painter.save();
+    painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
+    const Color base = state.dark ? Color::rgb(0xFFFFFF) : Color::rgb(0x000000);
+    if (state.enabled && (state.hovered || state.pressed))
+        painter.fillEllipse(disc, base.withAlpha(state.pressed ? 0.22 : 0.12));
+    else
+        painter.fillEllipse(disc, base.withAlpha(0.06));
+    const spec::Glyph* glyph = glyphFor(state.artwork);
+    if (glyph) {
+        const Color ink = base.withAlpha(state.active || state.hovered ? 0.8 : 0.45);
+        const double unit = 1.15;
+        for (int i = 0; i < glyph->lines; ++i) {
+            Path path;
+            for (int j = 0; j < glyph->points; ++j) {
+                const PointF at{centre.x + glyph->line[i][j].x * unit, centre.y + glyph->line[i][j].y * unit};
+                if (j == 0)
+                    path.moveTo(at);
+                else
+                    path.lineTo(at);
+            }
+            painter.strokePath(path, ink, glyph->stroke * unit, LineCap::Round);
+        }
+    }
+    painter.restore();
+}
+
 static void paintColored(Painter& painter, const RectF& bounds, const State& state)
 {
+    if (linuxButtons()) {
+        paintLinux(painter, bounds, state);
+        return;
+    }
     // The diameter's box, on whole logical pixels: every shape is centred in it
     // and its edges are whole pixels at 1x and 2x.
     const double d = std::min(spec::kDiameter, sideOf(bounds));
@@ -334,14 +396,14 @@ static void paintColored(Painter& painter, const RectF& bounds, const State& sta
     painter.save();
     painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
     const double inset = spec::kRimWidth;
-    if (state.artwork == "close" || state.artwork == "dialog-close") {
+    if (!spec::kRoundLights && (state.artwork == "close" || state.artwork == "dialog-close")) {
         // A softly rounded square.
         const double side = spec::kSquareSide * unit;
         const RectF box{centre.x - side / 2, centre.y - side / 2, side, side};
         painter.fillRoundedRect(box, spec::kSquareRadius * unit, rim);
         painter.fillRoundedRect({box.x + inset, box.y + inset, box.width - 2 * inset, box.height - 2 * inset},
                                 std::max(0.0, spec::kSquareRadius * unit - inset), fill);
-    } else if (state.artwork == "minimize") {
+    } else if (!spec::kRoundLights && state.artwork == "minimize") {
         // A rounded triangle, apex down: the vertices pulled in by the radius,
         // stroked with a round join.
         Path core;

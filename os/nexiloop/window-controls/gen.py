@@ -93,6 +93,8 @@ def shape_svg(kind, fill, rim, glyph=None, glyph_color=None, opacity=1.0):
     o = d / 2
     rw = G["rim_width"]
     body = ""
+    if G.get("shapes", "circles") == "circles":
+        kind = "zoom"
     if kind == "close":
         s_, r = SQ["side"], SQ["radius"]
         x = o - s_ / 2
@@ -147,6 +149,8 @@ def cpp():
         f"inline constexpr double kGap = {num(G['gap'])};",
         f"inline constexpr double kLeadingInset = {num(G['leading_inset'])};",
         f"inline constexpr double kRimWidth = {num(G['rim_width'])};",
+        "// True: every light is a disc (the classic round lights); false: square / triangle / circle.",
+        f"inline constexpr bool kRoundLights = {'true' if G.get('shapes', 'circles') == 'circles' else 'false'};",
         f"inline constexpr double kSquareSide = {num(SQ['side'])};",
         f"inline constexpr double kSquareRadius = {num(SQ['radius'])};",
         f"inline constexpr double kTriangleWidth = {num(TRI['width'])};",

@@ -7,6 +7,8 @@
     "leading_inset": 12,
     "rim_width": 0.75,
     "_comment_shapes": "nexiloop's lights: close = softly rounded square, minimize = rounded triangle (apex down, towards the dock), zoom = circle (diameter above). All centred in the diameter x diameter box so edges land on whole pixels at 1x and 2x.",
+    "_comment_style": "shapes: circles = the classic round red / yellow / green lights (default since 16 Dec 2026); shaped = square / triangle / circle.",
+    "shapes": "circles",
     "square": {"side": 12, "radius": 3},
     "triangle": {"width": 14, "height": 12, "radius": 1.2}
   },
@@ -23,7 +25,7 @@
   "glyphs": {
     "_comment": "In the light's own units, its centre at (0,0); round caps and joins.",
     "close":    {"arm": 2.6, "stroke": 1.25},
-    "minimize": {"width": 5, "stroke": 1.35, "offset_y": -2.2},
+    "minimize": {"width": 5, "stroke": 1.35, "offset_y": 0},
     "zoom":     {"corner": 2.8, "arm": 2.8, "stroke": 1.2},
     "restore":  {"corner": 0.7, "arm": 2.4, "stroke": 1.2}
   },

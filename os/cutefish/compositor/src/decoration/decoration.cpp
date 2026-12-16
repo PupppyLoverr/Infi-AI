@@ -259,14 +259,14 @@ bool Decoration::setHoveredButton(int index)
     m_hoveredButton = index;
     if (m_hoveredButton >= 0)
         m_buttons[m_hoveredButton].setHovered(true);
-    if (m_hoveredButton >= 0 && m_buttons[m_hoveredButton].type() == CaptionButtonType::Maximize && m_window) {
+    if (m_hoveredButton >= 0 && (m_buttons[m_hoveredButton].type() == CaptionButtonType::Maximize || m_buttons[m_hoveredButton].type() == CaptionButtonType::Minimize) && m_window) {
         if (!m_snapLayoutsTimer) {
             m_snapLayoutsTimer = std::make_unique<base::Timer>(core::mainLoop());
             m_snapLayoutsTimer->setSingleShot(true);
             m_snapLayoutsTimer->setInterval(std::chrono::milliseconds(450));
             m_snapLayoutsTimer->onTimeout = [this] {
                 if (!m_window || m_hoveredButton < 0 || m_pressedButton >= 0 ||
-                    m_buttons[m_hoveredButton].type() != CaptionButtonType::Maximize)
+                    (m_buttons[m_hoveredButton].type() != CaptionButtonType::Maximize && m_buttons[m_hoveredButton].type() != CaptionButtonType::Minimize))
                     return;
                 const base::Point origin = m_window->bounds().topLeft() + m_window->presentedBounds().topLeft();
                 const base::Rect button = m_buttons[m_hoveredButton].geometry();
