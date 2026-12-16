@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+GenericName=Software
+Comment=Find, install and update apps from Flathub and Debian
+Exec=nexiloop-store
+Icon=system-software-install
+Categories=System;PackageManager;
+Keywords=apps;software;install;flatpak;flathub;store;update;
+StartupWMClass=nexiloop-store

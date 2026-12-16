@@ -20,3 +20,5 @@ pciutils
 # Font presets (nexiloop-control fonts)
 fonts-inter
 fonts-jetbrains-mono
+# App Store: Flathub apps
+flatpak
