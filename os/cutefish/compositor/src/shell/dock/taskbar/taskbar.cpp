@@ -2,6 +2,9 @@
 
 #include "shell/dock/taskbar/taskbar.h"
 
+#include <cstdlib>
+#include <cctype>
+#include <cstring>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -299,12 +302,13 @@ public:
         const double w = geometry().width;
         const double h = kWinHeight;
         const double by = (h - kWinButton) / 2;
-        const size_t count = 3 + m_apps.size();
+        const size_t count = 2 + m_apps.size();
         const double group = double(count) * (kWinButton + 4) - 4;
         const double x0 = m_bar->leftAligned() ? 12 : std::round((w - group) / 2);
         double x = x0;
-        // Start, Search, Task View, as Windows orders them.
-        for (int slot : {0, 2, 1}) {
+        // Start (the nL mark) and Search, then the apps; Task View stays on Win+Tab and the gesture.
+        m_system[1] = {};
+        for (int slot : {0, 2}) {
             m_system[slot] = {x, by, kWinButton, kWinButton};
             x += kWinButton + 4;
         }
@@ -328,7 +332,8 @@ public:
             rx = m_clock.x - 2;
         }
         if (m_bar->showsTray()) {
-            const double tw = 16 + 26 * double(trayGlyphs().size());
+            // The input language ("ENG"), the tray glyphs and the battery's charge in figures.
+            const double tw = 16 + 40 + 26 * double(trayGlyphs().size()) + (batteryPercent() >= 0 ? 34 : 0);
             m_tray = {rx - tw, by, tw, kWinButton};
         }
         // Left: the weather, as Windows 11 puts it.
@@ -402,7 +407,7 @@ public:
     {
         const RectF bar {0, 0, geometry().width, kWinHeight};
         // Mica-like tint over the live glass: translucent, never opaque.
-        p.fillRect(bar, dark() ? Color::rgb(0x1C1C1E).withAlpha(0.30) : Color::rgb(0xF3F3F5).withAlpha(0.34));
+        p.fillRect(bar, dark() ? Color::rgb(0x1C1C1E).withAlpha(0.62) : Color::rgb(0xF3F3F5).withAlpha(0.55));
         p.fillRect({0, 0, bar.width, 1}, dark() ? Color::rgb(0xFFFFFF).withAlpha(0.10) : Color::rgb(0x000000).withAlpha(0.08));
         auto hoverPlate = [&](const RectF &r, bool on, double alpha = 0.08) {
             if (on)
@@ -410,14 +415,19 @@ public:
         };
         static const char *glyphs[3] = {"widget-4-bold", "layers-linear", "magnifer-linear"};
         for (int i = 0; i < 3; ++i) {
+            if (m_system[i].width <= 0)
+                continue;
             hoverPlate(m_system[i], m_hover == 100 + i);
             if (i == 0) {
-                // Start: four rounded tiles in the accent, as Windows 11's.
-                const RectF g = m_system[0].adjusted(11, 11, -11, -11);
-                const double t = (g.width - 2) / 2;
-                for (int k = 0; k < 4; ++k)
-                    p.fillPath(isl::squircle({g.x + (k % 2) * (t + 2), g.y + (k / 2) * (t + 2), t, t}, 2.5),
-                               Color::rgb(0x0A84FF).withAlpha(k == 0 ? 1.0 : 0.85));
+                // Start: the nL mark (os/nexiloop/branding/logo/nl-logo.svg, x 32..128, y 37..113 of 160).
+                static constexpr int kMark[][4] = {{32, 70, 14, 43}, {72, 70, 13, 43}, {45, 59, 27, 5}, {39, 64, 40, 5},
+                                                   {34, 69, 50, 1},  {88, 37, 14, 65}, {95, 102, 33, 6}, {101, 108, 27, 5}};
+                const RectF g = m_system[0].adjusted(9, 9, -9, -9);
+                const double unit = g.width / 96.0;
+                const double ox = g.x - 32 * unit;
+                const double oy = g.y + (g.height - 76 * unit) / 2 - 37 * unit;
+                for (const auto &r : kMark)
+                    p.fillRect({ox + r[0] * unit, oy + r[1] * unit, r[2] * unit, std::max(1.0, r[3] * unit)}, fg(0.95));
                 continue;
             }
             const RectF g = m_system[i].adjusted(9, 9, -9, -9);
@@ -440,7 +450,7 @@ public:
         }
         if (m_tray.width > 0) {
             hoverPlate(m_tray, m_hover == kHoverTray);
-            paintTray(p, m_tray, 18, 26);
+            paintWindowsTray(p, m_tray);
         }
         if (m_clock.width > 0) {
             hoverPlate(m_clock, m_hover == kHoverClock);
@@ -448,7 +458,9 @@ public:
             std::tm tm {};
             localtime_r(&now, &tm);
             char t[16], d[32];
-            strftime(t, sizeof t, "%H:%M", &tm);
+            strftime(t, sizeof t, "%I:%M %p", &tm);
+            if (t[0] == '0')
+                std::memmove(t, t + 1, std::strlen(t));
             strftime(d, sizeof d, "%d/%m/%Y", &tm);
             const int n = m_bar->sources().notifications ? m_bar->sources().notifications() : 0;
             const double textRight = n > 0 ? 26 : 8;
@@ -692,6 +704,27 @@ private:
         const bool playing = pl->playbackStatus() == MprisPlayer::PlaybackStatus::Playing;
         isl::icon(p, playing ? "pause-bold" : "play-bold", m_playButton.adjusted(5, 5, -5, -5), fg());
         isl::icon(p, "rewind-forward-bold", m_nextButton.adjusted(6, 6, -6, -6), fg(0.85));
+    }
+
+    // The Windows 11 layout's tray: "ENG", network, volume, battery and its charge.
+    void paintWindowsTray(ui::Painter &p, const RectF &r)
+    {
+        std::string lang = "ENG";
+        if (const char *env = std::getenv("LANG"); env && std::strlen(env) >= 2 && std::strncmp(env, "en", 2) != 0
+            && std::strncmp(env, "C", 1) != 0) {
+            lang = {char(std::toupper(env[0])), char(std::toupper(env[1]))};
+        }
+        double x = r.x + 8;
+        isl::text(p, lang, {x, r.y + (r.height - 16) / 2, 36, 16}, 11.5, 500, fg(0.9), isl::Align::Center);
+        x += 40;
+        const std::vector<std::string> glyphs = trayGlyphs();
+        for (const std::string &g : glyphs) {
+            isl::icon(p, g, {x + 4, r.y + (r.height - 18) / 2, 18, 18}, fg(0.9));
+            x += 26;
+        }
+        const int battery = batteryPercent();
+        if (battery >= 0)
+            isl::text(p, std::to_string(battery) + "%", {x, r.y + (r.height - 16) / 2, 34, 16}, 11.5, 500, fg(0.9));
     }
 
     void paintTray(ui::Painter &p, const RectF &r, double size, double step)

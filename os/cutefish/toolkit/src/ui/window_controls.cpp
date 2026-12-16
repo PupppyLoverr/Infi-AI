@@ -325,11 +325,11 @@ static const spec::Light& lightFor(const std::string& artwork)
 // "linux": plain grey glyph buttons (x, -, square) in the same place, a soft disc under the pointer.
 static bool linuxButtons()
 {
-    static bool linux = false;
+    static bool cached = false;
     static std::chrono::steady_clock::time_point checked{};
     const auto now = std::chrono::steady_clock::now();
     if (checked != std::chrono::steady_clock::time_point{} && now - checked < std::chrono::seconds(1))
-        return linux;
+        return cached;
     checked = now;
     std::string value;
     if (const char* env = std::getenv("NEXILOOP_WINDOW_BUTTONS"); env && *env) {
@@ -338,8 +338,8 @@ static bool linuxButtons()
         std::ifstream file(std::string(home) + "/.config/nexiloop/window-buttons");
         std::getline(file, value);
     }
-    linux = value.rfind("linux", 0) == 0;
-    return linux;
+    cached = value.rfind("linux", 0) == 0;
+    return cached;
 }
 
 static void paintLinux(Painter& painter, const RectF& bounds, const State& state)
