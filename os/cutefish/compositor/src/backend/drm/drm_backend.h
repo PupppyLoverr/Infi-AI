@@ -41,6 +41,12 @@ public:
     bool open(const std::string &devicePath = {});
 
     bool createOutputs();
+    // nexiloopOS: right after the outputs exist, before the renderer (slow to start on a
+    // software-rendered machine), a CPU-drawn nL mark on black is set on every output with a
+    // legacy mode set of a dumb buffer, so the screen is not black from the moment the session
+    // takes the display until the first real frame. Only with the nexiloop boot theme installed
+    // (or NEXILOOP_BOOT_LOGO=1); NEXILOOP_BOOT_LOGO=0 turns it off. Failures are ignored.
+    void showEarlyBootLogo();
     bool tryNextConfigurationResources();
     bool reprobe();
     void retainFlipEvent(std::unique_ptr<DrmOutput::FlipEvent> event);
@@ -132,6 +138,13 @@ private:
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::unique_ptr<render::EglRenderer> m_renderer;
     std::vector<std::unique_ptr<DrmOutput>> m_outputs;
+    // The early boot mark's buffers: they stay until the backend goes, since removing a buffer
+    // that is still scanned out turns its CRTC off.
+    struct EarlyLogoBuffer {
+        uint32_t framebuffer = 0;
+        uint32_t handle = 0;
+    };
+    std::vector<EarlyLogoBuffer> m_earlyLogo;
     std::vector<std::unique_ptr<DrmOutput>> m_retiringOutputs;
     std::unique_ptr<DrmHotplugMonitor> m_hotplugMonitor;
     uint64_t m_topologyEpoch = 0;

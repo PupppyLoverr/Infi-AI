@@ -6,6 +6,9 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
+#include <cstdlib>
+#include <string_view>
 #include <cstring>
 #include <drm_fourcc.h>
 #include <filesystem>
@@ -13,6 +16,8 @@
 #include <map>
 #include <set>
 #include <sys/epoll.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 #include <xf86drm.h>
@@ -104,6 +109,13 @@ void DrmBackend::stopWatching()
 
 DrmBackend::~DrmBackend()
 {
+    for (const EarlyLogoBuffer &buffer : m_earlyLogo) {
+        drmModeRmFB(m_fd, buffer.framebuffer);
+        drm_mode_destroy_dumb destroy = {};
+        destroy.handle = buffer.handle;
+        drmIoctl(m_fd, DRM_IOCTL_MODE_DESTROY_DUMB, &destroy);
+    }
+    m_earlyLogo.clear();
     m_devices.clear();
     m_retiredDevices.clear();
     stopWatching();
@@ -353,6 +365,82 @@ std::vector<DrmPlane> enumeratePlanes(int fd)
 }
 
 } // namespace
+
+static bool earlyBootLogoWanted()
+{
+    const char *setting = std::getenv("NEXILOOP_BOOT_LOGO");
+    if (setting && *setting)
+        return std::string_view(setting) != "0";
+    return ::access("/usr/share/plymouth/themes/nexiloop", F_OK) == 0;
+}
+
+void DrmBackend::showEarlyBootLogo()
+{
+    if (m_fd < 0 || !m_earlyLogo.empty() || !earlyBootLogoWanted())
+        return;
+    // The nL monogram as drm_output.cpp's drawBootLogo draws it (160 x 160 units, centred).
+    static constexpr int kRects[][4] = {{32, 70, 14, 43}, {72, 70, 13, 43}, {45, 59, 27, 5}, {39, 64, 40, 5},
+                                        {34, 69, 50, 1},  {88, 37, 14, 65}, {95, 102, 33, 6}, {101, 108, 27, 5}};
+    for (const auto &output : m_outputs) {
+        drmModeModeInfo mode = output->mode();
+        const uint32_t width = mode.hdisplay;
+        const uint32_t height = mode.vdisplay;
+        if (!width || !height)
+            continue;
+        drm_mode_create_dumb create = {};
+        create.width = width;
+        create.height = height;
+        create.bpp = 32;
+        if (drmIoctl(m_fd, DRM_IOCTL_MODE_CREATE_DUMB, &create) != 0)
+            continue;
+        const auto destroy = [&] {
+            drm_mode_destroy_dumb request = {};
+            request.handle = create.handle;
+            drmIoctl(m_fd, DRM_IOCTL_MODE_DESTROY_DUMB, &request);
+        };
+        drm_mode_map_dumb map = {};
+        map.handle = create.handle;
+        void *pixels = MAP_FAILED;
+        if (drmIoctl(m_fd, DRM_IOCTL_MODE_MAP_DUMB, &map) == 0)
+            pixels = mmap(nullptr, create.size, PROT_READ | PROT_WRITE, MAP_SHARED, m_fd, off_t(map.offset));
+        if (pixels == MAP_FAILED) {
+            destroy();
+            continue;
+        }
+        std::memset(pixels, 0, create.size);
+        const double unit = std::max(1.0, height / 6.0 / 76.0);
+        const double left = width / 2.0 - 80.0 * unit;
+        const double top = height / 2.0 - 75.0 * unit;
+        for (const auto &r : kRects) {
+            const long x0 = std::lround(left + r[0] * unit);
+            const long y0 = std::lround(top + r[1] * unit);
+            const long x1 = std::min<long>(long(width), x0 + std::max(1L, std::lround(r[2] * unit)));
+            const long y1 = std::min<long>(long(height), y0 + std::max(1L, std::lround(r[3] * unit)));
+            for (long y = std::max(0L, y0); y < y1; ++y) {
+                auto *row = reinterpret_cast<uint32_t *>(static_cast<uint8_t *>(pixels) + size_t(y) * create.pitch);
+                for (long x = std::max(0L, x0); x < x1; ++x)
+                    row[x] = 0xFFFFFFFFu;
+            }
+        }
+        munmap(pixels, create.size);
+        uint32_t handles[4] = {create.handle, 0, 0, 0};
+        uint32_t pitches[4] = {create.pitch, 0, 0, 0};
+        uint32_t offsets[4] = {0, 0, 0, 0};
+        uint32_t framebuffer = 0;
+        if (drmModeAddFB2(m_fd, width, height, DRM_FORMAT_XRGB8888, handles, pitches, offsets, &framebuffer, 0) != 0) {
+            destroy();
+            continue;
+        }
+        uint32_t connector = output->connectorId();
+        if (drmModeSetCrtc(m_fd, output->crtcId(), framebuffer, 0, 0, &connector, 1, &mode) != 0) {
+            CF_INFO(cfDrm) << "Early boot mark not shown on " + output->name() + ": " + std::strerror(errno);
+            drmModeRmFB(m_fd, framebuffer);
+            destroy();
+            continue;
+        }
+        m_earlyLogo.push_back({framebuffer, create.handle});
+    }
+}
 
 bool DrmBackend::createOutputs()
 {

@@ -1483,6 +1483,7 @@ bool CompositorShell::initDrm()
         return false;
     if (!m_backend->createOutputs())
         return false;
+    m_backend->showEarlyBootLogo();
     if (!m_backend->initRenderer() || !m_backend->refreshDevices())
         return false;
 
