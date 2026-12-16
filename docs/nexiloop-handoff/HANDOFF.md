@@ -146,3 +146,10 @@ ABI: upstream trixie-nightly moved to cutefish-toolkit 1.0~git20261214; no upstr
 Box: no KVM; qemu, gcc, libgtk-3-dev etc. were reinstalled with apt (box was replaced). /workspace is ~99% full: old ISOs 7ef68ef1f and 37dc4f9e2 and topbar-work/fs.squashfs were removed.
 
 Not done: Chromium/video player/Settings lag (not profiled), auto tiling / window dragging / auto snapping fixes (not diagnosed), idle RAM reduction (only measured), snapshots with boot-menu Undo (deferred).
+
+### Final results (16 Dec 2026, 23:05 AEDT)
+- Final ISO: run https://github.com/PupppyLoverr/Infi-AI/actions/runs/49787959181 (artifact 16995492212, expires 2026-12-23 22:50 AEDT). ISO amd64/arm64 and UEFI install + installed boot: success. Boot and scenarios: still running at 23:02.
+- Local copy: /workspace/nexiloop-usertest/iso/nexiloopOS-debian13-amd64-20261216-9a439b89c.iso, 1316339712 bytes, sha256 3938f53e8810c1e8e1891790cb9e69b86f4875cba8a691f59add4c50f10503da.
+- VM (TCG) shots: /workspace/nexiloop-usertest/shots16-9a43/. The nL boot mark showed. Terminal shows round red/yellow/green lights. The Terminal window only appeared about 100 s or more after the click, so the typed free/ps command and the Layout=windows switch were lost: there is NO idle RAM measurement, and the Win11 taskbar was not checked in the VM.
+- The App Store icon is still missing from the default dock in the live session (the defaults() change was not picked up; check the skel dock pins).
+- Not done: Chromium/video/Settings lag, tiling/drag/snap fixes, RAM reduction, VM-check of the Linux-buttons toggle and the minimize-hover snap (SSD only).
