@@ -160,3 +160,8 @@ Measured over the serial console (kernel booted with console=ttyS0, logged in as
 - Sum of process RSS: about 694 MB. cutefish-compositor alone is 294 MB RSS (software GL under llvmpipe is a large share). Next largest: cutefish-services 25, packagekitd 23, cutefish-polkit 21, NetworkManager 19, filemanager 17, installer 16 (live only), wireplumber 15, session 15, calendar 15, clock 15, ModemManager 13.
 - Removable waste: packagekitd and ModemManager idle at startup; compositor memory needs profiling on real GPU hardware. Nothing was changed.
 Dock: ~/.config/cutefish/shell.conf Pinned = filemanager, terminal, ask, nexiloop-store, calculator, screenshot. The App Store IS pinned. The gear icon in the 5th slot is the store showing a fallback icon, because Icon=system-software-install doesn't resolve in the theme. The fix is to ship a nexiloop-store icon.
+
+### 23:12 AEDT correction and changes
+- Correction: system-software-install.svg IS in the Cutefish theme. It is Cutefish's own "software installer" icon, a gear with a wrench, which is what the 5th dock slot shows. The App Store was pinned all along.
+- 1079895eb: new os/cutefish/icons/src/apps/scalable/nexiloop-store.svg (blue shop front), and nexiloop-store.desktop now has Icon=nexiloop-store. Not built in CI and not in the ISO yet.
+- packagekitd and ModemManager: neither is enabled at boot in the 9a439b89c image (no wants links in the squashfs), and both have D-Bus activation files, so they started on demand. The App Store uses apt-get/flatpak directly, but the cutefish framework has a PackageKit client. Left unchanged, since they already start on demand.
