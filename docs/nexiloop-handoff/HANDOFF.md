@@ -153,3 +153,10 @@ Not done: Chromium/video player/Settings lag (not profiled), auto tiling / windo
 - VM (TCG) shots: /workspace/nexiloop-usertest/shots16-9a43/. The nL boot mark showed. Terminal shows round red/yellow/green lights. The Terminal window only appeared about 100 s or more after the click, so the typed free/ps command and the Layout=windows switch were lost: there is NO idle RAM measurement, and the Win11 taskbar was not checked in the VM.
 - The App Store icon is still missing from the default dock in the live session (the defaults() change was not picked up; check the skel dock pins).
 - Not done: Chromium/video/Settings lag, tiling/drag/snap fixes, RAM reduction, VM-check of the Linux-buttons toggle and the minimize-hover snap (SSD only).
+
+### Idle RAM measured (16 Dec 2026, 23:08 AEDT, ISO 9a439b89c, live session, TCG VM, 2.5 GB, llvmpipe)
+Measured over the serial console (kernel booted with console=ttyS0, logged in as nexi), about 3 minutes after boot:
+- free -m: used 618 MB, buff/cache 770, available 1847.
+- Sum of process RSS: about 694 MB. cutefish-compositor alone is 294 MB RSS (software GL under llvmpipe is a large share). Next largest: cutefish-services 25, packagekitd 23, cutefish-polkit 21, NetworkManager 19, filemanager 17, installer 16 (live only), wireplumber 15, session 15, calendar 15, clock 15, ModemManager 13.
+- Removable waste: packagekitd and ModemManager idle at startup; compositor memory needs profiling on real GPU hardware. Nothing was changed.
+Dock: ~/.config/cutefish/shell.conf Pinned = filemanager, terminal, ask, nexiloop-store, calculator, screenshot. The App Store IS pinned. The gear icon in the 5th slot is the store showing a fallback icon, because Icon=system-software-install doesn't resolve in the theme. The fix is to ship a nexiloop-store icon.
