@@ -183,7 +183,8 @@ bool IslandDesks::windowDragMoved(wm::Window *window, const base::PointF &locati
         if (std::abs(location.x() - cx) > kReachX || location.y() - area.y() > kReachY)
             return false;
         open(window);
-        return true;
+        // nexiloop: opening the shelf does not claim the drag; only a chip does.
+        return hit(location) >= 0;
     }
     const ui::RectF body = screenBody();
     const ui::RectF keep {body.x - kKeepMargin, body.y - 200, body.width + 2 * kKeepMargin,
@@ -193,6 +194,15 @@ bool IslandDesks::windowDragMoved(wm::Window *window, const base::PointF &locati
         return false;
     }
     const int over = hit(location);
+    // nexiloop: only a chip claims the drag. Over the shelf's empty area the snap
+    // targets (top edge = maximize) keep working.
+    if (over < 0) {
+        if (m_hovered != -1) {
+            m_hovered = -1;
+            m_island->refresh();
+        }
+        return false;
+    }
     if (over != m_hovered) {
         m_hovered = over;
         m_hoveredAt = std::chrono::steady_clock::now();
@@ -209,7 +219,7 @@ bool IslandDesks::windowDropped(wm::Window *window, const base::PointF &location
     const int n = int(m_chips.size());
     wm::DesksController *d = desks();
     if (!d || over < 0 || (over < n && m_chips[over].active))
-        return true; // Over the shelf but no other desktop: it goes back.
+        return false; // Over the shelf but no other desktop: settle the drag normally (snap/maximize).
     wm::WindowManager *manager = m_shell->windowManager();
     const bool add = over == n;
     const int index = over;
