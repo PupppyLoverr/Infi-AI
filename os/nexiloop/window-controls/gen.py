@@ -236,6 +236,9 @@ def gtk(version):
         lines += [sel(ss) + " {", f"  background-image: url(\"glyphs/light-{kind}-active.svg\");", "}"]
         lines += [sel([s + ":active" for s in ss]) + " {", "  opacity: 0.8;", "}"]
         hov = [btn(hover_of(g), cls) for g in group]
+        if version == 3:
+            # GTK 3 never hovers the box; the nexiloop-lights module sets this class on it instead.
+            hov += [btn(g + ".nx-lights-hover", cls) for g in group]
         hov += [s + ":hover" for s in ss]
         lines += [sel(hov) + " {", f"  background-image: url(\"glyphs/light-{kind}-hover.svg\");", "}"]
         # Unfocused: grey, until the pointer is on the row.
@@ -246,7 +249,8 @@ def gtk(version):
     if version == 3:
         lines += ["/* Restore shows the inward brackets. */",
                   ".maximized headerbar button.titlebutton.maximize:hover:not(.appmenu),",
-                  ".maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu) {",
+                  ".maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu),",
+                  ".maximized headerbar box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu) {",
                   "  background-image: url(\"glyphs/light-restore-hover.svg\");", "}", ""]
     else:
         lines += ["window.maximized headerbar windowcontrols > button.maximize:hover,",

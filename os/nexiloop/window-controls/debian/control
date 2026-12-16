@@ -2,13 +2,13 @@ Source: nexiloop-window-controls
 Section: x11
 Priority: optional
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), python3
+Build-Depends: debhelper-compat (= 13), python3, pkg-config, libgtk-3-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
 Package: nexiloop-window-controls
-Architecture: all
-Depends: ${misc:Depends}
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}
 Recommends: nexiloop-settingsd
 Enhances: libgtk-3-0t64, libgtk-4-1, libadwaita-1-0
 Description: nexiloopOS window lights for GTK, libadwaita and new users

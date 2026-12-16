@@ -4,6 +4,11 @@
 
 override_dh_auto_build:
 	python3 gen.py --check || { echo "window-controls: generated files are stale, run gen.py"; exit 1; }
+	# The GTK 3 group-hover module; a build failure leaves it out (the lights still work per button).
+	-$(CC) -shared -fPIC -O2 -Wall -o gtk3-module/libnexiloop-lights.so gtk3-module/nexiloop-lights.c $$(pkg-config --cflags --libs gtk+-3.0)
+
+GTK3_MODULES_DIR = /usr/lib/$(DEB_HOST_MULTIARCH)/gtk-3.0/modules
+DEB_HOST_MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
 
 D = debian/nexiloop-window-controls
 override_dh_auto_install:
@@ -13,6 +18,9 @@ override_dh_auto_install:
 	install -Dm644 share/settings.ini $(D)/etc/xdg/gtk-3.0/settings.ini
 	install -Dm644 share/settings.ini $(D)/etc/xdg/gtk-4.0/settings.ini
 	install -Dm644 share/90_nexiloop-window-controls.gschema.override $(D)/usr/share/glib-2.0/schemas/90_nexiloop-window-controls.gschema.override
+	if [ -f gtk3-module/libnexiloop-lights.so ]; then \
+	  install -Dm644 gtk3-module/libnexiloop-lights.so $(D)$(GTK3_MODULES_DIR)/libnexiloop-lights.so; \
+	  install -Dm644 gtk3-module/90-nexiloop-lights.conf $(D)/usr/lib/environment.d/90-nexiloop-lights.conf; fi
 	install -Dm644 skel/gtk-3.0.css $(D)/etc/skel/.config/gtk-3.0/gtk.css
 	install -Dm644 skel/gtk-4.0.css $(D)/etc/skel/.config/gtk-4.0/gtk.css
 	install -Dm644 skel/services.conf $(D)/etc/skel/.config/cutefish/services.conf

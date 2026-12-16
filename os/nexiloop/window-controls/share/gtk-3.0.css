@@ -42,6 +42,8 @@ headerbar button.titlebutton:not(.appmenu).close:active,
 }
 headerbar box.left:hover button.titlebutton.close:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.close:not(.appmenu),
+headerbar box.left.nx-lights-hover button.titlebutton.close:not(.appmenu),
+.titlebar box.left.nx-lights-hover button.titlebutton.close:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).close:hover,
 .titlebar button.titlebutton:not(.appmenu).close:hover {
   background-image: url("glyphs/light-close-hover.svg");
@@ -52,6 +54,8 @@ headerbar:backdrop button.titlebutton:not(.appmenu).close,
 }
 headerbar:backdrop box.left:hover button.titlebutton.close:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.close:not(.appmenu),
+headerbar:backdrop box.left.nx-lights-hover button.titlebutton.close:not(.appmenu),
+.titlebar:backdrop box.left.nx-lights-hover button.titlebutton.close:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).close:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).close:hover {
   background-image: url("glyphs/light-close-hover.svg");
@@ -67,6 +71,8 @@ headerbar button.titlebutton:not(.appmenu).minimize:active,
 }
 headerbar box.left:hover button.titlebutton.minimize:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.minimize:not(.appmenu),
+headerbar box.left.nx-lights-hover button.titlebutton.minimize:not(.appmenu),
+.titlebar box.left.nx-lights-hover button.titlebutton.minimize:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).minimize:hover,
 .titlebar button.titlebutton:not(.appmenu).minimize:hover {
   background-image: url("glyphs/light-minimize-hover.svg");
@@ -77,6 +83,8 @@ headerbar:backdrop button.titlebutton:not(.appmenu).minimize,
 }
 headerbar:backdrop box.left:hover button.titlebutton.minimize:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.minimize:not(.appmenu),
+headerbar:backdrop box.left.nx-lights-hover button.titlebutton.minimize:not(.appmenu),
+.titlebar:backdrop box.left.nx-lights-hover button.titlebutton.minimize:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).minimize:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).minimize:hover {
   background-image: url("glyphs/light-minimize-hover.svg");
@@ -92,6 +100,8 @@ headerbar button.titlebutton:not(.appmenu).maximize:active,
 }
 headerbar box.left:hover button.titlebutton.maximize:not(.appmenu),
 .titlebar box.left:hover button.titlebutton.maximize:not(.appmenu),
+headerbar box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu),
+.titlebar box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu),
 headerbar button.titlebutton:not(.appmenu).maximize:hover,
 .titlebar button.titlebutton:not(.appmenu).maximize:hover {
   background-image: url("glyphs/light-maximize-hover.svg");
@@ -102,6 +112,8 @@ headerbar:backdrop button.titlebutton:not(.appmenu).maximize,
 }
 headerbar:backdrop box.left:hover button.titlebutton.maximize:not(.appmenu),
 .titlebar:backdrop box.left:hover button.titlebutton.maximize:not(.appmenu),
+headerbar:backdrop box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu),
+.titlebar:backdrop box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu),
 headerbar:backdrop button.titlebutton:not(.appmenu).maximize:hover,
 .titlebar:backdrop button.titlebutton:not(.appmenu).maximize:hover {
   background-image: url("glyphs/light-maximize-hover.svg");
@@ -109,7 +121,8 @@ headerbar:backdrop button.titlebutton:not(.appmenu).maximize:hover,
 
 /* Restore shows the inward brackets. */
 .maximized headerbar button.titlebutton.maximize:hover:not(.appmenu),
-.maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu) {
+.maximized headerbar box.left:hover button.titlebutton.maximize:not(.appmenu),
+.maximized headerbar box.left.nx-lights-hover button.titlebutton.maximize:not(.appmenu) {
   background-image: url("glyphs/light-restore-hover.svg");
 }
 
