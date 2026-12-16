@@ -2,15 +2,15 @@
 
 ### llvmpipe
 
-**idle**: session 331 MB PSS (live user's processes, less the live-only installer's 28 MB) (budget 200 MB: MISS); all userspace 433 MB; `free` used 644 MB
+**idle**: session 159 MB PSS (live user's processes, less the live-only installer's 27 MB) (budget 200 MB: PASS); all userspace 261 MB; `free` used 521 MB
 
 | MB | process |
 |---:|---|
-| 255 | cutefish-compos |
-| 28 | cutefish-instal |
+| 83 | cutefish-compos |
+| 27 | cutefish-instal |
 | 14 | cutefish-filema |
-| 11 | systemd |
 | 11 | packagekitd |
+| 10 | systemd |
 | 9 | NetworkManager |
 | 8 | cutefish-servic |
 | 6 | wireplumber |
@@ -45,37 +45,37 @@
 | 0 | rtkit-daemon |
 | 0 | mpris-proxy |
 
-**apps**: session 1193 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1256 MB; `free` used 1424 MB
+**apps**: session 1007 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: PASS); all userspace 1068 MB; `free` used 1217 MB
 
 | MB | process |
 |---:|---|
-| 408 | cutefish-compos |
-| 340 | CutefishWebProc |
-| 110 | nexiloop-termin |
-| 65 | cupertino-setti |
-| 53 | hi-fi |
-| 38 | CutefishNetwork |
+| 374 | CutefishWebProc |
+| 211 | cutefish-compos |
+| 125 | nexiloop-termin |
+| 54 | hi-fi |
+| 40 | CutefishNetwork |
+| 26 | cupertino-setti |
 | 18 | cutefish-calend |
 | 13 | cutefish-system |
 | 12 | cutefish-termin |
 | 12 | cutefish-mountd |
 | 12 | cutefish-filema |
 | 12 | cutefish-clock |
-| 11 | systemd |
+| 10 | systemd |
 | 10 | cutefish-disk-u |
 | 9 | cutefish-text-e |
 | 8 | NetworkManager |
-| 7 | pipewire |
+| 7 | xdg-desktop-por |
 | 7 | cutefish-servic |
-| 6 | xdg-desktop-por |
 | 6 | wireplumber |
 | 6 | udisksd |
+| 6 | pipewire |
 | 6 | ModemManager |
+| 6 | cutefish-calcul |
 | 5 | systemd-journal |
-| 5 | dbus-daemon |
 | 5 | cutefish-polkit |
-| 5 | cutefish-calcul |
 | 4 | systemd-udevd |
+| 4 | dbus-daemon |
 | 4 | bash |
 | 3 | wpa_supplicant |
 | 3 | polkitd |
@@ -88,9 +88,9 @@
 | 2 | cutefish-sessio |
 | 2 | cutefish-dm-hel |
 
-Desktop reached 8.87 s after the kernel started.
+Desktop reached 6.64 s after the kernel started.
 
-Root file system used: 80,068,608 B = 0.080 GB (decimal; budget 2.000 GB: PASS)
+Root file system used: 76,189,696 B = 0.076 GB (decimal; budget 2.000 GB: PASS)
 
 <details><summary>40 largest installed packages</summary>
 
@@ -99,7 +99,7 @@ Root file system used: 80,068,608 B = 0.080 GB (decimal; budget 2.000 GB: PASS)
 | 124 | cutefish-webkit |
 | 123 | libllvm19 |
 | 111 | firmware-iwlwifi |
-| 106 | linux-image-6.12.118+deb13-amd64 |
+| 106 | linux-image-6.12.121+deb13-amd64 |
 | 89 | firmware-amd-graphics |
 | 45 | nexiloop-terminal |
 | 41 | fonts-noto-core |
@@ -107,6 +107,7 @@ Root file system used: 80,068,608 B = 0.080 GB (decimal; budget 2.000 GB: PASS)
 | 36 | libicu76 |
 | 30 | cupertino-settings |
 | 30 | libgtk-3-common |
+| 28 | libperl5.40 |
 | 28 | firmware-intel-graphics |
 | 26 | libflite1 |
 | 26 | libz3-4 |
@@ -114,6 +115,7 @@ Root file system used: 80,068,608 B = 0.080 GB (decimal; budget 2.000 GB: PASS)
 | 22 | iso-codes |
 | 21 | intel-microcode |
 | 20 | fonts-inter |
+| 19 | perl-modules-5.40 |
 | 18 | firmware-realtek |
 | 18 | coreutils |
 | 17 | intel-media-va-driver |
@@ -134,37 +136,33 @@ Root file system used: 80,068,608 B = 0.080 GB (decimal; budget 2.000 GB: PASS)
 | 10 | fonts-noto-color-emoji |
 | 10 | cutefish-compositor |
 | 10 | nexiloop-branding |
-| 9 | udev |
-| 9 | libmagic-mgc |
 </details>
 
 <details><summary>Session diagnostics</summary>
 
 ```
-session: 1 1000 nexi seat0 1047 user tty2 no -
-session: 2 1000 nexi - 1051 manager - no -
+session: 1 1000 nexi seat0 1063 user tty2 no -
+session: 2 1000 nexi - 1067 manager - no -
 user: State=active
 user: Sessions=2 1
 libseat: seatd=unknown ok not-installed
-zram-wait: 74ms systemd-zram-setup@zram0.service; 72ms dev-zram0.swap;
-ps: avahi 972 avahi-daemon: running [nexiloop.local]
-ps: root 1043 /usr/bin/cutefish-dm
-ps: root 1047 /usr/libexec/cutefish-dm-helper
-ps: nexi 1091 /usr/bin/cutefish-session
-ps: nexi 1114 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-whWpqa/ready.json
-ps: root 1127 /bin/bash /usr/local/sbin/nexiloop-probe
-ps: nexi 1160 cutefish-appruntime
-ps: nexi 1161 cutefish-services
-ps: nexi 1196 cutefish-filemanager --daemon --desktop-socket 3
-ps: nexi 1197 cutefish-polkit-agent
-ps: nexi 1212 cutefish-calendar-reminders
-ps: nexi 1217 cutefish-clock-alarms
-ps: nexi 1218 cutefish-installer --autostart
-ps: nexi 1226 /usr/bin/nexiloop-settingsd
-ps: root 1281 /bin/bash /usr/local/sbin/nexiloop-probe
-journal: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
-journal: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-journal: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+zram-wait: 38ms systemd-zram-setup@zram0.service; 27ms dev-zram0.swap;
+ps: avahi 995 avahi-daemon: running [nexiloop.local]
+ps: root 1059 /usr/bin/cutefish-dm
+ps: root 1063 /usr/libexec/cutefish-dm-helper
+ps: nexi 1108 /usr/bin/cutefish-session
+ps: nexi 1130 /usr/bin/cutefish-compositor --socket cutefish-0 --ready-fd 3 --shell-control-socket /run/user/1000/cutefish-0-shell.control --xwayland-ready-file /run/user/1000/cutefish-session-x11-CZ1FjQ/ready.json
+ps: root 1144 /bin/bash /usr/local/sbin/nexiloop-probe
+ps: nexi 1146 cutefish-appruntime
+ps: nexi 1147 cutefish-services
+ps: nexi 1203 cutefish-filemanager --daemon --desktop-socket 3
+ps: nexi 1205 cutefish-polkit-agent
+ps: nexi 1220 cutefish-calendar-reminders
+ps: nexi 1221 cutefish-clock-alarms
+ps: nexi 1225 cutefish-installer --autostart
+ps: nexi 1236 /usr/bin/nexiloop-settingsd
+ps: root 1286 /bin/bash /usr/local/sbin/nexiloop-probe
+journal: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
 journal: The group `powerdev' does not exist.
 journal: The group `scanner' does not exist.
 journal: The group `debian-tor' does not exist.
@@ -177,73 +175,73 @@ divert: diversion of /usr/bin/cutefish-compositor to /usr/bin/cutefish-composito
 divert: diversion of /usr/bin/cutefish-filemanager to /usr/bin/cutefish-filemanager.cutefish by nexiloop-filemanager
 divert: diversion of /usr/share/applications/cutefish-reef.desktop to /usr/share/nexiloop/macapps/cutefish-reef.desktop.diverted by nexiloop-macapps
 pkg: cupertino-settings 1.0~20261202.1
-pkg: cutefish-calculator 1.0~git20261203201656.e863c4f-1+ci20261206084517
-pkg: cutefish-calendar 1.0~git20261203201659.b57b824-1+ci20261206084517
-pkg: cutefish-clock 1.0~git20261206025246.52549a9-1+ci20261206084517
-pkg: cutefish-compositor 1.0~git20261204140646.0c964ce-1+ci20261206084517
+pkg: cutefish-calculator 1.0~git20261213113829.2a4ddba-1+ci20261214072821
+pkg: cutefish-calendar 1.0~git20261213113823.7c409af-1+ci20261214072821
+pkg: cutefish-clock 1.0~git20261213113629.4967f5c-1+ci20261214072821
+pkg: cutefish-compositor 1.0~git20261216073406.7ca4003-1+ci20261216082406
 pkg: cutefish-computer-use 1.0-1+nexiloop1
 pkg: cutefish-computer-use-dbgsym 1.0-1+nexiloop1
-pkg: cutefish-core 1.0~git20261203201910.701303e-1+ci20261206084517
+pkg: cutefish-core 1.0~git20261213113830.01afce8-1+ci20261214072821
 pkg: cutefish-desktop 1.0+git20261206084407.2a0515e+ci20261206084517
-pkg: cutefish-disk-utility 1.0~git20261203201929.d0f7bfe-1+ci20261206084517
-pkg: cutefish-dm 1.0~git20261203201918.8236a7e-1+ci20261206084517
-pkg: cutefish-filemanager 1.0~git20261205004612.3cef140-1+ci20261206084517
-pkg: cutefish-framework 1.0~git20261203201920.a8890fd-1+ci20261206084517
-pkg: cutefish-icon-theme 1.0~git20261120125937.79e9253-1+ci20261206084517
-pkg: cutefish-installer 1.0~git20261206082110.00da985-1+ci20261206084517
+pkg: cutefish-disk-utility 1.0~git20261213113634.f356130-1+ci20261214072821
+pkg: cutefish-dm 1.0~git20261215065627.58d16c9-1+ci20261215134537
+pkg: cutefish-filemanager 1.0~git20261214052410.cbbbbb9-1+ci20261214072821
+pkg: cutefish-framework 1.0~git20261213113823.a05d32d-1+ci20261214072821
+pkg: cutefish-icon-theme 1.0~git20261207031358.e8cd78d-1+ci20261208060012
+pkg: cutefish-installer 1.0~git20261213113836.4edd57b-1+ci20261214072821
 pkg: cutefish-plymouth-theme 1.0~git20261114134211.d7f6543-1+ci20261206084517
-pkg: cutefish-preview 1.0~git20261206024837.d2e9a35-1+ci20261206084517
-pkg: cutefish-qt-plugins 1.0~git20261101125043.8d79992-1+ci20261206084517
+pkg: cutefish-preview 1.0~git20261213113838.7146fec-1+ci20261214072821
+pkg: cutefish-qt-plugins 1.0~git20261210154534.cd204c6-1+ci20261211085900
 pkg: cutefish-reef
 pkg: cutefish-release 1.0+git20261206084407.2a0515e+ci20261206084517
-pkg: cutefish-settings 1.0~git20261205011413.8ae1dab-1+ci20261206084517
-pkg: cutefish-system-monitor 1.0~git20261203201940.1d8f7eb-1+ci20261206084517
-pkg: cutefish-terminal 1.0~git20261203103805.cb93f8d-1+ci20261206084517
-pkg: cutefish-text-editor 1.0~git20261205003909.e11715d-1+ci20261206084517
-pkg: cutefish-toolkit 1.0~git20261205003909.b1e01a3-1+ci20261206084517+nexiloop1
-pkg: cutefish-video-player 1.0~git20261203201948.09620b8-1+ci20261206084517
+pkg: cutefish-settings 1.0~git20261215064646.06c5dc9-1+ci20261215134537
+pkg: cutefish-system-monitor 1.0~git20261213113830.5088a8b-1+ci20261214072821
+pkg: cutefish-terminal 1.0~git20261213113837.86a9cc8-1+ci20261214072821
+pkg: cutefish-text-editor 1.0~git20261213113830.485a615-1+ci20261214072821
+pkg: cutefish-toolkit 1.0~git20261214061316.f1fefb9-1+ci20261214072821+nexiloop1
+pkg: cutefish-video-player 1.0~git20261213113836.31db0c3-1+ci20261214072821
 pkg: cutefish-wallpapers 1.0~git20261113042320.d0e37fb-1+ci20261206084517
-pkg: cutefish-webkit 2.54.2~git20261128121802.64dc904-1+ci20261206084517
+pkg: cutefish-webkit 2.54.2~git20261207111508.8094ce5-1+ci20261207214855
 pkg: nexiloop-ask 2.0
 pkg: nexiloop-branding 1.0~20261203
-pkg: nexiloop-compositor 1.0~202612061442
-pkg: nexiloop-filemanager 1.0~202612061442
+pkg: nexiloop-compositor 1.0~202612161137
+pkg: nexiloop-filemanager 1.0~202612161137
 pkg: nexiloop-intelligence 1.0~20261203.2
 pkg: nexiloop-macapps 1.0~20261203.2
 pkg: nexiloop-settingsd 1.0~20261203.2
-pkg: nexiloop-setup-assistant 1.0~202612061442
+pkg: nexiloop-setup-assistant 1.0~202612161137
 pkg: nexiloop-terminal 1.0~20261203
 pkg: nexiloop-winapps 1.0~20261203.2
 input: N: Name="VirtualPS/2 VMware VMMouse" REL=103
 input: N: Name="QEMU Virtio Tablet" REL=100
 lock: Mounted run-lock.mount - Legacy Locks Directory /run/lock.
-lock: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input6
+lock: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input5
 lock: ACPI: button: Power Button [PWRF]
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
-lock: Started fstrim.timer - Discard unused filesystem blocks once a week.
 lock: The group `powerdev' does not exist.
+lock: Started fstrim.timer - Discard unused filesystem blocks once a week.
 lock: Starting polkit.service - Authorization Manager...
-lock: dbus[974]: Unknown group "power" in message bus configuration file
-lock: Watching system buttons on /dev/input/event5 (Power Button)
+lock: dbus[997]: Unknown group "power" in message bus configuration file
+lock: Watching system buttons on /dev/input/event4 (Power Button)
 lock: Started polkit.service - Authorization Manager.
 lock: gkr-pam: couldn't unlock the login keyring.
-lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-sFgWlg/Xauthority
+lock: Xwayland on demand: DISPLAY=:0 XAUTHORITY=/run/user/1000/cutefish-xwayland-gMt47k/Xauthority
 lock: Starting power-profiles-daemon.service - Power Profiles daemon...
 lock: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
 lock: Started power-profiles-daemon.service - Power Profiles daemon.
-lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1114 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
+lock: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.24' (uid=1000 pid=1130 comm="/usr/bin/cutefish-compositor --socket cutefish-0 -")
 lock: Starting upower.service - Daemon for power management...
 lock: [system] Successfully activated service 'org.freedesktop.UPower'
 lock: Started upower.service - Daemon for power management.
 lock: cutefish.drm: Virtual-1 has no vblank; pacing at 60 Hz instead of the mode's 74.99384952585436
-lock: Registered Authentication Agent for unix-session:1 (system bus name :1.36 [cutefish-polkit-agent], object path /org/cutefish/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
-lock: Initial clock synchronization to Sun 2026-12-06 15:09:34.999790 UTC.
+lock: Registered Authentication Agent for unix-session:1 (system bus name :1.34 [cutefish-polkit-agent], object path /org/cutefish/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+lock: Initial clock synchronization to Wed 2026-12-16 12:28:04.460589 UTC.
 lock: uid 1000 is trying to obtain org.freedesktop.packagekit.system-sources-refresh auth (only_trusted:0)
 lock: uid 1000 obtained auth for org.freedesktop.packagekit.system-sources-refresh
 lock: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
-lock: Started run-p4641-i4941.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
-lock: Started run-p5081-i5381.service - [systemd-run] /usr/bin/cutefish-clock.
-lock: Started run-p5281-i5581.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p4297-i4597.service - [systemd-run] /usr/bin/cupertino-settings --pane lock-screen.
+lock: Started run-p4605-i4905.service - [systemd-run] /usr/bin/cutefish-clock.
+lock: Started run-p4798-i5098.service - [systemd-run] /usr/bin/cutefish-clock.
 lock: cutefish.compositor: Session state Locking
 lock: cutefish.compositor: Session state Locked
 ```
@@ -252,203 +250,203 @@ lock: cutefish.compositor: Session state Locked
 **nL Intelligence**: off: 0 processes (PASS); on and idle: 4 MB PSS (budget 30 MB: PASS); after use: 5 MB; turned off again: 0 processes (PASS); package 5 MB installed
 
 - selftest: `selftest: ok (19 capabilities, 28 canvas types)`
-- status: `{ "busy": null, "context": 4096, "effort": "off", "enabled": true, "handoff": null, "harness": "", "harness_name": "", "loaded": null, "model": "", "ram_budget": 2780786688, "utilities": [ { "id": "di`
+- status: `{ "busy": null, "context": 4096, "effort": "off", "enabled": true, "handoff": null, "harness": "", "harness_name": "", "loaded": null, "model": "", "ram_budget": 2956722176, "utilities": [ { "id": "di`
 - zero-model-ask: `[canvas util-storage · Storage · live]Here's storage (live).`
 
 **Hi-Fi memory** (five light pages from five local sites; the whole browser's PSS, as Hi-Fi reports it):
 
-- one-active: 234 MB (live=1 processes=8 tabs=5 pages=shared; budget 100 MB with 1 live: MISS)
-- all-live: 265 MB (live=5 processes=8 tabs=5 pages=shared; budget 250 MB with 5 live: MISS)
-- all-live-site: 538 MB (live=5 processes=32 tabs=5 pages=site; for comparison, not a gate)
-- all-live-arenas: 270 MB (live=5 processes=8 tabs=5 pages=shared; for comparison, not a gate)
+- one-active: 236 MB (live=1 processes=8 tabs=5 pages=shared; budget 100 MB with 1 live: MISS)
+- all-live: 283 MB (live=5 processes=8 tabs=5 pages=shared; budget 250 MB with 5 live: MISS)
+- all-live-site: 534 MB (live=5 processes=32 tabs=5 pages=site; for comparison, not a gate)
+- all-live-arenas: 278 MB (live=5 processes=8 tabs=5 pages=shared; for comparison, not a gate)
 
 <details><summary>Hi-Fi one-active: where the memory is</summary>
 
 | MB | process | count |
 |---:|---|---:|
-| 158.9 | CutefishWebProc | 1 |
+| 160.8 | CutefishWebProc | 1 |
 | 47.5 | hi-fi | 1 |
-| 26.9 | CutefishNetwork | 1 |
-| 0.6 | xdg-dbus-proxy | 1 |
+| 26.8 | CutefishNetwork | 1 |
+| 0.7 | xdg-dbus-proxy | 1 |
 | 0.6 | bwrap | 4 |
 
 | MB | process | mapping |
 |---:|---|---|
-| 44.7 | CutefishWebProc | `[anon malloc arena]` |
-| 28.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 25.0 | CutefishWebProc | `[anon 1-64 MiB]` |
-| 24.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 18.3 | hi-fi | `[anon 1-64 MiB]` |
-| 9.3 | CutefishWebProc | `[heap]` |
+| 47.4 | CutefishWebProc | `[anon malloc arena]` |
+| 32.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 27.9 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 18.5 | hi-fi | `[anon 1-64 MiB]` |
+| 13.1 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 9.2 | CutefishWebProc | `[heap]` |
 | 7.8 | CutefishNetwork | `[anon 1-64 MiB]` |
-| 7.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 6.9 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 4.7 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
+| 7.8 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 6.8 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 6.2 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
+| 4.8 | CutefishWebProc | `[anon]` |
 | 4.1 | CutefishWebProc | `[anon jit]` |
-| 4.0 | CutefishWebProc | `[anon]` |
 | 3.8 | CutefishWebProc | `[anon 64 MiB-1 GiB]` |
 | 3.8 | hi-fi | `[anon 64 MiB-1 GiB]` |
-| 2.0 | hi-fi | `[anon]` |
 | 2.0 | CutefishWebProc | `[anon reserved]` |
 | 2.0 | hi-fi | `[anon jit]` |
-| 2.0 | CutefishNetwork | `[anon 64 MiB-1 GiB]` |
 | 2.0 | CutefishNetwork | `[anon jit]` |
-| 1.7 | hi-fi | `[heap]` |
-| 1.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0` |
+| 2.0 | CutefishNetwork | `[anon 64 MiB-1 GiB]` |
+| 1.6 | hi-fi | `[heap]` |
+| 1.5 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0` |
 | 1.5 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcrypto.so.3` |
+| 1.4 | hi-fi | `[anon]` |
 | 1.3 | hi-fi | `/memfd:WebKitSharedMemory (deleted)` |
-| 0.9 | hi-fi | `[anon malloc arena]` |
+| 1.1 | hi-fi | `[anon malloc arena]` |
 | 0.8 | hi-fi | `/usr/bin/hi-fi` |
 | 0.6 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6` |
 | 0.5 | CutefishNetwork | `[anon]` |
 | 0.5 | CutefishNetwork | `[heap]` |
 | 0.4 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcurl.so.4.8.0` |
-| 0.2 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/librav1e.so.0.7.2` |
+| 0.2 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libgnutls.so.30.40.3` |
 </details>
 
 <details><summary>Hi-Fi all-live: where the memory is</summary>
 
 | MB | process | count |
 |---:|---|---:|
-| 189.5 | CutefishWebProc | 1 |
-| 47.7 | hi-fi | 1 |
-| 26.7 | CutefishNetwork | 1 |
-| 0.6 | xdg-dbus-proxy | 1 |
+| 206.9 | CutefishWebProc | 1 |
+| 48.0 | hi-fi | 1 |
+| 26.9 | CutefishNetwork | 1 |
+| 0.7 | xdg-dbus-proxy | 1 |
 | 0.6 | bwrap | 4 |
 
 | MB | process | mapping |
 |---:|---|---|
-| 77.5 | CutefishWebProc | `[anon malloc arena]` |
-| 28.9 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 24.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 21.3 | CutefishWebProc | `[anon 1-64 MiB]` |
-| 18.4 | hi-fi | `[anon 1-64 MiB]` |
-| 9.3 | CutefishWebProc | `[heap]` |
-| 7.7 | CutefishNetwork | `[anon 1-64 MiB]` |
-| 7.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 6.8 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 4.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
+| 75.0 | CutefishWebProc | `[anon malloc arena]` |
+| 32.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 31.4 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 28.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 18.9 | hi-fi | `[anon 1-64 MiB]` |
+| 9.2 | CutefishWebProc | `[heap]` |
+| 7.8 | CutefishNetwork | `[anon 1-64 MiB]` |
+| 7.8 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 6.9 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 6.2 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
 | 4.2 | CutefishWebProc | `[anon]` |
 | 4.1 | CutefishWebProc | `[anon jit]` |
 | 3.8 | CutefishWebProc | `[anon 64 MiB-1 GiB]` |
 | 3.8 | hi-fi | `[anon 64 MiB-1 GiB]` |
-| 2.0 | hi-fi | `[anon]` |
 | 2.0 | CutefishWebProc | `[anon reserved]` |
 | 2.0 | hi-fi | `[anon jit]` |
-| 2.0 | CutefishNetwork | `[anon jit]` |
 | 2.0 | CutefishNetwork | `[anon 64 MiB-1 GiB]` |
+| 2.0 | CutefishNetwork | `[anon jit]` |
 | 1.8 | hi-fi | `[heap]` |
-| 1.5 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0` |
+| 1.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0` |
 | 1.5 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcrypto.so.3` |
 | 1.3 | hi-fi | `/memfd:WebKitSharedMemory (deleted)` |
-| 0.8 | hi-fi | `/usr/bin/hi-fi` |
-| 0.8 | hi-fi | `[anon malloc arena]` |
-| 0.6 | CutefishNetwork | `[anon]` |
+| 1.3 | hi-fi | `[anon]` |
+| 1.1 | hi-fi | `[anon malloc arena]` |
+| 0.9 | hi-fi | `/usr/bin/hi-fi` |
 | 0.6 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6` |
 | 0.5 | CutefishNetwork | `[heap]` |
+| 0.5 | CutefishNetwork | `[anon]` |
 | 0.4 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcurl.so.4.8.0` |
-| 0.2 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libgnutls.so.30.40.3` |
+| 0.2 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/librav1e.so.0.7.2` |
 </details>
 
 <details><summary>Hi-Fi all-live-site: where the memory is</summary>
 
 | MB | process | count |
 |---:|---|---:|
-| 460.7 | CutefishWebProc | 5 |
-| 46.3 | hi-fi | 1 |
-| 25.0 | CutefishNetwork | 1 |
+| 460.0 | CutefishWebProc | 5 |
+| 43.1 | hi-fi | 1 |
+| 24.8 | CutefishNetwork | 1 |
 | 2.9 | xdg-dbus-proxy | 5 |
 | 2.8 | bwrap | 20 |
 
 | MB | process | mapping |
 |---:|---|---|
-| 45.3 | CutefishWebProc | `[anon malloc arena]` |
-| 24.8 | CutefishWebProc | `[anon 1-64 MiB]` |
-| 18.8 | hi-fi | `[anon 1-64 MiB]` |
-| 17.6 | CutefishWebProc | `[anon malloc arena]` |
-| 17.6 | CutefishWebProc | `[anon malloc arena]` |
+| 47.3 | CutefishWebProc | `[anon malloc arena]` |
+| 17.9 | CutefishWebProc | `[anon malloc arena]` |
+| 17.8 | CutefishWebProc | `[anon malloc arena]` |
+| 17.8 | CutefishWebProc | `[anon malloc arena]` |
 | 17.5 | CutefishWebProc | `[anon malloc arena]` |
-| 17.4 | CutefishWebProc | `[anon malloc arena]` |
-| 14.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 13.8 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 13.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 12.6 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 12.6 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 12.6 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 12.6 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
-| 12.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 12.2 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 12.2 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 10.3 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 16.2 | hi-fi | `[anon 1-64 MiB]` |
+| 15.4 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 13.5 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 13.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 12.3 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 12.1 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 12.1 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 11.3 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 9.7 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 9.6 | CutefishWebProc | `[anon 1-64 MiB]` |
 | 9.4 | CutefishWebProc | `[anon 1-64 MiB]` |
-| 9.4 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 9.3 | CutefishWebProc | `[heap]` |
+| 9.3 | CutefishWebProc | `[heap]` |
 | 9.3 | CutefishWebProc | `[heap]` |
 | 9.2 | CutefishWebProc | `[heap]` |
 | 9.2 | CutefishWebProc | `[heap]` |
-| 9.2 | CutefishWebProc | `[heap]` |
-| 9.2 | CutefishWebProc | `[heap]` |
-| 8.7 | CutefishWebProc | `[anon 1-64 MiB]` |
 | 7.7 | CutefishNetwork | `[anon 1-64 MiB]` |
 | 6.1 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 5.6 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 5.2 | CutefishWebProc | `[anon]` |
+| 5.5 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 4.5 | CutefishWebProc | `[anon]` |
 </details>
 
 <details><summary>Hi-Fi all-live-arenas: where the memory is</summary>
 
 | MB | process | count |
 |---:|---|---:|
-| 194.2 | CutefishWebProc | 1 |
-| 47.4 | hi-fi | 1 |
-| 26.9 | CutefishNetwork | 1 |
+| 200.0 | CutefishWebProc | 1 |
+| 47.9 | hi-fi | 1 |
+| 28.7 | CutefishNetwork | 1 |
 | 0.6 | xdg-dbus-proxy | 1 |
 | 0.6 | bwrap | 4 |
 
 | MB | process | mapping |
 |---:|---|---|
-| 71.7 | CutefishWebProc | `[anon malloc arena]` |
-| 30.5 | CutefishWebProc | `[anon 1-64 MiB]` |
-| 28.9 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 24.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 57.3 | CutefishWebProc | `[anon malloc arena]` |
+| 32.5 | CutefishWebProc | `/lib/x86_64-linux-gnu/libLLVM.so.19.1` |
+| 29.0 | CutefishWebProc | `/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 23.9 | CutefishWebProc | `[anon 64 MiB-1 GiB]` |
 | 18.8 | hi-fi | `[anon 1-64 MiB]` |
+| 18.0 | CutefishWebProc | `[anon 1-64 MiB]` |
+| 9.8 | CutefishNetwork | `[anon 1-64 MiB]` |
 | 9.5 | CutefishWebProc | `[heap]` |
 | 7.7 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 7.6 | CutefishNetwork | `[anon 1-64 MiB]` |
-| 6.9 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
-| 5.1 | CutefishWebProc | `[anon]` |
-| 4.8 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
+| 7.4 | CutefishWebProc | `[anon]` |
+| 6.8 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcutefish-webkit.so.2.54.2` |
+| 6.2 | CutefishWebProc | `/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so` |
 | 4.1 | CutefishWebProc | `[anon jit]` |
-| 3.8 | CutefishWebProc | `[anon 64 MiB-1 GiB]` |
 | 3.8 | hi-fi | `[anon 64 MiB-1 GiB]` |
-| 2.2 | hi-fi | `[heap]` |
 | 2.0 | CutefishWebProc | `[anon reserved]` |
 | 2.0 | hi-fi | `[anon jit]` |
-| 2.0 | CutefishNetwork | `[anon 64 MiB-1 GiB]` |
 | 2.0 | CutefishNetwork | `[anon jit]` |
+| 2.0 | CutefishNetwork | `[anon 64 MiB-1 GiB]` |
+| 1.9 | hi-fi | `[heap]` |
+| 1.6 | hi-fi | `[anon]` |
 | 1.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcutefish-toolkit.so.1.0` |
-| 1.5 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcrypto.so.3` |
-| 1.5 | hi-fi | `[anon]` |
+| 1.4 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcrypto.so.3` |
 | 1.3 | hi-fi | `/memfd:WebKitSharedMemory (deleted)` |
-| 0.8 | hi-fi | `/usr/bin/hi-fi` |
-| 0.7 | CutefishNetwork | `[anon]` |
+| 0.9 | hi-fi | `/usr/bin/hi-fi` |
+| 0.8 | hi-fi | `[anon malloc arena]` |
 | 0.6 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6` |
 | 0.6 | CutefishNetwork | `[heap]` |
-| 0.6 | hi-fi | `/usr/lib/x86_64-linux-gnu/libcrypto.so.3` |
+| 0.5 | CutefishNetwork | `[anon]` |
 | 0.4 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/libcurl.so.4.8.0` |
 | 0.2 | CutefishNetwork | `/usr/lib/x86_64-linux-gnu/librav1e.so.0.7.2` |
 </details>
 
 **Notch media viewer** (5 of 5 checks pass, each read back from the player over MPRIS):
 
-- real recording: Chopin- Nocturne op. 37 no. 1.ogg | CC0 https://upload.wikimedia.org/wikipedia/commons/6/6d/Chopin-_Nocturne_op._37_no._1.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
-- now playing: Chopin - Nocturne g-Moll | - | 320 s | art no
-- before clicks: status s "Playing", position 88s
-- previous click: 25s -> 30s, Chopin - Nocturne g-Moll
-- next click (one track queued): status s "Playing", Chopin - Nocturne g-Moll
+- real recording: Erik Satie - gymnopedies - la 1 ere. lent et douloureux.ogg | Public domain https://upload.wikimedia.org/wikipedia/commons/9/90/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg?utm_source=commons.wikimedia.org&utm
+- now playing: Erik Satie - gymnopedies - la 1 ere. lent et douloureux | - | 183 s | art no
+- before clicks: status s "Playing", position 87s
+- previous click: 15s -> 20s, Erik Satie - gymnopedies - la 1 ere. lent et douloureux
+- next click (one track queued): status s "Playing", Erik Satie - gymnopedies - la 1 ere. lent et douloureux
 - real recording: Chopin- Nocturne op. 37 no. 1.ogg | CC0 https://upload.wikimedia.org/wikipedia/commons/6/6d/Chopin-_Nocturne_op._37_no._1.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
 - PASS: pause click -> s "Paused"
 - PASS: position holds while paused: 90s -> 90s
 - PASS: play click -> s "Playing"
-- PASS: scrubber click at 70%: 93s -> 226s of 320 s
-- PASS: scrubber click at 10%: 226s -> 25s
+- PASS: scrubber click at 70%: 93s -> 130s of 183 s
+- PASS: scrubber click at 10%: 130s -> 15s
 
