@@ -94,6 +94,20 @@ mod tests {
     }
 
     #[test]
+    fn delegation_fails_closed_without_a_standalone_approval_surface() {
+        let dir = temp_dir("delegation-disabled");
+        let broker = broker::CapabilityBroker::new(dir.clone());
+        let outcome = broker.execute("agent.delegate", &json!({"goal": "Open a test note"}));
+        assert!(!outcome.ok);
+        assert!(!outcome.requires_approval);
+        assert!(outcome.data.is_null());
+        assert!(outcome.undo_id.is_none());
+        assert!(outcome.message.contains("standalone approval"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
     fn memory_and_saved_canvas_versioning_and_rollback() {
         let dir = temp_dir("memory");
         let store = memory::MemoryStore::open(dir.clone()).unwrap();

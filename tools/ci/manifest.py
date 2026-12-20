@@ -1,24 +1,75 @@
 #!/usr/bin/env python3
 """Emit and verify single-SHA Debian package manifests for nexiloopOS CI."""
+import configparser
 import glob
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
+import tarfile
+
+
+def deb_fields(path: str) -> dict[str, str]:
+    meta = subprocess.check_output(
+        ["dpkg-deb", "-f", path, "Package", "Version", "Architecture"], text=True
+    )
+    return dict(line.split(": ", 1) for line in meta.splitlines() if ": " in line)
+
+
+TERMINAL_PAYLOADS = {
+    "nexiloop-terminal": ("usr/bin/cutefish-terminal",),
+    "nexiloop-terminal-agent": (
+        "usr/bin/nexiloop-terminal", "usr/share/applications/nexiloop-terminal.desktop"
+    ),
+}
+
+
+def verify_terminal_payload(name: str, path: str) -> None:
+    expected = TERMINAL_PAYLOADS.get(name)
+    if not expected:
+        return
+    other_files = {f for pkg, paths in TERMINAL_PAYLOADS.items() if pkg != name for f in paths}
+    seen = set()
+    with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", path], stdout=subprocess.PIPE) as proc:
+        assert proc.stdout is not None
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as payload:
+            for member in payload:
+                member_name = member.name.removeprefix("./")
+                if member_name in other_files:
+                    sys.exit(f"Terminal package {name} contains another terminal's file: {member_name}")
+                if member_name not in expected or not member.isfile():
+                    continue
+                if member_name.startswith("usr/bin/"):
+                    if member.mode & 0o111:
+                        seen.add(member_name)
+                    continue
+                desktop = configparser.ConfigParser(interpolation=None)
+                file = payload.extractfile(member)
+                try:
+                    if file is None or member.size > 65536:
+                        raise ValueError("missing or oversized desktop entry")
+                    desktop.read_string(file.read().decode("utf-8"))
+                    argv = shlex.split(desktop["Desktop Entry"]["Exec"])
+                    if not argv or argv[0] not in ("nexiloop-terminal", "/usr/bin/nexiloop-terminal"):
+                        raise ValueError("desktop entry targets a different program")
+                except (configparser.Error, KeyError, UnicodeError, ValueError) as exc:
+                    sys.exit(f"Invalid Rust terminal launcher in {path}: {exc}")
+                seen.add(member_name)
+        if proc.wait():
+            sys.exit(f"Cannot read package payload: {path}")
+    missing = set(expected) - seen
+    if missing:
+        sys.exit(f"Terminal package {name} is missing usable files: {', '.join(sorted(missing))}")
 
 
 def emit(deb_dir: str, sha: str, arch: str) -> None:
     pkgs = []
     for p in sorted(glob.glob(os.path.join(deb_dir, "*.deb"))):
         with open(p, "rb") as fh:
-            h = hashlib.sha256(fh.read()).hexdigest()
-        meta = subprocess.check_output(
-            ["dpkg-deb", "-f", p, "Package", "Version", "Architecture"], text=True
-        )
-        fields = dict(
-            line.split(": ", 1) for line in meta.strip().splitlines() if ": " in line
-        )
+            h = hashlib.file_digest(fh, "sha256").hexdigest()
+        fields = deb_fields(p)
         pkgs.append(
             {
                 "file": os.path.basename(p),
@@ -47,7 +98,8 @@ REQUIRED_PACKAGES = {
     "nexiloop-winapps",
     "nexiloop-compositor",
     "nexiloop-filemanager",
-    "nexiloop-terminal",
+    "nexiloop-settings",
+    "nexiloop-terminal-agent",
     "nexiloop-hifi",
     "nexiloop-intelligence",
     "nexiloop-window-controls",
@@ -78,6 +130,12 @@ def verify(manifest_path: str, expected_sha: str) -> None:
             digest = hashlib.file_digest(fh, "sha256").hexdigest()
         if os.path.getsize(path) != package["bytes"] or digest != package["sha256"]:
             sys.exit(f"Package contents changed: {file}")
+        fields = deb_fields(path)
+        if (fields.get("Package"), fields.get("Version"), fields.get("Architecture")) != (
+            name, package["version"], package["arch"]
+        ):
+            sys.exit(f"Package metadata does not match manifest: {file}")
+        verify_terminal_payload(name, path)
     if files:
         sys.exit(f"Unlisted packages: {', '.join(sorted(files))}")
     missing = sorted(REQUIRED_PACKAGES - pkgs)

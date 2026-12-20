@@ -34,5 +34,5 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
 fi
 S
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postrm"
-mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-terminal_*.deb
+mkdir -p "$OUT"
 dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-terminal_${VER}_${ARCH}.deb"

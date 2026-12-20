@@ -11,6 +11,7 @@
 #include "base/file.h"
 #include "base/mime_apps.h"
 #include "base/mime_database.h"
+#include "base/paths.h"
 #include "base/process.h"
 
 #include <algorithm>
@@ -31,13 +32,6 @@ static base::dbus::Proxy runtime()
     // A runtime that stops answering must not freeze the window for half a minute.
     proxy.setTimeout(std::chrono::seconds(5));
     return proxy;
-}
-
-// Hidden entries only mask a system entry; programs that need a terminal
-// are not offered for opening files.
-static bool opensFiles(const base::DesktopEntry& entry)
-{
-    return !entry.hidden && !entry.terminal;
 }
 
 std::string defaultApplication(const std::string& mimeType)
@@ -217,20 +211,28 @@ bool trustAndLaunch(const std::string& path)
 void launchTerminal(const std::string& folder)
 {
     auto& registry = base::ApplicationRegistry::instance();
-    const auto isTerminal = [](const base::DesktopEntry& entry) {
-        return opensFiles(entry)
-                && std::find(entry.categories.begin(), entry.categories.end(), "TerminalEmulator")
-                != entry.categories.end();
-    };
-
-    std::string preferred = base::mimeapps::defaultTerminal(base::mimeapps::userTerminalsListPath());
-    if (preferred.ends_with(".desktop"))
-        preferred.resize(preferred.size() - 8);
-    std::shared_ptr<const base::DesktopEntry> terminal = preferred.empty() ? nullptr : registry.byId(preferred);
-    if (!terminal || !isTerminal(*terminal)) {
-        terminal = nullptr;
+    std::shared_ptr<const base::DesktopEntry> terminal;
+    // Preferences select installed entries, never an arbitrary path to a
+    // new bundle. Existing registered terminal bundles still get the folder.
+    for (const std::string& id : base::mimeapps::terminalCandidates(true)) {
+        auto entry = registry.installedById(id);
+        if (entry && base::mimeapps::isEligibleTerminal(*entry, entry->bundle && id.starts_with('/'))) {
+            terminal = std::move(entry);
+            break;
+        }
+    }
+    if (!terminal) {
+        for (const char* id : {"nexiloop-terminal", "cutefish-terminal"}) {
+            auto entry = registry.installedById(id);
+            if (entry && base::mimeapps::isEligibleTerminal(*entry)) {
+                terminal = std::move(entry);
+                break;
+            }
+        }
+    }
+    if (!terminal) {
         for (const auto& entry : registry.entries()) {
-            if (isTerminal(*entry)) {
+            if (base::mimeapps::isEligibleTerminal(*entry, true)) {
                 terminal = entry;
                 break;
             }
@@ -238,10 +240,17 @@ void launchTerminal(const std::string& folder)
     }
     // A bundle opens the folder as a document, in a window there; its
     // working directory is not the shell's.
-    if (terminal)
-        startCommand(terminal->commandForArguments(terminal->bundle ? std::vector<std::string>{folder}
-                                                                    : std::vector<std::string>{}),
-                     folder, terminal->id);
+    if (!terminal)
+        return;
+    const auto baseCommand = terminal->command();
+    auto command = terminal->commandForArguments(terminal->bundle ? std::vector<std::string>{folder}
+                                                                 : std::vector<std::string>{});
+    if (command.empty() || baseCommand.empty() || command.front() != baseCommand.front())
+        return;
+    // Resolve the same executable we checked before changing the child's CWD.
+    command.front() = base::paths::findExecutable(command.front());
+    if (!command.front().empty())
+        startCommand(command, folder, terminal->id);
 }
 
 } // namespace fm::launcher

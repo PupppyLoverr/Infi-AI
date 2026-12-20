@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <vector>
 
 #include "base/i18n.h"
 #include "cutefish/appearance/appearance.h"
@@ -18,6 +19,7 @@
 #include "widgets/listrow.h"
 #include "widgets/metrics.h"
 #include "widgets/picture.h"
+#include "widgets/rowcombobox.h"
 #include "widgets/rowicon.h"
 #include "widgets/sections.h"
 #include "window/page.h"
@@ -31,6 +33,9 @@ using cutefish::i18n::tr;
 namespace settings {
 
 namespace {
+
+constexpr int kClassicLights = 0;
+constexpr int kPlainLinux = 1;
 
 constexpr std::array<Color, 7> kAccentColors = {accent::blue, accent::red, accent::green, accent::purple,
                                                 accent::pink, accent::orange, accent::grey};
@@ -204,8 +209,15 @@ public:
         Card* transparency = content()->addChild<Card>(Card::Style::List);
         m_reduceTransparency = transparency->addChild<SwitchRow>(tr("Reduce Transparency"));
         m_reduceTransparency->onToggled = [this](bool checked) { m_appearance.setReduceTransparency(checked); };
-        m_coloredWindowControls = transparency->addChild<SwitchRow>(tr("Colored Window Buttons"));
-        m_coloredWindowControls->onToggled = [this](bool checked) { m_appearance.setColoredWindowControls(checked); };
+        ListRow* style = transparency->addChild<ListRow>(tr("Window Control Style"));
+        style->setInteractive(false);
+        m_windowControlStyle = style->addContent<RowComboBox>(
+                std::vector<std::string>{tr("Classic Traffic Lights"), tr("Plain Linux")});
+        m_windowControlStyle->setName("appearance:window-control-style");
+        m_windowControlStyle->onActivated = [this](int index) {
+            if (index == kClassicLights || index == kPlainLinux)
+                m_appearance.setColoredWindowControls(index == kClassicLights);
+        };
 
         Card* links = content()->addChild<Card>(Card::Style::List);
         const std::array<std::tuple<const char*, const char*, Color, const char*>, 3> pages = {
@@ -250,7 +262,7 @@ private:
         for (size_t i = 0; i < m_swatches.size(); ++i)
             m_swatches[i]->setChecked(theme.highlight == kAccentColors[i]);
         m_reduceTransparency->setChecked(m_appearance.reduceTransparency());
-        m_coloredWindowControls->setChecked(m_appearance.coloredWindowControls());
+        m_windowControlStyle->setCurrentIndex(m_appearance.coloredWindowControls() ? kClassicLights : kPlainLinux);
     }
 
     Appearance m_appearance;
@@ -260,7 +272,7 @@ private:
     ImageSelectionItem* m_auto;
     std::vector<AccentSwatch*> m_swatches;
     SwitchRow* m_reduceTransparency;
-    SwitchRow* m_coloredWindowControls;
+    RowComboBox* m_windowControlStyle;
 };
 
 } // namespace

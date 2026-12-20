@@ -1,56 +1,126 @@
 #!/bin/sh
-# Open the terminal chosen in Settings > Default Apps (default-apps.conf).
-# Uses safe FreeDesktop Exec= parsing (no shell eval).
+# Open the user's terminal preference without shell expansion of desktop Exec values.
+# xdg-terminals.list is canonical; default-apps.conf is a fallback for older sessions.
 set -eu
-conf="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/default-apps.conf"
-id=
-if [ -r "$conf" ]; then
-  id=$(sed -n 's/^terminal=//p' "$conf" | head -n1)
-fi
-[ -n "$id" ] || id=nexiloop-terminal.desktop
-case "$id" in *.desktop) ;; *) id="$id.desktop" ;; esac
-find_entry() {
-  for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/local/share/applications /usr/share/applications; do
-    [ -r "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-  done
-  return 1
-}
-entry=$(find_entry "$id") || entry=$(find_entry nexiloop-terminal.desktop) || entry=$(find_entry cutefish-terminal.desktop) || {
-  echo "nexiloop-open-terminal: no terminal installed" >&2; exit 1; }
-exec python3 - "$entry" "$@" <<'PY'
-import os, re, shlex, sys
+exec python3 - "$@" <<'PY'
+import os
+from pathlib import Path
+import pwd
+import re
+import shlex
+import shutil
+import stat
+import sys
 
-entry, extra = sys.argv[1], sys.argv[2:]
-in_section = False
-exec_line = ""
-with open(entry, "r", encoding="utf-8", errors="replace") as f:
-    for raw in f:
-        line = raw.strip()
-        if line.startswith("[") and line.endswith("]"):
-            if in_section:
-                break
-            in_section = (line == "[Desktop Entry]")
-            continue
-        if in_section and line.startswith("Exec="):
-            exec_line = line[5:].strip()
+APP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+ASCII_SPACE = " \t\r\n\v\f"
+
+
+def absolute_dir(var, default):
+    value = Path(os.environ.get(var, ""))
+    return value if value.is_absolute() else default
+
+
+home = Path(os.environ.get("HOME", ""))
+if not home.is_absolute():
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+config = absolute_dir("XDG_CONFIG_HOME", home / ".config")
+data_home = absolute_dir("XDG_DATA_HOME", home / ".local/share")
+data_dirs = [
+    Path(p) for p in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+    if Path(p).is_absolute()
+]
+if not data_dirs:
+    data_dirs = [Path("/usr/local/share"), Path("/usr/share")]
+app_dirs = [d / "applications" for d in dict.fromkeys([data_home, *data_dirs])]
+
+
+def read_lines(path):
+    # Preferences and desktop entries are small regular files. Opening nonblocking
+    # also handles a FIFO swapped in after the desktop-directory lookup.
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as fp:
+            metadata = os.fstat(fp.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 65536:
+                return ()
+            data = fp.read(65537)
+        return data.decode("utf-8", "replace").splitlines() if len(data) <= 65536 else ()
+    except OSError:
+        return ()
+
+
+def normalize_id(value):
+    value = value.strip(ASCII_SPACE).removesuffix(".desktop")
+    return f"{value}.desktop" if APP_ID.fullmatch(value) else ""
+
+
+def candidates():
+    for line in read_lines(config / "xdg-terminals.list"):
+        line = line.strip(ASCII_SPACE)
+        if line and not line.startswith(("#", "-")):
+            # Match Cutefish: select the program's normal entry, not a named action.
+            yield normalize_id(line.removeprefix("+").split(":", 1)[0]), True
+    for line in read_lines(config / "nexiloop/default-apps.conf"):
+        key, sep, value = line.partition("=")
+        if sep and key.strip(ASCII_SPACE) == "terminal":
+            yield normalize_id(value), False
             break
+    yield "nexiloop-terminal.desktop", False
+    yield "cutefish-terminal.desktop", False
 
-if not exec_line:
-    sys.stderr.write(f"nexiloop-open-terminal: {entry} has no Exec\n")
-    sys.exit(1)
 
-argv = []
-for tok in shlex.split(exec_line):
-    if re.fullmatch(r"%[fFuUdDnNickvm]", tok):
-        continue
-    tok = re.sub(r"(?<!%)%[fFuUdDnNickvm]", "", tok).replace("%%", "%")
-    if tok:
-        argv.append(tok)
+def desktop_fields(desktop_id):
+    for directory in app_dirs:
+        path = directory / desktop_id
+        if not path.is_file():
+            continue
+        # The first installed filename masks copies from lower-priority directories.
+        fields = {}
+        in_section = False
+        for line in read_lines(path):
+            line = line.strip(ASCII_SPACE)
+            if line.startswith("[") and line.endswith("]"):
+                if in_section:
+                    break
+                in_section = line == "[Desktop Entry]"
+                continue
+            key, sep, value = line.partition("=")
+            if in_section and sep:
+                fields.setdefault(key, value.strip(ASCII_SPACE))
+        return fields
+    return {}
 
-if not argv:
-    sys.stderr.write(f"nexiloop-open-terminal: {entry} has empty Exec\n")
-    sys.exit(1)
 
-argv.extend(extra)
-os.execvp(argv[0], argv)
+def terminal_command(desktop_id, canonical):
+    fields = desktop_fields(desktop_id)
+    if (fields.get("Type") != "Application" or fields.get("Hidden", "").lower() == "true"
+            or fields.get("Terminal", "").lower() == "true"):
+        return []
+    categories = fields.get("Categories", "")
+    if (canonical or categories) and "TerminalEmulator" not in categories.split(";"):
+        return []
+    try_exec = fields.get("TryExec")
+    if try_exec and not shutil.which(try_exec):
+        return []
+    try:
+        tokens = shlex.split(fields.get("Exec", ""))
+    except ValueError:
+        return []
+    argv = []
+    for tok in tokens:
+        if re.fullmatch(r"%[fFuUdDnNickvm]", tok):
+            continue
+        tok = re.sub(r"(?<!%)%[fFuUdDnNickvm]", "", tok).replace("%%", "%")
+        if tok:
+            argv.append(tok)
+    return argv if argv and shutil.which(argv[0]) else []
+
+
+for desktop_id, canonical in candidates():
+    if desktop_id:
+        argv = terminal_command(desktop_id, canonical)
+        if argv:
+            os.execvp(argv[0], [*argv, *sys.argv[1:]])
+sys.exit("nexiloop-open-terminal: no usable terminal installed")
 PY

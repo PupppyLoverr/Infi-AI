@@ -35,6 +35,10 @@ override_dh_auto_install:
 	install -Dm644 intelligence/data/nl-canvas.desktop debian/nexiloop-intelligence/usr/share/applications/nl-canvas.desktop
 	install -Dm644 intelligence/data/nl-intelligenced.service debian/nexiloop-intelligence/usr/lib/systemd/user/nl-intelligenced.service
 
+override_dh_installsystemduser:
+	dh_installsystemduser -Nnexiloop-intelligence
+	dh_installsystemduser -pnexiloop-intelligence --no-enable
+
 override_dh_dwz:
 
 

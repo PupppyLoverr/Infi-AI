@@ -62,6 +62,7 @@ public:
 
 protected:
     void layout() override;
+    void paint(ui::Painter &painter) override;
 
 private:
     struct Tile {
@@ -69,6 +70,9 @@ private:
         ui::RectF rect;
         double radius;
         bool circular = false;
+        bool surface = true;
+        // A background-only module may separate its child rows.
+        double dividerY = 0;
     };
     std::vector<Tile> tiles() const;
     double layoutHeight() const;

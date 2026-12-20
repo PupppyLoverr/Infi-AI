@@ -10,7 +10,7 @@ override_dh_auto_build:
 override_dh_auto_test:
 	cargo test --release --locked
 override_dh_auto_install:
-	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-terminal debian/nexiloop-terminal/usr/bin/nexiloop-terminal
-	install -Dm644 debian/nexiloop-terminal.desktop debian/nexiloop-terminal/usr/share/applications/nexiloop-terminal.desktop
+	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-terminal debian/nexiloop-terminal-agent/usr/bin/nexiloop-terminal
+	install -Dm644 debian/nexiloop-terminal.desktop debian/nexiloop-terminal-agent/usr/share/applications/nexiloop-terminal.desktop
 override_dh_dwz:
 override_dh_strip:

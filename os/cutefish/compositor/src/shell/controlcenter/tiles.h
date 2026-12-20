@@ -70,6 +70,7 @@ public:
     void setTitle(std::string title);
     void setStatus(std::string status);
     void setHasDetail(bool detail);
+    void setGrouped(bool grouped) { m_grouped = grouped; requestPaint(); }
     bool hasDetail() const { return m_hasDetail; }
     // In the card's coordinates.
     ui::RectF plateRect() const;
@@ -80,11 +81,17 @@ public:
 
     ui::SizeF sizeHint() const override { return {0, kHeight}; }
     bool acceptsPointer() const override { return true; }
+    bool acceptsFocus() const override { return isEnabled(); }
 
 protected:
     void layout() override;
     void paint(ui::Painter &painter) override;
     void hoverChanged() override;
+    void focusIn(ui::FocusReason) override;
+    void focusOut() override;
+    void enabledChanged() override;
+    bool keyPress(const ui::KeyEvent &event) override;
+    bool keyRelease(const ui::KeyEvent &event) override;
     void pointerPress(const ui::PointerEvent &event) override;
     void pointerRelease(const ui::PointerEvent &event) override;
 
@@ -95,6 +102,8 @@ private:
     std::string m_artwork;
     bool m_checked = false;
     bool m_pressed = false;
+    bool m_keyPressed = false;
+    bool m_grouped = false;
     bool m_hasDetail = false;
     bool m_platePressed = false;
     bool m_round;
@@ -114,17 +123,23 @@ public:
     void setGlyph(std::string name);
     void setText(std::string text);
     void setHighlighted(bool highlighted);
+    void setGrouped(bool grouped) { m_grouped = grouped; requestPaint(); }
     double textWidth() const;
     void setSurfaceColor(ui::Color color);
 
     std::function<void()> onClicked;
 
     bool acceptsPointer() const override { return true; }
+    bool acceptsFocus() const override { return true; }
 
 protected:
     void layout() override;
     void paint(ui::Painter &painter) override;
     void hoverChanged() override;
+    void focusIn(ui::FocusReason) override;
+    void focusOut() override;
+    bool keyPress(const ui::KeyEvent &event) override;
+    bool keyRelease(const ui::KeyEvent &event) override;
     void enabledChanged() override;
     void pointerPress(const ui::PointerEvent &event) override;
     void pointerMove(const ui::PointerEvent &event) override;
@@ -138,6 +153,8 @@ private:
     bool m_glass;
     bool m_highlighted = false;
     bool m_pressed = false;
+    bool m_keyPressed = false;
+    bool m_grouped = false;
     bool m_inside = false;
 };
 
@@ -145,7 +162,7 @@ class MediaTile : public ui::View
 {
 public:
     static constexpr double kHeight = 150;
-    static constexpr double kRadius = 36;
+    static constexpr double kRadius = 18;
 
     MediaTile();
 

@@ -184,7 +184,7 @@ TEST(WindowTest, HeldPresentationShowsNothingNew)
 
 // FishUI puts the buttons' row in a RowLayout cell after a start margin item:
 // the row starts on a whole logical pixel, a half rounding up, while the
-// buttons keep the fractional top margin. Plates sit 6 apart, colored dots 1.
+// buttons keep the fractional top margin. Both styles use the same cells.
 TEST(WindowTest, HeaderButtonsStartOnAWholePixel)
 {
     const Theme saved = Theme::current();
@@ -194,7 +194,7 @@ TEST(WindowTest, HeaderButtonsStartOnAWholePixel)
         Theme theme = saved;
         theme.coloredWindowControls = colored;
         Theme::setCurrent(theme);
-        const double spacing = colored ? 0 : 6;
+        const double spacing = window_controls::kColoredSpacing;
         const double row = 3 * 22 + 2 * spacing;
         Window window;
         auto column = std::make_unique<Column>();
@@ -229,15 +229,15 @@ TEST(WindowTest, HeaderButtonsStartOnAWholePixel)
     Theme::setCurrent(saved);
 }
 
-// A low bar's smaller plates; coloured dots keep the full size there.
-TEST(WindowTest, ColoredHeaderButtonsKeepTheirSize)
+// The controls keep the same hits even in a low header.
+TEST(WindowTest, WindowControlStylesKeepTheSameHits)
 {
     const Theme saved = Theme::current();
     for (const bool colored : {false, true}) {
         Theme theme = saved;
         theme.coloredWindowControls = colored;
         Theme::setCurrent(theme);
-        const double size = colored ? 22 : 16;
+        const double size = window_controls::kButton;
         Window window;
         auto column = std::make_unique<Column>();
         WindowHeader* header = column->addChild<WindowHeader>(32);

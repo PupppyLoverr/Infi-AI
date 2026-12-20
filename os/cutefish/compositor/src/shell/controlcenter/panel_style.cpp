@@ -4,6 +4,7 @@
 
 #include "shell/controlcenter/panel_style.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "shell/nexiloop/liquid_glass.h"
@@ -37,23 +38,30 @@ render::GlassParams panelGlass()
 render::GlassParams tileGlass()
 {
     auto glass = fishuiGlassBase();
-    glass.blurSigma = 18;
-    glass.displacement = 23;
-    glass.tintRed = 0.04;
-    glass.tintGreen = 0.06;
-    glass.tintBlue = 0.12;
-    glass.tintAlpha = 0.56;
+    glass.blurSigma = 14;
+    glass.displacement = 5;
+    glass.tintRed = 0.075;
+    glass.tintGreen = 0.08;
+    glass.tintBlue = 0.10;
+    glass.tintAlpha = 0.49;
     glass = nexiloop::applyMaterial(glass, nexiloop::Material::Glass);
-    glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.48));
+    glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.44));
     return glass;
 }
 
 void paintGlassTile(ui::Painter &painter, const ui::RectF &rect, double radius, bool circular)
 {
     const auto corners = circular ? ui::Corners::Circular : ui::Corners::Continuous;
-    painter.fillRoundedRect(rect, radius, rgba(0.035, 0.055, 0.105, 0.61), corners);
+    painter.fillRoundedRect(rect, radius, rgba(0.075, 0.08, 0.105, 0.69), corners);
     painter.strokeRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5,
-                              rgba(0.87, 0.92, 1, 0.24), 1, corners);
+                              rgba(0.93, 0.95, 1, 0.14), 1, corners);
+}
+
+void paintControlFocus(ui::Painter &painter, const ui::RectF &rect)
+{
+    const auto ring = rect.adjusted(2, 2, -2, -2);
+    painter.strokeRoundedRect(ring, std::min(12.0, ring.height / 2),
+                              ui::Color::rgb(0xA9CDFF), 2, ui::Corners::Continuous);
 }
 
 ui::Color statusSurfaceColor()

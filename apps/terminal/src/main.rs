@@ -33,6 +33,27 @@ const APP_ID: &str = "nexiloop-terminal";
 const WIDTH: f64 = 1180.;
 const HEIGHT: f64 = 760.;
 
+fn classic_window_controls() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use std::ffi::{CStr, OsStr};
+        use std::os::unix::ffi::OsStrExt;
+        // Cutefish uses the registered home from getpwuid_r, not XDG_CONFIG_HOME.
+        let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+        let mut result = std::ptr::null_mut();
+        let mut buffer = [0_u8; 4096];
+        // On success pw_dir points into buffer, alive through the call below.
+        let status = unsafe {
+            libc::getpwuid_r(libc::getuid(), &mut entry, buffer.as_mut_ptr().cast(), buffer.len(), &mut result)
+        };
+        if status == 0 && !result.is_null() && !entry.pw_dir.is_null() {
+            let home = unsafe { CStr::from_ptr(entry.pw_dir) };
+            return appearance::classic_window_controls_from(Path::new(OsStr::from_bytes(home.to_bytes())));
+        }
+    }
+    true
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The session server, or a pane's client to it.
     let args: Vec<String> = std::env::args().collect();
@@ -98,6 +119,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let host = host.storage(session::dir().join("script-state"));
             host.on_error(|message| eprintln!("nexiloop-terminal: {message}"));
             host.shared("appearance_mode", material.mode.as_str());
+            host.shared("classic_window_controls", Value::Bool(classic_window_controls()));
             // The script's view of the window: its corner radius (panes
             // stay concentric with it) and where the app was started.
             let radius = host.shared("window_radius", 10.);

@@ -168,13 +168,6 @@ pub const COMPONENTS: &[Component] = &[
         size: "about 20 MB",
         marker: "/usr/bin/gs",
     },
-    Component {
-        id: "intelligence",
-        name: "nL Intelligence",
-        what: "Local-first AI daemon, Universal Harness Bridge & nL Canvas (disabled by default)",
-        size: "4.0 MB",
-        marker: "/usr/bin/nl-intelligenced",
-    },
 ];
 
 /// The helper the install and remove buttons run through pkexec.
@@ -411,7 +404,8 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
             let selected = s
                 .dashboard
                 .get(slot)
-                .map(|w| pos(WIDGETS, w) + 1)
+                .and_then(|w| WIDGETS.iter().position(|id| *id == w.as_str()))
+                .map(|i| i + 1)
                 .unwrap_or(0);
             row(
                 id(Notch::Dashboard(slot)),
@@ -544,7 +538,6 @@ pub fn notch_sections(settings: &Settings) -> Vec<Section> {
                 .to_string(),
         ),
     });
-    out.push(intelligence_section());
     out.push(ondemand_section());
     out
 }
@@ -559,7 +552,11 @@ fn intelligence_enabled() -> bool {
         .unwrap_or(false)
 }
 
-pub fn intelligence_section() -> Section {
+pub fn standalone_intelligence_sections() -> Vec<Section> {
+    vec![intelligence_section()]
+}
+
+fn intelligence_section() -> Section {
     let enabled = intelligence_enabled();
     let installed = Path::new("/usr/bin/nl-intelligenced").exists();
     Section {
@@ -572,10 +569,12 @@ pub fn intelligence_section() -> Section {
                     switch(enabled),
                     Backend::Service("nl-intel"),
                 ),
-                if enabled {
-                    "Active · Local-first daemon running · 0 cloud required".to_string()
+                if !installed {
+                    "Not installed · Requires the nexiloop-intelligence package".to_string()
+                } else if enabled {
+                    "Enabled for the standalone workspace".to_string()
                 } else {
-                    "Disabled · 0 MB RAM · Stock notch unchanged".to_string()
+                    "Disabled".to_string()
                 },
             ),
             with_detail(
@@ -591,7 +590,7 @@ pub fn intelligence_section() -> Section {
                     "Interactive local generative UI, Zeron harness picker & saved Canvases"
                         .to_string()
                 } else {
-                    "Install nL Intelligence below to enable".to_string()
+                    "Requires the nexiloop-intelligence package".to_string()
                 },
             ),
             row(
@@ -611,7 +610,7 @@ pub fn intelligence_section() -> Section {
 }
 
 /// The on-demand components with their install and remove buttons (S05).
-pub fn ondemand_section() -> Section {
+fn ondemand_section() -> Section {
     Section {
         header: header("On-Demand Components"),
         rows: COMPONENTS

@@ -29,7 +29,7 @@ Depends: nexiloop-branding, pkexec, curl, libnotify-bin, xz-utils, $deps
 Recommends: flatpak, gpg
 Section: x11
 Priority: optional
-Description: nexiloopOS Setup Assistant (16 first-run pages)
+Description: nexiloopOS Setup Assistant
  Built from the Cutefish installer fork; runs once after installation.
 CTL
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-setup-assistant_*.deb

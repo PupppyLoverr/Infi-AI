@@ -12,6 +12,7 @@
 
 #include "base/application_bundle.h"
 #include "base/i18n.h"
+#include "base/mime_apps.h"
 #include "base/mime_database.h"
 #include "base/settings.h"
 #include "shell/common/app_launcher.h"
@@ -69,49 +70,26 @@ namespace pinned_applications {
 
 static constexpr const char *kKey = "Dock/Pinned";
 
-// nexiloop: the Dock's terminal is the one chosen in Settings > Default Apps
-// (~/.config/nexiloop/default-apps.conf, terminal=<desktop id>); nexiloop Terminal when unset.
-static std::string defaultTerminal()
+// Resolve at loadPins(), after the application source is ready. Keep the
+// actual desktop ID so the normal launcher and window matching still agree.
+static std::string defaultTerminal(const Applications &applications)
 {
-    const char *config = getenv("XDG_CONFIG_HOME");
-    const char *home = getenv("HOME");
-    const std::string dir = config && *config ? std::string(config) : std::string(home ? home : "/tmp") + "/.config";
-    std::string id;
-    if (FILE *f = fopen((dir + "/nexiloop/default-apps.conf").c_str(), "r")) {
-        char line[512];
-        while (fgets(line, sizeof line, f)) {
-            std::string l(line);
-            while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
-                l.pop_back();
-            if (l.rfind("terminal=", 0) == 0)
-                id = l.substr(9);
-        }
-        fclose(f);
+    std::vector<std::string> candidates = base::mimeapps::terminalCandidates();
+    candidates.insert(candidates.end(), {"nexiloop-terminal", "cutefish-terminal"});
+    for (const std::string &id : candidates) {
+        const DesktopEntryPtr entry = applications.byId(id);
+        if (entry && base::mimeapps::isEligibleTerminal(*entry))
+            return entry->id;
     }
-    if (id.size() > 8 && id.compare(id.size() - 8, 8, ".desktop") == 0)
-        id.resize(id.size() - 8);
-    if (id.empty())
-        id = std::filesystem::exists("/usr/share/applications/nexiloop-terminal.desktop") ? "nexiloop-terminal"
-                                                                                          : "cutefish-terminal";
-    return id;
-}
-
-static void useDefaultTerminal(std::vector<std::string> &ids)
-{
-    for (std::string &id : ids) {
-        if (id == "cutefish-terminal" || id == "nexiloop-terminal")
-            id = defaultTerminal();
-    }
+    return {};
 }
 
 const std::vector<std::string> &defaults()
 {
-    static std::vector<std::string> list;
-    list = {
+    static const std::vector<std::string> list = {
             "cutefish-filemanager", "cutefish-terminal",     "hifi",               "cutefish-settings",
             "cutefish-calculator",  "cutefish-debinstaller", "cutefish-screenshot", "cutefish-videoplayer",
     };
-    useDefaultTerminal(list);
     return list;
 }
 
@@ -120,9 +98,7 @@ std::optional<std::vector<std::string>> load(const std::string &path)
     const base::Settings settings(path);
     if (!settings.contains(kKey))
         return std::nullopt;
-    std::vector<std::string> ids = settings.stringListValue(kKey);
-    useDefaultTerminal(ids);
-    return ids;
+    return settings.stringListValue(kKey);
 }
 
 void save(const std::string &path, const std::vector<std::string> &desktopIds)
@@ -695,7 +671,18 @@ void DockModel::loadPins(const std::optional<std::vector<std::string>> &saved)
     std::vector<std::unique_ptr<DockItem>> items;
     items.push_back(std::move(launchpad));
     const std::vector<std::string> &ids = saved ? *saved : pinned_applications::defaults();
-    for (const std::string &id : ids) {
+    std::optional<std::string> terminal;
+    bool unresolvedTerminal = false;
+    for (std::string id : ids) {
+        if (id == "cutefish-terminal" || id == "nexiloop-terminal") {
+            if (!terminal)
+                terminal = pinned_applications::defaultTerminal(m_applications);
+            if (terminal->empty()) {
+                unresolvedTerminal = true;
+                continue;
+            }
+            id = *terminal;
+        }
         const DesktopEntryPtr entry = m_applications.byId(id);
         const bool listed = std::any_of(items.begin(), items.end(), [&id](const auto &item) { return item->id == id; });
         const std::string bundle = base::bundle::bundlePath(id);
@@ -721,7 +708,8 @@ void DockModel::loadPins(const std::optional<std::vector<std::string>> &saved)
     rowsInserted(first, added);
     sectionsChanged();
 
-    if (saved && size_t(added - 1) < saved->size())
+    // An unavailable terminal is not a reason to erase its saved Dock slot.
+    if (saved && !unresolvedTerminal && size_t(added - 1) < saved->size())
         savePins();
 }
 

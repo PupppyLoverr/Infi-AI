@@ -20,17 +20,30 @@ M.WIDTH = M.SIZE * 3 + M.GAP * 2
 
 local hovering = ui.state("lights_hover", false)
 local pressed = ui.state("lights_pressed", "")
+local classic = ui.shared("classic_window_controls", true):peek()
+
+-- Neutral Linux chrome. Draw only the symbol; keep the exact same hit boxes.
+local function plain_svg(mark: string): string
+	return "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><path fill='none' stroke='white' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' d='" .. mark .. "'/></svg>"
+end
+
+local plain = {
+	close = plain_svg("M4 4l6 6M10 4l-6 6"),
+	minimize = plain_svg("M4 7h6"),
+	maximize = plain_svg("M4 4h6v6H4z"),
+	restore = plain_svg("M3.5 5.5h5v5h-5zM5.5 5.5v-2h5v5h-2"),
+}
 
 local function lit(): boolean
 	return hovering:get() or ui.window.active:get()
 end
 
 -- One state of the light as a whole svg (its shape, rim, fill and glyph), shown
--- while `shown()` holds; the shapes (square, triangle, circle) can't be a
--- rounded div, so the light is its svg.
-local function state_node(code: string, shown: () -> boolean): Node
+-- while `shown()` holds; these SVGs are shared generated original artwork.
+local function state_node(code: string, shown: () -> boolean, tint: string?): Node
 	return ui.svg {
 		code = code,
+		tint = tint,
 		w = M.SIZE,
 		h = M.SIZE,
 		absolute = true,
@@ -55,7 +68,10 @@ local function light(id: string, key: string, kind: string, action: string | () 
 		w = M.SIZE,
 		h = M.SIZE,
 		opacity = function()
-			return if pressed:get() == id then 0.8 else 1
+			if pressed:get() == id then
+				return 0.8
+			end
+			return if classic or lit() then 1 else 0.55
 		end,
 		on_press = function()
 			pressed:set(id)
@@ -72,19 +88,23 @@ local function light(id: string, key: string, kind: string, action: string | () 
 		end,
 		-- Grey while the window is inactive until the pointer is on the row.
 		state_node(set.inactive, function()
-			return not lit()
+			return classic and not lit()
 		end),
 		state_node(set.active, function()
-			return lit() and not hot()
+			return classic and lit() and not hot()
 		end),
 		state_node(set.hover, function()
-			return hot() and not maximized()
+			return classic and hot() and not maximized()
 		end),
-		if kind == "maximize"
+		if classic and kind == "maximize"
 			then state_node(set.restore_hover, function()
 				return hot() and maximized()
 			end)
 			else nil,
+		if not classic then state_node(plain[kind], function()
+			return not maximized()
+		end, "$text.primary") else nil,
+		if not classic and kind == "maximize" then state_node(plain.restore, maximized, "$text.primary") else nil,
 	}
 end
 

@@ -50,7 +50,7 @@ inline const std::vector<ActionDef> &actionDefs()
              {"busctl", "--user", "call", "org.nexiloop.Island", "/Island", "org.nexiloop.Island", "expand", "s",
               "tools"}},
             {"terminal", "New Terminal Window", "shell console command line", "programming-linear",
-             "Opens a Terminal window.", {"nexiloop-terminal"}},
+             "Opens a Terminal window.", {"nexiloop-open-terminal"}},
             {"trash", "Empty Trash", "delete bin", "trash-bin-minimalistic-linear",
              "Permanently deletes everything in the Trash.",
              {"sh", "-c", "rm -rf ~/.local/share/Trash/files/* ~/.local/share/Trash/info/*"}},

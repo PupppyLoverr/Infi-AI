@@ -981,7 +981,7 @@ const std::vector<std::string> &Island::viewNames()
 {
     static const std::vector<std::string> names = {"home",    "media",   "calendar", "weather", "pomodoro", "shelf",
                                                    "clipboard", "notes", "lyrics",   "system",  "storage",  "audio",
-                                                   "ai",      "intelligence", "capture", "remover", "face", "tools", "widgets",
+                                                   "ai",      "capture", "remover", "face", "tools", "widgets",
                                                    "battery", "network", "timer", "worldclock", "reminders", "downloads",
                                                    "controls", "markets", "calculator", "hifi"};
     return names;

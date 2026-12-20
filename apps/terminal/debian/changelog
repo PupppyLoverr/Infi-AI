@@ -1,3 +1,9 @@
+nexiloop-terminal-agent (1.0~20261217.1) trixie; urgency=medium
+
+  * Give the Rust terminal a separate package identity without changing launchers.
+
+ -- nexiloopOS <nexiloop@users.noreply.github.com>  Thu, 17 Dec 2026 12:40:00 +1100
+
 nexiloop-terminal (1.0~20261204.1) trixie; urgency=medium
 
   * Window lights from the shared nexiloop spec (14 px discs, 8 px apart,

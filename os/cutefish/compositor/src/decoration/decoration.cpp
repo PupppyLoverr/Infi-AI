@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 #include "decoration/decoration.h"
-#include "../../../toolkit/src/ui/window_controls_spec.h"
+#include "ui/window_controls_spec.h"
 
 #include <algorithm>
 #include <cmath>

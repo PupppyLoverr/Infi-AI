@@ -1048,7 +1048,11 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
         PaneId::MacApps => crate::compat::mac_sections(),
         PaneId::WindowsApps => crate::compat::windows_sections(),
         PaneId::DefaultApps => crate::compat::default_apps_sections(live),
-        PaneId::General => crate::pane_extras::general_sections(live),
+        PaneId::General => {
+            let mut sections = crate::pane_extras::general_sections(live);
+            sections.extend(crate::pane_notch::standalone_intelligence_sections());
+            sections
+        }
         PaneId::Notch => crate::pane_notch::notch_sections(settings),
         PaneId::DesktopDock => {
             let dock = Backend::Key;

@@ -7,6 +7,7 @@
 
 namespace cutefish::ui::window_controls::spec {
 
+inline constexpr bool kClassicCircles = true;
 inline constexpr double kDiameter = 14;
 inline constexpr double kCell = 22;
 // Cells abut: the gap between two discs is kCell - kDiameter.
@@ -54,7 +55,7 @@ struct Glyph
 };
 
 inline constexpr Glyph kCloseGlyph = {2, 2, {{{-2.6, -2.6}, {2.6, 2.6}}, {{-2.6, 2.6}, {2.6, -2.6}}}, 1.25};
-inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-2.5, -2.2}, {2.5, -2.2}}}, 1.35};
+inline constexpr Glyph kMinimizeGlyph = {1, 2, {{{-3.2, 0}, {3.2, 0}}}, 1.35};
 inline constexpr Glyph kMaximizeGlyph = {2, 3, {{{0, -2.8}, {2.8, -2.8}, {2.8, 0}}, {{0, 2.8}, {-2.8, 2.8}, {-2.8, 0}}}, 1.2};
 inline constexpr Glyph kRestoreGlyph = {2, 3, {{{0.7, -3.1}, {0.7, -0.7}, {3.1, -0.7}}, {{-0.7, 3.1}, {-0.7, 0.7}, {-3.1, 0.7}}}, 1.2};
 

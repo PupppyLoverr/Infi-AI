@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <ctime>
 #include <fcntl.h>
 #include <filesystem>
@@ -259,9 +260,20 @@ std::string userListPath()
     return paths::configHome() + "/mimeapps.list";
 }
 
+static std::filesystem::path terminalConfigHome()
+{
+    // Only the terminal setting uses this path; the existing Cutefish
+    // configuration and MIME lookup locations do not move.
+    if (const char* directory = std::getenv("XDG_CONFIG_HOME"); directory && directory[0] == '/')
+        return directory;
+    if (const char* home = std::getenv("HOME"); home && home[0] == '/')
+        return std::filesystem::path(home) / ".config";
+    return paths::configHome();
+}
+
 std::string userTerminalsListPath()
 {
-    return paths::configHome() + "/xdg-terminals.list";
+    return (terminalConfigHome() / "xdg-terminals.list").string();
 }
 
 std::vector<std::string> listPaths()
@@ -477,6 +489,96 @@ std::string defaultTerminal(const std::string& path)
             return terminalId(entry);
     }
     return {};
+}
+
+// Preferences can point at a file in the user's config directory. Don't
+// block on special files or allocate unbounded memory interpreting a list.
+static Lines terminalPreferenceLines(const std::filesystem::path& path)
+{
+    constexpr size_t limit = 64 * 1024;
+    const int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return {};
+    struct stat info{};
+    if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size > static_cast<off_t>(limit)) {
+        close(fd);
+        return {};
+    }
+    std::string contents;
+    char buffer[4096];
+    for (;;) {
+        const ssize_t size = read(fd, buffer, sizeof(buffer));
+        if (size < 0 && errno == EINTR)
+            continue;
+        if (size == 0)
+            break;
+        if (size < 0 || contents.size() + static_cast<size_t>(size) > limit) {
+            close(fd);
+            return {};
+        }
+        contents.append(buffer, static_cast<size_t>(size));
+    }
+    close(fd);
+    return split(contents, '\n');
+}
+
+static std::string terminalCandidateId(std::string entry, bool allowBundlePaths)
+{
+    if (allowBundlePaths && entry.starts_with('/') && entry.ends_with(".app")
+        && entry.find_first_of("\r\n") == std::string::npos && entry.find('\0') == std::string::npos)
+        return entry;
+
+    if (entry.ends_with(".desktop"))
+        entry.resize(entry.size() - 8);
+    const auto alnum = [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    };
+    if (entry.empty() || !alnum(entry.front())
+        || !std::all_of(entry.begin(), entry.end(), [&](char c) { return alnum(c) || c == '.' || c == '_' || c == '-'; }))
+        return {};
+    return entry;
+}
+
+std::vector<std::string> terminalCandidates(bool allowBundlePaths)
+{
+    Lines candidates;
+    for (const std::string& line : terminalPreferenceLines(userTerminalsListPath())) {
+        const std::string entry = trimmed(line);
+        if (entry.empty() || entry.starts_with('#') || entry.starts_with('-'))
+            continue;
+        std::string id = terminalCandidateId(trimmed(terminalId(entry)), allowBundlePaths);
+        if (!id.empty() && !contains(candidates, id))
+            candidates.push_back(std::move(id));
+    }
+    for (const std::string& line : terminalPreferenceLines(terminalConfigHome() / "nexiloop/default-apps.conf")) {
+        const size_t separator = line.find('=');
+        if (separator == std::string::npos || trimmed(std::string_view(line).substr(0, separator)) != "terminal")
+            continue;
+        std::string id = terminalCandidateId(trimmed(std::string_view(line).substr(separator + 1)), false);
+        if (!id.empty() && !contains(candidates, id))
+            candidates.push_back(std::move(id));
+        break;
+    }
+    return candidates;
+}
+
+bool isEligibleTerminal(const DesktopEntry& entry, bool allowBundle)
+{
+    if (entry.hidden || entry.terminal || (entry.bundle && !allowBundle)
+        || !contains(entry.categories, "TerminalEmulator"))
+        return false;
+    const auto runnable = [](const std::string& program) {
+        // Files launches a terminal in the selected folder, so a relative
+        // executable path could name a different file at launch time.
+        if (!program.starts_with('/') && program.find('/') != std::string::npos)
+            return false;
+        std::error_code error;
+        return std::filesystem::is_regular_file(paths::findExecutable(program), error);
+    };
+    if (!entry.tryExec.empty() && !runnable(entry.tryExec))
+        return false;
+    const auto command = entry.command();
+    return !command.empty() && runnable(command.front());
 }
 
 bool setDefaultTerminal(const std::string& path, const std::string& desktopId)

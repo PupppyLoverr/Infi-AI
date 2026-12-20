@@ -25,11 +25,13 @@
 #include "cutefish/files/url.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <fcntl.h>
 #include <functional>
 #include <regex>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
 
 using cutefish::i18n::format;
 using cutefish::i18n::tr;
@@ -196,6 +198,7 @@ FolderModel::FolderModel(FolderModelHost* host, bool desktop)
         setSearchBusy(m_lister.isSearching());
     }));
     m_subscriptions.push_back(m_lister.canceled.connect([this] {
+        m_completedDropPaths.clear();
         setStatus(Status::Canceled);
         setSearchBusy(false);
     }));
@@ -230,6 +233,7 @@ FolderModel::FolderModel(FolderModelHost* host, bool desktop)
     m_subscriptions.push_back(m_contents.preparationFinished.connect([this] {
         setStatus(Status::Ready);
         applyPendingSelection();
+        selectCompletedDrops();
         listingCompleted.emit();
         updateActions();
     }));
@@ -477,6 +481,8 @@ void FolderModel::setUrl(const std::string& url)
 
     setStatus(Status::Listing);
     m_pendingSelection.clear();
+    m_completedDropPaths.clear();
+    ++m_viewGeneration;
 
     if (m_history.isEmpty() || m_history.last() != resolved) {
         // The results' scroll offset is not the folder's.
@@ -812,6 +818,25 @@ void FolderModel::updateNeedSelectUrls()
         setSelected(row);
 }
 
+void FolderModel::selectCompletedDrops()
+{
+    const auto paths = std::exchange(m_completedDropPaths, {});
+    std::vector<int> rows;
+    const std::string directory = cleanPath(localPathOf(resolvedUrl()));
+    for (const std::string& path : paths) {
+        if (parentPath(path) != directory)
+            continue;
+        const int row = m_contents.rowForLocalPath(path);
+        if (row >= 0)
+            rows.push_back(row);
+    }
+    if (rows.empty())
+        return;
+    clearSelection();
+    for (const int row : rows)
+        setSelected(row);
+}
+
 void FolderModel::keyboardSearch(const std::string& text)
 {
     if (count() == 0)
@@ -896,6 +921,8 @@ void FolderModel::setSearchBusy(bool busy)
 void FolderModel::updateSearch()
 {
     m_pendingSelection.clear();
+    m_completedDropPaths.clear();
+    ++m_viewGeneration;
     m_dragUrls.clear();
     const std::string root = m_searchHome ? base::url::fromLocalFile(homePath()) : resolvedUrl();
     m_selection.clear();
@@ -1668,15 +1695,60 @@ void FolderModel::drop(const std::vector<std::string>& urls, int row, uint32_t a
             m_dropTargetPositionsCleanup.start();
         }
 
-        if (action == ui::MoveAction)
-            OperationsClient::instance().move(urls, targetUrl);
-        else if (action == ui::CopyAction)
-            OperationsClient::instance().copy(urls, targetUrl);
-        else
-            OperationsClient::instance().link(urls, targetUrl);
+        const std::string localDirectory = localPathOf(targetUrl);
+        const std::string directory = cleanPath(localDirectory);
+        const bool selectInThisFolder = row == -1 && !m_lister.isSearching()
+            && base::url::isLocalFile(targetUrl) && !localDirectory.empty()
+            && directory == cleanPath(localPathOf(resolvedUrl()));
+        std::vector<std::string> paths;
+        if (selectInThisFolder) {
+            ++m_viewGeneration;
+            m_completedDropPaths.clear();
+            for (const std::string& url : urls) {
+                if (!base::url::isLocalFile(url))
+                    continue;
+                const std::string name = fileName(localPathOf(url));
+                if (name.empty() || name == "." || name == "..")
+                    continue;
+                const std::string path = cleanPath(directory + '/' + name);
+                // The stock daemon reports success, not the names a
+                // conflict choice skipped or renamed. Do not select a
+                // pre-existing destination in place of that result.
+                struct stat st;
+                if (::lstat(path.c_str(), &st) < 0 && errno == ENOENT)
+                    paths.push_back(path);
+            }
+        }
+        const uint64_t generation = m_viewGeneration;
 
-        for (const std::string& url : urls)
-            m_needSelectUrls.push_back(base::url::fromLocalFile(rootItem().path + '/' + fileName(localPathOf(url))));
+        OperationTaskPtr task;
+        if (action == ui::MoveAction)
+            task = OperationsClient::instance().move(urls, targetUrl);
+        else if (action == ui::CopyAction)
+            task = OperationsClient::instance().copy(urls, targetUrl);
+        else
+            task = OperationsClient::instance().link(urls, targetUrl);
+
+        if (task && !paths.empty()) {
+            whenFinished(task, m_alive, [this, generation, directory,
+                                         paths = std::move(paths)](const OperationTask& done) {
+                if (generation != m_viewGeneration || done.wasCanceled() || done.error()
+                    || directory != cleanPath(localPathOf(resolvedUrl())))
+                    return;
+                // An earlier listing may not contain any of these files yet.
+                // Wait for the operation, discard any older prepared rows,
+                // and read the destination again before selecting its items.
+                m_completedDropPaths = paths;
+                if (std::all_of(paths.begin(), paths.end(), [this](const std::string& path) {
+                        return m_contents.rowForLocalPath(path) >= 0;
+                    })) {
+                    selectCompletedDrops();
+                    return;
+                }
+                m_contents.cancelPreparation();
+                m_lister.openUrl(resolvedUrl());
+            });
+        }
     }
 }
 

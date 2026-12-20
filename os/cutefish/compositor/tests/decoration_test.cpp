@@ -642,16 +642,18 @@ TEST_F(DecorationTest, TheButtonsCentreInTheTitleBarAtItsStart)
     }
 }
 
-TEST_F(DecorationTest, ColoredWindowControlsSitCloser)
+TEST_F(DecorationTest, WindowControlStylesKeepTheSameHits)
 {
     ShellSurface *shell = makeToplevel(base::Size(400, 300));
     decoration::Decoration *frame = frameOf(shell->window());
-    const auto gap = [frame] { return frame->buttons()[1].geometry().left() - frame->buttons()[0].geometry().right(); };
-    EXPECT_EQ(int(ui::window_controls::kSpacing), gap());
+    const auto boxes = frame->captionButtonBounds();
+    ASSERT_EQ(3u, boxes.size());
+    const int gap = boxes[1].left() - boxes[0].right();
+    EXPECT_EQ(int(ui::window_controls::kColoredSpacing), gap);
     theme.setColoredWindowControls(true);
-    EXPECT_EQ(int(ui::window_controls::kColoredSpacing), gap());
+    EXPECT_EQ(boxes, frame->captionButtonBounds());
     theme.setColoredWindowControls(false);
-    EXPECT_EQ(int(ui::window_controls::kSpacing), gap());
+    EXPECT_EQ(boxes, frame->captionButtonBounds());
 }
 
 TEST_F(DecorationTest, TheDebugBoundsAreTheFrameInOutputCoordinates)

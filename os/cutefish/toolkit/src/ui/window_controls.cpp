@@ -255,28 +255,42 @@ static RectF snappedPlate(Painter& painter, const RectF& bounds)
     return {device.x / scale - offset.x, device.y / scale - offset.y, device.width / scale, device.height / scale};
 }
 
-static void paintPlate(Painter& painter, const RectF& bounds, const State& state, bool added)
+static void paintPlain(Painter& painter, const RectF& bounds, const State& state)
 {
-    // A square of whole device pixels, so the plate comes out round.
-    const double side = sideOf(bounds);
-    const RectF plate = snappedPlate(painter, {bounds.x + std::round((bounds.width - side) / 2),
-                                               bounds.y + std::round((bounds.height - side) / 2), side, side});
-    const Rect device = painter.deviceRect(plate);
-
-    painter.save();
-    painter.multiplyOpacity(state.enabled ? 1.0 : 0.35);
-    const bool lit = state.enabled && (state.hovered || state.pressed);
-    paintPlateBody(painter, plate, state.dark, lit ? (state.pressed ? 0.08 : 0.04) : 0, added);
-
+    // Plain draws inside the same square, without a permanently visible plate.
+    const double artwork = scaled(kArtwork, sideOf(bounds));
+    const RectF mark{bounds.x + std::round((bounds.width - artwork) / 2),
+                     bounds.y + std::round((bounds.height - artwork) / 2), artwork, artwork};
     const Color ink = inkColor(state.dark, state.active || state.hovered);
-    if (state.artwork == "dialog-close") {
-        sk_sp<SkImage> image = IconLoader::instance().glyph("window-control-dialog-close", device.width, ink);
-        painter.drawImage(image.get(), device.x, device.y);
+    painter.save();
+    painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
+    if (state.enabled && (state.hovered || state.pressed))
+        painter.fillEllipse(mark, ink.withAlpha(state.pressed ? 0.20 : 0.10));
+    if (state.artwork == "maximize" || state.artwork == "restore") {
+        const double unit = artwork / kArtwork;
+        const auto point = [&](double x, double y) { return PointF{mark.x + x * unit, mark.y + y * unit}; };
+        Path glyph;
+        if (state.artwork == "restore") {
+            glyph.moveTo(point(3.5, 5.5));
+            glyph.lineTo(point(8.5, 5.5));
+            glyph.lineTo(point(8.5, 10.5));
+            glyph.lineTo(point(3.5, 10.5));
+            glyph.close();
+            glyph.moveTo(point(5.5, 5.5));
+            glyph.lineTo(point(5.5, 3.5));
+            glyph.lineTo(point(10.5, 3.5));
+            glyph.lineTo(point(10.5, 8.5));
+            glyph.lineTo(point(8.5, 8.5));
+        } else {
+            glyph.moveTo(point(4, 4));
+            glyph.lineTo(point(10, 4));
+            glyph.lineTo(point(10, 10));
+            glyph.lineTo(point(4, 10));
+            glyph.close();
+        }
+        painter.strokePath(glyph, ink, 1.3 * unit, LineCap::Round, LineJoin::Round);
     } else if (!state.artwork.empty()) {
-        const double artwork = scaled(kArtwork, side);
-        const Rect icon = painter.snappedRect({bounds.x + std::round((bounds.width - artwork) / 2),
-                                               bounds.y + std::round((bounds.height - artwork) / 2), artwork,
-                                               artwork});
+        const Rect icon = painter.snappedRect(mark);
         sk_sp<SkImage> image = IconLoader::instance().glyph("window-control-" + state.artwork, icon.width, ink);
         painter.drawImage(image.get(), icon.x, icon.y);
     }
@@ -334,14 +348,14 @@ static void paintColored(Painter& painter, const RectF& bounds, const State& sta
     painter.save();
     painter.multiplyOpacity(state.enabled ? 1.0 : spec::kDisabledAlpha);
     const double inset = spec::kRimWidth;
-    if (state.artwork == "close" || state.artwork == "dialog-close") {
-        // A softly rounded square.
+    if (!spec::kClassicCircles && (state.artwork == "close" || state.artwork == "dialog-close")) {
+        // The former shaped lights: a softly rounded square.
         const double side = spec::kSquareSide * unit;
         const RectF box{centre.x - side / 2, centre.y - side / 2, side, side};
         painter.fillRoundedRect(box, spec::kSquareRadius * unit, rim);
         painter.fillRoundedRect({box.x + inset, box.y + inset, box.width - 2 * inset, box.height - 2 * inset},
                                 std::max(0.0, spec::kSquareRadius * unit - inset), fill);
-    } else if (state.artwork == "minimize") {
+    } else if (!spec::kClassicCircles && state.artwork == "minimize") {
         // A rounded triangle, apex down: the vertices pulled in by the radius,
         // stroked with a round join.
         Path core;
@@ -381,19 +395,17 @@ static void paintColored(Painter& painter, const RectF& bounds, const State& sta
     painter.restore();
 }
 
-// `added`: the dark plate's light is added to what is already drawn, which
-// takes an opaque backdrop under it.
-static void paintControl(Painter& painter, const RectF& bounds, const State& state, bool added)
+static void paintControl(Painter& painter, const RectF& bounds, const State& state)
 {
     if (state.colored)
         paintColored(painter, bounds, state);
     else
-        paintPlate(painter, bounds, state, added);
+        paintPlain(painter, bounds, state);
 }
 
 void paint(Painter& painter, const RectF& bounds, const State& state)
 {
-    paintControl(painter, bounds, state, true);
+    paintControl(painter, bounds, state);
 }
 
 Color inkColor(bool dark, bool strong)
@@ -406,16 +418,9 @@ void paintGroupPlate(Painter& painter, const RectF& bounds, bool dark)
     paintPlateBody(painter, snappedPlate(painter, bounds), dark, 0, true);
 }
 
-RectF visualRect(const RectF& bounds, const State& state)
+RectF visualRect(const RectF& bounds, const State&)
 {
-    if (state.colored)
-        return bounds;
-    // A sigma and a half, past which the shadow is under a level; it stays
-    // inside the gap to the next control.
-    const double side = sideOf(bounds);
-    const double reach = 1.5 * shadowSigma(side);
-    return bounds.adjusted(-std::ceil(reach), -std::ceil(reach - shadowOffset(side)), std::ceil(reach),
-                           std::ceil(reach + shadowOffset(side)));
+    return bounds;
 }
 
 Bitmap render(const State& state, double scale, Bitmap::Format format)
@@ -430,8 +435,7 @@ Bitmap render(const State& state, double scale, Bitmap::Format format)
         return {};
     SkCanvas canvas(target);
     Painter painter(&canvas, scale);
-    // Nothing lies under it to add the light to.
-    paintControl(painter, {kShadowMargin, kShadowMargin, kButton, kButton}, state, false);
+    paintControl(painter, {kShadowMargin, kShadowMargin, kButton, kButton}, state);
     return bitmap;
 }
 

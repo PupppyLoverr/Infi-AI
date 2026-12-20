@@ -22,14 +22,14 @@ M.COLORS = {
 -- so its inactive light is the dark grey.
 M.LIGHTS = {
 	close = {
-		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#D2443C'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#F4574E'/></svg>",
-		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#D2443C'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#F4574E'/><g fill='none' stroke='#7A1712' stroke-opacity='0.85' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><polyline points='4.4,4.4 9.6,9.6'/><polyline points='4.4,9.6 9.6,4.4'/></g></svg>",
-		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><rect x='1' y='1' width='12' height='12' rx='3' fill='#3D3D42'/><rect x='1.75' y='1.75' width='10.5' height='10.5' rx='2.25' fill='#4B4B50'/></svg>",
+		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#D2443C'/><circle cx='7' cy='7' r='6.25' fill='#F4574E'/></svg>",
+		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#D2443C'/><circle cx='7' cy='7' r='6.25' fill='#F4574E'/><g fill='none' stroke='#7A1712' stroke-opacity='0.85' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><polyline points='4.4,4.4 9.6,9.6'/><polyline points='4.4,9.6 9.6,4.4'/></g></svg>",
+		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#3D3D42'/><circle cx='7' cy='7' r='6.25' fill='#4B4B50'/></svg>",
 	},
 	minimize = {
-		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#D69A22' stroke='#D69A22' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#F7B731' stroke='#F7B731' stroke-width='0.9' stroke-linejoin='round'/></svg>",
-		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#D69A22' stroke='#D69A22' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#F7B731' stroke='#F7B731' stroke-width='0.9' stroke-linejoin='round'/><g fill='none' stroke='#8A5300' stroke-opacity='0.85' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'><polyline points='4.5,4.8 9.5,4.8'/></g></svg>",
-		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#3D3D42' stroke='#3D3D42' stroke-width='2.4' stroke-linejoin='round'/><polygon points='2.089,2.2 11.911,2.2 7,10.618' fill='#4B4B50' stroke='#4B4B50' stroke-width='0.9' stroke-linejoin='round'/></svg>",
+		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#D69A22'/><circle cx='7' cy='7' r='6.25' fill='#F7B731'/></svg>",
+		hover = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#D69A22'/><circle cx='7' cy='7' r='6.25' fill='#F7B731'/><g fill='none' stroke='#8A5300' stroke-opacity='0.85' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.8,7 10.2,7'/></g></svg>",
+		inactive = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#3D3D42'/><circle cx='7' cy='7' r='6.25' fill='#4B4B50'/></svg>",
 	},
 	maximize = {
 		active = "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><circle cx='7' cy='7' r='7' fill='#229A3A'/><circle cx='7' cy='7' r='6.25' fill='#33C24D'/></svg>",

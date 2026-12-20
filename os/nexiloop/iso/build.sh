@@ -2,13 +2,41 @@
 # nexiloopOS live ISO: Cutefish's live-build profile (os/cutefish/packaging/iso) kept whole, with the
 # nexiloop layer on top: our .debs as local packages, the Reef APT suite, the nexiloop package list,
 # the nexiloop Plymouth theme and live user "nexi". Host needs live-build, apt-utils, zstd.
-#   sudo os/nexiloop/iso/build.sh [WORKDIR] [DEBDIR]
+# Read-only input check: ARCH=amd64 SOURCE_SHA=<checked-out-commit> build.sh --verify-inputs DEBDIR
+# Actual ISO build on an isolated Debian builder: sudo os/nexiloop/iso/build.sh [WORKDIR] [DEBDIR]
 set -Eeuo pipefail
-[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
-WORK="${1:-/workspace/infi-ai-iso/work}"; DEBS="${2:-/workspace/infi-ai-debs}"
 ARCH="${ARCH:-amd64}"
 SOURCE_SHA="${SOURCE_SHA:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)}"
+verify_inputs() {
+  local package_dir="$1"
+  case "$ARCH" in amd64|arm64) ;; *) echo "Unsupported ISO architecture: $ARCH" >&2; return 1 ;; esac
+  [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a full source commit SHA" >&2; return 1; }
+  [[ -d "$package_dir" ]] || { echo "Package directory not found: $package_dir" >&2; return 1; }
+  [[ -r "$package_dir/manifest-$ARCH.json" ]] || {
+    echo "Missing same-commit package manifest: $package_dir/manifest-$ARCH.json" >&2
+    return 1
+  }
+  python3 "$REPO/tools/ci/manifest.py" verify "$package_dir/manifest-$ARCH.json" "$SOURCE_SHA"
+}
+if [[ ${1:-} == --verify-inputs ]]; then
+  [[ $# -eq 2 ]] || { echo "usage: $0 --verify-inputs DEBDIR" >&2; exit 2; }
+  verify_inputs "$2"
+  exit
+fi
+[[ $EUID -eq 0 ]] || { echo "run as root on an isolated Debian builder" >&2; exit 1; }
+WORK="${1:-/workspace/infi-ai-iso/work}"; DEBS="${2:-/workspace/infi-ai-debs}"
+actual_sha="$(git -c safe.directory="$REPO" -C "$REPO" rev-parse HEAD)"
+[[ "$actual_sha" == "$SOURCE_SHA" ]] || {
+  echo "ISO checkout $actual_sha does not match requested source $SOURCE_SHA" >&2
+  exit 1
+}
+git -c safe.directory="$REPO" -C "$REPO" diff --quiet HEAD -- || {
+  echo "ISO source checkout contains modified tracked files" >&2
+  exit 1
+}
+verify_inputs "$DEBS"
+DEBS="$(realpath -e -- "$DEBS")"
 mkdir -p "$WORK"; cd "$WORK"
 if [[ -n "${PURGE:-}" ]]; then lb clean --purge; else lb clean; fi >/dev/null 2>&1 || true
 rm -rf config auto

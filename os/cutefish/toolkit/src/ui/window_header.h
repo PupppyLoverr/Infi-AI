@@ -44,16 +44,15 @@ public:
     // A double click on the bar: maximizes or restores the window unless
     // maximize is off, for content that takes the bar's presses.
     void toggleMaximized();
-    // A dialog's controls: the close button alone, a round plate always
-    // showing its cross, in the window's corner whatever the margin.
+    // A dialog's controls: only close, in the corner whatever the margin.
     void setCloseOnly(bool closeOnly);
     // From the top and the start, 4 by default and 8 in dialogs.
     void setButtonMargin(double margin);
     // The buttons centred in the bar's height, with no top margin, keeping the
     // start margin.
     void setButtonsCentered(bool centered);
-    // The controls' side, window_controls::kButton by default, for bars too
-    // low for full-size controls. Coloured controls keep the full size.
+    // Kept for source and binary compatibility. Caption hit cells are fixed
+    // so changing the window-control style never moves them.
     void setButtonSize(double size);
 
     // The content spans the whole bar and lies under the buttons, for windows

@@ -3,7 +3,7 @@ name: nexiloopOS packages
 on:
   workflow_dispatch:
   push:
-    branches: [consolidation/nexiloop-debian-cutefish, main]
+    branches: [build/nexiloop-iso-20261220-5197f61]
     paths:
       - 'os/cutefish/**'
       - 'os/nexiloop/**'
@@ -12,6 +12,11 @@ on:
       - 'third-party/cupertino/**'
       - 'ci/**'
       - 'tools/ci/**'
+      - 'tests/test_terminal_debs.py'
+      - 'tests/test_idle_ram.py'
+      - 'tests/verify-uefi-test.sh'
+      - 'tests/test_terminal_selector.py'
+      - 'tests/check-release-builder-test.sh'
       - '.github/workflows/debs.yml'
 
 concurrency:
@@ -50,6 +55,13 @@ jobs:
             os/nexiloop/branding/bin/nexiloop-open-terminal \
             os/nexiloop/agent-desktop/test-isolation.sh
           os/nexiloop/agent-desktop/test-isolation.sh
+      - name: Package identity and serial gate regressions
+        run: |
+          python3 -B tests/test_terminal_debs.py
+          python3 -B tests/test_idle_ram.py
+          python3 -B tests/test_terminal_selector.py
+          bash tests/check-release-builder-test.sh
+          bash tests/verify-uefi-test.sh
       - name: Cargo test (os/nexiloop workspace)
         run: cd os/nexiloop && cargo test --locked --workspace
       - name: Cargo test (GPUI Notes — required)
@@ -239,7 +251,7 @@ jobs:
             -e ISO_NAME="$NAME" \
             debian:trixie bash -euxo pipefail -c '
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates live-build python3 xorriso zstd >/dev/null
+              apt-get install -y -qq --no-install-recommends apt-utils ca-certificates git live-build python3 xorriso zstd >/dev/null
               os/nexiloop/iso/build.sh /src/out/iso-work /src/out/debs
             '
           sudo chown -R "$(id -u):$(id -g)" out/iso-work

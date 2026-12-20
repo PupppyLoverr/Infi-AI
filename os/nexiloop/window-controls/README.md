@@ -14,8 +14,16 @@ One spec for every window's close / minimize / zoom lights on nexiloopOS.
 | `share/settings.ini`, `share/90_nexiloop-window-controls.gschema.override` | GTK / GSettings button layout `close,minimize,maximize:` |
 | `apps/terminal/ui/components/lights_spec.luau` | nexiloop Terminal's own lights |
 
-The lights are shapes, not just discs: **close = softly rounded red square (12 px, r 3), minimize = rounded amber triangle (14 x 12, apex down, r 1.6), zoom = green circle (14 px)**, in 22 px cells (8 px between shapes), top-left like macOS. Glyphs (x, dash, expand / restore brackets) show inside each shape while the pointer is on the group; unfocused windows show grey shapes. All shapes are centred on whole pixels in the 14 px box so they stay crisp at 1x and 2x.
+The classic lights are **red close, yellow minimize and green maximize/restore discs**,
+14 px in 22 px cells (8 px apart), in the upper-left. Hover shows the group’s x,
+dash and expand/restore glyphs; inactive windows use grey discs. The artwork is
+original, procedurally drawn, and does not use files from another system.
 
-The artwork is our own: procedurally drawn shapes and stroked glyphs, no images or symbols taken
-from any other system. See `docs/grok-handoff/status.md` (window lights) for how the values differ
-from macOS's.
+Settings → Appearance → **Window Control Style** offers **Classic Traffic
+Lights** and **Plain Linux**. Both use the upper-left header area. The
+setting's stored name remains
+`[Appearance] ColoredWindowControls` in `cutefish/services.conf`.
+
+GTK 3/4 style imports share the same generated layout in either mode. The
+legacy Cupertino choice is read only for profiles with no native choice; once
+saved, the native Appearance setting wins at every login.

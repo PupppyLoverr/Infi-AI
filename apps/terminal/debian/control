@@ -1,4 +1,4 @@
-Source: nexiloop-terminal
+Source: nexiloop-terminal-agent
 Section: x11
 Priority: optional
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
@@ -6,7 +6,8 @@ Build-Depends: debhelper-compat (= 13), cargo | rustup, pkg-config, libwebkit2gt
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
-Package: nexiloop-terminal
+Package: nexiloop-terminal-agent
+Replaces: nexiloop-terminal (<< 1.0~20261217)
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Description: nexiloop Terminal (Rust + zgx + Luau)

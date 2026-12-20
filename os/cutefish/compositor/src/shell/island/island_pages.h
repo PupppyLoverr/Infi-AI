@@ -224,7 +224,6 @@ public:
 };
 
 std::unique_ptr<Page> makePage(const std::string &name);
-std::unique_ptr<Page> makeIntelligencePage();
 // island_widgets.cpp: battery, network, timer, worldclock, reminders, downloads, controls, markets,
 // calculator. Null / false for any other name.
 std::unique_ptr<Page> makeWidgetPage(const std::string &name);

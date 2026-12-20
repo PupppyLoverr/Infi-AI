@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 nexiloopOS contributors
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// nexiloop Setup Assistant: the sixteen first-run pages, built from the installer's
+// nexiloop Setup Assistant: the first-run pages, built from the installer's
 // components (Page, Card, ChoiceRow, SummaryItem) so they look like the rest of Cutefish.
 #pragma once
 

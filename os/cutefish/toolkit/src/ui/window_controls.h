@@ -34,7 +34,7 @@ inline constexpr double kDialogHeaderHeight = 2 * kDialogCloseInset + kButton;
 struct State
 {
     // "close", "minimize", "maximize" or "restore"; "dialog-close" is a
-    // dialog's only control. Each is a light plate always showing its glyph.
+    // dialog's only control. The plain style always shows the glyph.
     std::string artwork;
     // nexiloop's window lights instead (window_controls_spec.h): red, amber
     // or green while the window is active or the pointer is on the row, grey
@@ -51,8 +51,7 @@ struct State
 };
 
 void paint(Painter& painter, const RectF& bounds, const State& state);
-// What paint may cover for a control in `bounds`: a plate's shadow reaches
-// past them.
+// What paint may cover for a control in `bounds`. Both styles stay inside it.
 RectF visualRect(const RectF& bounds, const State& state);
 
 // The plates' glyph colour; `strong` while the window is active or the

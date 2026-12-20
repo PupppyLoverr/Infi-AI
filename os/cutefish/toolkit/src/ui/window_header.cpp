@@ -208,13 +208,12 @@ double WindowHeader::buttonsTop() const
 
 void WindowHeader::layout()
 {
-    const bool colored = Theme::current().coloredWindowControls;
-    // Coloured dots keep one size in every window.
-    const double size = m_closeOnly || colored ? kButton : m_buttonSize;
+    // Style changes paint only; keep the existing classic hit cells in place.
+    const double size = kButton;
     const double slotInset = (kSlot - size) / 2;
     // A RowLayout centres on whole pixels.
     double top = m_buttonsCentered ? std::floor((geometry().height - size) / 2) : m_buttonMargin + slotInset;
-    const double spacing = colored ? window_controls::kColoredSpacing : window_controls::kSpacing;
+    const double spacing = window_controls::kColoredSpacing;
     double row = 0;
     for (HeaderButton* button : {m_close, m_minimize, m_maximize}) {
         if (button->isVisible())

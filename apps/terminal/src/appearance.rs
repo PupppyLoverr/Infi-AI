@@ -7,6 +7,41 @@
 
 use std::path::{Path, PathBuf};
 
+/// The persisted Cutefish Appearance choice; absent means classic.
+#[cfg(any(target_os = "linux", test))]
+fn parse_window_controls(raw: &str) -> bool {
+    let mut appearance = false;
+    let mut colored = true;
+    for line in raw.lines().map(str::trim) {
+        if let Some(section) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            appearance = section.trim() == "Appearance";
+        } else if appearance {
+            if let Some(("ColoredWindowControls", value)) = line.split_once('=').map(|(k, v)| (k.trim(), v.trim())) {
+                // Match Cutefish Settings::boolValue for the plain text its
+                // Appearance service writes; the final setting wins.
+                // Preserve whitespace inside a quoted scalar, as Cutefish does.
+                let value = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value);
+                colored = !(value.is_empty() || value == "0" || value.eq_ignore_ascii_case("false"));
+            }
+        }
+    }
+    colored
+}
+
+#[cfg(target_os = "linux")]
+pub fn classic_window_controls_from(home: &Path) -> bool {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    const LIMIT: u64 = 64 * 1024;
+    let path = home.join(".config/cutefish/services.conf");
+    // The app should still open with an absent, unreadable or special file.
+    let Ok(file) = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path) else { return true };
+    if !file.metadata().is_ok_and(|m| m.is_file()) { return true; }
+    let mut raw = String::new();
+    if file.take(LIMIT + 1).read_to_string(&mut raw).is_err() || raw.len() as u64 > LIMIT { return true; }
+    parse_window_controls(&raw)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TerminalAppearance {
     /// `"normal"`, `"acrylic"` or `"glass"`.
@@ -69,6 +104,44 @@ pub fn parse_shell_conf(raw: &str) -> TerminalAppearance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quoted_window_control_choices_match_cutefish_scalar_preferences() {
+        let controls = |value: &str| format!("[Appearance]\r\nColoredWindowControls={value}\r\n");
+        for value in [r#""false""#, r#""FaLsE""#, r#""0""#, r#""""#] {
+            assert_eq!(parse_window_controls(&controls(value)), false);
+        }
+        for value in [r#"" false ""#, r#""true""#, "'false'"] {
+            assert_eq!(parse_window_controls(&controls(value)), true);
+        }
+    }
+
+    #[test]
+    fn desktop_window_controls_are_classic_unless_explicitly_plain() {
+        assert!(parse_window_controls(""));
+        assert!(parse_window_controls("[Other]\nColoredWindowControls=false"));
+        assert!(!parse_window_controls("[Appearance]\nColoredWindowControls = FALSE\n"));
+        assert!(!parse_window_controls("[Appearance]\nColoredWindowControls=1\nColoredWindowControls=0"));
+        assert!(parse_window_controls("[Appearance]\n#ColoredWindowControls=0\nColoredWindowControls=true"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn missing_or_non_regular_style_config_opens_in_classic_mode() {
+        use std::fs;
+        let home = std::env::temp_dir().join(format!("nexiloop-window-controls-{}", std::process::id()));
+        fs::create_dir(&home).unwrap();
+        assert!(classic_window_controls_from(&home));
+        let file = home.join(".config/cutefish/services.conf");
+        fs::create_dir_all(&file).unwrap();
+        assert!(classic_window_controls_from(&home));
+        fs::remove_dir(&file).unwrap();
+        fs::write(&file, "[Appearance]\nColoredWindowControls=false\n").unwrap();
+        assert!(!classic_window_controls_from(&home));
+        fs::write(&file, vec![b' '; 64 * 1024 + 1]).unwrap();
+        assert!(classic_window_controls_from(&home));
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn follows_the_shell_material() {

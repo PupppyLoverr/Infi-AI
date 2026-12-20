@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "base/application_registry.h"
@@ -37,6 +39,29 @@ protected:
     std::string path(const std::string& name) const { return (m_directory / name).string(); }
 
     fs::path m_directory;
+};
+
+class ScopedEnvironment
+{
+public:
+    explicit ScopedEnvironment(const char* name) : m_name(name)
+    {
+        if (const char* value = std::getenv(name))
+            m_previous = value;
+    }
+    ~ScopedEnvironment()
+    {
+        if (m_previous)
+            setenv(m_name, m_previous->c_str(), 1);
+        else
+            unsetenv(m_name);
+    }
+    void set(const std::string& value) const { setenv(m_name, value.c_str(), 1); }
+    void unset() const { unsetenv(m_name); }
+
+private:
+    const char* m_name;
+    std::optional<std::string> m_previous;
 };
 
 } // namespace
@@ -110,6 +135,82 @@ TEST_F(MimeAppsTest, KeepsTheTerminalList)
     EXPECT_EQ(file::read(list).value_or(""),
               "second.desktop\n# preferred\n-excluded.desktop\nfirst.desktop:new-window\n");
     EXPECT_EQ(mimeapps::defaultTerminal(list), "second.desktop");
+}
+
+TEST_F(MimeAppsTest, OnlyTheTerminalListUsesTheAbsoluteXdgConfigHome)
+{
+    ScopedEnvironment config("XDG_CONFIG_HOME");
+    ScopedEnvironment home("HOME");
+    home.set(path("home with space"));
+    config.set(path("terminal config") + "/");
+    EXPECT_EQ(mimeapps::userTerminalsListPath(), path("terminal config/xdg-terminals.list"));
+    EXPECT_EQ(mimeapps::userListPath(), paths::configHome() + "/mimeapps.list");
+    config.set("relative/config");
+    EXPECT_EQ(mimeapps::userTerminalsListPath(), path("home with space/.config/xdg-terminals.list"));
+    config.set("");
+    EXPECT_EQ(mimeapps::userTerminalsListPath(), path("home with space/.config/xdg-terminals.list"));
+    config.unset();
+    home.set("relative-home");
+    EXPECT_EQ(mimeapps::userTerminalsListPath(), paths::configHome() + "/xdg-terminals.list");
+}
+
+TEST_F(MimeAppsTest, FiltersUnsafeTerminalPreferencesAndKeepsTheirOrder)
+{
+    ScopedEnvironment config("XDG_CONFIG_HOME");
+    config.set(m_directory.string());
+    fs::create_directories(path("nexiloop"));
+    ASSERT_TRUE(file::writeAtomically(path("nexiloop/default-apps.conf"), "browser=ignored\n terminal = legacy.desktop\n"));
+    const std::string bundle = path("Applications/Installed Terminal.app");
+    ASSERT_TRUE(file::writeAtomically(mimeapps::userTerminalsListPath(),
+        "# Comment\r\n-excluded.desktop\n../not-installed.desktop\n/etc/not-installed.desktop\n"
+        " +first.desktop :new-window \r\nfirst\nunsafe;id\nsecond.desktop\n" + bundle + "\n"));
+    EXPECT_EQ(mimeapps::terminalCandidates(), (std::vector<std::string>{"first", "second", "legacy"}));
+    EXPECT_EQ(mimeapps::terminalCandidates(true), (std::vector<std::string>{"first", "second", bundle, "legacy"}));
+    ASSERT_TRUE(file::writeAtomically(mimeapps::userTerminalsListPath(), "# No usable ID\n/not-desktop\n"));
+    EXPECT_EQ(mimeapps::terminalCandidates(), (std::vector<std::string>{"legacy"}));
+    ASSERT_TRUE(file::writeAtomically(path("nexiloop/default-apps.conf"), "terminal=" + bundle + "\n"));
+    EXPECT_TRUE(mimeapps::terminalCandidates(true).empty());
+}
+
+TEST_F(MimeAppsTest, TerminalPreferencesIgnoreSpecialAndOversizeFiles)
+{
+    ScopedEnvironment config("XDG_CONFIG_HOME");
+    config.set(m_directory.string());
+    const std::string list = mimeapps::userTerminalsListPath();
+    ASSERT_EQ(mkfifo(list.c_str(), 0600), 0);
+    EXPECT_TRUE(mimeapps::terminalCandidates().empty());
+    ASSERT_TRUE(fs::remove(list));
+    ASSERT_TRUE(file::writeAtomically(list, "example.desktop\n" + std::string(64 * 1024, 'x')));
+    EXPECT_TRUE(mimeapps::terminalCandidates().empty());
+}
+
+TEST_F(MimeAppsTest, EligibleTerminalRequiresAnInstalledCategoryAndRunnableCommand)
+{
+    DesktopEntry entry;
+    entry.categories = {"Utility", "TerminalEmulator"};
+    entry.exec = "/bin/true %f";
+    EXPECT_TRUE(mimeapps::isEligibleTerminal(entry));
+    entry.hidden = true;
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.hidden = false;
+    entry.terminal = true;
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.terminal = false;
+    entry.tryExec = path("not-an-executable");
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.tryExec.clear();
+    entry.exec = path("missing");
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.exec = "./terminal-in-the-working-directory";
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.exec = m_directory.string();
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    entry.exec = "/bin/true %f";
+    entry.bundle = true;
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry));
+    EXPECT_TRUE(mimeapps::isEligibleTerminal(entry, true));
+    entry.categories.clear();
+    EXPECT_FALSE(mimeapps::isEligibleTerminal(entry, true));
 }
 
 // Reference types measured on the laptop, for these files.

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "input/input_manager.h"
 #include "input/seat.h"
 #include "loop_test_util.h"
+#include "process_test_util.h"
 #include "scene/node.h"
 #include "scene/scene.h"
 #include "shell/controlcenter/control_center.h"
@@ -33,6 +35,7 @@
 #include "shell/shell.h"
 #include "shell/shell_data.h"
 #include "shell/shell_window.h"
+#include "shell/spotlight/spotlight.h"
 #include "shell/menubar/menu_bar.h"
 #include "shell/menubar/menu_bar_window.h"
 #include "shell/menubar/status_icon.h"
@@ -230,8 +233,12 @@ protected:
     // One frame every 16 ms for `duration`.
     void frames(std::chrono::milliseconds duration)
     {
-        for (std::chrono::milliseconds run {0}; run < duration; run += std::chrono::milliseconds(16)) {
-            test::runFor(std::chrono::milliseconds(16));
+        constexpr std::chrono::milliseconds step {16};
+        ASSERT_GT(renderer.frameTime, 0);
+        for (std::chrono::milliseconds run {0}; run < duration; run += step) {
+            test::runFor(step);
+            // Software paints and event dispatch may overrun wall time in a VM.
+            renderer.frameTime += step.count();
             frame();
         }
     }
@@ -309,7 +316,7 @@ protected:
 
 } // namespace
 
-TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles)
+TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithGroupedModules)
 {
     int changes = 0;
     base::Subscription subscription = center->panelsChanged.connect([&] { ++changes; });
@@ -324,21 +331,34 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles
     // 6 from the edge, 6 below the bar.
     const base::Rect bounds = window->drawnBounds();
     EXPECT_EQ(base::Rect(1440 - 360 - 6, 38, 360, bounds.height()), bounds);
-    EXPECT_GT(bounds.height(), 400);
+    EXPECT_GT(bounds.height(), 340);
+    EXPECT_LT(bounds.height(), 500);
     EXPECT_TRUE(window->surface()->glass().enabled);
-    EXPECT_GE(window->surface()->glass().blurSigma, 16);
+    EXPECT_GE(window->surface()->glass().blurSigma, 12);
+    EXPECT_LE(window->surface()->glass().blurSigma, 18);
+    EXPECT_LT(window->surface()->glass().displacement, 12);
     const auto &tiles = window->surface()->backgroundBlurItems();
-    ASSERT_EQ(12u, tiles.size());
-    const auto &wifi = tiles[0];
-    const auto &bluetooth = tiles[1];
+    ASSERT_EQ(7u, tiles.size());
+    const auto &network = tiles[0];
+    const auto &focus = tiles[1];
     const auto &media = tiles[2];
-    EXPECT_TRUE(wifi.circular);
-    EXPECT_LT(wifi.rect.right(), media.rect.x());
-    EXPECT_EQ(wifi.rect.y(), media.rect.y());
-    EXPECT_EQ(bluetooth.rect.bottom(), media.rect.bottom());
-    EXPECT_EQ(tiles[9].rect.width(), tiles[10].rect.width());
-    EXPECT_GT(tiles[9].rect.width(), media.rect.width());
+    EXPECT_FALSE(network.circular);
+    EXPECT_LT(network.rect.right(), media.rect.x());
+    EXPECT_EQ(network.rect.y(), media.rect.y());
+    EXPECT_LT(network.rect.bottom(), focus.rect.y());
+    EXPECT_EQ(focus.rect.bottom(), media.rect.bottom());
+    EXPECT_EQ(tiles[3].rect.width(), tiles[4].rect.width());
+    EXPECT_GT(tiles[3].rect.width(), media.rect.width());
+    EXPECT_EQ(tiles[4].rect.width(), tiles[5].rect.width());
     EXPECT_LT(tiles.back().rect.width(), media.rect.width());
+
+    const auto *view = center->controlCenterView();
+    const auto wifi = view->wirelessCard()->geometry();
+    const auto bluetooth = view->bluetoothCard()->geometry();
+    EXPECT_EQ(wifi.right(), bluetooth.right());
+    EXPECT_EQ(wifi.bottom(), bluetooth.y);
+    EXPECT_GE(wifi.height, 44);
+    EXPECT_GE(bluetooth.height, 44);
 
     key(KEY_ESC);
     test::runFor(std::chrono::milliseconds(20));
@@ -353,7 +373,7 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles
     EXPECT_FALSE(center->isOpen(Panel::ControlCenter));
 }
 
-TEST_F(ControlCenterTest, TheFloatingTilesPaintActionGlyphsArtworkAndLevels)
+TEST_F(ControlCenterTest, TheGroupedModulesPaintActionGlyphsArtworkAndLevels)
 {
     services->brightnessValue = 1;
     center->openPanel(Panel::ControlCenter, bar.get(), item(178));
@@ -443,8 +463,69 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_EQ(before, center->popupWindow(Panel::ControlCenter)->drawnBounds().height());
 }
 
+TEST_F(ControlCenterTest, GroupedControlsKeepSeparateKeyboardActions)
+{
+    // Drive the detail pager with the fixture's deterministic frame clock.
+    renderer.frameTime = 1000;
+    center->openPanel(Panel::ControlCenter, bar.get(), item(178));
+    frame();
+    auto *view = center->controlCenterView();
+
+    key(KEY_TAB);
+    ASSERT_TRUE(view->wirelessCard()->hasFocus());
+    key(KEY_SPACE);
+    frame();
+    EXPECT_FALSE(services->wireless);
+    EXPECT_FALSE(center->controlCenterPager()->isShowingDetail());
+    key(KEY_ENTER);
+    EXPECT_TRUE(center->controlCenterPager()->isShowingDetail());
+    EXPECT_FALSE(services->wireless);
+    key(KEY_ESC);
+    frames(std::chrono::milliseconds(450));
+    ASSERT_FALSE(center->controlCenterPager()->isShowingDetail());
+
+    view->doNotDisturbCard()->setFocus(ui::FocusReason::Keyboard);
+    key(KEY_SPACE);
+    EXPECT_TRUE(services->dnd);
+
+    auto *volume = view->soundSlider()->slider();
+    volume->setFocus(ui::FocusReason::Keyboard);
+    const auto volumeBefore = services->volumeValue;
+    key(KEY_RIGHT);
+    EXPECT_NEAR(services->volumeValue, volumeBefore + 0.01, 0.0001);
+    key(KEY_HOME);
+    EXPECT_EQ(services->volumeValue, 0);
+    EXPECT_TRUE(services->mutedValue);
+
+    auto *wireless = view->wirelessCard();
+    wireless->setFocus(ui::FocusReason::Keyboard);
+    ASSERT_TRUE(wireless->hasFocus());
+    input.onKey(at(time += 5), KEY_SPACE, true);
+    services->hardware = false;
+    services->changed();
+    frame();
+    ASSERT_FALSE(wireless->isEnabled());
+    EXPECT_FALSE(wireless->acceptsFocus());
+    EXPECT_FALSE(wireless->hasFocus()); // disabling clears the old real focus
+    input.onKey(at(time += 5), KEY_SPACE, false);
+    EXPECT_FALSE(services->wireless); // release of the pending press is inert
+
+    // The low-level focus setter can be called without Tab eligibility checks.
+    // Even if an integration explicitly picks the stale target, it is inert.
+    wireless->setFocus(ui::FocusReason::Keyboard);
+    key(KEY_SPACE);
+    key(KEY_ENTER);
+    EXPECT_FALSE(services->wireless);
+    EXPECT_FALSE(center->controlCenterPager()->isShowingDetail());
+    key(KEY_TAB);
+    EXPECT_FALSE(wireless->hasFocus());
+    EXPECT_TRUE(view->bluetoothCard()->hasFocus());
+}
+
 TEST_F(ControlCenterTest, TheWifiBluetoothAndSoundTilesOpenTheirPanelsAsDetailPages)
 {
+    // Match the output frame clock; do not let paint cost choose the sample.
+    renderer.frameTime = 1000;
     using State = shell::WirelessNetwork::State;
     using Security = shell::WirelessNetwork::Security;
     services->networks = {network("Office 5G", State::Activated, Security::Password, "/c/1"),
@@ -478,6 +559,8 @@ TEST_F(ControlCenterTest, TheWifiBluetoothAndSoundTilesOpenTheirPanelsAsDetailPa
     ASSERT_NE(nullptr, panel);
     EXPECT_TRUE(pager->isShowingDetail());
     EXPECT_EQ(1, services->scans);
+    ASSERT_TRUE(pager->isSliding());
+    EXPECT_EQ(0, pager->progress());
     frames(std::chrono::milliseconds(100));
     EXPECT_GT(pager->progress(), 0);
     EXPECT_LT(pager->progress(), 1);
@@ -504,6 +587,14 @@ TEST_F(ControlCenterTest, TheWifiBluetoothAndSoundTilesOpenTheirPanelsAsDetailPa
     test::runFor(std::chrono::milliseconds(20));
     EXPECT_TRUE(center->isOpen(Panel::ControlCenter));
     EXPECT_FALSE(pager->isShowingDetail());
+    ASSERT_TRUE(pager->isSliding());
+    frames(std::chrono::milliseconds(100));
+    EXPECT_EQ(panel, pager->detailPage());
+    EXPECT_GT(pager->progress(), 0);
+    EXPECT_LT(pager->progress(), 1);
+    EXPECT_GT(window->drawnBounds().width(), 320);
+    EXPECT_LT(window->drawnBounds().width(), 360);
+    EXPECT_EQ(1440 - 6, window->drawnBounds().right());
     frames(std::chrono::milliseconds(400));
     EXPECT_EQ(nullptr, pager->detailPage());
     EXPECT_TRUE(view->isVisible());
@@ -854,4 +945,136 @@ TEST_F(ControlCenterTest, TheBarsItemsOpenEveryPanel)
     }
     menuBar->removePanels(center);
     menuBar->setIndicators(nullptr);
+}
+
+TEST_F(ControlCenterTest, SpotlightRendersTheOpenAnimationAndRestartsAfterHiding)
+{
+    // Exercise the default animation even if the test runner prefers reduced motion.
+    const test::ScopedEnvironmentVariable restoreMotion("NEXILOOP_REDUCE_MOTION", "");
+    ASSERT_EQ(0, unsetenv("NEXILOOP_REDUCE_MOTION"));
+    const test::ScopedEnvironmentVariable testHome("HOME", directory.path());
+    static_cast<test::FakeApplications &>(shell->applications())
+            .addSimple("cutefish-filemanager", "Files", "system-file-manager");
+    auto *spotlight = shell->addComponent(std::make_unique<shell::Spotlight>(shell.get(), shell::Spotlight::Sources {}));
+    const auto picker = [&]() -> compositor::Surface * {
+        for (const wm::Window *window : manager.windows()) {
+            if (window->role() == wm::WindowRole::Picker)
+                return window->rootSurface();
+        }
+        return nullptr;
+    };
+    const auto frameAt = [&](double time) {
+        renderer.frameTime = time;
+        frame();
+    };
+    const auto opaquePixels = [](compositor::Surface *surface) {
+        const auto *texture = dynamic_cast<const testsupport::FakeTexture *>(surface->node()->texture());
+        EXPECT_NE(nullptr, texture);
+        size_t count = 0;
+        if (texture) {
+            EXPECT_TRUE(render::pixelFormatHasAlpha(texture->format()));
+            const auto &pixels = texture->pixels();
+            for (size_t i = 3; i < pixels.size(); i += 4)
+                count += pixels[i] > 16;
+        }
+        return count;
+    };
+
+    EXPECT_FALSE(spotlight->isShown());
+    EXPECT_EQ(nullptr, picker());
+    spotlight->show();
+    spotlight->setQuery("Files");
+    ASSERT_TRUE(spotlight->isShown());
+    ASSERT_FALSE(spotlight->results().empty());
+    EXPECT_EQ("Files", spotlight->results().front().title);
+    EXPECT_EQ("cutefish-filemanager", spotlight->results().front().target);
+
+    frameAt(1000);
+    auto *surface = picker();
+    ASSERT_NE(nullptr, surface);
+    ASSERT_EQ(1u, surface->backgroundBlurItems().size());
+    EXPECT_FLOAT_EQ(0, surface->backgroundBlurItems().front().opacity);
+    const size_t initialPixels = opaquePixels(surface);
+    frameAt(1085);
+    EXPECT_GT(surface->backgroundBlurItems().front().opacity, 0);
+    EXPECT_LT(surface->backgroundBlurItems().front().opacity, 1);
+    EXPECT_GT(opaquePixels(surface), initialPixels);
+
+    // Cancel while moving and open again; this is a fresh animation, not one
+    // completing with the old start timestamp or an out-of-date result model.
+    spotlight->hide();
+    frameAt(1100);
+    EXPECT_FALSE(spotlight->isShown());
+    EXPECT_EQ(nullptr, picker());
+    spotlight->show();
+    EXPECT_TRUE(spotlight->query().empty());
+    spotlight->setQuery("Files");
+    frameAt(1200);
+    surface = picker();
+    ASSERT_NE(nullptr, surface);
+    ASSERT_EQ(1u, surface->backgroundBlurItems().size());
+    EXPECT_FLOAT_EQ(0, surface->backgroundBlurItems().front().opacity);
+    frameAt(1400);
+    EXPECT_FLOAT_EQ(1, surface->backgroundBlurItems().front().opacity);
+    EXPECT_GT(opaquePixels(surface), initialPixels);
+    ASSERT_FALSE(spotlight->results().empty());
+    EXPECT_EQ("cutefish-filemanager", spotlight->results().front().target);
+}
+
+TEST_F(ControlCenterTest, SpotlightUsesOneAnchoredSheetForScopesAndResults)
+{
+    const test::ScopedEnvironmentVariable reduceMotion("NEXILOOP_REDUCE_MOTION", "1");
+    const test::ScopedEnvironmentVariable testHome("HOME", directory.path());
+    static_cast<test::FakeApplications &>(shell->applications())
+            .addSimple("cutefish-filemanager", "Files", "system-file-manager");
+    shell::Spotlight::Sources sources;
+    sources.clipboard = [] { return std::vector<std::string> {"sample clipboard text"}; };
+    auto *search = shell->addComponent(std::make_unique<shell::Spotlight>(shell.get(), std::move(sources)));
+    search->show();
+    frame();
+    const wm::Window *picker = nullptr;
+    for (const wm::Window *window : manager.windows()) {
+        if (window->role() == wm::WindowRole::Picker)
+            picker = window;
+    }
+    ASSERT_NE(nullptr, picker);
+    const auto *surface = picker->rootSurface();
+    ASSERT_NE(nullptr, surface);
+    ASSERT_EQ(1u, surface->backgroundBlurItems().size());
+    const auto compact = surface->backgroundBlurItems().front().rect;
+    const auto anchored = picker->bounds().topLeft();
+
+    search->setQuery("Files");
+    frame();
+    ASSERT_EQ(1u, surface->backgroundBlurItems().size());
+    const auto &expanded = surface->backgroundBlurItems().front().rect;
+    EXPECT_EQ(compact.x(), expanded.x());
+    EXPECT_EQ(compact.y(), expanded.y());
+    EXPECT_EQ(compact.width(), expanded.width());
+    EXPECT_GT(expanded.height(), compact.height());
+    EXPECT_EQ(anchored, picker->bounds().topLeft());
+    ASSERT_TRUE(surface->inputRegion().has_value());
+    const base::Rect interactive = surface->inputRegion()->boundingRect();
+    EXPECT_EQ(int(expanded.width()), interactive.width());
+    EXPECT_EQ(int(expanded.height()), interactive.height());
+    EXPECT_FALSE(surface->inputRegion()->contains(base::Point(0, 0)));
+    ASSERT_FALSE(search->results().empty());
+    EXPECT_EQ("cutefish-filemanager", search->results().front().target);
+
+    // Move among scopes and retain the existing providers and result identities.
+    search->setFilter(shell::Spotlight::Filter::Apps);
+    ASSERT_FALSE(search->results().empty());
+    EXPECT_EQ(shell::Spotlight::Kind::App, search->results().front().kind);
+    search->cycleFilter(1);
+    EXPECT_EQ(shell::Spotlight::Filter::Files, search->filter());
+    search->setQuery("");
+    search->setFilter(shell::Spotlight::Filter::Actions);
+    ASSERT_FALSE(search->results().empty());
+    search->setFilter(shell::Spotlight::Filter::Clipboard);
+    ASSERT_FALSE(search->results().empty());
+    EXPECT_EQ("sample clipboard text", search->results().front().title);
+    search->setQuery("Files");
+    search->setFilter(shell::Spotlight::Filter::Ask);
+    ASSERT_EQ(1u, search->results().size());
+    EXPECT_EQ(shell::Spotlight::Kind::Ask, search->results().front().kind);
 }

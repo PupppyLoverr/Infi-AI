@@ -26,6 +26,7 @@ ui::Color secondaryTextColor();
 render::GlassParams panelGlass();
 render::GlassParams tileGlass();
 void paintGlassTile(ui::Painter &painter, const ui::RectF &rect, double radius, bool circular = false);
+void paintControlFocus(ui::Painter &painter, const ui::RectF &rect);
 ui::Color statusSurfaceColor();
 ui::Color textColor(double opacity = 1);
 

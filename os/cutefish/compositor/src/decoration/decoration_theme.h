@@ -37,7 +37,7 @@ struct Metrics {
     int resizeMargin = 5;
     int resizeCorner = 16;
     int buttonSize = int(ui::window_controls::kButton);
-    int buttonSpacing = int(ui::window_controls::kSpacing);
+    int buttonSpacing = int(ui::window_controls::kColoredSpacing);
     int buttonsMargin = (titleBarHeight - buttonSize) / 2;
     int captionMargin = 20;
     // Logical pixels: the session's FontSize points at 96 dpi.

@@ -18,14 +18,8 @@ fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
     for section in notch_sections(&s.clone()) {
         for r in section.rows {
             let ControlId::Notch(n) = r.id else { continue };
-            // On-demand and nL Intelligence rows act on a service, not on island.conf.
-            if matches!(
-                n,
-                Notch::OnDemand(_)
-                    | Notch::IntelligenceEnabled
-                    | Notch::IntelligenceLaunchCanvas
-                    | Notch::IntelligenceClearMemory
-            ) {
+            // On-demand rows act on a service, not on island.conf.
+            if matches!(n, Notch::OnDemand(_)) {
                 continue;
             }
             let v = match r.control {
@@ -36,6 +30,33 @@ fn every_row_of_the_notch_pane_commits_a_store_of_island_conf() {
             assert_eq!(change(n, v, &mut s), vec![Effect::Store(File::Island)], "{n:?}");
         }
     }
+}
+
+#[test]
+fn intelligence_settings_are_standalone_and_not_in_the_notch_pane() {
+    let s = settings();
+    let is_intelligence_control = |id: &ControlId| {
+        matches!(
+            id,
+            ControlId::Notch(
+                Notch::IntelligenceEnabled
+                    | Notch::IntelligenceLaunchCanvas
+                    | Notch::IntelligenceClearMemory
+            )
+        )
+    };
+    assert!(!notch_sections(&s)
+        .iter()
+        .flat_map(|x| &x.rows)
+        .any(|r| is_intelligence_control(&r.id)));
+    let standalone = standalone_intelligence_sections();
+    let rows: Vec<_> = standalone.iter().flat_map(|x| &x.rows).collect();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|r| is_intelligence_control(&r.id)));
+    assert_eq!(
+        COMPONENTS.iter().map(|c| c.id).collect::<Vec<_>>(),
+        ["ocr", "segment", "pdfshrink"],
+    );
 }
 
 #[test]

@@ -110,7 +110,9 @@ protected:
         ASSERT_TRUE(m_directory.isValid());
         TerminalWindow::Options options;
         options.startDirectory = m_directory.path();
-        options.command = {"/bin/sleep", "30"};
+        // The fixture owns the terminal. Keep its child alive until teardown,
+        // independent of how quickly a runner can paint the frames below.
+        options.command = {"/bin/sleep", "infinity"};
         options.restoresSize = false;
         m_window = m_windows.create(std::move(options));
         m_page = m_window->currentPage();

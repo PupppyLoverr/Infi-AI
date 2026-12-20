@@ -13,6 +13,7 @@
 #include "ops/operations.h"
 
 #include "base/dbus.h"
+#include "base/file.h"
 #include "base/process.h"
 #include "base/url.h"
 #include "ui/application.h"
@@ -24,8 +25,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <csignal>
 #include <filesystem>
 #include <map>
+#include <sys/wait.h>
 
 using namespace cutefish;
 using fm::FolderModel;
@@ -638,6 +641,69 @@ TEST(FolderModelTest, DroppedFilesAreSelected)
     ASSERT_TRUE(runUntil(loop(), [&] { return destination.count() == 2; }));
     ASSERT_TRUE(runUntil(loop(), [&] { return !destination.selectedRows().empty(); }));
     EXPECT_EQ(destination.selectedUrls(), std::vector<std::string> {url(to.filePath("a"))});
+
+    daemon.terminate();
+    EXPECT_TRUE(daemon.waitForFinished(std::chrono::seconds(3)));
+}
+
+// An unrelated listing must not consume the selection for a move the daemon
+// has not performed yet.
+TEST(FolderModelTest, SelectsACompletedDropAfterAnUnrelatedListing)
+{
+    fm::OperationsClient::instance();
+    base::Process daemon;
+    ASSERT_TRUE(daemon.start(FILEMANAGER_DAEMON));
+    auto bus = base::dbus::Connection::open(base::dbus::Connection::Bus::Session, &loop());
+    ASSERT_TRUE(bus);
+    const base::dbus::Proxy manager(bus.get(), "org.cutefish.FileOperations", "/org/cutefish/FileOperations",
+                                    "org.cutefish.FileOperations.Manager1");
+    ASSERT_TRUE(runUntil(loop(), [&] { return manager.call("CanUndo").value<bool>().has_value(); }));
+
+    TemporaryDir from;
+    TemporaryDir to;
+    ASSERT_TRUE(from.isValid() && to.isValid());
+    ASSERT_TRUE(writeFile(from.filePath("a")));
+    ASSERT_TRUE(writeFile(from.filePath("keep"), "source"));
+    ASSERT_TRUE(writeFile(to.filePath("b")));
+    ASSERT_TRUE(writeFile(to.filePath("keep"), "destination"));
+    FolderModel destination;
+    destination.setUrl(to.path());
+    ASSERT_TRUE(runUntil(loop(), [&] { return ready(destination) && destination.count() == 2; }));
+
+    fm::OperationTaskPtr task;
+    const auto added = fm::OperationsClient::instance().taskAdded.connect([&](const fm::OperationTaskPtr& candidate) {
+        if (candidate->operationName() == "move" && candidate->sourceName() == "keep")
+            task = candidate;
+    });
+    // Control the lifetime of this test's child: on an assertion failure
+    // Process destroys and reaps it even if it is still stopped.
+    ASSERT_TRUE(daemon.sendSignal(SIGSTOP));
+    ASSERT_TRUE(runUntil(loop(), [&] {
+        siginfo_t info{};
+        return ::waitid(P_PID, id_t(daemon.pid()), &info, WSTOPPED | WNOHANG | WNOWAIT) == 0
+                && info.si_pid == daemon.pid() && info.si_code == CLD_STOPPED;
+    }));
+    destination.drop({url(from.filePath("keep")), url(from.filePath("a"))}, -1, ui::MoveAction, 10, 10);
+    ASSERT_TRUE(writeFile(to.filePath("unrelated")));
+    ASSERT_TRUE(runUntil(loop(), [&] {
+        return ready(destination) && destination.rowForUrl(url(to.filePath("unrelated"))) >= 0;
+    }));
+    // Dispatch the old 50ms added-row debounce while the move is still
+    // blocked, not a race against the speed of the file operation.
+    fmtest::runFor(loop(), 100);
+    EXPECT_FALSE(std::filesystem::exists(to.filePath("a")));
+    EXPECT_TRUE(destination.selectedUrls().empty());
+
+    ASSERT_TRUE(daemon.sendSignal(SIGCONT));
+    ASSERT_TRUE(runUntil(loop(), [&] { return task && task->waitingForConflict(); }));
+    task->resolveConflict(task->conflictId(), fm::ConflictPolicy::Skip);
+    const std::vector<std::string> expected{url(to.filePath("a"))};
+    ASSERT_TRUE(runUntil(loop(), [&] { return destination.selectedUrls() == expected; }));
+    EXPECT_TRUE(std::filesystem::exists(to.filePath("a")));
+    EXPECT_FALSE(std::filesystem::exists(from.filePath("a")));
+    EXPECT_TRUE(std::filesystem::exists(from.filePath("keep")));
+    EXPECT_EQ(base::file::read(to.filePath("keep")), std::optional<std::string>("destination"));
+    EXPECT_EQ(destination.count(), 4);
 
     daemon.terminate();
     EXPECT_TRUE(daemon.waitForFinished(std::chrono::seconds(3)));

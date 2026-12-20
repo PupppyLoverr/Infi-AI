@@ -31,8 +31,8 @@ class SpotlightView;
 // process: the window and its views are built once at start and show()/hide() only flip
 // visibility, so opening is a repaint, never a launch.
 //
-// Layout: a field slab and four "keys" (Apps, Files, Actions, Clipboard) on one row; below them
-// a results card with sections on the left and a preview on the right. Serves org.nexiloop.Spotlight.
+// Layout: one anchored search sheet with compact scopes, grouped results on the left and a
+// contextual preview on the right. Serves org.nexiloop.Spotlight.
 class Spotlight : public Component
 {
 public:
@@ -78,11 +78,11 @@ public:
     const std::string &query() const { return m_query; }
     void setFilter(Filter filter);
     Filter filter() const { return m_filter; }
-    // Ctrl+1..4 on a key: pressing the active one again returns to All.
+    // Clicking the active scope again returns to All (Ctrl+1 also selects All).
     void toggleFilter(Filter filter);
     void cycleFilter(int step);
     void moveSelection(int step);
-    // Tab: the first result of the next (or previous) section.
+    // Ctrl+Tab: the first result of the next (or previous) section.
     void moveSection(int step);
     void activate(int index = -1);
     // Ctrl+Enter: show the file in Files (or open the folder that holds it).

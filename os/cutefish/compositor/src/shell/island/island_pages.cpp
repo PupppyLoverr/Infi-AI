@@ -2188,7 +2188,6 @@ const std::vector<CatalogEntry> &catalog()
             {"storage", "Storage", "ssd-round-linear", "storage", 0x66E1C4},
             {"audio", "Mixer", "volume-loud-linear", "audio", 0xFB8A02},
             {"ai", "AI Usage", "chart-2-linear", "ai", 0x797BF9},
-            {"intelligence", "nL Intelligence", "magic-stick-3-linear", "intelligence", 0x797BF9},
             {"capture", "Text Capture", "text-selection-linear", "capture", 0x0091FF},
             {"battery", "Battery", "battery-full-linear", "battery", 0x30D158},
             {"network", "Network", "wi-fi-router-minimalistic-linear", "network", 0x0091FF},
@@ -2517,8 +2516,6 @@ std::unique_ptr<Page> makePage(const std::string &name)
         return std::make_unique<ToolsPage>();
     if (name == "widgets")
         return std::make_unique<WidgetsPage>();
-    if (name == "intelligence")
-        return makeIntelligencePage();
     return makeWidgetPage(name);
 }
 

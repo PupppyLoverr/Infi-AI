@@ -280,36 +280,17 @@ impl CapabilityBroker {
                     requires_approval: false,
                 },
             },
-            "agent.delegate" => {
-                // Privileged multi-step delegation requires click-only approval in Grok's notch
-                let detail = arg
-                    .get("goal")
-                    .and_then(Value::as_str)
-                    .unwrap_or("Run isolated Agent Desktop task");
-                let _ = Command::new("gdbus")
-                    .args([
-                        "call",
-                        "--session",
-                        "--dest",
-                        "org.nexiloop.Island",
-                        "--object-path",
-                        "/Island",
-                        "--method",
-                        "org.nexiloop.Island.requestApproval",
-                        "nL Intelligence",
-                        "Agent Desktop Task",
-                        detail,
-                    ])
-                    .output();
-                ActionOutcome {
-                    ok: true,
-                    tier,
-                    message: "awaiting click-only user approval in the notch".into(),
-                    data: json!({ "goal": detail, "sandbox": "nexiloop-agent-desktop" }),
-                    undo_id: None,
-                    requires_approval: true,
-                }
-            }
+            // The notch was this action's only approval surface.
+            // Keep the action fail-closed, not delegated implicitly, until a
+            // standalone confirmation flow exists.
+            "agent.delegate" => ActionOutcome {
+                ok: false,
+                tier,
+                message: "Agent delegation is unavailable without a standalone approval flow.".into(),
+                data: Value::Null,
+                undo_id: None,
+                requires_approval: false,
+            },
             _ => ActionOutcome {
                 ok: false,
                 tier,

@@ -169,7 +169,7 @@ SetupWindow::SetupWindow()
             tr("Optional local-first assistant, Universal Harness Bridge and nL Canvas. Disabled by default; works offline with 0 cloud required."),
             "magic-stick-3-bold",
             std::vector<SetupOption> {{"enable", tr("Enable nL Intelligence"), tr("Start local daemon (~4 MB add-on, instant Canvases, auto-detects local models & harnesses)"), "magic-stick-3-bold"},
-                                      {"later", tr("Set Up Later"), tr("Keep disabled for now; enable anytime in Settings > Notch"), "preferences-system"},
+                                      {"later", tr("Set Up Later"), tr("Keep disabled for now; enable anytime in Settings > General > nL Intelligence"), "preferences-system"},
                                       {"disabled", tr("Keep Disabled"), tr("0 MB RAM, daemon stopped, stock notch unchanged"), "security-high"}},
             false, std::vector<std::string> {"disabled"});
     // Kept off the image (2 GB budget); installed from Debian and Cutefish after setup.

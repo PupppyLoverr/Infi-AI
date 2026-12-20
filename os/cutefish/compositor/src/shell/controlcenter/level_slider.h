@@ -39,9 +39,15 @@ public:
     std::function<void(double value)> onMoved;
 
     bool acceptsPointer() const override { return true; }
+    bool acceptsFocus() const override { return true; }
+    ui::RectF visualRect() const override { return localRect().adjusted(-4, -4, 4, 4); }
 
 protected:
     void layout() override;
+    void paint(ui::Painter &painter) override;
+    void focusIn(ui::FocusReason) override;
+    void focusOut() override;
+    bool keyPress(const ui::KeyEvent &event) override;
     void pointerPress(const ui::PointerEvent &event) override;
     void pointerMove(const ui::PointerEvent &event) override;
     void pointerRelease(const ui::PointerEvent &event) override;
@@ -67,7 +73,7 @@ private:
 class TileSlider : public ui::View
 {
 public:
-    static constexpr double kRadius = 24;
+    static constexpr double kRadius = 18;
     explicit TileSlider(std::string title);
 
     LevelSlider *slider() const { return m_slider; }
@@ -82,11 +88,15 @@ public:
     std::function<void()> onDetail;
 
     bool acceptsPointer() const override { return m_hasDetail; }
+    bool acceptsFocus() const override { return m_hasDetail; }
 
 protected:
     void layout() override;
     void paint(ui::Painter &painter) override;
     void hoverChanged() override;
+    void focusIn(ui::FocusReason) override;
+    void focusOut() override;
+    bool keyPress(const ui::KeyEvent &event) override;
     void pointerPress(const ui::PointerEvent &event) override;
     void pointerRelease(const ui::PointerEvent &event) override;
     bool scroll(const ui::ScrollEvent &event) override;

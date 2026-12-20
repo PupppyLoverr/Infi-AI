@@ -457,7 +457,7 @@ pub fn infer(
             Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
         }
         _ => Ok(format!(
-            "nL Instant mode active (no external LLM loaded). Try asking for 'system diagnostics', 'storage', 'git diff', 'processes', or 'appearance tuner' — or provision a local GGUF model in Settings -> nL Intelligence."
+            "nL Instant mode active (no external LLM loaded). Try asking for 'system diagnostics', 'storage', 'git diff', 'processes', or 'appearance tuner' — or set up a local model for the standalone workspace."
         )),
     }
 }

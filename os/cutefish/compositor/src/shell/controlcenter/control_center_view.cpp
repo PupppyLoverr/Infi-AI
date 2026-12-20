@@ -5,6 +5,7 @@
 #include "shell/controlcenter/control_center_view.h"
 #include "shell/stagemanager/stage_manager.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "shell/controlcenter/tiles.h"
 #include "ui/animation.h"
 #include "ui/icon.h"
+#include "ui/painter.h"
 #include "ui/theme.h"
 #include "ui/window.h"
 
@@ -61,42 +63,10 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
             onBluetoothDetail();
     };
 
-    m_darkMode = addChild<CardItem>();
-    m_darkMode->setArtwork("dark-mode");
-    m_darkMode->setTitle(tr("Dark Mode"));
-    m_darkMode->onClicked = [this] { m_services.setDarkMode(!ui::Theme::current().darkMode); };
-    // nexiloop: the Appearance detail (material, notch, agents).
-    m_darkMode->setHasDetail(true);
-    m_darkMode->onDetail = [this] {
-        if (onAppearanceDetail)
-            onAppearanceDetail();
-    };
-
     m_doNotDisturb = addChild<CardItem>();
     m_doNotDisturb->setArtwork("do-not-disturb");
     m_doNotDisturb->setTitle(tr("Focus"));
     m_doNotDisturb->onClicked = [this] { m_services.setDoNotDisturb(!m_services.doNotDisturb()); };
-
-    m_camera = addChild<CardItem>(true);
-    m_camera->setArtwork("camera");
-    m_camera->setTitle(tr("Camera"));
-    m_camera->onClicked = [this] { m_services.setCameraEnabled(!m_camera->isChecked()); };
-
-    m_microphone = addChild<CardItem>();
-    m_microphone->setArtwork("microphone");
-    m_microphone->setTitle(tr("Microphone"));
-    m_microphone->onClicked = [this] { m_services.setMicrophoneEnabled(!m_microphone->isChecked()); };
-
-    // nexiloop: Stage Manager.
-    m_stageManager = addChild<CardItem>();
-    m_stageManager->setArtwork("stage-manager");
-    m_stageManager->setTitle(tr("Stage Manager"));
-    m_stageManager->onClicked = [this] {
-        if (StageManager *stage = StageManager::instance()) {
-            stage->setEnabled(!stage->isEnabled());
-            refresh();
-        }
-    };
 
     m_media = addChild<MediaTile>();
     m_media->onPrevious = [this] { m_services.mediaPrevious(); };
@@ -127,6 +97,16 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
         m_services.setMuted(value == 0);
     };
 
+    m_camera = addChild<CardItem>();
+    m_camera->setArtwork("camera");
+    m_camera->setTitle(tr("Camera"));
+    m_camera->onClicked = [this] { m_services.setCameraEnabled(!m_camera->isChecked()); };
+
+    m_microphone = addChild<CardItem>();
+    m_microphone->setArtwork("microphone");
+    m_microphone->setTitle(tr("Microphone"));
+    m_microphone->onClicked = [this] { m_services.setMicrophoneEnabled(!m_microphone->isChecked()); };
+
     m_screenshot = addChild<IconButton>(true);
     m_screenshot->setName("screenshot");
     m_screenshot->setGlyph(screenshotGlyph());
@@ -147,6 +127,28 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
         if (m_services.hasSink())
             m_services.setMuted(!m_services.muted());
     };
+    m_darkMode = addChild<CardItem>();
+    m_darkMode->setArtwork("dark-mode");
+    m_darkMode->setTitle(tr("Dark Mode"));
+    m_darkMode->onClicked = [this] { m_services.setDarkMode(!ui::Theme::current().darkMode); };
+    // nexiloop: the Appearance detail (material, notch, agents).
+    m_darkMode->setHasDetail(true);
+    m_darkMode->onDetail = [this] {
+        if (onAppearanceDetail)
+            onAppearanceDetail();
+    };
+
+    // nexiloop: Stage Manager.
+    m_stageManager = addChild<CardItem>();
+    m_stageManager->setArtwork("stage-manager");
+    m_stageManager->setTitle(tr("Stage Manager"));
+    m_stageManager->onClicked = [this] {
+        if (StageManager *stage = StageManager::instance()) {
+            stage->setEnabled(!stage->isEnabled());
+            refresh();
+        }
+    };
+
     m_edit = addChild<IconButton>(true);
     m_edit->onClicked = [this] {
         m_editing = !m_editing;
@@ -159,6 +161,17 @@ ControlCenterView::ControlCenterView(ControlCenterServices &services)
         if (onEditSettings)
             onEditSettings();
     };
+    m_wireless->setName("control-center:wifi");
+    m_bluetooth->setName("control-center:bluetooth");
+    m_doNotDisturb->setName("control-center:focus");
+    m_brightness->slider()->setName("control-center:brightness");
+    m_sound->slider()->setName("control-center:volume");
+    m_edit->setName("control-center:edit");
+    m_settings->setName("control-center:settings");
+    for (CardItem *card : {m_wireless, m_bluetooth, m_camera, m_microphone})
+        card->setGrouped(true);
+    for (IconButton *button : {m_screenshot, m_lock, m_mute})
+        button->setGrouped(true);
     retranslate();
 }
 
@@ -177,6 +190,9 @@ void ControlCenterView::retranslate()
     m_brightness->setTitle(tr("Display"));
     m_sound->setTitle(tr("Sound"));
     m_users->retranslate();
+    m_screenshot->setToolTip(tr("Screenshot"));
+    m_lock->setToolTip(tr("Lock Screen"));
+    m_mute->setToolTip(tr("Mute"));
     m_edit->setText(m_editing ? tr("Done") : tr("Edit Controls"));
     m_settings->setText(tr("Control Panel Settings"));
     refresh();
@@ -204,6 +220,7 @@ void ControlCenterView::refresh()
     m_darkMode->setChecked(ui::Theme::current().darkMode);
     m_darkMode->setStatus(m_darkMode->isChecked() ? tr("On") : tr("Off"));
     m_doNotDisturb->setChecked(m_services.doNotDisturb());
+    m_doNotDisturb->setStatus(m_doNotDisturb->isChecked() ? tr("On") : tr("Off"));
     m_camera->setChecked(m_services.cameraEnabled());
     m_camera->setStatus(m_camera->isChecked() ? tr("On") : tr("Off"));
     m_microphone->setChecked(m_services.microphoneEnabled());
@@ -224,6 +241,7 @@ void ControlCenterView::refresh()
     const bool muted = m_services.muted();
     m_mute->setEnabled(sink);
     m_mute->setHighlighted(muted);
+    m_mute->setToolTip(muted ? tr("Unmute") : tr("Mute"));
     m_mute->setFile(panel::artwork(muted || !sink ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", true));
 
     for (ui::View *view : std::initializer_list<ui::View *> {
@@ -244,9 +262,9 @@ std::vector<ControlCenterView::Tile> ControlCenterView::tiles() const
     const double width = kWidth - 2 * kGap;
     const double column = (width - kGap) / 2;
     const double right = kGap + column + kGap;
-    const double buttonInset = (column - 2 * CardItem::kHeight - kGap) / 2;
-    const double row = CardItem::kHeight + kGap;
-    const double pill = CardItem::kHeight / 2;
+    constexpr double moduleRadius = 18;
+    constexpr double rowHeight = 48;
+    constexpr double actionHeight = 42;
     std::vector<Tile> out;
     double y = kGap;
     if (m_users->isVisible()) {
@@ -260,29 +278,43 @@ std::vector<ControlCenterView::Tile> ControlCenterView::tiles() const
         y += 26 + kGap;
     };
     if (m_editing) {
-        out.push_back({m_darkMode, {kGap, y, column, CardItem::kHeight}, pill, true});
+        out.push_back({m_darkMode, {kGap, y, column, rowHeight}, moduleRadius});
         if (StageManager::instance())
-            out.push_back({m_stageManager, {right, y, column, CardItem::kHeight}, pill, true});
-        y += row;
+            out.push_back({m_stageManager, {right, y, column, rowHeight}, moduleRadius});
+        y += rowHeight + kGap;
         footer(m_settings);
     } else {
-        out.push_back({m_wireless, {kGap, y, column, CardItem::kHeight}, pill, true});
-        out.push_back({m_bluetooth, {kGap, y + row, column, CardItem::kHeight}, pill, true});
-        out.push_back({m_media, {right, y, column, MediaTile::kHeight}, MediaTile::kRadius});
-        y += 2 * row;
-        out.push_back({m_microphone, {kGap, y, column, CardItem::kHeight}, pill, true});
-        out.push_back({m_screenshot, {right + buttonInset, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
-        out.push_back({m_lock, {right + buttonInset + row, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
-        y += row;
-        out.push_back({m_mute, {kGap + buttonInset, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
-        out.push_back({m_camera, {kGap + buttonInset + row, y, CardItem::kHeight, CardItem::kHeight}, pill, true});
-        out.push_back({m_doNotDisturb, {right, y, column, CardItem::kHeight}, pill, true});
-        y += row;
+        // Connectivity shares one blur/surface; the controls remain separate
+        // views with their original toggle-versus-detail hit areas.
+        const double connectivityHeight = 2 * rowHeight;
+        const double focusTop = y + connectivityHeight + kGap;
+        out.push_back({nullptr, {kGap, y, column, connectivityHeight}, moduleRadius, false, true, rowHeight});
+        out.push_back({m_wireless, {kGap, y, column, rowHeight}, 0, false, false});
+        out.push_back({m_bluetooth, {kGap, y + rowHeight, column, rowHeight}, 0, false, false});
+        out.push_back({m_doNotDisturb, {kGap, focusTop, column, rowHeight}, moduleRadius});
+        const double mediaHeight = focusTop + rowHeight - y;
+        out.push_back({m_media, {right, y, column, mediaHeight}, MediaTile::kRadius});
+        y += mediaHeight + kGap;
+
         for (TileSlider *slider : {m_brightness, m_sound}) {
             const double height = slider->heightForWidth(width);
             out.push_back({slider, {kGap, y, width, height}, TileSlider::kRadius});
             y += height + kGap;
         }
+
+        // Privacy toggles retain visible status labels; actions remain real
+        // independently enabled buttons. Active usage warnings stay above all.
+        const double privacyWidth = width / 2;
+        const double actionWidth = width / 3;
+        out.push_back({nullptr, {kGap, y, width, rowHeight + actionHeight}, moduleRadius, false, true, rowHeight});
+        out.push_back({m_camera, {kGap, y, privacyWidth, rowHeight}, 0, false, false});
+        out.push_back({m_microphone, {kGap + privacyWidth, y, privacyWidth, rowHeight}, 0, false, false});
+        y += rowHeight;
+        for (IconButton *button : {m_screenshot, m_lock, m_mute}) {
+            const double x = kGap + actionWidth * (button == m_screenshot ? 0 : button == m_lock ? 1 : 2);
+            out.push_back({button, {x + 6, y + 3, actionWidth - 12, actionHeight - 6}, 0, false, false});
+        }
+        y += actionHeight + kGap;
     }
     footer(m_edit);
     return out;
@@ -297,6 +329,8 @@ std::vector<render::BackdropItem> ControlCenterView::backdropItems() const
 {
     std::vector<render::BackdropItem> items;
     for (const Tile &tile : tiles()) {
+        if (!tile.surface)
+            continue;
         const auto &r = tile.rect;
         items.push_back({base::RectF(r.x, r.y, r.width, r.height), tile.radius, 1, tile.circular, {}});
     }
@@ -320,8 +354,31 @@ void ControlCenterView::layout()
         m_media->setState(m_services.media());
     }
 
-    for (const Tile &tile : tiles())
-        tile.view->setGeometry(tile.rect);
+    for (const Tile &tile : tiles()) {
+        if (tile.view)
+            tile.view->setGeometry(tile.rect);
+    }
+}
+
+void ControlCenterView::paint(ui::Painter &painter)
+{
+    const auto bounds = localRect();
+    // One quiet backdrop behind the modules, even between blur regions.
+    painter.fillRoundedRect(bounds, panel::kPanelRadius, ui::Color::rgb(0x171920).withAlpha(panel::dark() ? 0.54 : 0.30),
+                            ui::Corners::Continuous);
+    painter.strokeRoundedRect(bounds.adjusted(0.5, 0.5, -0.5, -0.5), panel::kPanelRadius - 0.5,
+                              ui::Color::rgb(0xFFFFFF).withAlpha(0.15), 1, ui::Corners::Continuous);
+    for (const Tile &tile : tiles()) {
+        if (tile.view || !tile.surface)
+            continue;
+        const auto &r = tile.rect;
+        panel::paintGlassTile(painter, r, tile.radius);
+        if (tile.dividerY > 0) {
+            const double pixel = 1 / painter.scale();
+            const double y = std::round((r.y + tile.dividerY) * painter.scale()) * pixel;
+            painter.fillRect({r.x + 12, y, r.width - 24, pixel}, ui::Color::rgb(0xFFFFFF).withAlpha(0.14));
+        }
+    }
 }
 
 static double windowScale(const ui::View *view)

@@ -21,9 +21,8 @@ class OptionsPage;
 class BrowserPage;
 class FinishPage;
 
-// The sixteen pages of the nexiloop Setup Assistant (§6.1): hello, language, accessibility, Wi-Fi,
-// migrate, terms, account, AI development environments, terminal agents, time zone, analytics,
-// Focus, look, browser, finish, done.
+// The nexiloop Setup Assistant (§6.1). Step is the numbered route list used by --page;
+// normal navigation can skip the time zone when the installer has already set it.
 class SetupWindow
 {
 public:

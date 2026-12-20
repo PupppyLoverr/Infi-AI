@@ -11,6 +11,7 @@
 #include "shell/controlcenter/tiles.h"
 #include "shell/osd/level_track.h"
 #include "ui/label.h"
+#include "ui/keys.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
 #include "ui/window.h"
@@ -133,6 +134,48 @@ void LevelSlider::layout()
     m_track->setGeometry(localRect());
 }
 
+void LevelSlider::paint(ui::Painter &painter)
+{
+    if (hasVisibleFocus())
+        panel::paintControlFocus(painter, visualRect());
+}
+
+void LevelSlider::focusIn(ui::FocusReason)
+{
+    requestPaint();
+}
+
+void LevelSlider::focusOut()
+{
+    requestPaint();
+}
+
+bool LevelSlider::keyPress(const ui::KeyEvent &event)
+{
+    if (event.modifiers != ui::NoModifier || !isEnabled() || m_to == m_from)
+        return false;
+    const double step = m_stepSize > 0 ? m_stepSize : std::abs(m_to - m_from) / 20;
+    const double delta = step / std::abs(m_to - m_from);
+    switch (event.key) {
+    case ui::key::Left:
+    case ui::key::Down:
+        setFromFraction(position() - delta);
+        return true;
+    case ui::key::Right:
+    case ui::key::Up:
+        setFromFraction(position() + delta);
+        return true;
+    case ui::key::Home:
+        setFromFraction(0);
+        return true;
+    case ui::key::End:
+        setFromFraction(1);
+        return true;
+    default:
+        return false;
+    }
+}
+
 void LevelSlider::pointerPress(const ui::PointerEvent &event)
 {
     if (event.button != ui::MouseButton::Left)
@@ -171,6 +214,7 @@ TileSlider::TileSlider(std::string title)
     m_chevron = addChild<DetailChevron>();
     m_chevron->setVisible(false);
     m_slider = addChild<LevelSlider>(true);
+    m_slider->setToolTip(m_title->text());
     m_low = addChild<SvgIcon>();
     m_high = addChild<SvgIcon>();
 }
@@ -183,6 +227,8 @@ void TileSlider::setEndpoints(std::string low, std::string high)
 
 void TileSlider::setTitle(std::string title)
 {
+    m_slider->setToolTip(title);
+    setToolTip(title);
     m_title->setText(std::move(title));
     requestLayout();
 }
@@ -237,11 +283,36 @@ void TileSlider::layout()
 void TileSlider::paint(ui::Painter &painter)
 {
     panel::paintGlassTile(painter, localRect(), kRadius);
+    if (hasVisibleFocus())
+        panel::paintControlFocus(painter, localRect());
 }
 
 void TileSlider::hoverChanged()
 {
+    m_chevron->setShown(m_hasDetail && (isHovered() || hasVisibleFocus()));
+}
+
+void TileSlider::focusIn(ui::FocusReason)
+{
+    hoverChanged();
+    requestPaint();
+}
+
+void TileSlider::focusOut()
+{
     m_chevron->setShown(m_hasDetail && isHovered());
+    requestPaint();
+}
+
+bool TileSlider::keyPress(const ui::KeyEvent &event)
+{
+    if (!m_hasDetail || !isEnabled() || event.modifiers != ui::NoModifier
+        || (event.key != ui::key::Return && event.key != ui::key::KeypadEnter && event.key != ui::key::Space))
+        return false;
+    auto action = onDetail;
+    if (!event.repeat && action)
+        action();
+    return true;
 }
 
 void TileSlider::pointerPress(const ui::PointerEvent &event)

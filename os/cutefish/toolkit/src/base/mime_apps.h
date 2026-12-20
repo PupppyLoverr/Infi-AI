@@ -16,7 +16,8 @@
 // an alias stands for its type.
 namespace cutefish::base::mimeapps {
 
-// The user's files under ~/.config, which every choice is written to.
+// The user's MIME list under ~/.config. The terminal list additionally
+// respects an absolute XDG_CONFIG_HOME.
 std::string userListPath();
 std::string userTerminalsListPath();
 // Every mimeapps.list that applies, the user's first: the config
@@ -56,5 +57,12 @@ void openUri(const std::string& uri, const std::string& activationToken = {},
 // preferred first.
 std::string defaultTerminal(const std::string& path);
 bool setDefaultTerminal(const std::string& path, const std::string& desktopId);
+
+// Preferred desktop IDs without ".desktop", in order, then the old
+// nexiloop setting. File managers may opt into existing absolute .app
+// bundle preferences. All candidates must still be matched against the
+// installed application registry before use; these are not commands.
+std::vector<std::string> terminalCandidates(bool allowBundlePaths = false);
+bool isEligibleTerminal(const DesktopEntry& entry, bool allowBundle = false);
 
 } // namespace cutefish::base::mimeapps

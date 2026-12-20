@@ -120,6 +120,7 @@ pub const PANES: [Pane; 28] = [
             "Date & Time",
             "Language & Region",
             "Login Items",
+            "nL Intelligence",
         ],
         &[
             "computer",

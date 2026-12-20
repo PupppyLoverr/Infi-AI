@@ -388,9 +388,11 @@ impl IntelligenceService {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut cfg = load_config();
-    cfg.enabled = true;
-    save_config(&cfg);
+    let cfg = load_config();
+    // A service launch is not consent. Standalone Enable writes the preference.
+    if !cfg.enabled {
+        return Ok(());
+    }
 
     let root = MemoryStore::default_root();
     let memory = Arc::new(MemoryStore::open(root.clone())?);

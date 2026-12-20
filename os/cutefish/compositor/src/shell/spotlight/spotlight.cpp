@@ -31,6 +31,7 @@
 #include "shell/spotlight/spotlight_data.h"
 #include "shell/spotlight/spotlight_index.h"
 #include "ui/animation.h"
+#include "ui/embedded_window.h"
 #include "ui/event.h"
 #include "ui/keys.h"
 #include "ui/painter.h"
@@ -48,33 +49,27 @@ using spotlight::FileIndex;
 
 static const base::LogCategory cfSpotlight("nexiloop.shell.spotlight");
 
-// ---- The design ------------------------------------------------------------
-// One surface, three parts, all squircles (continuous corners), never a pill or a circle:
-//   [ field slab ............ ] [key][key][key][key]
-//   [ results card: sections | preview ]
-// The slab leads with a scope badge; the keys carry their label and a number; the card has a
-// footer of key hints. Glass is the compositor's standard backdrop glass (one shared blur).
+// A single frosted Spotlight surface: the search line stays fixed as scopes
+// and results change. List and preview are two sides of the same panel.
 namespace {
 
-constexpr double kPad = 28;       // room around the glass for its shadow
-constexpr double kContentW = 804; // field + keys, and the card below
+constexpr double kPad = 24;       // room around the glass for its shadow
+constexpr double kContentW = 720;
 constexpr double kFieldH = 62;
-constexpr double kKey = 62;
-constexpr double kKeyGap = 10;
-constexpr int kKeys = int(Spotlight::Filter::Ask);
-constexpr double kGap = 12;
-constexpr double kListW = 388;
-constexpr double kRowH = 52;
-constexpr double kHeaderH = 30;
-constexpr double kListMaxH = 380;
-constexpr double kListMinH = 132;
-constexpr double kFooterH = 36;
+constexpr double kScopeH = 36;
+constexpr double kScopeGap = 4;
+constexpr int kScopes = int(Spotlight::Filter::Ask) + 1;
+constexpr double kScopeWidths[kScopes] = {48, 54, 52, 65, 84, 48};
+constexpr double kRowH = 46;
+constexpr double kRowIcon = 30;
+constexpr double kHeaderH = 26;
+constexpr double kListMaxH = 320;
+constexpr double kListMinH = 150;
+constexpr double kFooterH = 34;
 constexpr double kCardPad = 8;
-constexpr double kFieldR = 24;
-constexpr double kKeyR = 22;
-constexpr double kCardR = 28;
-constexpr double kRowR = 17;
-constexpr double kFieldW = kContentW - kKeys * kKey - kKeys * kKeyGap;
+constexpr double kSurfaceR = 22;
+constexpr double kRowR = 9;
+constexpr double kPreviewIcon = 64;
 
 std::string lower(std::string s)
 {
@@ -317,7 +312,7 @@ public:
     void placeIcons(const std::vector<Spotlight::Result> &results)
     {
         while (m_icons.size() < 12)
-            m_icons.push_back(addChild<FileThemeIcon>(std::string(), 34));
+            m_icons.push_back(addChild<FileThemeIcon>(std::string(), int(kRowIcon)));
         size_t slot = 0;
         const double h = localRect().height;
         for (const Row &r : m_rows) {
@@ -329,7 +324,7 @@ public:
             FileThemeIcon *icon = m_icons[slot++];
             if (icon->iconName() != res.icon)
                 icon->setIconName(res.icon);
-            icon->setGeometry({kCardPad + 4, r.y - m_scroll + (r.h - 34) / 2, 34, 34});
+            icon->setGeometry({kCardPad + 4, r.y - m_scroll + (r.h - kRowIcon) / 2, kRowIcon, kRowIcon});
             icon->setVisible(true);
         }
         for (; slot < m_icons.size(); ++slot)
@@ -396,22 +391,22 @@ class SpotlightView : public ui::View
 {
 public:
     struct Geometry {
-        ui::RectF field;
-        ui::RectF keys[kKeys];
+        ui::RectF surface, field;
+        ui::RectF scopes[kScopes];
         bool card = false;
         ui::RectF cardRect, list, preview, footer;
         double width = 0, height = 0;
     };
 
-    explicit SpotlightView(Spotlight *spotlight)
+    SpotlightView(Spotlight *spotlight, ui::Window *animationWindow)
         : m_spotlight(spotlight)
     {
         m_panel = addChild<PaintView>();
         static_cast<PaintView *>(m_panel)->onPaint = [this](ui::Painter &p) { paintPanel(p); };
         m_field = m_panel->addChild<SpotlightField>(spotlight);
-        m_field->setPlaceholder("Search apps, files, settings, math…");
+        m_field->setPlaceholder("Spotlight Search");
         m_field->setFrameVisible(false);
-        m_field->setFontSize(18);
+        m_field->setFontSize(23);
         m_field->setTextMargins(0, 0);
         m_field->onTextChanged = [this] { m_spotlight->setQuery(m_field->text()); };
         m_list = m_panel->addChild<SpotlightList>();
@@ -422,14 +417,15 @@ public:
             return true;
         };
         m_list->onPaint = [this](ui::Painter &p) { paintList(p); };
-        m_previewIcon = m_panel->addChild<FileThemeIcon>(std::string(), 72);
+        m_previewIcon = m_panel->addChild<FileThemeIcon>(std::string(), int(kPreviewIcon));
         m_previewIcon->setVisible(false);
 
-        m_openAnim = std::make_unique<ui::Animation>(window());
+        // View::window() is still null until ShellWindow attaches this view.
+        m_openAnim = std::make_unique<ui::Animation>(animationWindow);
         m_openAnim->setDuration(std::chrono::milliseconds(170));
         m_openAnim->setEasing(ui::Animation::Easing::OutCubic);
         m_openAnim->onUpdate = [this](double v) { setOpenProgress(v); };
-        m_moveAnim = std::make_unique<ui::Animation>(window());
+        m_moveAnim = std::make_unique<ui::Animation>(animationWindow);
         m_moveAnim->setDuration(std::chrono::milliseconds(120));
         m_moveAnim->setEasing(ui::Animation::Easing::OutCubic);
         m_moveAnim->onUpdate = [this](double v) {
@@ -540,7 +536,7 @@ public:
         m_moveAnim->start();
     }
 
-    // The open animation: rises 8 px, grows from 97%, fades in; the keys follow one after another.
+    // The search field, scopes and results keep one frame-clock animation.
     void playOpen(bool animate)
     {
         if (animate) {
@@ -555,24 +551,26 @@ public:
 
     double openProgress() const { return m_open; }
 
-    // The window-coordinate rectangles of the glass, at the animation's current transform.
+    // One backdrop follows the exact existing window animation.
     std::vector<render::BackdropItem> glassItems() const
     {
-        std::vector<render::BackdropItem> items;
-        auto push = [&](const ui::RectF &r, double radius, double opacity) {
-            render::BackdropItem item;
-            const ui::RectF m = mapRect(r);
-            item.rect = {m.x, m.y, m.width, m.height};
-            item.radius = radius * m_scale;
-            item.opacity = float(opacity);
-            items.push_back(item);
-        };
-        push(m_geo.field, kFieldR, m_open);
-        for (int i = 0; i < kKeys; ++i)
-            push(m_geo.keys[i], kKeyR, keyProgress(i));
-        if (m_geo.card)
-            push(m_geo.cardRect, kCardR, m_open);
-        return items;
+        const ui::RectF m = mapRect(m_geo.surface);
+        render::BackdropItem item;
+        item.rect = {m.x, m.y, m.width, m.height};
+        item.radius = kSurfaceR * m_scale;
+        item.opacity = float(m_open);
+        return {item};
+    }
+
+    void setWorkArea(const base::Rect &area, int topInset)
+    {
+        // On small logical outputs the list scrolls rather than burying the
+        // keyboard hints below the work area. Keep both columns legible.
+        m_contentW = std::clamp(double(area.width()) - 2 * kPad, 440.0, kContentW);
+        m_listMaxH = std::clamp(double(area.height() - topInset) - kPad - kFieldH
+                                       - kScopeH - 2 * kCardPad - kFooterH,
+                               kListMinH, kListMaxH);
+        m_geo = computeGeometry();
     }
 
     const Geometry &geometry() const { return m_geo; }
@@ -589,10 +587,8 @@ public:
         m_geo = computeGeometry();
         const ui::RectF all = localRect();
         m_panel->setGeometry(all);
-        // Scope badge and magnifier come first; the text follows.
-        const double textX = m_geo.field.x + 62 + badgeWidth();
-        m_field->setGeometry({textX, m_geo.field.y + 10, m_geo.field.x + m_geo.field.width - 64 - textX,
-                              m_geo.field.height - 20});
+        // The search line has a stable width and caret position across scopes.
+        m_field->setGeometry(m_geo.field.adjusted(58, 8, -56, -8));
         m_list->setGeometry(m_geo.list);
         layoutPreviewIcon();
         m_list->placeIcons(m_spotlight->results());
@@ -603,17 +599,16 @@ public:
     void pointerPress(const ui::PointerEvent &e) override
     {
         const ui::PointF pt = unmap(e.position);
-        for (int i = 0; i < kKeys; ++i)
-            if (m_geo.keys[i].contains(pt)) {
-                m_spotlight->toggleFilter(Spotlight::Filter(i + 1));
+        for (int i = 0; i < kScopes; ++i) {
+            if (m_geo.scopes[i].contains(pt)) {
+                m_spotlight->toggleFilter(Spotlight::Filter(i));
+                m_field->setFocus();
                 return;
             }
-        if (m_spotlight->filter() != Spotlight::Filter::All && badgeRect().contains(pt)) {
-            m_spotlight->setFilter(Spotlight::Filter::All);
-            return;
         }
-        const bool inside = m_geo.field.contains(pt) || (m_geo.card && m_geo.cardRect.contains(pt));
-        if (!inside)
+        if (m_geo.field.contains(pt))
+            m_field->setFocus();
+        else if (!m_geo.surface.contains(pt))
             m_spotlight->hide();
     }
 
@@ -621,8 +616,8 @@ public:
     {
         const ui::PointF pt = unmap(e.position);
         int hover = -1;
-        for (int i = 0; i < kKeys; ++i)
-            if (m_geo.keys[i].contains(pt))
+        for (int i = 0; i < kScopes; ++i)
+            if (m_geo.scopes[i].contains(pt))
                 hover = i;
         if (hover != m_hoverKey) {
             m_hoverKey = hover;
@@ -651,13 +646,6 @@ private:
         m_spotlight->applyGlassFromView();
         m_panel->requestPaint();
     }
-    double keyProgress(int i) const
-    {
-        // Each key starts 16% later than the one before it.
-        const double start = 0.10 * i;
-        return std::clamp((m_open - start) / (1 - start), 0.0, 1.0);
-    }
-
     ui::RectF mapRect(const ui::RectF &r) const
     {
         const ui::PointF c {m_geo.width / 2, m_geo.height / 2};
@@ -670,37 +658,33 @@ private:
         return {c.x + (p.x - c.x) / m_scale, c.y + (p.y - m_rise - c.y) / m_scale};
     }
 
-    ui::RectF badgeRect() const
-    {
-        return {m_geo.field.x + 50, m_geo.field.y + (m_geo.field.height - 30) / 2, badgeWidth() - 8, 30};
-    }
-    double badgeWidth() const
-    {
-        if (m_spotlight->filter() == Spotlight::Filter::All)
-            return 0;
-        const std::string &name = Spotlight::filterNames()[size_t(m_spotlight->filter())];
-        return kit::textWidth(name, 11.5, 600) + 34;
-    }
-
     Geometry computeGeometry() const
     {
         Geometry g;
-        g.field = {kPad, kPad, kFieldW, kFieldH};
-        for (int i = 0; i < kKeys; ++i)
-            g.keys[i] = {kPad + kFieldW + kKeyGap + i * (kKey + kKeyGap), kPad, kKey, kKey};
-        g.width = kPad * 2 + kContentW;
-        g.height = kPad * 2 + kFieldH;
+        const double headerH = kFieldH + kScopeH;
+        g.field = {kPad, kPad, m_contentW, kFieldH};
+        double x = kPad + 16;
+        for (int i = 0; i < kScopes; ++i) {
+            g.scopes[i] = {x, kPad + kFieldH, kScopeWidths[i], 30};
+            x += kScopeWidths[i] + kScopeGap;
+        }
         g.card = m_spotlight->m_filter != Spotlight::Filter::All || !m_spotlight->m_query.empty();
+        double surfaceH = headerH;
         if (g.card) {
             const double contentH = m_list ? m_list->contentHeight() : 0;
-            const double listH = std::clamp(contentH, kListMinH, kListMaxH);
-            const double cardH = kCardPad + listH + kCardPad + kFooterH;
-            g.cardRect = {kPad, kPad + kFieldH + kGap, kContentW, cardH};
-            g.list = {g.cardRect.x + 4, g.cardRect.y + kCardPad, kListW, listH};
-            g.preview = {g.cardRect.x + kListW + 10, g.cardRect.y, kContentW - kListW - 10, cardH - kFooterH};
-            g.footer = {g.cardRect.x, g.cardRect.y + cardH - kFooterH, kContentW, kFooterH};
-            g.height += kGap + cardH;
+            const double listH = std::clamp(contentH, kListMinH, m_listMaxH);
+            const double cardH = 2 * kCardPad + listH + kFooterH;
+            const double listW = std::floor(m_contentW * 0.44);
+            const double split = kPad + listW + 10;
+            g.cardRect = {kPad, kPad + headerH, m_contentW, cardH};
+            g.list = {kPad + 5, g.cardRect.y + kCardPad, listW, listH};
+            g.preview = {split, g.cardRect.y, kPad + m_contentW - split, cardH - kFooterH};
+            g.footer = {kPad, g.cardRect.bottom() - kFooterH, m_contentW, kFooterH};
+            surfaceH += cardH;
         }
+        g.surface = {kPad, kPad, m_contentW, surfaceH};
+        g.width = m_contentW + 2 * kPad;
+        g.height = surfaceH + 2 * kPad;
         return g;
     }
 
@@ -710,7 +694,7 @@ private:
             m_previewIcon->setVisible(false);
             return;
         }
-        m_previewIcon->setGeometry({m_geo.preview.x + 24, m_geo.preview.y + 24, 72, 72});
+        m_previewIcon->setGeometry({m_geo.preview.x + 22, m_geo.preview.y + 20, kPreviewIcon, kPreviewIcon});
         m_previewIcon->setVisible(true);
     }
 
@@ -727,6 +711,7 @@ private:
     Preview m_preview;
     Geometry m_geo;
     std::unique_ptr<ui::Animation> m_openAnim, m_moveAnim;
+    double m_contentW = kContentW, m_listMaxH = kListMaxH;
     double m_open = 1, m_scale = 1, m_rise = 0;
     double m_hlFrom = 0, m_hlTo = 0, m_scrollFrom = 0, m_scrollTo = 0, m_scrollTarget = 0;
     int m_hoverKey = -1;
@@ -738,20 +723,21 @@ namespace {
 
 struct Palette {
     bool dark;
-    ui::Color text, dim, faint, accent, white, slab, hair;
+    ui::Color text, dim, faint, accent, accentInk, surface, border, hair;
 };
 
 Palette palette()
 {
     Palette c;
     c.dark = ui::Theme::current().darkMode;
-    c.text = c.dark ? ui::Color::rgb(0xF5F5F7) : ui::Color::rgb(0x16181D);
-    c.dim = c.text.withAlpha(0.60);
-    c.faint = c.text.withAlpha(0.38);
-    c.accent = ui::Color::rgb(0x2F7BFF);
-    c.white = ui::Color::rgb(0xFFFFFF);
-    c.slab = c.dark ? ui::Color::rgb(0xFFFFFF).withAlpha(0.07) : ui::Color::rgb(0xFFFFFF).withAlpha(0.42);
-    c.hair = c.dark ? ui::Color::rgb(0xFFFFFF).withAlpha(0.14) : ui::Color::rgb(0x000000).withAlpha(0.10);
+    c.text = c.dark ? ui::Color::rgb(0xF5F5F7) : ui::Color::rgb(0x1B1B20);
+    c.dim = c.text.withAlpha(0.74);
+    c.faint = c.text.withAlpha(0.64);
+    c.accent = c.dark ? ui::Color::rgb(0x72AAFF) : ui::Color::rgb(0x176BE7);
+    c.accentInk = c.dark ? ui::Color::rgb(0xD5E5FF) : ui::Color::rgb(0x143F80);
+    c.surface = (c.dark ? ui::Color::rgb(0x202126) : ui::Color::rgb(0xF5F6FA)).withAlpha(c.dark ? 0.82 : 0.79);
+    c.border = ui::Color::rgb(0xFFFFFF).withAlpha(c.dark ? 0.16 : 0.62);
+    c.hair = c.text.withAlpha(c.dark ? 0.15 : 0.13);
     return c;
 }
 
@@ -775,61 +761,36 @@ void SpotlightView::paintPanel(ui::Painter &p)
 {
     const Palette c = palette();
     const Geometry &g = m_geo;
-    const auto shadow = [&](const ui::RectF &r, double radius) {
-        p.drawOuterShadow(r, radius, ui::Corners::Continuous, 14, ui::Color::rgb(0x000000).withAlpha(c.dark ? 0.38 : 0.20),
-                          {0, 9});
-    };
-    shadow(g.field, kFieldR);
-    for (int i = 0; i < kKeys; ++i)
-        shadow(g.keys[i], kKeyR);
-    if (g.card)
-        shadow(g.cardRect, kCardR);
+    p.drawOuterShadow(g.surface, kSurfaceR, ui::Corners::Continuous, 20,
+                      ui::Color::rgb(0x000000).withAlpha(c.dark ? 0.44 : 0.26), {0, 9});
+    p.fillRoundedRect(g.surface, kSurfaceR, c.surface, ui::Corners::Continuous);
+    p.strokeRoundedRect(g.surface.adjusted(0.5, 0.5, -0.5, -0.5), kSurfaceR,
+                        c.border, 1, ui::Corners::Continuous);
+    kit::icon(p, "magnifer-linear", {g.field.x + 20, g.field.y + (g.field.height - 24) / 2, 24, 24}, c.dim);
+    keycap(p, c, {g.field.right() - 47, g.field.y + (g.field.height - 20) / 2, 30, 20}, "Esc");
 
-    // ---- The field slab: an inset plate in the glass, a lit upper edge, the scope badge.
-    p.fillRoundedRect(g.field.adjusted(6, 6, -6, -6), kFieldR - 6, c.slab, ui::Corners::Continuous);
-    p.strokeRoundedRect(g.field.adjusted(0.5, 0.5, -0.5, -0.5), kFieldR, c.white.withAlpha(c.dark ? 0.20 : 0.55), 1,
-                        ui::Corners::Continuous);
-    kit::icon(p, "magnifer-linear", {g.field.x + 22, g.field.y + (g.field.height - 22) / 2, 22, 22},
-              m_spotlight->m_query.empty() ? c.dim : c.accent);
-    if (m_spotlight->m_filter != Spotlight::Filter::All) {
-        const ui::RectF badge = badgeRect();
-        p.fillRoundedRect(badge, 10, c.accent.withAlpha(c.dark ? 0.30 : 0.18), ui::Corners::Continuous);
-        p.strokeRoundedRect(badge, 10, c.accent.withAlpha(0.55), 1, ui::Corners::Continuous);
-        kit::text(p, Spotlight::filterNames()[size_t(m_spotlight->m_filter)],
-                  {badge.x + 11, badge.y, badge.width - 22, badge.height}, 11.5, 600,
-                  c.dark ? ui::Color::rgb(0xBBD4FF) : ui::Color::rgb(0x1B55C9));
-    }
-    keycap(p, c, {g.field.x + g.field.width - 52, g.field.y + (g.field.height - 20) / 2, 36, 20}, "esc");
-
-    static const char *labels[kKeys] = {"Apps", "Files", "Actions", "Clipboard", "Ask"};
-    static const char *glyphs[kKeys] = {"widget-4-linear", "folder-linear", "magic-stick-3-linear",
-                                        "clipboard-text-linear", "chat-round-line-linear"};
-    for (int i = 0; i < kKeys; ++i) {
-        const ui::RectF k = g.keys[i];
-        const bool on = int(m_spotlight->m_filter) == i + 1;
-        if (on) {
-            p.fillRoundedRect(k.adjusted(3, 3, -3, -3), kKeyR - 3, c.accent.withAlpha(c.dark ? 0.92 : 0.95),
-                              ui::Corners::Continuous);
-        } else if (m_hoverKey == i) {
-            p.fillRoundedRect(k.adjusted(3, 3, -3, -3), kKeyR - 3, c.text.withAlpha(c.dark ? 0.12 : 0.09),
-                              ui::Corners::Continuous);
-        }
-        p.strokeRoundedRect(k.adjusted(0.5, 0.5, -0.5, -0.5), kKeyR, c.white.withAlpha(c.dark ? 0.18 : 0.5), 1,
-                            ui::Corners::Continuous);
-        const ui::Color ink = on ? c.white : c.text.withAlpha(0.88);
-        kit::icon(p, glyphs[i], {k.x + (k.width - 24) / 2, k.y + 11, 24, 24}, ink);
-        kit::text(p, labels[i], {k.x, k.y + 38, k.width, 16}, 10, 600, on ? c.white : c.dim, kit::Align::Center);
+    // Scope buttons are compact labels subordinate to the search field.
+    for (int i = 0; i < kScopes; ++i) {
+        const ui::RectF scope = g.scopes[i].adjusted(0, 3, 0, -3);
+        const bool on = int(m_spotlight->m_filter) == i;
+        if (on)
+            p.fillRoundedRect(scope, 8, c.accent.withAlpha(c.dark ? 0.19 : 0.13), ui::Corners::Continuous);
+        else if (m_hoverKey == i)
+            p.fillRoundedRect(scope, 8, c.text.withAlpha(c.dark ? 0.13 : 0.08), ui::Corners::Continuous);
+        kit::text(p, Spotlight::filterNames()[size_t(i)], scope, 11.5, on ? 650 : 500,
+                  on ? c.accentInk : c.dim, kit::Align::Center);
     }
 
     if (!g.card)
         return;
 
-    // ---- The card: sections | preview, then the key hints.
-    p.strokeRoundedRect(g.cardRect.adjusted(0.5, 0.5, -0.5, -0.5), kCardR, c.white.withAlpha(c.dark ? 0.16 : 0.5), 1,
-                        ui::Corners::Continuous);
-    p.drawVerticalLine(g.preview.x - 5, g.cardRect.y + 14, g.preview.height - 28, c.hair);
-    p.drawHorizontalLine(g.footer.x + 18, g.footer.y, g.footer.width - 36, c.hair);
+    p.drawHorizontalLine(g.cardRect.x + 15, g.cardRect.y, g.cardRect.width - 30, c.hair);
+    p.drawVerticalLine(g.preview.x - 2, g.preview.y + 13, g.preview.height - 26, c.hair);
+    p.drawHorizontalLine(g.footer.x + 15, g.footer.y, g.footer.width - 30, c.hair);
+    p.save();
+    p.clip(g.preview);
     paintPreview(p);
+    p.restore();
 
     // Hints: the keys that work right now.
     const auto &results = m_spotlight->results();
@@ -849,15 +810,18 @@ void SpotlightView::paintPanel(ui::Painter &p)
     std::vector<std::pair<std::string, std::string>> hints = {{"Up/Down", "Select"}, {"Enter", verb}};
     if (file)
         hints.push_back({"Ctrl+Enter", "Reveal in Files"});
+    hints.push_back({"Tab", "Scope"});
     hints.push_back({"Ctrl+Tab", "Next section"});
     hints.push_back({"Esc", "Close"});
     double x = g.footer.x + 22;
     const double cy = g.footer.y + (g.footer.height - 20) / 2;
     for (const auto &h : hints) {
         const double kw = kit::textWidth(h.first, 9.5, 600) + 14;
+        const double lw = kit::textWidth(h.second, 10.5, 500);
+        if (x + kw + 6 + lw > g.footer.right() - 14)
+            break;
         keycap(p, c, {x, cy, kw, 20}, h.first);
         x += kw + 6;
-        const double lw = kit::textWidth(h.second, 10.5, 500);
         kit::text(p, h.second, {x, cy, lw + 2, 20}, 10.5, 500, c.dim);
         x += lw + 18;
     }
@@ -896,19 +860,21 @@ void SpotlightView::paintList(ui::Painter &p)
             }
         } else {
             title = "No results for “" + m_spotlight->m_query + "”";
-            sub = "Try fewer letters, or another key above.";
+            sub = "Try fewer letters, or choose another scope.";
         }
         kit::text(p, title, {16, 38, w - 32, 22}, 13.5, 600, c.text, kit::Align::Center);
         kit::text(p, sub, {16, 62, w - 32, 18}, 11, 400, c.dim, kit::Align::Center);
         return;
     }
 
-    // The highlight slides between rows; it is one rounded plate with a lit edge.
+    // The selection slides between compact rows while the pane stays fixed.
+    p.save();
+    p.clip(m_list->localRect());
     if (sel >= 0 && sel < int(results.size())) {
         const ui::RectF plate {4, m_list->highlightY() - scroll + 2, w - 8, kRowH - 4};
-        p.fillRoundedRect(plate, kRowR, c.accent.withAlpha(c.dark ? 0.34 : 0.20), ui::Corners::Continuous);
-        p.strokeRoundedRect(plate.adjusted(0.5, 0.5, -0.5, -0.5), kRowR, c.accent.withAlpha(c.dark ? 0.75 : 0.55), 1,
-                            ui::Corners::Continuous);
+        p.fillRoundedRect(plate, kRowR, c.accent.withAlpha(c.dark ? 0.30 : 0.17), ui::Corners::Continuous);
+        p.fillRoundedRect({plate.x + 2, plate.y + 10, 2.5, plate.height - 20}, 1.25,
+                          c.accent, ui::Corners::Continuous);
     }
 
     const double viewH = m_list->localRect().height;
@@ -917,7 +883,7 @@ void SpotlightView::paintList(ui::Painter &p)
         if (y + r.h < 0 || y > viewH)
             continue;
         if (r.header) {
-            kit::text(p, groupTitle(r.group), {16, y + 10, w - 32, 16}, 10.5, 700, c.faint);
+            kit::text(p, groupTitle(r.group), {16, y + 7, w - 32, 16}, 10.5, 700, c.faint);
             continue;
         }
         const Spotlight::Result &res = results[size_t(r.result)];
@@ -926,7 +892,7 @@ void SpotlightView::paintList(ui::Painter &p)
             p.fillRoundedRect({4, y + 2, w - 8, kRowH - 4}, kRowR, c.text.withAlpha(c.dark ? 0.08 : 0.06),
                               ui::Corners::Continuous);
         // The icon: theme icons are child views; glyph rows draw a tinted chip.
-        const ui::RectF chip {kCardPad + 4, y + (kRowH - 34) / 2, 34, 34};
+        const ui::RectF chip {kCardPad + 4, y + (kRowH - kRowIcon) / 2, kRowIcon, kRowIcon};
         if (res.glyph || res.icon.empty()) {
             const ui::Color tone = kindColor(int(res.kind));
             p.fillRoundedRect(chip, 11, tone.withAlpha(c.dark ? 0.26 : 0.20), ui::Corners::Continuous);
@@ -935,20 +901,21 @@ void SpotlightView::paintList(ui::Painter &p)
             else if (!res.icon.empty())
                 kit::icon(p, res.icon, chip.adjusted(7, 7, -7, -7), c.dark ? ui::Color::rgb(0xFFFFFF) : tone);
         }
-        const double textX = chip.x + 34 + 12;
+        const double textX = chip.right() + 10;
         const double right = selected ? 56 : 12;
-        kit::fitText(p, res.title, {textX, y + 8, w - textX - right, 20}, 13.5, 11, 500, c.text);
-        kit::text(p, res.subtitle, {textX, y + 28, w - textX - right, 16}, 10.5, 400, c.dim);
+        kit::fitText(p, res.title, {textX, y + 5, w - textX - right, 20}, 13.5, 11, selected ? 650 : 500, c.text);
+        kit::text(p, res.subtitle, {textX, y + 25, w - textX - right, 16}, 10.5, 400, c.dim);
         if (selected)
             keycap(p, c, {w - 12 - 36, y + (kRowH - 20) / 2, 36, 20}, "Enter", 9);
     }
+    p.restore();
 }
 
 void SpotlightView::paintPreview(ui::Painter &p)
 {
     const Palette c = palette();
     const ui::RectF pv = m_geo.preview;
-    const double x = pv.x + 24, w = pv.width - 48;
+    const double x = pv.x + 22, w = pv.width - 44;
     const Preview &pr = m_preview;
     if (pr.type == Preview::Type::None) {
         // Nothing selected: a cheat sheet of what the field understands.
@@ -966,7 +933,7 @@ void SpotlightView::paintPreview(ui::Painter &p)
         }
         return;
     }
-    double y = pv.y + 24;
+    double y = pv.y + 20;
     if (pr.type == Preview::Type::Calc) {
         kit::text(p, pr.kind, {x, y, w, 16}, 10.5, 700, c.faint);
         kit::fitText(p, pr.title, {x, y + 28, w, 60}, 42, 18, 600, c.text);
@@ -991,7 +958,7 @@ void SpotlightView::paintPreview(ui::Painter &p)
         }
     }
     if (!imageShown) {
-        const ui::RectF art {x, y, 72, 72};
+        const ui::RectF art {x, y, kPreviewIcon, kPreviewIcon};
         if (pr.glyph || pr.big.empty()) {
             const ui::Color tone = kindColor(pr.type == Preview::Type::Action ? 4 : pr.type == Preview::Type::Setting ? 2 : 6);
             p.fillRoundedRect(art, 22, tone.withAlpha(c.dark ? 0.26 : 0.2), ui::Corners::Continuous);
@@ -999,9 +966,10 @@ void SpotlightView::paintPreview(ui::Painter &p)
                 kit::icon(p, pr.big, art.adjusted(18, 18, -18, -18), c.dark ? ui::Color::rgb(0xFFFFFF) : tone);
         }
         // (A theme icon is the child view m_previewIcon, placed over `art`.)
-        kit::fitText(p, pr.title, {x + 72 + 16, y + 10, w - 88, 24}, 16.5, 12, 650, c.text);
-        kit::text(p, pr.kind, {x + 72 + 16, y + 38, w - 88, 18}, 11, 500, c.dim);
-        y += 72 + 18;
+        const double inset = kPreviewIcon + 14;
+        kit::fitText(p, pr.title, {x + inset, y + 9, w - inset, 25}, 18, 12, 650, c.text);
+        kit::text(p, pr.kind, {x + inset, y + 36, w - inset, 18}, 11, 500, c.dim);
+        y += kPreviewIcon + 18;
     } else {
         kit::fitText(p, pr.title, {x, y, w, 22}, 15, 12, 650, c.text);
         kit::text(p, pr.kind, {x, y + 22, w, 16}, 11, 500, c.dim);
@@ -1038,7 +1006,7 @@ Spotlight::Spotlight(Shell *shell, Sources sources)
     , m_sources(std::move(sources))
 {
     m_window = std::make_unique<ShellWindow>(shell, wm::WindowRole::Picker);
-    auto view = std::make_unique<SpotlightView>(this);
+    auto view = std::make_unique<SpotlightView>(this, m_window->window());
     m_view = view.get();
     m_window->setContentView(std::move(view));
     m_window->onKeyboardFocusChanged = [this](bool focused) {
@@ -1243,13 +1211,15 @@ void Spotlight::resizeWindow()
 
 void Spotlight::place()
 {
-    resizeWindow();
     const Shell::Output *output = m_shell->output({});
     const base::Rect area = output ? m_shell->workArea(*output) : base::Rect(0, 0, 1920, 1080);
+    const int topInset = int(area.height() * 0.18);
+    m_view->setWorkArea(area, topInset);
+    resizeWindow();
     const base::Size size = m_window->size();
-    // The field sits a fifth of the way down, whatever the card below does.
+    // The search line remains anchored as the list opens beneath it.
     m_window->setPosition(base::Point(area.x() + (area.width() - size.width()) / 2,
-                                      area.y() + int(area.height() * 0.17) - int(kPad)));
+                                      area.y() + topInset - int(kPad)));
     applyGlassFromView();
 }
 
@@ -1260,19 +1230,10 @@ void Spotlight::applyGlassFromView()
     const render::GlassParams glass =
             nexiloop::applyMaterial(popupGlass(tint, tint, tint * 1.04, dark ? 0.50 : 0.52), "Spotlight");
     m_window->setBackgroundBlurItems(m_view->glassItems(), glass);
-    // Only the glass takes the pointer; the margin that holds the shadow is click-through.
-    const auto &g = m_view->geometry();
-    std::vector<base::Rect> input;
-    const auto add = [&](const ui::RectF &r) {
-        input.push_back(base::Rect(int(std::floor(r.x)), int(std::floor(r.y)), int(std::ceil(r.width)),
-                                   int(std::ceil(r.height))));
-    };
-    add(g.field);
-    for (const auto &k : g.keys)
-        add(k);
-    if (g.card)
-        add(g.cardRect);
-    m_window->setInputRegion(base::Region::fromRects(input));
+    // The sheet is interactive; the outer shadow margin remains click-through.
+    const auto &r = m_view->geometry().surface;
+    m_window->setInputRegion(base::Region(base::Rect(int(std::floor(r.x)), int(std::floor(r.y)),
+                                                     int(std::ceil(r.width)), int(std::ceil(r.height)))));
 }
 
 void Spotlight::setQuery(const std::string &query)

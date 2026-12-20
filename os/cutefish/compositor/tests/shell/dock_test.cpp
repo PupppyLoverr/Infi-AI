@@ -111,6 +111,13 @@ protected:
 
     DockModel &model() { return dock->applications(); }
 
+    void addTerminal(const std::string &id, const std::string &extra = {},
+                     const std::string &exec = "/bin/true")
+    {
+        applications.add(id, "[Desktop Entry]\nType=Application\nName=" + id + "\nExec=" + exec
+                                     + "\nCategories=TerminalEmulator;\n" + extra);
+    }
+
     std::vector<std::string> ids()
     {
         std::vector<std::string> list;
@@ -135,6 +142,7 @@ protected:
     }
 
     test::TemporaryDirectory directory;
+    test::ScopedEnvironmentVariable configHome{"XDG_CONFIG_HOME", directory.path()};
     std::string trashHome;
     test::FakeApplications applications;
     test::FakeTaskWindows windows;
@@ -199,12 +207,83 @@ TEST_F(DockTest, KeepsAPinnedBundleWhileItIsGone)
 
 TEST_F(DockTest, StartsFromTheDefaultPinsWithoutAList)
 {
-    applications.addSimple("cutefish-terminal", "Terminal");
+    addTerminal("cutefish-terminal");
     applications.scan();
     start();
     EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "cutefish-terminal"}));
     shell::waitForFileThread();
     EXPECT_FALSE(base::Settings(directory.filePath("shell.conf")).contains("Dock/Pinned"));
+}
+
+TEST_F(DockTest, PrefersFirstInstalledRunnableTerminalAndKeepsItsWindowIdentity)
+{
+    addTerminal("cutefish-terminal");
+    addTerminal("nexiloop-terminal");
+    addTerminal("disabled");
+    addTerminal("hidden-terminal", "Hidden=true\n");
+    addTerminal("bad-exec", {}, directory.filePath("does-not-exist"));
+    addTerminal("local-terminal", "Actions=NewWindow;\n\n[Desktop Action NewWindow]\n"
+                                  "Name=New Window\nExec=/bin/true\n");
+    applications.scan();
+    const std::string choices = " # terminals \r\n-disabled.desktop\n../unsafe.desktop\n"
+                                "missing.desktop\nfiles.desktop\nhidden-terminal.desktop\n"
+                                "bad-exec.desktop\n+local-terminal.desktop:NewWindow\ncutefish-terminal.desktop\n";
+    ASSERT_TRUE(directory.write("xdg-terminals.list", choices));
+    ASSERT_TRUE(directory.write("nexiloop/default-apps.conf", "terminal=nexiloop-terminal.desktop\n"));
+    start("[Dock]\nPinned=nexiloop-terminal, files\n");
+    EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "local-terminal", "files"}));
+
+    model().clicked("local-terminal");
+    ASSERT_TRUE(test::runUntil([&] { return !runtime.launched.empty(); }));
+    EXPECT_EQ(runtime.launched.front(), "local-terminal");
+    const uint64_t window = open("local-terminal");
+    EXPECT_EQ(model().appIdForWindow(window), "local-terminal");
+    EXPECT_EQ(model().at(1).windows, (std::vector<uint64_t>{window}));
+    EXPECT_EQ(savedPins(), (std::vector<std::string>{"nexiloop-terminal", "files"}));
+    EXPECT_EQ(base::file::read(directory.filePath("xdg-terminals.list")).value_or(""), choices);
+}
+
+TEST_F(DockTest, FallsBackToLegacyChoiceWhenCanonicalEntriesCannotLaunch)
+{
+    addTerminal("nexiloop-terminal");
+    addTerminal("cutefish-terminal");
+    applications.scan();
+    ASSERT_TRUE(directory.write("xdg-terminals.list", "files.desktop\nmissing.desktop\n"));
+    ASSERT_TRUE(directory.write("nexiloop/default-apps.conf", "terminal=cutefish-terminal.desktop\n"));
+    start();
+    EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "cutefish-terminal"}));
+}
+
+TEST_F(DockTest, PrefersInstalledNexiloopTerminalBeforeBasic)
+{
+    addTerminal("cutefish-terminal");
+    addTerminal("nexiloop-terminal");
+    applications.scan();
+    ASSERT_TRUE(directory.write("nexiloop/default-apps.conf", "terminal=files.desktop\n"));
+    start();
+    EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "nexiloop-terminal"}));
+}
+
+TEST_F(DockTest, DoesNotPinAnInvalidTerminalOrForgetItsSavedSlot)
+{
+    addTerminal("nexiloop-terminal", "Hidden=true\n");
+    addTerminal("cutefish-terminal", {}, directory.filePath("does-not-exist"));
+    applications.scan();
+    start("[Dock]\nPinned=nexiloop-terminal, files\n");
+    EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "files"}));
+    EXPECT_EQ(savedPins(), (std::vector<std::string>{"nexiloop-terminal", "files"}));
+}
+
+TEST_F(DockTest, IgnoresRelativeXdgConfigHome)
+{
+    const test::ScopedEnvironmentVariable relativeConfig{"XDG_CONFIG_HOME", "not-an-absolute-config-home"};
+    const test::ScopedEnvironmentVariable home{"HOME", directory.path()};
+    addTerminal("cutefish-terminal");
+    addTerminal("nexiloop-terminal");
+    applications.scan();
+    ASSERT_TRUE(directory.write(".config/xdg-terminals.list", "cutefish-terminal.desktop\n"));
+    start();
+    EXPECT_EQ(ids(), (std::vector<std::string>{DockModel::kLaunchpadId, "cutefish-terminal"}));
 }
 
 TEST_F(DockTest, FollowsRunningApplications)

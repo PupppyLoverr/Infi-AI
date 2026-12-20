@@ -16,6 +16,7 @@
 #include "ui/geometry.h"
 #include "ui/image_view.h"
 #include "ui/label.h"
+#include "ui/keys.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
 
@@ -98,6 +99,7 @@ CardItem::CardItem(bool round)
     m_status = addChild<ui::Label>();
     m_status->setFadesWhenDisabled(false);
     m_status->setElide(ui::Label::Elide::Right);
+    setTracksHover(true);
 }
 
 CardItem::~CardItem() = default;
@@ -131,6 +133,7 @@ void CardItem::setChecked(bool checked)
 void CardItem::setTitle(std::string title)
 {
     if (title != m_title->text()) {
+        setToolTip(title);
         m_title->setText(std::move(title));
         requestLayout();
     }
@@ -149,7 +152,6 @@ void CardItem::setHasDetail(bool detail)
     if (detail == m_hasDetail)
         return;
     m_hasDetail = detail;
-    setTracksHover(detail);
     m_chevron->setVisible(detail);
     requestLayout();
 }
@@ -171,12 +173,14 @@ bool CardItem::onPlate(const ui::PointF &point) const
 
 void CardItem::hoverChanged()
 {
-    m_chevron->setShown(m_hasDetail && isHovered());
+    if (m_hasDetail)
+        m_chevron->setShown(isEnabled() && (isHovered() || hasVisibleFocus()));
+    requestPaint();
 }
 
 void CardItem::updateIcon()
 {
-    const auto ink = m_checked ? ui::Color::rgb(0x007AFF) : kWhite.withAlpha(isEnabled() ? 0.92 : 0.46);
+    const auto ink = kWhite.withAlpha(isEnabled() ? (m_checked ? 1 : 0.92) : 0.46);
     if (!m_artwork.empty()) {
         m_svg->setFile(panel::artwork(m_artwork, true));
         m_svg->setTint(ink);
@@ -218,15 +222,76 @@ void CardItem::layout()
 
 void CardItem::paint(ui::Painter &painter)
 {
-    panel::paintGlassTile(painter, localRect(), geometry().height / 2, true);
-    const bool pressed = m_pressed && m_platePressed;
+    if (!m_grouped)
+        panel::paintGlassTile(painter, localRect(), std::min(18.0, geometry().height / 2));
+    if (isEnabled() && isHovered())
+        painter.fillRoundedRect(localRect().adjusted(3, 2, -3, -2), 12,
+                                kWhite.withAlpha(m_pressed ? 0.12 : 0.055), ui::Corners::Continuous);
+    const bool pressed = (m_pressed && m_platePressed) || m_keyPressed;
     ui::Color plate;
     if (m_checked)
-        plate = kWhite.withAlpha(pressed ? 0.8 : 1);
+        plate = ui::Color::rgb(pressed ? 0x0754B9 : 0x1266DB).withAlpha(isEnabled() ? 1 : 0.6);
     else
         plate = kWhite.withAlpha(pressed ? 0.21 : 0.08);
     const ui::RectF rect = panel::parityPlate(plateRect(), kIconSize, painter.scale());
     painter.fillRoundedRect(rect, rect.width / 2, plate);
+    if (isEnabled() && hasVisibleFocus())
+        panel::paintControlFocus(painter, localRect());
+}
+
+void CardItem::focusIn(ui::FocusReason)
+{
+    hoverChanged();
+    requestPaint();
+}
+
+void CardItem::focusOut()
+{
+    m_keyPressed = false;
+    hoverChanged();
+}
+
+void CardItem::enabledChanged()
+{
+    // A device can disappear between press and release. Clear both pending
+    // gestures even if a programmatic focus target (or a pointer) outlives it.
+    if (!isEnabled()) {
+        m_pressed = false;
+        m_platePressed = false;
+        m_keyPressed = false;
+    }
+    hoverChanged();
+}
+
+bool CardItem::keyPress(const ui::KeyEvent &event)
+{
+    if (!isEnabled() || event.modifiers != ui::NoModifier)
+        return false;
+    if (event.key == ui::key::Space) {
+        m_keyPressed = true;
+        requestPaint();
+        return true;
+    }
+    if (event.key == ui::key::Return || event.key == ui::key::KeypadEnter) {
+        // On split cards, Space toggles and Enter opens the existing details.
+        auto action = m_hasDetail ? onDetail : onClicked;
+        if (!event.repeat && action)
+            action();
+        return true;
+    }
+    return false;
+}
+
+bool CardItem::keyRelease(const ui::KeyEvent &event)
+{
+    if (event.key != ui::key::Space || !m_keyPressed)
+        return false;
+    m_keyPressed = false;
+    requestPaint();
+    auto action = onClicked;
+    if (isEnabled() && action)
+        action();
+    return true;
 }
 
 void CardItem::pointerPress(const ui::PointerEvent &event)
@@ -329,18 +394,22 @@ void IconButton::layout()
 
 void IconButton::paint(ui::Painter &painter)
 {
-    if (m_glass) {
-        panel::paintGlassTile(painter, localRect(), geometry().height / 2, true);
-        if (m_highlighted)
-            painter.fillRoundedRect(localRect(), geometry().height / 2, kWhite.withAlpha(0.15));
-    }
-    if (!isEnabled() || !isHovered())
-        return;
-    const bool dark = m_glass || panel::isDark(m_surface);
-    const bool pressed = m_pressed && m_inside;
-    const ui::Color color = panel::on(m_surface, pressed ? (dark ? 0.3 : 0.2) : (dark ? 0.2 : 0.1));
     const ui::RectF rect = localRect();
-    painter.fillRoundedRect(rect, rect.height / 2, color);
+    if (m_glass) {
+        if (!m_grouped)
+            panel::paintGlassTile(painter, rect, rect.height / 2, true);
+        if (m_highlighted)
+            painter.fillRoundedRect(rect, rect.height / 2, kWhite.withAlpha(0.15));
+    }
+    if (isEnabled() && (isHovered() || m_keyPressed)) {
+        const bool dark = m_glass || panel::isDark(m_surface);
+        const bool pressed = (m_pressed && m_inside) || m_keyPressed;
+        const ui::Color color = m_glass ? kWhite.withAlpha(pressed ? 0.19 : 0.10)
+                                       : panel::on(m_surface, pressed ? (dark ? 0.3 : 0.2) : (dark ? 0.2 : 0.1));
+        painter.fillRoundedRect(rect, rect.height / 2, color);
+    }
+    if (hasVisibleFocus())
+        panel::paintControlFocus(painter, rect);
 }
 
 void IconButton::hoverChanged()
@@ -348,10 +417,51 @@ void IconButton::hoverChanged()
     requestPaint();
 }
 
+void IconButton::focusIn(ui::FocusReason)
+{
+    requestPaint();
+}
+
+void IconButton::focusOut()
+{
+    m_keyPressed = false;
+    requestPaint();
+}
+
+bool IconButton::keyPress(const ui::KeyEvent &event)
+{
+    if (!isEnabled() || event.modifiers != ui::NoModifier)
+        return false;
+    if (event.key == ui::key::Space) {
+        m_keyPressed = true;
+        requestPaint();
+        return true;
+    }
+    if (event.key == ui::key::Return || event.key == ui::key::KeypadEnter) {
+        auto action = onClicked;
+        if (!event.repeat && action)
+            action();
+        return true;
+    }
+    return false;
+}
+
+bool IconButton::keyRelease(const ui::KeyEvent &event)
+{
+    if (event.key != ui::key::Space || !m_keyPressed)
+        return false;
+    m_keyPressed = false;
+    requestPaint();
+    auto action = onClicked;
+    if (isEnabled() && action)
+        action();
+    return true;
+}
+
 void IconButton::enabledChanged()
 {
     if (!isEnabled())
-        m_pressed = false;
+        m_pressed = m_keyPressed = false;
     if (m_glass)
         m_icon->setTint(kWhite.withAlpha(isEnabled() ? 1 : 0.44));
     requestPaint();
@@ -414,6 +524,8 @@ MediaTile::MediaTile()
     m_previous = addChild<IconButton>();
     m_play = addChild<IconButton>();
     m_next = addChild<IconButton>();
+    m_previous->setToolTip(tr("Previous"));
+    m_next->setToolTip(tr("Next"));
     m_previous->onClicked = [this] {
         if (onPrevious)
             onPrevious();
@@ -435,6 +547,7 @@ void MediaTile::setState(const MediaState &state)
     const bool control = state.hasPlayer && state.canControl;
     m_previous->setEnabled(control && state.canGoPrevious);
     m_play->setEnabled(control && (state.playing ? state.canPause : state.canPlay));
+    m_play->setToolTip(state.playing ? tr("Pause") : tr("Play"));
     m_next->setEnabled(control && state.canGoNext);
     for (IconButton *button : {m_previous, m_play, m_next})
         button->setOpacity(button->isEnabled() ? 1 : 0.35);
