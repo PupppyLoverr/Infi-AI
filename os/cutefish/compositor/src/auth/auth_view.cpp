@@ -1216,15 +1216,28 @@ public:
     ui::SizeF sizeHint() const override { return {0, 20}; }
 
 protected:
+    void paint(ui::Painter &painter) override
+    {
+        if (m_label->geometry().width <= 0)
+            return;
+        drawPanelRect(painter, m_pill, m_pill.height / 2,
+                      kBlack.withAlpha(0.68), 1, white(0.22));
+    }
+
     void layout() override
     {
-        const double height = m_label->sizeHint().height;
-        m_label->setGeometry({0, centeredStart(geometry().height, height), geometry().width, height});
+        constexpr double padding = 10;
+        const auto size = m_label->sizeHint();
+        const double width = std::min(geometry().width, size.width + 2 * padding);
+        m_pill = {centeredStart(geometry().width, width), 0, width, geometry().height};
+        m_label->setGeometry({m_pill.x + padding, centeredStart(geometry().height, size.height),
+                              std::max(0.0, width - 2 * padding), size.height});
     }
 
 private:
     NumberBehavior m_opacity;
     RaisedLabel *m_label;
+    ui::RectF m_pill;
     std::string m_shown;
 };
 
