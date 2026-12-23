@@ -58,6 +58,13 @@ TEST(DesktopWidgets, ListsKnownWidgetsOnceInTheOrderGiven)
     EXPECT_DOUBLE_EQ(desktopWidgetScale("large"), 1.2);
 }
 
+TEST(DesktopWidgets, KeepsCalendarReadableWhenAWindowIsOpen)
+{
+    EXPECT_DOUBLE_EQ(desktopWidgetFade("calendar", false), 1.0);
+    EXPECT_DOUBLE_EQ(desktopWidgetFade("calendar", true), 0.66);
+    EXPECT_DOUBLE_EQ(desktopWidgetFade("weather", true), 0.35);
+}
+
 TEST(DesktopWidgets, StartsANewColumnToTheLeftWhenTheScreenIsFull)
 {
     const auto cards = layoutDesktopWidgets({"calendar", "weather", "system", "notes"}, 1.0, 520);

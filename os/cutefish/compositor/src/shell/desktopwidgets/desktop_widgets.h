@@ -69,6 +69,8 @@ std::vector<std::string> desktopWidgetList(const std::string &setting);
 int desktopWidgetHeight(const std::string &id);
 // Desktop/WidgetSize: small 0.85, medium 1, large 1.2.
 double desktopWidgetScale(const std::string &size);
+// Keep the calendar readable while a window is open; dim other cards more strongly.
+double desktopWidgetFade(const std::string &id, bool dimmed);
 // The cards in columns filled top to bottom, the first column at x = 0 and the next ones to its
 // left (negative x); a column starts when the next card would pass `available`.
 std::vector<base::Rect> layoutDesktopWidgets(const std::vector<std::string> &ids, double scale, int available);

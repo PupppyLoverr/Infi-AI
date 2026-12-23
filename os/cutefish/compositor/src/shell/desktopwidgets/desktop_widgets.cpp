@@ -252,6 +252,13 @@ double desktopWidgetScale(const std::string &size)
     return size == "small" ? 0.85 : size == "large" ? 1.2 : 1.0;
 }
 
+double desktopWidgetFade(const std::string &id, bool dimmed)
+{
+    if (!dimmed)
+        return 1.0;
+    return id == "calendar" ? 0.66 : 0.35;
+}
+
 std::vector<base::Rect> layoutDesktopWidgets(const std::vector<std::string> &ids, double scale, int available)
 {
     std::vector<base::Rect> cards;
@@ -334,7 +341,7 @@ public:
 protected:
     void paint(ui::Painter &p) override
     {
-        m_fade = m_widgets->isDimmed() ? 0.35 : 1.0;
+        const bool dimmed = m_widgets->isDimmed();
         m_k = m_widgets->scale();
         const auto &ids = m_widgets->ids();
         const auto &cards = m_widgets->cards();
@@ -344,7 +351,8 @@ protected:
             m_at = r;
             // A dark veil over the blurred wallpaper keeps white text readable on any picture.
             const std::string &id = ids[i];
-            const double tint = id == "calendar" ? 0.76 : 0.46;
+            m_fade = desktopWidgetFade(id, dimmed);
+            const double tint = id == "calendar" ? 0.84 : 0.46;
             p.fillRoundedRect(r, 22 * m_k, kCard.withAlpha(tint * m_fade));
             p.strokeRoundedRect(r, 22 * m_k, kWhite.withAlpha(0.14 * m_fade));
             if (m_dragging && int(i) == m_target && m_target != m_pressed)
@@ -371,7 +379,6 @@ protected:
                 photos(p);
             else if (id == "hifi")
                 hifi(p);
-            m_fade = m_widgets->isDimmed() ? 0.35 : 1.0;
         }
     }
 
