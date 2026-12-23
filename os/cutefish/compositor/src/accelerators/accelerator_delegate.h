@@ -64,6 +64,7 @@ public:
     void toggleClipboardHistory() override;
     void toggleSpotlight() override;
     void openTerminal() override;
+    void openAiLauncher() override;
     void mediaPlayPause() override;
     void mediaPause() override;
     void mediaPrevious() override;
