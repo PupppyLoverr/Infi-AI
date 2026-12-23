@@ -287,8 +287,8 @@ private fun IslandHost(barH: Dp) {
     }
 
     LaunchedEffect(first?.id) { if (first == null) Island.expanded = false }
-    LaunchedEffect(Island.expanded) {
-        if (Island.expanded) {
+    LaunchedEffect(Island.expanded, first?.id, first?.ringing) {
+        if (Island.expanded && first?.ringing != true) {
             delay(7000)
             Island.expanded = false
         }

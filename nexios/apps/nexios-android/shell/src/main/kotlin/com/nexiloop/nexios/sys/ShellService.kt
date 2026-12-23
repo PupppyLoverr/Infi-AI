@@ -65,7 +65,7 @@ class ShellService : Service() {
         bar = ComposeOverlay(this, barParams()) { NexiTheme(dark = true) { BarContent() } }
         panel = ComposeOverlay(this, panelParams()) { NexiTheme { PanelContent() } }
         panel.onBack = { PanelState.close(); true }
-        bar.onOutsideTouch = { Island.expanded = false }
+        bar.onOutsideTouch = { if (Island.items.firstOrNull()?.ringing != true) Island.expanded = false }
         bar.onTouchPhase = { a ->
             val t = a != android.view.MotionEvent.ACTION_UP && a != android.view.MotionEvent.ACTION_CANCEL
             if (t != BarEnv.tracking) { BarEnv.tracking = t; BarEnv.trackingState = t; bar.view.requestLayout() }

@@ -38,6 +38,8 @@ data class IslandItem(
     val open: PendingIntent? = null,
     val actions: List<Notification.Action> = emptyList(),
     val transient: Boolean = false,
+    /** An incoming call or sounding alarm: stays open, ahead of everything, until handled. */
+    val ringing: Boolean = false,
 )
 
 /**
@@ -66,9 +68,9 @@ object Island {
         }
         if (Sys.hotspot) list += IslandItem("hotspot", IslandKind.Hotspot, Icons.Hotspot, "Hotspot on", "Sharing connection")
         list += external
-        val sorted = list.distinctBy { it.id }.sortedBy { if (it.transient) -1 else it.kind.priority }
+        val sorted = list.distinctBy { it.id }.sortedBy { if (it.ringing) -2 else if (it.transient) -1 else it.kind.priority }
         val f = focusId
-        if (f != null && sorted.any { it.id == f && !sorted.first().transient }) {
+        if (f != null && sorted.any { it.id == f } && !sorted.first().transient && !sorted.first().ringing) {
             listOf(sorted.first { it.id == f }) + sorted.filter { it.id != f }
         } else sorted
     }
@@ -171,6 +173,7 @@ object Island {
             short = short, progress = progress, chronoBase = if (chrono) n.`when` else null, countDown = down,
             smallIcon = n.smallIcon, pkg = sbn.packageName, open = n.contentIntent,
             actions = n.actions?.toList().orEmpty().take(3),
+            ringing = kind == IslandKind.Call && n.fullScreenIntent != null && !chrono,
         )
     }
 }
