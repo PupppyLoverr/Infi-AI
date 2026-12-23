@@ -25,6 +25,7 @@ fn every_key_is_read() {
             tint_windows: false,
             titlebar_double_click: TitlebarAction::Minimize,
             colored_window_controls: false,
+            ..AppearanceSettings::UNSET
         }
     );
     for accent in Accent::ALL {

@@ -23,6 +23,7 @@ render::GlassParams fishuiGlass();
 render::GlassParams fishuiGlassBase();
 // `tint` is premultiplied, from rgba components rounded to 16 bits each.
 render::GlassParams popupGlass(double red, double green, double blue, double alpha);
+render::GlassParams shellPopupGlass(double red, double green, double blue, double alpha);
 
 } // namespace cutefish::shell
 

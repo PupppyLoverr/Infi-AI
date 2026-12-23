@@ -37,7 +37,7 @@ static ui::Color cardInkColor()
 static render::GlassParams floatingGlass()
 {
     const bool dark = ui::Theme::current().darkMode;
-    render::GlassParams glass = dark ? popupGlass(0.17, 0.17, 0.19, 0.6) : popupGlass(1, 1, 1, 0.6);
+    render::GlassParams glass = dark ? shellPopupGlass(0.17, 0.17, 0.19, 0.6) : shellPopupGlass(1, 1, 1, 0.6);
     glass.auraSpread = float(NotificationCentre::kAuraSpread);
     if (dark) {
         glass.auraTint[0] = 0.04f;

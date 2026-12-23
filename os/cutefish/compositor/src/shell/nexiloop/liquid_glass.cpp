@@ -76,26 +76,29 @@ double glassBodyAlpha(double requestedAlpha, double level)
     return std::clamp(atHalf + (clear - atHalf) * ((level - 0.5) / 0.5), 0.0, 1.0);
 }
 
-render::GlassParams applyMaterial(render::GlassParams glass, const std::string &surface)
+static double strength(const char *key)
 {
-    return applyMaterial(glass, material(surface));
+    const double value = Config::instance().number(key, 50);
+    return std::isfinite(value) ? std::clamp(value / 50.0, 0.0, 2.0) : 1.0;
 }
 
-render::GlassParams applyMaterial(render::GlassParams glass, Material material)
+static render::GlassParams applyMaterial(render::GlassParams glass, Material material, bool adjustStrength)
 {
     const Look knobs = look();
     switch (material) {
     case Material::Normal:
         return glass;
-    case Material::Acrylic:
+    case Material::Acrylic: {
+        const double f = adjustStrength ? strength("Appearance/FrostStrength") : 1.0;
         glass.displacement = 0;
         glass.chroma = 0;
-        glass.blurSigma = glassFixed(18.0);
-        glass.plainSigma = glassFixed(40.0);
+        glass.blurSigma = glassFixed(18.0 * (0.35 + 0.65 * f));
+        glass.plainSigma = glassFixed(40.0 * (0.35 + 0.65 * f));
         glass.saturation = glassFixed(1.0 + 0.5 * knobs.vibrancy);
-        glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12, 0.0, 0.92));
+        glass.tintAlpha = glassFixed(std::clamp(glass.tintAlpha + 0.12 * f, 0.0, 0.92));
         glass.rim = 0;
         return glass;
+    }
     case Material::Glass:
         break;
     }
@@ -106,14 +109,31 @@ render::GlassParams applyMaterial(render::GlassParams glass, Material material)
     glass.tintRed = glassFixed(glass.tintRed + (1 - glass.tintRed) * lift);
     glass.tintGreen = glassFixed(glass.tintGreen + (1 - glass.tintGreen) * lift);
     glass.tintBlue = glassFixed(glass.tintBlue + (1 - glass.tintBlue) * lift);
-    glass.tintAlpha = glassFixed(glassBodyAlpha(glass.tintAlpha, level));
-    glass.rim = glassFixed(GlassTokens::kRimWidth * knobs.rim);
-    glass.saturation = glassFixed(1.0 + 0.9 * knobs.vibrancy);
-    glass.specularIntensity = glassFixed(knobs.specular);
-    glass.sheen = glassFixed(std::min(0.3, GlassTokens::kSheen * knobs.specular / GlassTokens::kSpecular));
-    glass.bevel = glassFixed(std::max<double>(glass.bevel, 16));
+    const double g = adjustStrength ? strength("Appearance/GlassStrength") : 1.0;
+    glass.tintAlpha = glassFixed(std::clamp(glassBodyAlpha(glass.tintAlpha, level) * (1.3 - 0.3 * g), 0.0, 1.0));
+    glass.rim = glassFixed(GlassTokens::kRimWidth * knobs.rim * (0.4 + 0.6 * g));
+    glass.saturation = glassFixed(1.0 + 0.9 * knobs.vibrancy * (0.5 + 0.5 * g));
+    glass.specularIntensity = glassFixed(std::min(1.0, knobs.specular * g));
+    glass.sheen = glassFixed(std::min(0.3, GlassTokens::kSheen * knobs.specular / GlassTokens::kSpecular * g));
+    glass.bevel = glassFixed(std::max<double>(glass.bevel, 16) * (0.5 + 0.5 * g));
+    glass.displacement = glassFixed(glass.displacement * (0.4 + 0.6 * g));
     glass.ior = glassFixed(1.6);
     return glass;
+}
+
+render::GlassParams applyMaterial(render::GlassParams glass, const std::string &surface)
+{
+    return applyMaterial(glass, material(surface), surface != "Notch");
+}
+
+render::GlassParams applyBaseMaterial(render::GlassParams glass)
+{
+    return applyMaterial(glass, material(), false);
+}
+
+render::GlassParams applyMaterial(render::GlassParams glass, Material material)
+{
+    return applyMaterial(glass, material, true);
 }
 
 static ui::TextLayout makeLayout(const std::string &text, double pointSize, bool bold, double scale,

@@ -100,5 +100,24 @@ TEST_F(NexiloopLook, AcrylicVibrancy)
     EXPECT_EQ(applyMaterial(base()).rim, 0);
 }
 
+TEST_F(NexiloopLook, MaterialStrengthsAreIndependentAndLeaveTheNotchUnchanged)
+{
+    write("[Appearance]\nNotchMaterial=glass\n");
+    const auto defaultGlass = applyMaterial(base(), Material::Glass);
+    const auto defaultFrost = applyMaterial(base(), Material::Acrylic);
+    const auto notch = applyMaterial(base(), "Notch");
+    write("[Appearance]\nGlassStrength=150\nFrostStrength=-20\nNotchMaterial=glass\n");
+    const auto strongGlass = applyMaterial(base(), Material::Glass);
+    const auto subtleFrost = applyMaterial(base(), Material::Acrylic);
+    EXPECT_GT(strongGlass.specularIntensity, defaultGlass.specularIntensity);
+    EXPECT_LT(strongGlass.tintAlpha, defaultGlass.tintAlpha);
+    EXPECT_LT(subtleFrost.blurSigma, defaultFrost.blurSigma);
+    EXPECT_LT(subtleFrost.tintAlpha, defaultFrost.tintAlpha);
+    EXPECT_EQ(applyMaterial(base(), "Notch"), notch);
+    write("[Appearance]\nGlassStrength=100\nFrostStrength=0\n");
+    EXPECT_EQ(applyMaterial(base(), Material::Glass), strongGlass);
+    EXPECT_EQ(applyMaterial(base(), Material::Acrylic), subtleFrost);
+}
+
 } // namespace
 } // namespace cutefish::shell::nexiloop

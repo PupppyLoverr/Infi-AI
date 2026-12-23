@@ -68,9 +68,9 @@ render::GlassParams fishuiGlass()
     return nexiloop::applyMaterial(fishuiGlassBase());
 }
 
-render::GlassParams popupGlass(double red, double green, double blue, double alpha)
+static render::GlassParams popupGlassBase(double red, double green, double blue, double alpha)
 {
-    render::GlassParams glass = fishuiGlass();
+    render::GlassParams glass = nexiloop::applyBaseMaterial(fishuiGlassBase());
     glass.blurSigma = glassFixed(6.0);
     glass.displacement = glassFixed(20.0);
     glass.chroma = glassFixed(0.03);
@@ -79,7 +79,17 @@ render::GlassParams popupGlass(double red, double green, double blue, double alp
     glass.tintGreen = glassFixed(colorComponent(green));
     glass.tintBlue = glassFixed(colorComponent(blue));
     glass.tintAlpha = glassFixed(colorComponent(alpha));
-    return nexiloop::applyMaterial(glass);
+    return glass;
+}
+
+render::GlassParams popupGlass(double red, double green, double blue, double alpha)
+{
+    return nexiloop::applyBaseMaterial(popupGlassBase(red, green, blue, alpha));
+}
+
+render::GlassParams shellPopupGlass(double red, double green, double blue, double alpha)
+{
+    return nexiloop::applyMaterial(popupGlassBase(red, green, blue, alpha));
 }
 
 } // namespace cutefish::shell

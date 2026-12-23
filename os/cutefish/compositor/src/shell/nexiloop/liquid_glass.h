@@ -61,6 +61,7 @@ double glassLevel();
 // stays light whatever the surface's own tint.
 render::GlassParams applyMaterial(render::GlassParams glass, const std::string &surface = {});
 render::GlassParams applyMaterial(render::GlassParams glass, Material material);
+render::GlassParams applyBaseMaterial(render::GlassParams glass);
 
 // The body opacity Glass ends up with for a requested alpha, the audited
 // quantity: transmission = 1 - body.

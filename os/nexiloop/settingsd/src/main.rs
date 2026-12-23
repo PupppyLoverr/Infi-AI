@@ -152,6 +152,12 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(shell("Appearance", "GlassLevel", format!("{:.2}", level.clamp(0.0, 1.0))));
                 out.push(dock("setGlassTint", Arg::D(level.clamp(0.0, 1.0))));
             }
+            // How strong the two glass materials are across the shell, 0..100.
+            for (key, target) in [("glass_strength", "GlassStrength"), ("frost_strength", "FrostStrength")] {
+                if let Some(v) = get(key).and_then(|v| v.parse::<f64>().ok()) {
+                    out.push(shell("Appearance", target, format!("{:.0}", v.clamp(0.0, 100.0))));
+                }
+            }
             // Rounded screen corners (off by default).
             if let Some(v) = on("screen_corners") {
                 out.push(shell("Appearance", "ScreenCorners", v.to_string()));
@@ -875,6 +881,14 @@ mod tests {
         assert!(g.contains(&shell("Agents", "ShowActivity", "true")));
         let d = translate("dock.conf", &BTreeMap::from([("stage_manager".to_string(), "on".to_string())]));
         assert!(d.contains(&shell("WindowManager", "StageManager", "true")));
+    }
+
+    #[test]
+    fn material_intensities_are_written_independently_and_clamped() {
+        let actions = translate("appearance.conf", &map(&[("glass_strength", "120"), ("frost_strength", "-20")]));
+        assert!(actions.contains(&shell("Appearance", "GlassStrength", "100")));
+        assert!(actions.contains(&shell("Appearance", "FrostStrength", "0")));
+        assert!(translate("appearance.conf", &map(&[("glass_strength", "invalid")])).is_empty());
     }
 
     #[test]

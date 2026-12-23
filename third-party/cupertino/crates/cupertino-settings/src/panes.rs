@@ -59,6 +59,9 @@ pub enum ControlId {
     MaterialDensity,
     /// Windows take a slight tint of the wallpaper's colour.
     TintWindows,
+    /// nexiloop: how strong Liquid Glass and Frosted Glass are across the desktop.
+    GlassStrength,
+    FrostStrength,
     /// The solid colours the desktop can show instead of a picture, by index of `WALLPAPER_COLORS`.
     WallpaperColor,
     MinimizeIntoIcon,
@@ -2629,6 +2632,14 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
         ControlId::MaterialDensity => {
             settings.compositor.material_density = Some((fraction_of(value) * 20.0).round() / 20.0);
             store(File::Compositor)
+        }
+        ControlId::GlassStrength => {
+            settings.appearance.glass_strength = (fraction_of(value).clamp(0.0, 1.0) * 100.0).round() as u32;
+            store(File::Appearance)
+        }
+        ControlId::FrostStrength => {
+            settings.appearance.frost_strength = (fraction_of(value).clamp(0.0, 1.0) * 100.0).round() as u32;
+            store(File::Appearance)
         }
         ControlId::TintWindows => {
             settings.appearance.tint_windows = bool_of(value);
