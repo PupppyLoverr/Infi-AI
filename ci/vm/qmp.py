@@ -25,7 +25,17 @@ def cmd(f, name, **args):
 f = connect(sys.argv[1])
 op = sys.argv[2]
 if op == "screendump":
-    cmd(f, "screendump", filename=sys.argv[3], format="png")
+    try:
+        cmd(f, "screendump", filename=sys.argv[3], format="png")
+    except SystemExit as error:
+        if "format" not in str(error):
+            raise
+        import subprocess
+        cmd(f, "screendump", filename=sys.argv[3])
+        png = subprocess.check_output(["convert", "ppm:" + sys.argv[3], "png:-"])
+        with open(sys.argv[3], "r+b") as output:
+            output.write(png)
+            output.truncate()
 elif op == "keys":
     for combo in sys.argv[3:]:
         keys = [{"type": "qcode", "data": k} for k in combo.split("-")]

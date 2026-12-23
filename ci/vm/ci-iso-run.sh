@@ -12,6 +12,10 @@ ISO="$(realpath "${1:?iso}")"; OUT="$(realpath -m "${2:?outdir}")"; shift 2
 SETS="${*:-grub boot fixtures p5 surfaces notch notch-upg lock w traffic}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 mkdir -p "$OUT/vm" "$OUT/share/bin" "$OUT/shots"
+# The live user and hosted runner can have different numeric UIDs on 9p.
+chmod 700 "$OUT"
+mkdir -p "$OUT/share"/{queue,done,shots}
+chmod 777 "$OUT/share"/{queue,done,shots}
 for l in infi-ai-vm:vm infi-ai-vmshare:share; do
   link=/workspace/${l%%:*}
   if [[ -e "$link" && ! -L "$link" ]]; then echo "$link exists and is not ours; refusing" >&2; exit 1; fi
@@ -32,7 +36,7 @@ if [[ " $SETS " == *" grub "* ]]; then
   sleep 8; sudo python3 "$HERE/qmp.py" "$OUT/vm/grub.sock" screendump "$OUT/shots/B01-grub.png" || true
   kill $g; wait $g 2>/dev/null
 fi
-mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" live/vmlinuz live/initrd.img)
+mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" 'live/vmlinuz*' 'live/initrd.img*')
 APPEND="boot=live components quiet splash loglevel=3 plymouth.force-scale=1 username=nexi user-fullname=nexiloop hostname=nexiloop nouveau.atomic=1 nexiloop.ci nexiloop.probe"
 rm -f "$OUT/vm/serial.log" "$OUT/share/agent-ready" "$OUT/share/probe-apps"
 qemu-system-x86_64 "${ACCEL[@]}" -smp 4 -m "${VM_MEM:-6144}" \
@@ -60,15 +64,21 @@ while ! [[ -f "$OUT/share/agent-ready" ]]; do
   sleep 4
 done
 sudo chown -R "$(id -u):$(id -g)" "$OUT/shots" 2>/dev/null
+failed=0
 if [[ -f "$OUT/share/agent-ready" ]]; then
   echo "desktop_s=$(( $(cat "$OUT/share/agent-ready") - start ))" > "$OUT/boot-time.txt"
   log "guest agent ready after $(( $(date +%s) - start )) s"; sleep 20
-  SHOTS="$OUT/shots" bash "$HERE/vmshot.sh" B02-live-desktop >/dev/null
+  SHOTS="$OUT/shots" bash "$HERE/vmshot.sh" B02-live-desktop >/dev/null || failed=1
+  if ! python3 "$HERE/vmstep.py" "$SH" desktop-ready 'pkill -x cutefish-instal || :; sleep 2; ! pgrep -x cutefish-instal' 30; then
+    log "Guest command channel or installer dismissal failed"
+    failed=1
+    SETS=
+  fi
   for s in $SETS; do
     case $s in grub|boot) continue ;; esac
     log "== $s"
     case $s in
-      fixtures) timeout 300 python3 "$HERE/vmstep.py" "$SH" aptupd 'timeout 60 sudo apt-get update -qq -o Acquire::Retries=0 -o Acquire::http::Timeout=15 >/tmp/apt-upd.log 2>&1; tail -2 /tmp/apt-upd.log; true' 90
+      fixtures) timeout 300 python3 "$HERE/vmstep.py" "$SH" aptupd 'sudo -n timeout -k 5 60 apt-get update -qq -o Acquire::Retries=0 -o Acquire::http::Timeout=15 >/tmp/apt-upd.log 2>&1; tail -2 /tmp/apt-upd.log; true' 90
                 timeout 900 bash "$HERE/notch-fixtures.sh" ;;
       notch) SHOTS="$OUT/shots/notch" timeout 3600 bash "$HERE/notch-scenarios.sh" all ;;
       notch-upg) SHOTS="$OUT/shots/notch-upg" timeout 1800 bash "$HERE/notch-upg-scenarios.sh" all ;;
@@ -79,7 +89,9 @@ if [[ -f "$OUT/share/agent-ready" ]]; then
       p5) SHOTS="$OUT/shots/p5" timeout 1200 bash "$HERE/p5-scenarios.sh" ;;
       *) "$HERE/$s" ;;  # any other scenario script by name
     esac > "$OUT/scenario-$s.log" 2>&1
-    log "$s exit $? ($(find "$OUT/shots" -name '*.png' | wc -l) shots so far)"
+    rc=$?
+    (( rc == 0 )) || failed=1
+    log "$s exit $rc ($(find "$OUT/shots" -name '*.png' | wc -l) shots so far)"
   done
 fi
 touch "$OUT/share/probe-apps"
@@ -89,4 +101,4 @@ sudo python3 "$HERE/qmp.py" "$OUT/vm/qmp.sock" quit >/dev/null 2>&1 || kill $QPI
 wait $QPID 2>/dev/null; kill $DRV 2>/dev/null
 sudo chown -R "$(id -u):$(id -g)" "$OUT" 2>/dev/null
 log "shots: $(find "$OUT/shots" -name '*.p[np]m' -o -name '*.png' | wc -l)"
-[[ -f "$OUT/share/agent-ready" ]]
+[[ -f "$OUT/share/agent-ready" && $failed == 0 ]]
