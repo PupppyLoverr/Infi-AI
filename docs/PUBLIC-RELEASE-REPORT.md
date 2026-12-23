@@ -57,6 +57,28 @@ CI evidence below. No full desktop feature pass is claimed.
   broad Wine/Reef support, AI services and agent isolation need independent
   validation before public sign-off. The 13-path Grok notch freeze passed.
 
+## Hosted retakes: eb9c8d505
+
+[Notch freeze](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51445019572)
+and [CI](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51445019587)
+passed, including both ISO builds and amd64 UEFI installation and reboot.
+All eight scenario groups exited zero. The [162 captures](https://github.com/PupppyLoverr/Infi-AI/tree/18f5ac834/docs/shots/consolidation/ci-latest)
+and [raw logs](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51445019587/artifacts/17714329596)
+are separate from the verified downloads above.
+
+- G6 shows the Dock below Settings. SP1 shows Spotlight.
+- SL1 shows the Qt Snap Layouts popover. SV1 shows Text Editor snapped
+  left with Calculator offered on the right, not yet selected.
+- T02–05 show GTK 3 Widget Factory, a GTK 4 dialog, Qt 6 settings and
+  XWayland xclock. These test apps were installed in the disposable VM.
+- Spotlight, wheel scrolling and Ask download checks passed. Bookmarks,
+  Files tags and notification reply remain screenshots only.
+
+Live session PSS missed both budgets: 414 MB idle (target 200 MB) and
+1,319 MB with apps (target 1,024 MB). Summed package Installed-Size was
+2,321 MiB (2.43 GB decimal; target 2.0 GB). These are not installed boot
+measurements. The successful workflow does not enforce these targets.
+
 ## Separate CI evidence: 84f63c103
 
 [Run 51429773663](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663)
