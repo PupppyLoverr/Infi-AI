@@ -126,7 +126,7 @@ SetupWindow::SetupWindow()
     m_root = root.get();
     View* p = m_root->pages;
     m_pages.resize(StepCount);
-    m_pages[Hello] = p->addChild<GreetingPage>(true, tr("Welcome to nexiloopOS. Let's set up your Mac-like Debian."));
+    m_pages[Hello] = p->addChild<GreetingPage>(true, tr("Welcome! Let's set up nexiloopOS."));
     m_pages[Language] = m_language = p->addChild<LanguagePage>();
     m_pages[Accessibility] = m_accessibility = p->addChild<OptionsPage>(
             tr("Accessibility"), tr("Turn on what helps now; every option is in Settings later."), "preferences-desktop-accessibility",
