@@ -6,10 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import com.nexiloop.nexios.home.Apps
 
 /** The softened wallpaper behind full-screen panels. Never a snapshot of app content. */
@@ -17,7 +15,7 @@ import com.nexiloop.nexios.home.Apps
 fun Frost(progress: Float) {
     val index = Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER)
     LaunchedEffect(index) { Backdrop.load(index) }
-    val wall = Backdrop.bitmap ?: return
+    val wall = Backdrop.haze ?: return
     val image = remember(wall) { wall.asImageBitmap() }
-    if (progress > 0f) Image(image, null, Modifier.fillMaxSize().blur(22.dp), contentScale = ContentScale.Crop, alpha = progress.coerceIn(0f, 1f))
+    if (progress > 0f) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = progress.coerceIn(0f, 1f))
 }

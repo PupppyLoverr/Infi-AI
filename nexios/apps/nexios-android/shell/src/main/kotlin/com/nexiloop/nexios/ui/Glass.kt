@@ -58,30 +58,35 @@ object GlassStyle {
 object Backdrop {
     var bitmap by mutableStateOf<Bitmap?>(null)
         private set
+    /** A much softer copy for full-screen panels, blurred once here instead of on every frame. */
+    var haze by mutableStateOf<Bitmap?>(null)
+        private set
     private var loaded = Int.MIN_VALUE
 
     suspend fun load(index: Int) {
         if (index == loaded && index >= 0) return
         loaded = index
-        bitmap = withContext(Dispatchers.IO) {
+        val (sharp, soft) = withContext(Dispatchers.IO) {
             Hidden.tryOr(null) {
                 val ctx = NexiApp.instance
                 val res = Apps.wallpapers.getOrNull(index)?.second
                 val full = if (res != null) BitmapFactory.decodeResource(ctx.resources, res, BitmapFactory.Options().apply { inScaled = false; inSampleSize = 4 })
                 else (WallpaperManager.getInstance(ctx).drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                full?.let { soften(it) }
-            }
+                full?.let { src -> soften(src, 140f, 2).let { it to soften(it, 70f, 7) } }
+            } ?: (null to null)
         }
+        bitmap = sharp
+        haze = soft
     }
 
-    private fun soften(src: Bitmap): Bitmap {
-        val k = 140f / minOf(src.width, src.height)
+    private fun soften(src: Bitmap, side: Float, passes: Int): Bitmap {
+        val k = side / minOf(src.width, src.height)
         val small = Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true).copy(Bitmap.Config.ARGB_8888, true)
         val w = small.width
         val h = small.height
         var a = IntArray(w * h)
         small.getPixels(a, 0, w, 0, 0, w, h)
-        repeat(2) {
+        repeat(passes) {
             a = blur(a, w, h, 1, 0)
             a = blur(a, w, h, 0, 1)
         }

@@ -640,7 +640,7 @@ private fun Tile(
         modifier.pressable(scaleTo = 0.88f, onLongClick = { onMenu(bounds) }) { onClick(bounds) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconSize = (Prefs.int("icon_size", 58).coerceIn(46, 64) - if (Prefs.int("columns", 4) == 5) 4 else 0).dp
+        val iconSize = (Prefs.int("icon_size", 58).coerceIn(46, 64) - when { LocalConfiguration.current.screenWidthDp >= 600 && LocalConfiguration.current.screenHeightDp >= 480 -> -10; Prefs.int("columns", 4) == 5 -> 4; else -> 0 }).dp
         Box(Modifier.padding(top = 6.dp).size(iconSize), contentAlignment = Alignment.Center) {
             if (glow > 0f) Box(
                 Modifier.size(60.dp).graphicsLayer { scaleX = 1f + 0.3f * glow; scaleY = 1f + 0.3f * glow; alpha = glow }

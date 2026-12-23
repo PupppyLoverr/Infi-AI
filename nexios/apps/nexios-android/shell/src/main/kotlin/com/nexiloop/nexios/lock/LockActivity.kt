@@ -173,6 +173,7 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = if (short || Media.active) 8.dp else 40.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.Bottom),
             ) {
+                if (Media.active) item(key = "music") { LockMusic(Modifier) }
                 items(list.take(6), key = { it.key }) { sbn -> NotificationCard(sbn, onOpen = onUnlock) }
             } else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.BottomCenter) {
                 // Icons only: which apps have something waiting, without showing what it says.
@@ -185,7 +186,7 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                     }
                 }
             }
-            if (Media.active && !short) LockMusic(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).widthIn(max = 480.dp))
+            if (Media.active && !short && (LockStyle.notif != 0 || secure)) LockMusic(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).widthIn(max = 480.dp))
             Box(Modifier.padding(bottom = 16.dp), Alignment.Center) {
                 LockShortcuts { s -> if (s.needsUnlock) onUnlockThen { s.run?.invoke(ctx) } else s.run?.invoke(ctx) }
                 T("Swipe up to unlock", Nexi.type.label, Color.White.copy(alpha = 0.92f))
