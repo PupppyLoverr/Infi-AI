@@ -316,7 +316,7 @@ private fun IslandHost(barH: Dp) {
                             scaleTo = 0.97f,
                             onLongClick = { Island.expanded = !Island.expanded },
                         ) {
-                            if (Island.expanded) Island.expanded = false else openIsland(first)
+                            if (Island.expanded) { if (first.kind == IslandKind.Call) openIsland(first); Island.expanded = false } else openIsland(first)
                         },
                 ) {
                     AnimatedContent(

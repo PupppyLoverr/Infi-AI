@@ -213,16 +213,7 @@ private fun MusicApp(nowOpen: Boolean, setNow: (Boolean) -> Unit) {
                                 T("Music", Nexi.type.display, modifier = Modifier.weight(1f))
                                 RoundButton(Icons.Search, c.surface, c.text, 44.dp) { searching = true }
                             }
-                            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Songs", "Albums", "Artists").forEachIndexed { i, name ->
-                                    val on by animateFloatAsState(if (tab == i) 1f else 0f, Motion.snappy(), label = "chip")
-                                    Box(
-                                        Modifier.height(40.dp).clip(CircleShape).background(c.surfaceHigh).background(c.accent.copy(alpha = on))
-                                            .pressable(scaleTo = 0.94f) { tab = i }.padding(horizontal = 18.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) { T(name, Nexi.type.label, if (tab == i) c.onAccent else c.textDim) }
-                                }
-                            }
+                            com.nexiloop.nexios.ui.Segmented(listOf("Songs", "Albums", "Artists"), tab, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
                             when {
                                 !Music.loaded -> Box(Modifier.fillMaxSize())
                                 Music.tracks.isEmpty() -> Empty(Icons.Music, "No music yet", "Songs in the Music folder show up here")

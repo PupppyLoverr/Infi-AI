@@ -331,14 +331,7 @@ private fun GalleryApp() {
             album == null && selected.isEmpty(), Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
         ) {
-            Row(Modifier.navigationBarsPadding().padding(bottom = 14.dp).clip(CircleShape).background(c.surfaceHigh).padding(5.dp)) {
-                listOf("Photos", "Albums").forEachIndexed { i, name ->
-                    Box(
-                        Modifier.clip(CircleShape).background(if (tab == i) c.accent else Color.Transparent).pressable(haptic = true) { tab = i }
-                            .padding(horizontal = 26.dp, vertical = 12.dp),
-                    ) { T(name, Nexi.type.label, if (tab == i) c.onAccent else c.textDim) }
-                }
-            }
+            com.nexiloop.nexios.ui.TabBar(listOf(Icons.Image to "Photos", Icons.Layers to "Albums"), tab, Modifier.navigationBarsPadding()) { tab = it }
         }
         AnimatedVisibility(
             selected.isNotEmpty(), Modifier.align(Alignment.BottomCenter),
