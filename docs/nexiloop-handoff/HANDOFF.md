@@ -165,3 +165,22 @@ Dock: ~/.config/cutefish/shell.conf Pinned = filemanager, terminal, ask, nexiloo
 - Correction: system-software-install.svg IS in the Cutefish theme. It is Cutefish's own "software installer" icon, a gear with a wrench, which is what the 5th dock slot shows. The App Store was pinned all along.
 - 1079895eb: new os/cutefish/icons/src/apps/scalable/nexiloop-store.svg (blue shop front), and nexiloop-store.desktop now has Icon=nexiloop-store. Not built in CI and not in the ISO yet.
 - packagekitd and ModemManager: neither is enabled at boot in the 9a439b89c image (no wants links in the squashfs), and both have D-Bus activation files, so they started on demand. The App Store uses apt-get/flatpak directly, but the cutefish framework has a PackageKit client. Left unchanged, since they already start on demand.
+
+## Session 23 Dec 2026 (K22 for Aarav)
+
+Commits pushed to `grok-consolidation-of-branches-rewrite`:
+- `8e803d70a` Settings: unified on `cupertino-settings` across Dock, Shell, Files, and Launchpad (`-m` compat, deduplicated Dock pins, single `Settings` entry).
+- `46e594728` Perf: zero-sacrifice RAM & latency tuning (toolkit on-demand GPU+fonts for `calendar-reminders`, `clock-alarms`, `session`, `appruntime`; `MALLOC_ARENA_MAX=2` + trim/mmap thresholds; capped shader cache; PackageKit on-demand + 30 s idle shutdown; Chromium native Wayland + renderer cap; mpv fast/bounded cache).
+- `d2decd6a3` WM: Snap Layouts on CSD minimize/zoom buttons for all resizable CSD windows; register quarter/third snap zones as snapped state with restore bounds.
+
+CI & ISO builds (for `d2decd6a3`):
+- `nexiloopOS packages` run `51223297354`: PASSED (all 4 jobs: Rust amd64/arm64 + Forks amd64/arm64). URL: https://github.com/PupppyLoverr/Infi-AI/actions/runs/51223297354
+- `nexiloopOS Debian ISO` run `51228724694` (`workflow_dispatch`): `ISO amd64` PASSED, `ISO arm64` PASSED; `Boot and scenarios (amd64, KVM, llvmpipe)` and `UEFI install and installed boot (amd64, KVM)` were still running at the 1:44 PM AEDT cutoff. URL: https://github.com/PupppyLoverr/Infi-AI/actions/runs/51228724694
+- Artifacts (GitHub Actions zip digests, expire 30 Dec 2026 ~1:35 PM AEDT):
+  - `nexiloopOS-debian13-amd64` (1,317,663,271 bytes): https://github.com/PupppyLoverr/Infi-AI/actions/runs/51228724694/artifacts/17619765969 (artifact zip sha256: `53f7f3301d2319db01c641910aa1abcf58f3f02cbac33437e433ce26729d9913`)
+  - `nexiloopOS-debian13-arm64` (1,335,603,409 bytes): https://github.com/PupppyLoverr/Infi-AI/actions/runs/51228724694/artifacts/17619702360 (artifact zip sha256: `5313f46a83891f2a9dfbd313c61afaa9e12b7582f7627d229fc43da8a77e87e6`)
+  - `nexiloopOS-debian13-arm64-utm` (2,186 bytes): https://github.com/PupppyLoverr/Infi-AI/actions/runs/51228724694/artifacts/17619277380 (artifact zip sha256: `9519013fa2aecebc3982937f756c4786fac8e4f67a4c1df8b0dc0f0e0a7b0f77`)
+
+Verification status at 1:44 PM AEDT cutoff:
+- Local TCG VM boot and idle/10-app RAM measurement were NOT completed before the cutoff: the amd64 artifact finished uploading at 1:36:51 PM AEDT, and the local `gh run download` extraction into `/workspace/nexiloop-usertest/iso/` aborted on an existing `ours-used.txt` at 1:39:34 PM AEDT, leaving too little time for a re-download and 3–4 minute TCG boot.
+- Still to verify on the `d2decd6a3` ISO: idle RAM and 10-app RAM measurements, duplicate Settings consolidation, CSD Snap Layouts, quarter/third snap restore, App Store shop-front icon, Windows 11 taskbar, mac/linux window buttons, and Chromium/mpv/Settings responsiveness.
