@@ -33,26 +33,33 @@ const WIDTH: f64 = 1180.;
 const HEIGHT: f64 = 760.;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // The session server, or a pane's client to it.
-    let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--session-daemon") {
-        session::daemon();
+    let mut args = std::env::args_os().skip(1);
+    let mode = args.next();
+    if mode.as_deref().is_some_and(|a| a == "--session-daemon") {
+        session::daemon(args.collect());
     }
-    if let Some(at) = args.iter().position(|a| a == "--attach") {
-        let id = args.get(at + 1).cloned().unwrap_or_default();
+    if mode.as_deref().is_some_and(|a| a == "--attach") {
+        let id = args.next().unwrap_or_default();
         let cwd = args
-            .iter()
-            .position(|a| a == "--cwd")
-            .and_then(|at| args.get(at + 1).cloned())
+            .skip_while(|a| a != "--cwd")
+            .nth(1)
             .unwrap_or_default();
-        session::attach(&id, &cwd);
+        session::attach(&id.to_string_lossy(), &cwd.to_string_lossy());
     }
     // nexiloop: one window owns the saved layout and its sessions; a second app
     // started while it runs (Ctrl+Alt+T again, or a launcher that started it
     // twice) gets state of its own, so neither restores the other's panes as
     // its own nor ends the other's shells on a fresh start.
-    session::claim_instance();
-    session::ensure_daemon();
+    if mode.as_deref().is_some_and(|a| a == "-e") {
+        let argv: Vec<_> = args.collect();
+        if argv.first().is_none_or(|program| program.is_empty()) {
+            return Err("usage: nexiloop-terminal -e COMMAND [ARG ...]".into());
+        }
+        session::command_instance(&argv)?;
+    } else {
+        session::claim_instance();
+        session::ensure_daemon();
+    }
     zgx_desktop::resolve_terminal_processes(session::resolve);
     // The interface: compiled in (`terminal-bundle`, as it ships), unless
     // `ZGX_SCRIPTS=source` asks for the source tree's; without it, the

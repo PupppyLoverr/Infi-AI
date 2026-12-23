@@ -14,11 +14,12 @@
 //! payload. JSON for control; raw bytes for input and output.
 use std::{
     collections::HashMap,
-    ffi::CString,
+    ffi::{CStr, CString, OsStr, OsString},
     io::{self, Read, Write},
     os::{
         fd::RawFd,
         unix::{
+            ffi::OsStrExt,
             net::{UnixListener, UnixStream},
             process::CommandExt,
         },
@@ -83,6 +84,27 @@ pub fn claim_instance() {
     }
 }
 
+pub fn command_instance(argv: &[OsString]) -> io::Result<()> {
+    let base = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let mut pattern = CString::new(base.join("nexiloop-terminal-XXXXXX").as_os_str().as_bytes())?.into_bytes_with_nul();
+    // SAFETY: mkdtemp receives a writable, terminated template, and sets mode 0700.
+    let path = unsafe { libc::mkdtemp(pattern.as_mut_ptr().cast()) };
+    if path.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let path = unsafe { OsStr::from_bytes(CStr::from_ptr(path).to_bytes()) };
+    // SAFETY: only called from main before threads start.
+    unsafe { std::env::set_var("ZGX_TERMINAL_DIR", path) };
+    ensure_daemon_for(argv);
+    if UnixStream::connect(socket_path()).is_err() {
+        let _ = std::fs::remove_dir_all(path);
+        return Err(io::Error::other("could not start the terminal session server"));
+    }
+    Ok(())
+}
+
 /// `None` when this process now holds `state`'s lock (for good), else the
 /// directory of its own under `runtime` it is to use instead.
 fn claim_in(state: &std::path::Path, runtime: &std::path::Path, pid: u32) -> Option<PathBuf> {
@@ -132,6 +154,10 @@ fn read_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {
 
 /// Start the server unless one is listening.
 pub fn ensure_daemon() {
+    ensure_daemon_for(&[]);
+}
+
+fn ensure_daemon_for(initial_command: &[OsString]) {
     if UnixStream::connect(socket_path()).is_ok() {
         return;
     }
@@ -142,6 +168,7 @@ pub fn ensure_daemon() {
     let mut command = std::process::Command::new(exe);
     command
         .arg("--session-daemon")
+        .args(initial_command)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -769,12 +796,13 @@ impl Live {
 struct Server {
     sessions: HashMap<String, Arc<Session>>,
     empty_since: Option<Instant>,
+    initial_command: Option<Vec<OsString>>,
 }
 type Shared = Arc<Mutex<Server>>;
 static TOKENS: AtomicU64 = AtomicU64::new(1);
 
 /// Run the server: one per user, until it has had no sessions for a while.
-pub fn daemon() -> ! {
+pub fn daemon(initial_command: Vec<OsString>) -> ! {
     let _ = std::fs::create_dir_all(dir());
     let path = socket_path();
     if UnixStream::connect(&path).is_ok() {
@@ -789,6 +817,7 @@ pub fn daemon() -> ! {
     unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
     let server: Shared = Arc::new(Mutex::new(Server {
         empty_since: Some(Instant::now()),
+        initial_command: (!initial_command.is_empty()).then_some(initial_command),
         ..Default::default()
     }));
     // Leave once there has been nothing to keep for a while.
@@ -1142,7 +1171,8 @@ fn attach_client(mut stream: UnixStream, server: Shared, id: &str, hello: &serde
         match guard.sessions.get(id) {
             Some(session) => session.clone(),
             None => {
-                let Some(session) = spawn(hello, cols, rows) else {
+                let command = guard.initial_command.take();
+                let Some(session) = spawn(hello, cols, rows, command.as_deref()) else {
                     let _ = write_frame(&mut stream, EXIT, &[127]);
                     return;
                 };
@@ -1389,7 +1419,7 @@ fn write_all(fd: RawFd, mut bytes: &[u8]) {
 
 /// A login shell on a new pseudo-terminal, in the terminal's environment
 /// (Ghostty's TERM and shell integration included).
-fn spawn(hello: &serde_json::Value, cols: u16, rows: u16) -> Option<Session> {
+fn spawn(hello: &serde_json::Value, cols: u16, rows: u16, command: Option<&[OsString]>) -> Option<Session> {
     let mut env: Vec<(String, String)> = hello["env"]
         .as_array()
         .map(|pairs| {
@@ -1411,7 +1441,7 @@ fn spawn(hello: &serde_json::Value, cols: u16, rows: u16) -> Option<Session> {
     let name = shell.rsplit('/').next().unwrap_or("zsh").to_owned();
     // Ghostty's zsh integration (prompt marks, the directory, titles), as it
     // sets it up for a zsh of its own.
-    if name == "zsh"
+    if command.is_none() && name == "zsh"
         && let Some(resources) = var(&env, "GHOSTTY_RESOURCES_DIR")
     {
         if let Some(zdotdir) = var(&env, "ZDOTDIR") {
@@ -1425,9 +1455,24 @@ fn spawn(hello: &serde_json::Value, cols: u16, rows: u16) -> Option<Session> {
     }
     let cwd = hello["cwd"].as_str().unwrap_or_default();
     let cwd = CString::new(if cwd.is_empty() { "/" } else { cwd }).ok()?;
-    let path = CString::new(shell.clone()).ok()?;
-    let argv0 = CString::new(format!("-{name}")).ok()?;
-    let argv = [argv0.as_ptr(), std::ptr::null()];
+    let (paths, arguments) = if let Some(command) = command {
+        let program = command.first()?;
+        let paths = if program.as_bytes().contains(&b'/') {
+            vec![PathBuf::from(program)]
+        } else {
+            let search = var(&env, "PATH").unwrap_or_else(|| "/bin:/usr/bin".into());
+            std::env::split_paths(&search).map(|dir| dir.join(program)).collect()
+        };
+        let paths = paths.into_iter().map(|p| CString::new(p.as_os_str().as_bytes()))
+            .collect::<Result<Vec<_>, _>>().ok()?;
+        let arguments = command.iter().map(|arg| CString::new(arg.as_bytes()))
+            .collect::<Result<Vec<_>, _>>().ok()?;
+        (paths, arguments)
+    } else {
+        (vec![CString::new(shell).ok()?], vec![CString::new(format!("-{name}")).ok()?])
+    };
+    let mut argv: Vec<_> = arguments.iter().map(|arg| arg.as_ptr()).collect();
+    argv.push(std::ptr::null());
     let envs: Vec<CString> = env
         .iter()
         .filter_map(|(k, v)| CString::new(format!("{k}={v}")).ok())
@@ -1461,7 +1506,9 @@ fn spawn(hello: &serde_json::Value, cols: u16, rows: u16) -> Option<Session> {
         // and `_exit` are async-signal-safe and allocate nothing.
         unsafe {
             libc::chdir(cwd.as_ptr());
-            libc::execve(path.as_ptr(), argv.as_ptr(), envp.as_ptr());
+            for path in &paths {
+                libc::execve(path.as_ptr(), argv.as_ptr(), envp.as_ptr());
+            }
             libc::_exit(127);
         }
     }
@@ -1521,6 +1568,21 @@ fn arguments(pid: libc::pid_t) -> Option<Vec<String>> {
 mod hang_up_tests {
     use super::*;
 
+    #[test]
+    fn command_argv_reaches_the_pty_without_shell_expansion() {
+        let hello = serde_json::json!({ "env": [["PATH", "/usr/bin:/bin"]] });
+        let argv = ["printf", "<%s>", "$HOME; * ' \"", "", "--session-daemon"]
+            .map(OsString::from);
+        let session = spawn(&hello, 80, 24, Some(&argv)).unwrap();
+        let status = reap_shell(&session);
+        assert!(libc::WIFEXITED(status));
+        assert_eq!(libc::WEXITSTATUS(status), 0);
+        let mut buf = [0u8; 128];
+        let count = unsafe { libc::read(session.master, buf.as_mut_ptr().cast(), buf.len()) };
+        assert!(count > 0);
+        assert_eq!(&buf[..count as usize], b"<$HOME; * ' \"><><--session-daemon>");
+    }
+
     /// A shell ignoring its hang-up is killed two seconds later, with its
     /// group, while it is unreaped (its group's id its own), and reaped
     /// only then; once it is reaped, a hang-up signals nothing.
@@ -1533,7 +1595,7 @@ mod hang_up_tests {
         std::fs::write(&shell, "#!/bin/sh\ntrap '' HUP\nsleep 30\n").unwrap();
         std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
         let hello = serde_json::json!({ "env": [["SHELL", shell.to_str().unwrap()]] });
-        let session = Arc::new(spawn(&hello, 80, 24).unwrap());
+        let session = Arc::new(spawn(&hello, 80, 24, None).unwrap());
         // Time for the shell to ignore the hang-up.
         thread::sleep(Duration::from_millis(500));
         let started = Instant::now();
