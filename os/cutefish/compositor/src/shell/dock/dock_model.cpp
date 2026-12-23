@@ -96,12 +96,27 @@ static std::string defaultTerminal()
     return id;
 }
 
+static std::string defaultSettings()
+{
+    return std::filesystem::exists("/usr/share/applications/cupertino-settings.desktop") ? "cupertino-settings"
+                                                                                         : "cutefish-settings";
+}
+
 static void useDefaultTerminal(std::vector<std::string> &ids)
 {
+    const std::string terminal = defaultTerminal();
+    const std::string settingsApp = defaultSettings();
+    std::vector<std::string> deduped;
+    deduped.reserve(ids.size());
     for (std::string &id : ids) {
         if (id == "cutefish-terminal" || id == "nexiloop-terminal")
-            id = defaultTerminal();
+            id = terminal;
+        else if (id == "cutefish-settings" || id == "cupertino-settings")
+            id = settingsApp;
+        if (std::find(deduped.begin(), deduped.end(), id) == deduped.end())
+            deduped.push_back(id);
     }
+    ids = std::move(deduped);
 }
 
 const std::vector<std::string> &defaults()

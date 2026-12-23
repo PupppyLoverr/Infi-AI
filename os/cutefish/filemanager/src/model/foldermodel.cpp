@@ -1370,7 +1370,10 @@ void FolderModel::openInTerminal()
 
 void FolderModel::openChangeWallpaperDialog()
 {
-    launcher::startCommand({"cutefish-settings", "-m", "background"});
+    if (::access("/usr/bin/cupertino-settings", X_OK) == 0)
+        launcher::startCommand({"cupertino-settings", "--pane", "wallpaper"});
+    else
+        launcher::startCommand({"cutefish-settings", "-m", "background"});
 }
 
 void FolderModel::openDeleteDialog()

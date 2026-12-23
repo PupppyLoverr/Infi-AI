@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use cupertino_settings::{about_app, shell, sidebar, PaneId};
 
-const USAGE: &str = "usage: cupertino-settings [--pane PANE-ID | --about]";
+const USAGE: &str = "usage: cupertino-settings [--pane PANE-ID | -m MODULE | --about]";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Launch {
@@ -14,7 +14,33 @@ enum Launch {
     About,
 }
 
-/// The pane the window opens on: `--pane PANE-ID`, else the first sidebar row (approximate, §4.1).
+/// Map legacy cutefish-settings `-m <module>` names to a Cupertino pane id so callers
+/// (Menu Bar, Spotlight, Files, Dock) open the single Settings app directly on the right page.
+fn pane_from_module(module: &str) -> Option<PaneId> {
+    if let Some(id) = PaneId::from_key(module) {
+        return Some(id);
+    }
+    let mapped = match module {
+        "wlan" | "wifi" => "wi-fi",
+        "ethernet" | "proxy" | "hotspot" => "network",
+        "background" => "wallpaper",
+        "dock" | "hotcorners" => "desktop-dock",
+        "display" => "displays",
+        "menubar" => "menu-bar",
+        "accounts" | "fingerprint" => "users",
+        "touchpad" | "touchscreen" => "trackpad",
+        "defaultapps" => "default-apps",
+        "about" | "datetime" | "language" | "softwareupdate" | "licenses" => "general",
+        "power" => "battery",
+        "fonts" | "icontheme" | "cursortheme" => "appearance",
+        "keyboardlayout" | "shortcuts" => "keyboard",
+        "lockscreen" => "lock-screen",
+        other => other,
+    };
+    PaneId::from_key(mapped)
+}
+
+/// The pane the window opens on: `--pane PANE-ID` or `-m MODULE`, else the first sidebar row (approximate, §4.1).
 fn options(mut args: impl Iterator<Item = String>) -> Result<Launch, String> {
     let mut pane = None;
     let mut about = false;
@@ -24,6 +50,13 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Launch, String> {
             "--pane" => {
                 let id = args.next().ok_or("--pane needs a pane id")?;
                 pane = Some(PaneId::from_key(&id).ok_or_else(|| format!("unknown pane {id}"))?);
+            }
+            "-m" | "--module" => {
+                let module = args.next().ok_or("-m needs a module name")?;
+                pane = pane_from_module(&module);
+            }
+            other if other.starts_with("-m=") => {
+                pane = pane_from_module(&other[3..]);
             }
             other => return Err(format!("unexpected argument {other}")),
         }

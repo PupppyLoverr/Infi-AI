@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=System Settings
+Name=Settings
 Comment=nexiloopOS settings
 Exec=cupertino-settings
 Icon=preferences-system

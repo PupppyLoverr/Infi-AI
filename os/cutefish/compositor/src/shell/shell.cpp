@@ -7,6 +7,7 @@
 #include <malloc.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <chrono>
 
 #include "base/dbus.h"
@@ -215,7 +216,9 @@ void Shell::openSettings(const std::vector<std::string> &arguments)
 {
     const std::string token = m_environment.createActivationToken ? m_environment.createActivationToken()
                                                                   : std::string();
-    ApplicationLauncher::startDetached("cutefish-settings", arguments,
+    const std::string app =
+            std::filesystem::exists("/usr/bin/cupertino-settings") ? "cupertino-settings" : "cutefish-settings";
+    ApplicationLauncher::startDetached(app, arguments,
                                        token.empty() ? std::vector<std::string>()
                                                      : std::vector<std::string> {"XDG_ACTIVATION_TOKEN=" + token});
 }
@@ -237,7 +240,7 @@ base::Rect Shell::workArea(const Output &output) const
 
 void Shell::releaseFreedMemorySoon()
 {
-    m_trimTimer.start(std::chrono::seconds(10));
+    m_trimTimer.start(std::chrono::seconds(3));
 }
 
 void Shell::addWindow(ShellWindow *window)
