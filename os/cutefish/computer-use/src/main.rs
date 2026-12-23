@@ -57,7 +57,7 @@ const READ_ONLY_TOOLS: &[&str] = &[
 const MAX_CLIPBOARD_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ACTION_STEPS: usize = 50;
 
-const INSTRUCTIONS: &str = "Controls the Cutefish desktop the user is sitting at. \
+const INSTRUCTIONS: &str = "Controls the nexiloop desktop the user is sitting at. \
 Take a screenshot first: every x and y is a pixel of the latest screenshot. \
 A screenshot of one window shows it at full resolution in fewer pixels. \
 Use zoom to read small text. Prefer open_application, open and \

@@ -11,7 +11,7 @@
 int main(int argc, char *argv[])
 {
     cutefish::base::CommandLineParser parser;
-    parser.setApplicationDescription("Installs the live system on a disk, for cutefish-installer.");
+    parser.setApplicationDescription("Installs the live nexiloopOS system on a disk.");
     parser.addHelpOption();
     parser.addOption({"squashfs", "The live system image.", "file"});
     parser.addOption({"medium", "The live medium, with the boot loader packages.", "directory"});

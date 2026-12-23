@@ -1,5 +1,5 @@
 [Unit]
-Description=nexiloop settings bridge (Cupertino Settings -> Cutefish)
+Description=nexiloop desktop settings bridge
 # Started by the session (the autostart entry starts this unit) or by D-Bus activation of one of
 # the names it serves; restarted if it fails, which the old plain autostart never was.
 PartOf=graphical-session.target
