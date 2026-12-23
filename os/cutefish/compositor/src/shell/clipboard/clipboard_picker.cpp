@@ -97,6 +97,7 @@ void ClipboardPicker::open()
         return;
     m_hadKeyboard = false;
     place();
+    m_glassDark = -1; // the material or glass level may have changed since the last open
     applyGlass();
     m_view->reset();
     // Mapping a picker takes the keyboard grab.

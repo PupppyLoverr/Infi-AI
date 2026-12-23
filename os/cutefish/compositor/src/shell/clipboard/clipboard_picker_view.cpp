@@ -586,6 +586,9 @@ void ClipboardPickerView::paint(ui::Painter &painter)
     const ui::Color ink = hairlineColor();
     painter.drawRoundedRect({double(kPadding), double(kPadding + kHeaderHeight), width - 2 * kPadding, 1}, {}, ink);
     const double bodyY = kPadding + kHeaderHeight + 1 + kPadding;
+    // The list and preview divider only when there is a list: it would run through the empty message.
+    if (m_history.model().count() == 0)
+        return;
     const double listWidth = std::floor((width - 2 * kPadding - 1) / 2) - kPadding;
     painter.drawRoundedRect({kPadding + listWidth + kPadding, bodyY, 1, geometry().height - bodyY - kPadding}, {},
                             ink);
