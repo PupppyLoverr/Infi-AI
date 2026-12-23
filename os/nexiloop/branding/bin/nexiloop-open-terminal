@@ -14,7 +14,24 @@ find_entry() {
 }
 entry=$(find_entry "$id") || entry=$(find_entry nexiloop-terminal.desktop) || entry=$(find_entry cutefish-terminal.desktop) || {
   echo "nexiloop-open-terminal: no terminal installed" >&2; exit 1; }
-cmd=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Exec=//p}' "$entry" | head -n1 | sed 's/ *%[fFuUdDnNickvm]//g; s/%%/%/g')
+cmd=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Exec=//p}' "$entry" | head -n1)
 [ -n "$cmd" ] || { echo "nexiloop-open-terminal: $entry has no Exec" >&2; exit 1; }
-# Parse the desktop entry as before, but expand the caller's arguments only afterwards.
-eval "exec $cmd \"\$@\""
+exec python3 -c '
+import os
+import re
+import shlex
+import sys
+
+try:
+    fields = shlex.split(sys.argv[1])
+    command = []
+    for field in fields:
+        expanded = re.sub(r"%([%fFuUdDnNickvm])", lambda m: "%" if m[1] == "%" else "", field)
+        if expanded or not field:
+            command.append(expanded)
+    if not command or not command[0]:
+        raise ValueError("desktop entry has no executable")
+    os.execvp(command[0], command + sys.argv[2:])
+except (OSError, ValueError) as error:
+    sys.exit(f"nexiloop-open-terminal: {error}")
+' "$cmd" "$@"

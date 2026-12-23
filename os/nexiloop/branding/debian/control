@@ -8,10 +8,10 @@ Rules-Requires-Root: no
 
 Package: nexiloop-branding
 Architecture: all
-Depends: ${misc:Depends}, cutefish-wallpapers, base-files, cutefish-release
+Depends: ${misc:Depends}, cutefish-wallpapers, base-files, cutefish-release, python3
 Recommends: plymouth, plymouth-themes
 Description: nexiloopOS branding: os-release, wallpapers, boot splash, greetings
- The nexiloop identity on top of the Cutefish desktop: os-release, the five
- nexiloop wallpapers (listed in Cutefish's wallpaper picker, wave is the
+ The nexiloop desktop identity: os-release, the five
+ nexiloop wallpapers (listed in the wallpaper picker, wave is the
  default), the pixel nL Plymouth theme with rotating greetings, and the
  greetings list shared by the boot splash, login screen and Setup Assistant.
