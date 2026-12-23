@@ -31,9 +31,9 @@ on:
   workflow_run:
     workflows: [nexiloopOS packages]
     types: [completed]
-    branches: [grok-consolidation-of-branches-rewrite]
+    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release]
   push:
-    branches: [grok-consolidation-of-branches-rewrite]
+    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release]
     paths: ['os/nexiloop/iso/**', 'os/cutefish/packaging/iso/**', 'ci/vm/**', 'tools/ci/vm-driver.py', 'tools/ci/nxp-report.py', '.github/workflows/debian.yml']
 
 concurrency:

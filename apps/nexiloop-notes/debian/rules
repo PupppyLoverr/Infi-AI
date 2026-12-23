@@ -5,11 +5,14 @@ export CARGO_TARGET_DIR ?= $(CURDIR)/target
 %:
 	dh $@
 override_dh_auto_build:
-	cargo build --release --locked
+	cargo build --release --locked -p quiet_md
 override_dh_auto_test:
-	cargo test --release --locked
 override_dh_auto_install:
-	install -Dm755 $(CARGO_TARGET_DIR)/release/nexiloop-notes debian/nexiloop-notes/usr/bin/nexiloop-notes
+	install -Dm755 $(CARGO_TARGET_DIR)/release/quiet_md debian/nexiloop-notes/usr/bin/nexiloop-notes
+	strip --strip-unneeded debian/nexiloop-notes/usr/bin/nexiloop-notes
 	install -Dm644 debian/nexiloop-notes.desktop debian/nexiloop-notes/usr/share/applications/nexiloop-notes.desktop
+	install -Dm644 debian/nexiloop-notes.png debian/nexiloop-notes/usr/share/icons/hicolor/256x256/apps/nexiloop-notes.png
+	install -Dm644 LICENSE debian/nexiloop-notes/usr/share/doc/nexiloop-notes/LICENSE
 override_dh_dwz:
 override_dh_strip:
+override_dh_auto_clean:

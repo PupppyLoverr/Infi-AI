@@ -7,7 +7,7 @@ name: nexiloopOS packages
 on:
   workflow_dispatch:
   push:
-    branches: [grok-consolidation-of-branches-rewrite]
+    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release]
     paths:
       - 'os/cutefish/toolkit/**'
       - 'os/cutefish/compositor/**'
