@@ -37,6 +37,8 @@ use crate::settings::{File, Settings};
 pub enum ControlId {
     /// A read-only row of a live reading (battery, network devices): it changes nothing.
     Reading,
+    DesktopWidget(usize),
+    DesktopWidgetSize,
     Appearance,
     ShowScrollBars,
     /// What a click in a scroll bar's track off the knob does.
@@ -1140,6 +1142,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
             sections.push(crate::pane_extras::windows_section(settings));
             sections.extend(crate::pane_extras::browser_section(live));
             sections.insert(0, crate::pane_notch::dock_layout_section(settings));
+            sections.insert(1, pane_extras::desktop_widgets_section(settings));
             sections.push(Section {
                 header: header("Hot Corners"),
                 rows: corners,
@@ -3162,6 +3165,25 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
             vec![Effect::Service(Call::SetBluetoothPowered(bool_of(value)))]
         }
         ControlId::Reading => Vec::new(),
+        ControlId::DesktopWidget(i) => {
+            let Some(&name) = cupertino_defaults::dock::DESKTOP_WIDGETS.get(i) else {
+                return Vec::new();
+            };
+            let mut widgets = pane_extras::desktop_widget_list(settings);
+            widgets.retain(|widget| widget != name);
+            if bool_of(value) {
+                widgets.push(name.into());
+            }
+            settings.dock.desktop_widgets = Some(widgets);
+            store(File::Dock)
+        }
+        ControlId::DesktopWidgetSize => {
+            let Some(&size) = cupertino_defaults::dock::DESKTOP_WIDGET_SIZES.get(index_of(value)) else {
+                return Vec::new();
+            };
+            settings.dock.desktop_widget_size = Some(size.into());
+            store(File::Dock)
+        }
         ControlId::More(more) => crate::pane_more::change(more, value, settings, live),
         ControlId::Notch(n) => crate::pane_notch::change(n, value, settings),
         ControlId::BluetoothDevice(i) => {

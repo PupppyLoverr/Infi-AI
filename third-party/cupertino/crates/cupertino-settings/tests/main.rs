@@ -6,3 +6,4 @@ mod compat;
 mod notch;
 mod services;
 mod turns;
+mod desktop_widgets;

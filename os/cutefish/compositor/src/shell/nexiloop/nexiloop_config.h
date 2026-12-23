@@ -22,6 +22,7 @@ public:
     std::string value(const std::string &key, const std::string &fallback = {});
     double number(const std::string &key, double fallback);
     bool flag(const std::string &key, bool fallback);
+    long long revision();
 
     // Tests and the bridge test point this elsewhere.
     void setPathForTesting(std::string path);
@@ -33,6 +34,9 @@ private:
     long long m_mtime = -1;
     std::map<std::string, std::string> m_values;
 };
+
+// Sets `key = value` in a Cupertino flat conf file (what Settings writes), keeping the other lines.
+bool writeCupertino(const std::string &file, const std::string &key, const std::string &value);
 
 } // namespace cutefish::shell::nexiloop
 

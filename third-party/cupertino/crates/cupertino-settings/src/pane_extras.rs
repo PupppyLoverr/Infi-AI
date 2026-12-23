@@ -4,7 +4,7 @@
 use cupertino_defaults::appearance::{
     time_text, Accent, Highlight, Minutes, ScrollClick, SidebarIcons, TitlebarAction,
 };
-use cupertino_defaults::dock::StackStyle;
+use cupertino_defaults::dock::{StackStyle, DESKTOP_WIDGETS, DESKTOP_WIDGET_SIZES};
 
 use crate::controls::{Control, SwatchKind};
 use crate::live::Live;
@@ -274,6 +274,34 @@ pub fn appearance_sections(settings: &Settings, dark: bool) -> Vec<Section> {
             None,
         ),
     ]
+}
+
+pub(crate) fn desktop_widget_list(settings: &Settings) -> Vec<String> {
+    settings.dock.desktop_widgets.clone().unwrap_or_else(|| vec!["calendar".into(), "weather".into()])
+}
+
+pub fn desktop_widgets_section(settings: &Settings) -> Section {
+    let labels = ["Calendar", "Weather", "Battery", "System", "World Clock", "Reminders", "Notes", "Now Playing", "Photos", "Hi-Fi"];
+    let shown = desktop_widget_list(settings);
+    let size = settings.dock.desktop_widget_size.as_deref().unwrap_or("medium");
+    let mut rows = vec![row(
+        ControlId::DesktopWidgetSize,
+        "Widget size",
+        Control::Segmented {
+            segments: vec!["Small", "Medium", "Large"],
+            selected: DESKTOP_WIDGET_SIZES.iter().position(|&choice| choice == size).unwrap_or(1),
+        },
+        Backend::Key(File::Dock, "DesktopWidgetSize"),
+    )];
+    rows.extend(DESKTOP_WIDGETS.iter().zip(labels).enumerate().map(|(i, (name, label))| {
+        row(
+            ControlId::DesktopWidget(i),
+            label,
+            Control::Switch { on: shown.iter().any(|widget| widget == name) },
+            Backend::Key(File::Dock, "DesktopWidgets"),
+        )
+    }));
+    section(Some("Desktop Widgets"), rows, None)
 }
 
 /// The extra rows of the Dock section and the windows and browser sections of Desktop & Dock.
