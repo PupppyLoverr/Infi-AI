@@ -84,6 +84,7 @@ public:
     void startCaptureMode() override { captures.push_back("capture-mode"); }
     void stopScreenRecording() override { captures.push_back("stop-recording"); }
     void toggleClipboardHistory() override { ++clipboardHistoryToggles; }
+    void toggleSpotlight() override { ++spotlightToggles; }
     void mediaPlayPause() override { media.push_back("media-play-pause"); }
     void mediaPause() override { media.push_back("media-pause"); }
     void mediaPrevious() override { media.push_back("media-previous"); }
@@ -100,6 +101,7 @@ public:
 
     int appListToggles = 0;
     int clipboardHistoryToggles = 0;
+    int spotlightToggles = 0;
     std::vector<std::string> captures;
     std::vector<std::string> levels;
     std::vector<std::string> media;
@@ -1084,6 +1086,17 @@ TEST_F(AcceleratorTest, ScreenCaptureKeysGoToTheShellUnderBothConventions)
         EXPECT_NE(static_cast<uint32_t>(KEY_4), code);
         EXPECT_NE(static_cast<uint32_t>(KEY_5), code);
     }
+}
+
+TEST_F(AcceleratorTest, SuperSpaceTogglesSpotlightOnceAndNotTheLaunchpad)
+{
+    chord({KEY_LEFTMETA}, KEY_SPACE);
+    EXPECT_EQ(1, delegate.spotlightToggles);
+    EXPECT_EQ(0, delegate.appListToggles);
+
+    chord({KEY_LEFTMETA}, KEY_SPACE);
+    EXPECT_EQ(2, delegate.spotlightToggles);
+    EXPECT_EQ(0, delegate.appListToggles);
 }
 
 TEST_F(AcceleratorTest, TheClipboardHistoryKeyGoesToTheShellUnderBothConventions)
