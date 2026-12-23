@@ -10,6 +10,7 @@ root=$(mktemp -d); chmod 755 "$root"; trap 'rm -rf "$root"' EXIT
 install -Dm755 "$BUILD/nexiloop-store" "$root/usr/bin/nexiloop-store"
 strip --strip-debug "$root/usr/bin/nexiloop-store"
 install -Dm644 "$SRC/nexiloop-store.desktop" "$root/usr/share/applications/nexiloop-store.desktop"
+install -Dm644 "$SRC/nexiloop-store.svg" "$root/usr/share/icons/hicolor/scalable/apps/nexiloop-store.svg"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-store
