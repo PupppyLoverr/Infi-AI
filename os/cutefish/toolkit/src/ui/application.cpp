@@ -44,7 +44,9 @@ static bool loadsOnDemand(const std::string& applicationId)
 {
     if (const char* forced = std::getenv("CUTEFISH_LOAD_ON_DEMAND"))
         return std::strcmp(forced, "1") == 0;
-    return s_loadOnDemand || applicationId == "cutefish-polkit-agent" || applicationId == "cutefish-services";
+    return s_loadOnDemand || applicationId == "cutefish-polkit-agent" || applicationId == "cutefish-services"
+        || applicationId == "cutefish-calendar-reminders" || applicationId == "cutefish-clock-alarms"
+        || applicationId == "cutefish-session" || applicationId == "cutefish-appruntime";
 }
 
 Application::Application(int argc, char** argv, Platform platform)

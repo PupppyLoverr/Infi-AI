@@ -13,6 +13,7 @@ unwant multi-user.target avahi-daemon.service       # avahi-daemon.socket + D-Bu
 unwant multi-user.target wpa_supplicant.service     # NetworkManager starts it over D-Bus
 unwant graphical.target udisks2.service             # Files/Disks start it over D-Bus
 unwant graphical.target accounts-daemon.service     # the greeter/Settings start it over D-Bus
+unwant multi-user.target packagekit.service         # App Store / Settings start it over D-Bus; ShutdownTimeout=30
 # ModemManager: started by 90-nexiloop-modem-on-demand.rules when a modem is plugged in.
 if [ -e /usr/lib/systemd/system/ModemManager.service ]; then
   unwant multi-user.target ModemManager.service

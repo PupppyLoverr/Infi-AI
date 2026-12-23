@@ -1,0 +1,2 @@
+# nexiloopOS: native Wayland, smooth compositing, and bounded renderer process count.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations,UseOzonePlatform,VaapiVideoDecodeLinuxGL --disable-dev-shm-usage --renderer-process-limit=6"
