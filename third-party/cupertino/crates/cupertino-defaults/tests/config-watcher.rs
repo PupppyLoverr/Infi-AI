@@ -18,6 +18,9 @@ const QUIET: Duration = Duration::from_millis(600);
 fn watch(files: Vec<PathBuf>) -> Receiver<WatchEvent> {
     let (tx, rx) = channel();
     let mut watcher = ConfigWatcher::new(files).unwrap();
+    // Finish the initial snapshot before the writer can create an empty file
+    // between the first inbox drain and reread.
+    assert!(watcher.read(Instant::now()).is_empty());
     std::thread::spawn(move || {
         while let Some(events) = watcher.wait() {
             for event in events {

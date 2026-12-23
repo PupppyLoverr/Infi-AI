@@ -49,6 +49,7 @@ jobs:
   release-packages:
     if: github.ref_name == 'consolidation/nexiloop-public-release' && !inputs.iso_run
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     outputs:
       run: ${{ steps.pin.outputs.run }}
     steps:
@@ -58,11 +59,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 1 \
-            --json databaseId,conclusion -q '.[0] | select(.conclusion == "success") | .databaseId')
+            --json databaseId -q '.[0].databaseId')
           if [[ ! "$id" =~ ^[0-9]+$ ]]; then
-            echo "::error::Latest package run is not successful. Finish packages before building the release."
+            echo "::error::No package run found for the release branch."
             exit 1
           fi
+          while true; do
+            result=$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json status,conclusion \
+              -q 'if .status == "completed" then .conclusion else "pending" end')
+            case "$result" in
+              success) break ;;
+              pending) echo "Waiting for package run $id"; sleep 60 ;;
+              *) echo "::error::Package run $id ended with $result"; exit 1 ;;
+            esac
+          done
           echo "run=$id" >> "$GITHUB_OUTPUT"
 
   iso:
