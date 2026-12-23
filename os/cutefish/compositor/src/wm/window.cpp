@@ -751,6 +751,13 @@ void Window::snapSecondary()
         m_manager->windowSnapped.emit(this, false);
 }
 
+void Window::snapToZone(const SnapZone &zone, bool secondary)
+{
+    m_state->snapToZone(zone, secondary);
+    if (m_manager)
+        m_manager->windowSnapped.emit(this, !secondary);
+}
+
 void Window::minimize()
 {
     const WMEvent event(WMEventType::Minimize);

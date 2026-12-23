@@ -133,13 +133,21 @@ void WindowState::onEvent(const WMEvent &event)
     }
 }
 
-void WindowState::enterState(WindowStateType next)
+void WindowState::snapToZone(const SnapZone &zone, bool secondary)
+{
+    if (!canSnap())
+        return;
+    m_customSnapZone = zone;
+    enterState(secondary ? WindowStateType::SecondarySnapped : WindowStateType::PrimarySnapped, true);
+}
+
+void WindowState::enterState(WindowStateType next, bool keepCustomZone)
 {
     if (next == WindowStateType::Maximized && !m_window->isResizable())
         return;
     if (isSnappedStateType(next) && !canSnap())
         return;
-    if (next == m_type)
+    if (next == m_type && !keepCustomZone && !m_customSnapZone)
         return;
 
     const WindowStateType previous = m_type;
@@ -148,6 +156,8 @@ void WindowState::enterState(WindowStateType next)
     if (previous == WindowStateType::Normal)
         saveCurrentBoundsForRestore();
 
+    if (!keepCustomZone)
+        m_customSnapZone.reset();
     m_type = next;
     updateRestoreHistory(previous);
     updateBoundsFromState(previous);
@@ -276,9 +286,13 @@ void WindowState::updateBoundsFromState(WindowStateType previous)
     }
     case WindowStateType::PrimarySnapped:
     case WindowStateType::SecondarySnapped:
-        setBoundsDirect(snapBounds(m_type == WindowStateType::PrimarySnapped ? SnapType::Primary
-                                                                             : SnapType::Secondary,
-                                   workArea));
+        if (m_customSnapZone) {
+            setBoundsDirect(snapZoneBounds(*m_customSnapZone, workArea));
+        } else {
+            setBoundsDirect(snapBounds(m_type == WindowStateType::PrimarySnapped ? SnapType::Primary
+                                                                                 : SnapType::Secondary,
+                                       workArea));
+        }
         break;
     case WindowStateType::Maximized:
         setBoundsDirect(workArea);

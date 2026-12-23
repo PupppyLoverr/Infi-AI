@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/geometry.h"
+#include "wm/snap_layouts.h"
 #include "wm/types.h"
 
 namespace cutefish::scene {
@@ -45,6 +46,7 @@ public:
     bool canSnap() const;
 
     void onEvent(const WMEvent& event);
+    void snapToZone(const SnapZone& zone, bool secondary);
 
     bool hasRestoreBounds() const { return m_restoreBounds.has_value(); }
     base::Rect restoreBounds() const { return m_restoreBounds.value_or(base::Rect()); }
@@ -59,7 +61,7 @@ public:
 
 private:
     void requestMinimizedSnapshot(scene::WindowAnimation* animation);
-    void enterState(WindowStateType next);
+    void enterState(WindowStateType next, bool keepCustomZone = false);
     void updateBoundsFromState(WindowStateType previous);
     void updateVisibility(WindowStateType previous);
     void updateRestoreHistory(WindowStateType previous);
@@ -68,6 +70,7 @@ private:
     Window* m_window = nullptr;
     WindowStateType m_type = WindowStateType::Normal;
     std::optional<base::Rect> m_restoreBounds;
+    std::optional<SnapZone> m_customSnapZone;
 
     // Bottom to top.
     std::vector<WindowStateType> m_restoreHistory;

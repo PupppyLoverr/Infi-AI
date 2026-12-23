@@ -161,15 +161,16 @@ SnapLayoutsPopover::~SnapLayoutsPopover()
 
 base::Rect SnapLayoutsPopover::toolkitZoomZone(const base::Rect &windowBounds)
 {
-    return base::Rect(windowBounds.x() + 58, windowBounds.y() + 4, 32, 32);
+    // Covers both the yellow minimize button (~x+34..56) and green zoom button (~x+58..90)
+    // on client-drawn (CSD) title bars.
+    return base::Rect(windowBounds.x() + 32, windowBounds.y() + 4, 58, 32);
 }
 
 bool SnapLayoutsPopover::drawsOwnTrafficLights(const wm::Window *window)
 {
     if (!window || window->isShellWindow() || window->isPopup() || window->frame())
         return false;
-    const std::string &id = window->applicationId();
-    return id.rfind("cutefish-", 0) == 0 || id.rfind("nexiloop-", 0) == 0 || id.rfind("org.cutefish.", 0) == 0;
+    return window->isResizable();
 }
 
 void SnapLayoutsPopover::onCursorPositionChanged()
@@ -262,11 +263,7 @@ bool SnapLayoutsPopover::apply(size_t layout, size_t zone)
         window->maximize();
         break;
     default: {
-        const Shell::Output *output = m_shell->outputAt(window->bounds().center());
-        if (!output)
-            return false;
-        window->restore();
-        window->requestBounds(wm::snapZoneBounds(target, m_shell->workArea(*output)));
+        window->snapToZone(target, target.x >= 0.5);
         break;
     }
     }

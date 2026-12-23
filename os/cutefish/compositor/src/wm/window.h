@@ -32,6 +32,7 @@ namespace cutefish::wm {
 class WindowManager;
 class WindowObserver;
 class WindowState;
+struct SnapZone;
 class WindowVisualController;
 
 // bounds() includes any server-side frame; contentBounds() is the client area.
@@ -226,6 +227,7 @@ public:
     void maximize();
     void snapPrimary();
     void snapSecondary();
+    void snapToZone(const SnapZone &zone, bool secondary);
     void minimize();
     void restore();
     void setFullscreen(bool fullscreen);
