@@ -1,0 +1,39 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/nexiloop/fastfetch/logo.txt",
+    "color": {
+      "1": "38;2;129;140;248",
+      "2": "38;2;167;139;250",
+      "3": "38;2;244;114;182",
+      "4": "38;2;251;146;60"
+    },
+    "padding": { "top": 1, "left": 2, "right": 3 }
+  },
+  "modules": [
+    "title",
+    "separator",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "display",
+    { "type": "custom", "key": "DE", "format": "nexiloop Desktop" },
+    { "type": "custom", "key": "WM", "format": "nexiloop Compositor (Wayland)" },
+    "terminal",
+    "terminalfont",
+    "cpu",
+    "gpu",
+    "memory",
+    "swap",
+    "disk",
+    "localip",
+    "battery",
+    "poweradapter",
+    "locale",
+    "break",
+    "colors"
+  ]
+}
