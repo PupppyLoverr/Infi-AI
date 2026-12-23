@@ -1,17 +1,60 @@
-# Device support and target strategy
+# Device support
 
-## Target decision
+Install steps are in [INSTALL.md](INSTALL.md). No phone model is on a tested list yet: this
+project has never started NexiOS on a physical phone.
 
-Initial development target: **Android emulator/Cuttlefish-class x86_64 virtual device**, then a physical device only after a maintained device tree and recovery path are selected.
+| Device | State | Evidence |
+|---|---|---|
+| Android Emulator, x86_64, Android 16 | Works | the generic image starts to the NexiOS lock screen and home screen |
+| ARM64 Treble phone with an unlocked bootloader | Experimental | ARM64 image built and its contents checked; never started |
+| ARM64 phone with a locked bootloader | Not supported | the phone rejects a system its maker did not sign |
+| 32-bit phone, or one without Treble | Not supported | the image is 64-bit ARM and needs Treble |
+| iPhone 11 | Not supported | no Android system was found for the iPhone 11 that NexiOS could build on |
 
-Reasoning:
+## ARM64 Android phones
 
-- No physical Android device is attached or authorised in this environment.
-- AOSP documents Cuttlefish-style targets and virtual-device workflows.
-- Cuttlefish reduces risk of bricking hardware and allows SystemUI/windowing iteration.
-- Physical-device work requires vendor blobs, kernel source, partition layout, bootloader state, recovery images, and explicit flashing authorisation.
+`scripts/check-device.sh` checks these requirements without changing the phone:
 
-## Current machine suitability for full AOSP
+- `arm64-v8a` processor and Treble
+- vendor software for Android 12 (API 31) or later; the image carries vendor support libraries
+  (VNDK) for versions 31 to 34
+- Linux kernel 5.10 or later, which this Android 16 release's network loader asks for
+- unlocked bootloader
+- dynamic partitions, the DSU installer and 12 GB of free storage, for a trial beside the
+  installed system
+
+Meeting them all does not guarantee a start. A generic image uses the phone's own drivers, so
+calls, camera, fingerprint, sensors and battery life have to be tested on each model.
+Before a model is listed as supported, record the exact model and software version, start and
+restart results, the state of each hardware feature, and a tested way back to the factory system.
+
+Sources: [generic system images](https://source.android.com/docs/core/tests/vts/gsi),
+[GSI releases](https://developer.android.com/topic/generic-system-image/releases),
+[DSU](https://developer.android.com/topic/dsu),
+[bootloader locking](https://source.android.com/docs/core/architecture/bootloader/locking_unlocking).
+
+## iPhone 11
+
+NexiOS cannot be installed on an iPhone 11 (A13, `iPhone12,1`).
+
+- **Project Sandcastle**, which ran Android on some iPhones, lists only the iPhone 7, iPhone 7
+  Plus and iPod touch 7: <https://projectsandcastle.org/status>.
+- **checkra1n** covers the iPhone 5s to the iPhone X: <https://checkra.in/>.
+- **usbliter8** is a newer boot ROM exploit that covers the A13 and needs a separate RP2350 board.
+  Its original repository no longer opens; this public copy has the README:
+  <https://github.com/burnegg/usbliter8>. The copy has not been reviewed here, so do not run it on trust.
+- **Orchard Linux** recorded a Linux start from memory on an iPhone 11 on 2026-12-15 through
+  usbliter8. Display and touch work; graphics acceleration, sound, cameras and mobile calls do
+  not: <https://github.com/OrchardLinux/orchard/blob/main/docs/bring-up/a13.md>.
+
+- **Project Cascadia** reports native Linux on the iPhone 11 with touch, Wi-Fi, Bluetooth, an XFCE
+  desktop and internal storage: <https://github.com/rzxvx/Project-Cascadia>.
+
+These projects report that the phone can run Linux. That is not Android, and NexiOS would still need an
+Android kernel setup, a vendor partition and graphics drivers for the A13. That is a separate
+porting project with no known finish date.
+
+## Building Android from source
 
 | Requirement | Official AOSP guidance | This VM | Result |
 |---|---:|---:|---|
@@ -21,39 +64,4 @@ Reasoning:
 | OS | 64-bit Linux/glibc, Ubuntu 18.04+ | Ubuntu Linux | Pass |
 | Physical device | Required for device image | None attached/authorised | Not available |
 
-Conclusion: an AOSP checkout/build is blocked. A stock emulator image was still useful for verifying the native Android shell/APK, but because that image is unmodified Android it does not prove the OS mission.
-
-## Hardware feature status in prototype
-
-| Capability | Status |
-|---|---|
-| Phone/tablet layouts | Implemented in browser prototype and native Android app shell; emulator screenshot-verified |
-| Display cutout adaptation | Designed only; harness uses centered/offset presentation concepts |
-| Always-on display | Not implemented; hardware/OLED dependency |
-| Telephony/modem | Boundary UI only; no modem or carrier service |
-| Camera/microphone | No hardware access or permission enforcement |
-| Bluetooth/Wi‑Fi radios | Prototype state toggles only; no hardware/radio control |
-| GPS/location | Not implemented |
-| Stylus/handwriting | Not implemented |
-| External display | Not implemented |
-| Biometrics/secure authentication | Not implemented |
-| Hardware-backed keystore | Not implemented |
-
-## Physical device requirements for continuation
-
-Before selecting a physical target, document:
-
-- exact model and SKU
-- unlockable bootloader policy
-- existing AOSP/LineageOS/device-tree support
-- kernel source and vendor binary availability
-- partition layout and A/B update support
-- recovery/fastboot rescue path
-- display cutout and panel capabilities
-- modem/camera/HAL support status
-- battery/thermal characteristics
-- owner consent, backups, and explicit flashing approval
-
-## Recovery guidance
-
-Do not flash this repository state to any device. It contains no bootable Android image. Any future flashing instructions must include backup, rollback, factory image recovery, battery/charge requirements, exact images, hashes, and a supported device-specific rescue path.
+A full Android source build does not fit on that machine, so both images start from a prebuilt Android 16 system.

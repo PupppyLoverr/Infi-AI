@@ -60,7 +60,8 @@ pnpm smoke:nexios-connect-peer -- --server emulator-5556 --client emulator-5554
 - `BUILD.md` — exact build commands and artifact locations.
 - `TESTING.md` — commands, results, limitations, and evidence.
 - `SECURITY.md` — threat assumptions, permissions, secrets, and risks.
-- `DEVICE_SUPPORT.md` — target strategy and hardware constraints.
+- `INSTALL.md` — build the images, check a phone, and try NexiOS.
+- `DEVICE_SUPPORT.md` — supported devices, phone requirements, and the iPhone 11.
 - `COMPATIBILITY.md` — Android app, GMS, and companion-device compatibility.
 - `ROADMAP.md` — remaining work ranked by importance.
 - `IMPLEMENTATION_STATUS.md` — feature-by-feature status matrix.
