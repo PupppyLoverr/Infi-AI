@@ -93,6 +93,8 @@ public:
 
     // In panel coordinates.
     base::RectF fieldBounds() const;
+    // The failure or hint under the field; empty when none.
+    std::string message() const;
     double fieldOpacity() const;
 
     ui::Bitmap renderImage();
@@ -123,6 +125,7 @@ private:
     base::Timer m_repeatTimer;
     // logind's Lock for this session.
     base::dbus::Match m_lockRequested;
+    base::dbus::Match m_unlockRequested;
     input::KeyRepeatSettings m_keyRepeat;
     uint32_t m_repeatCode = 0;
     ui::View *m_repeatFocus = nullptr;

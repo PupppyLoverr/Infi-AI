@@ -97,7 +97,7 @@ fn accent_index(name: &str) -> Option<i32> {
 }
 
 /// The no-music lock layouts (and the first music ones, still accepted as Layout).
-const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "lyrics", "playing-next", "full-art"];
+const LOCK_LAYOUTS: &[&str] = &["classic", "depth", "editorial", "glance", "big", "banner", "corner", "card", "lyrics", "playing-next", "full-art"];
 /// island.conf keys with a fixed set of values, kept under the same name.
 const ISLAND_CHOICES: &[(&str, &[&str])] = &[
     ("IdleShape", &["auto", "squircle", "dot", "hardware"]),
@@ -954,6 +954,9 @@ mod tests {
         assert!(a.contains(&shell("Lock", "Wallpaper", "/usr/share/backgrounds/x.jpg")));
         assert!(a.contains(&shell("Lock", "ShowLyricsLocked", "false")));
         assert!(translate("lock.conf", &map(&[("layout", "depth")])).contains(&shell("Lock", "Layout", "depth")));
+        for layout in ["big", "banner", "corner", "card"] {
+            assert!(translate("lock.conf", &map(&[("Layout", layout)])).contains(&shell("Lock", "Layout", layout)));
+        }
         assert!(translate("lock.conf", &map(&[("MediaLayout", "spin"), ("Wallpaper", "relative.jpg")])).is_empty());
     }
 

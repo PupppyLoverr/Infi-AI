@@ -174,6 +174,13 @@ AuthUi::AuthUi(session::SessionController *session, const input::XkbTracker *xkb
                                                   "org.freedesktop.login1.Session");
             m_lockRequested = logindSession.onSignal(
                     "Lock", [this](const base::dbus::Message &) { m_session->requestLock(); });
+            // nexiloop: `loginctl unlock-session`, which logind only lets the user or root send.
+            m_unlockRequested = logindSession.onSignal(
+                    "Unlock", [this](const base::dbus::Message &) {
+                        // Never from the login screen: nobody has signed in there yet.
+                        if (m_session->state() == session::SessionState::Locked)
+                            m_session->requestUnlock();
+                    });
         }
     }
 }
@@ -342,6 +349,8 @@ void AuthUi::refresh()
         m_screen->setKeyboardFocused(m_focused);
     }
     m_screen->setBlocked(m_session->isBlocked());
+    if (m_xkb)
+        m_screen->setCapsLock(m_xkb->leds() & input::KeyboardLed::CapsLock);
     const session::SecureOutput &target = panelOutput(secure->outputs());
     m_panelOutput = target.name;
     refreshStatus(target);
@@ -393,6 +402,11 @@ AuthUi::panelOutput(const std::vector<session::SecureOutput> &outputs) const
             return output;
     }
     return outputs.front();
+}
+
+std::string AuthUi::message() const
+{
+    return m_screen ? m_screen->message() : std::string();
 }
 
 base::RectF AuthUi::fieldBounds() const
@@ -571,6 +585,7 @@ bool AuthUi::sendKey(uint32_t code, bool pressed, bool repeat)
             event.text = text;
     }
     m_window->key(event, pressed);
+    m_screen->setCapsLock(m_xkb->leds() & input::KeyboardLed::CapsLock);
     return true;
 }
 

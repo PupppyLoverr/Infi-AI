@@ -1173,6 +1173,19 @@ private:
     bool m_keyboardFocused = false;
 };
 
+// The Glass Card layout's plate behind the avatar, name and field: a dark veil
+// with a light rim, like the discs over the music art.
+class GlassCard final : public ui::View
+{
+protected:
+    void paint(ui::Painter &painter) override
+    {
+        drawPanelRect(painter, localRect(), 30, kBlack.withAlpha(0.30), 1, white(0.24));
+        const ui::RectF sheen {1, 1, localRect().width - 2, localRect().height * 0.5};
+        painter.drawRoundedRect(sheen, {29, 0, ui::Corners::Circular}, white(0.05), 0, {});
+    }
+};
+
 class ErrorLabel final : public ui::View
 {
 public:
@@ -1189,9 +1202,12 @@ public:
     void setMessage(const std::string &message, bool shown)
     {
         m_label->setText(message);
+        m_shown = shown && !message.empty() ? message : std::string();
         m_opacity.setTarget(shown && !message.empty() ? 1 : 0);
         requestLayout();
     }
+
+    const std::string &shown() const { return m_shown; }
 
     ui::SizeF sizeHint() const override { return {0, 20}; }
 
@@ -1205,6 +1221,7 @@ protected:
 private:
     NumberBehavior m_opacity;
     RaisedLabel *m_label;
+    std::string m_shown;
 };
 
 // The neutral counterpart of ErrorLabel, under the password field: it says the
@@ -1356,7 +1373,8 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
 std::string nexiloopLockLayout()
 {
     const std::string layout = nexiloopLockOption("Layout", "classic");
-    if (layout == "depth" || layout == "editorial" || layout == "glance")
+    if (layout == "depth" || layout == "editorial" || layout == "glance" || layout == "big" || layout == "banner"
+        || layout == "corner" || layout == "card")
         return layout;
     return "classic";
 }
@@ -1380,30 +1398,6 @@ bool nexiloopLockFlag(const std::string &key, bool fallback)
     return v == "true" || v == "1" || v == "yes" || v == "on";
 }
 
-// nexiloop: the greetings of /usr/share/nexiloop/greetings.json ("text" values, UTF-8), in order.
-std::vector<std::string> nexiloopGreetings()
-{
-    std::vector<std::string> out;
-    FILE *f = fopen("/usr/share/nexiloop/greetings.json", "r");
-    if (!f)
-        return out;
-    std::string text;
-    char buffer[4096];
-    size_t n;
-    while ((n = fread(buffer, 1, sizeof buffer, f)) > 0)
-        text.append(buffer, n);
-    fclose(f);
-    size_t at = 0;
-    while ((at = text.find("\"text\"", at)) != std::string::npos) {
-        const size_t open = text.find('"', text.find(':', at) + 1);
-        const size_t close = open == std::string::npos ? open : text.find('"', open + 1);
-        if (close == std::string::npos)
-            break;
-        out.push_back(text.substr(open + 1, close - open - 1));
-        at = close + 1;
-    }
-    return out;
-}
 } // namespace
 
 
@@ -1562,25 +1556,6 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_scene->onBackgroundPressed = [this] { focusPassword(); };
     m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));
     m_date->setName("date");
-    if (controller->mode() == AuthController::Login) {
-        m_logo = addChild<ui::ImageView>("/usr/share/nexiloop/logo/nl-logo-dark.svg");
-        m_logo->setName("nl-logo");
-        m_logo->setFillMode(ui::ImageView::FillMode::PreserveAspectFit);
-        m_logo->setSourceSize({80, 80});
-        m_logo->setSmooth(false);
-        m_greetings = nexiloopGreetings();
-        if (!m_greetings.empty()) {
-            m_greeting = addChild<RaisedLabel>(34, 500, kWhite, kBlack.withAlpha(0.3));
-            m_greeting->setName("greeting");
-            // Greeting 0 is shown last and stays: start at 1 when there are more.
-            m_greetingStep = m_greetings.size() > 1 ? 1 : 0;
-            m_greeting->setText(m_greetings[m_greetingStep]);
-            m_greetingTimer.setSingleShot(true);
-            m_greetingTimer.onTimeout = [this] { nextGreeting(); };
-            if (m_greetings.size() > 1)
-                m_greetingTimer.start(std::chrono::milliseconds(1200));
-        }
-    }
     m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));
     m_time->setName("time");
     m_time->setLetterSpacing(kTimeLetterSpacing);
@@ -1594,6 +1569,9 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_mediaTimer.setSingleShot(false);
     m_mediaTimer.onTimeout = [this] { updateMedia(); };
 
+    m_card = addChild<GlassCard>();
+    m_card->setName("glass-card");
+    m_card->setVisible(false);
     m_pod = addChild<ui::ColumnLayout>();
     m_pod->setSpacing(18);
     // The lists are added after the column, so they open over everything in it.
@@ -1704,7 +1682,7 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
         m_userName->input()->setEnabled(enabled);
         m_sessions->setMenuEnabled(enabled);
         updateSwappable();
-        m_error->setMessage(m_controller->errorMessage(), m_controller->failed());
+        updateMessage();
     };
     m_subscriptions.push_back(m_controller->userChanged.connect(userChanged));
     m_subscriptions.push_back(m_controller->usersChanged.connect(usersChanged));
@@ -1732,6 +1710,28 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
     m_clockTimer.setSingleShot(true);
     m_clockTimer.onTimeout = [this] { tick(); };
     tick();
+}
+
+std::string AuthScreen::message() const
+{
+    return m_error->shown();
+}
+
+void AuthScreen::setCapsLock(bool on)
+{
+    if (on == m_capsLock)
+        return;
+    m_capsLock = on;
+    updateMessage();
+}
+
+void AuthScreen::updateMessage()
+{
+    const bool failed = m_controller->failed() && !m_controller->errorMessage().empty();
+    if (failed)
+        m_error->setMessage(m_controller->errorMessage(), true);
+    else
+        m_error->setMessage(tr("Caps Lock is on"), m_capsLock && m_controller->passwordRequired());
 }
 
 AuthScreen::~AuthScreen()
@@ -1924,6 +1924,39 @@ void AuthScreen::tick()
         m_time->setWeight(600);
         m_date->setText(date);
         m_time->setText(time);
+    } else if (m_layout == "big") {
+        // A very large, light clock in the upper middle with the date under it.
+        m_date->setVisible(true);
+        m_date->setFontSize(28);
+        m_date->setWeight(500);
+        m_date->setOpacity(0.85);
+        m_time->setFontSize(196);
+        m_time->setWeight(300);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "dddd, d MMMM"));
+        m_time->setText(time);
+    } else if (m_layout == "banner") {
+        // Time and date on one heavy line.
+        m_date->setVisible(true);
+        m_time->setFontSize(72);
+        m_time->setWeight(800);
+        m_date->setFontSize(72);
+        m_date->setWeight(300);
+        m_date->setOpacity(0.75);
+        m_time->setText(time);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "ddd d MMM"));
+    } else if (m_layout == "corner") {
+        // Bottom left, out of the wallpaper's way.
+        m_date->setVisible(true);
+        m_date->setFontSize(22);
+        m_date->setWeight(500);
+        m_date->setOpacity(0.8);
+        m_time->setFontSize(104);
+        m_time->setWeight(700);
+        m_date->setText(locale.toString(base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday},
+                                        "dddd, d MMMM"));
+        m_time->setText(time);
     } else if (m_layout == "glance") {
         m_date->setVisible(true);
         m_date->setFontSize(15);
@@ -1998,6 +2031,19 @@ void AuthScreen::placeClock()
         // Left-aligned, magazine style: date over a very large time.
         m_date->setGeometry({72, height * 0.22, date.width, date.height});
         m_time->setGeometry({64, height * 0.22 + date.height - 8, time.width, time.height});
+    } else if (m_layout == "big") {
+        const double top = std::max(48.0, height * 0.10);
+        m_time->setGeometry({centeredStart(width, timeWidth), top, time.width, time.height});
+        m_date->setGeometry({centeredStart(width, date.width), top + time.height - 18, date.width, date.height});
+    } else if (m_layout == "banner") {
+        const double gap = 24;
+        const double x = centeredStart(width, timeWidth + gap + date.width);
+        m_time->setGeometry({x, 64, time.width, time.height});
+        m_date->setGeometry({x + timeWidth + gap, 64, date.width, date.height});
+    } else if (m_layout == "corner") {
+        const double bottom = height - 64;
+        m_date->setGeometry({64, bottom - date.height, date.width, date.height});
+        m_time->setGeometry({58, bottom - date.height - time.height + 10, time.width, time.height});
     } else if (m_layout == "glance") {
         // Small, top-right, out of the way of the art.
         m_date->setGeometry({width - 48 - date.width, 44, date.width, date.height});
@@ -2058,17 +2104,6 @@ void AuthScreen::placeMedia()
     m_scene->setPomodoroY(m_time->geometry().y + m_time->geometry().height + 20);
 }
 
-void AuthScreen::nextGreeting()
-{
-    if (!m_greeting || m_greetings.empty())
-        return;
-    m_greetingStep = m_greetingStep + 1 >= m_greetings.size() ? 0 : m_greetingStep + 1;
-    m_greeting->setText(m_greetings[m_greetingStep]);
-    if (m_greetingStep != 0)
-        m_greetingTimer.start(std::chrono::milliseconds(1200));
-    requestLayout();
-}
-
 void AuthScreen::layout()
 {
     placeClock();
@@ -2084,24 +2119,16 @@ void AuthScreen::layout()
         const ui::RectF column = m_scene->clusterColumn();
         podLeft = column.x + centeredStart(column.width, podWidth);
     }
-    m_pod->setGeometry({podLeft, height - 64 - podHeight, podWidth, podHeight});
-    m_scene->setPodTop(height - 64 - podHeight);
+    // Glass Card: the pod in the middle of the screen on a plate.
+    const bool card = m_layout == "card" && !(m_scene->showsArt() && mediaLayout());
+    const double podTop = card ? std::max(centeredStart(height, podHeight), m_time->geometry().y + m_time->geometry().height + 72)
+                               : height - 64 - podHeight;
+    m_card->setVisible(card);
+    if (card)
+        m_card->setGeometry({podLeft - 36, podTop - 32, podWidth + 72, podHeight + 56});
+    m_pod->setGeometry({podLeft, podTop, podWidth, podHeight});
+    m_scene->setPodTop(podTop);
     m_scene->setPodRevealed(true);
-    double stackTop = height - 64 - podHeight;
-    if (m_greeting) {
-        const ui::SizeF greeting = m_greeting->sizeHint();
-        const double greetY = stackTop - greeting.height - 36;
-        m_greeting->setGeometry({centeredStart(width, greeting.width), greetY,
-                                 greeting.width, greeting.height});
-        stackTop = greetY;
-    }
-    if (m_logo) {
-        const double logoSize = 80;
-        double logoY = stackTop - logoSize - (m_greeting ? 16 : 24);
-        if (logoY < 16)
-            logoY = 16;
-        m_logo->setGeometry({centeredStart(width, logoSize), logoY, logoSize, logoSize});
-    }
 
     const ui::SizeF grid = m_picker->sizeFor(width - 48);
     const double gridTop = std::min(height - 64 - podHeight - UserTile::kHalo, height - 64 - grid.height);

@@ -1072,6 +1072,40 @@ TEST(AuthUiTest, TypedPasswordIsEditedAndRetriedAfterARejection)
     seat.shutdown();
 }
 
+TEST(AuthUiTest, CapsLockShowsAHintUntilAFailureOrItIsOff)
+{
+    scene::Node root;
+    session::SecureContainer secure(&root);
+    session::SessionController controller(&secure);
+    controller.setOutputs({{"one", base::Rect(0, 0, 800, 600)}});
+    scene::Node applications;
+    compositor::Compositor compositor(&applications);
+    input::Seat seat(&compositor);
+    seat.setSessionGate(&controller);
+    input::InputManager input(&seat);
+    FakeBackend backend;
+    auth::AuthUi ui(&controller, seat.xkbTracker(), &backend);
+    EXPECT_TRUE(controller.requestLock());
+    ui.refresh();
+    const auto press = [&](uint32_t key) {
+        input.onKey({}, key, true);
+        input.onKey({}, key, false);
+    };
+    EXPECT_EQ(ui.message(), "");
+    press(KEY_CAPSLOCK);
+    EXPECT_EQ(ui.message(), "Caps Lock is on");
+    press(KEY_P);
+    EXPECT_EQ(fieldText(ui), "P");
+    press(KEY_ENTER);
+    backend.reject();
+    EXPECT_NE(ui.message(), "");
+    EXPECT_NE(ui.message(), "Caps Lock is on");
+    press(KEY_CAPSLOCK);
+    press(KEY_P);
+    EXPECT_EQ(fieldText(ui), "p");
+    seat.shutdown();
+}
+
 TEST(AuthUiTest, DoubleClickSelectsTheWholePasswordToRetype)
 {
     scene::Node root;
@@ -1186,6 +1220,13 @@ TEST(AuthUiTest, LoginUsesSameOffscreenScreenAndStaysBlockedForHandoff)
     ui.refresh();
     EXPECT_TRUE(!ui.renderImage().isNull());
     EXPECT_EQ(ui.controller()->mode(), auth::AuthController::Login);
+    auto *screen = ui.window()->contentView();
+    EXPECT_NE(findView(screen, "time"), nullptr);
+    EXPECT_NE(findView(screen, "user-avatar"), nullptr);
+    EXPECT_NE(findView(screen, "password-field"), nullptr);
+    EXPECT_NE(findView(screen, "session-menu-button"), nullptr);
+    EXPECT_EQ(findView(screen, "nl-logo"), nullptr);
+    EXPECT_EQ(findView(screen, "greeting"), nullptr);
     ui.controller()->authenticate("valid");
     backend.succeed();
     EXPECT_EQ(backend.acceptCount, 1);
