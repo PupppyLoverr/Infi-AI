@@ -1588,19 +1588,21 @@ mod hang_up_tests {
     /// only then; once it is reaped, a hang-up signals nothing.
     #[test]
     fn a_hang_up_kills_what_ignores_it_before_the_shell_is_reaped() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("zgx-hang-up-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let shell = dir.join("stubborn");
-        std::fs::write(&shell, "#!/bin/sh\ntrap '' HUP\nsleep 30\n").unwrap();
-        std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let hello = serde_json::json!({ "env": [["SHELL", shell.to_str().unwrap()]] });
-        let session = Arc::new(spawn(&hello, 80, 24, None).unwrap());
-        // Time for the shell to ignore the hang-up.
-        thread::sleep(Duration::from_millis(500));
+        let argv = ["/bin/sh", "-c", "trap '' HUP; printf R; /bin/sleep 30"]
+            .map(OsString::from);
+        let session = Arc::new(spawn(&serde_json::Value::Null, 80, 24, Some(&argv)).unwrap());
+        let mut ready = libc::pollfd { fd: session.master, events: libc::POLLIN, revents: 0 };
+        let mut byte = 0u8;
+        let count = if unsafe { libc::poll(&mut ready, 1, 5000) } > 0 {
+            unsafe { libc::read(session.master, (&mut byte as *mut u8).cast(), 1) }
+        } else {
+            0
+        };
         let started = Instant::now();
         session.hang_up();
         let status = reap_shell(&session);
+        unsafe { libc::close(session.master) };
+        assert_eq!((count, byte), (1, b'R'), "shell did not become ready");
         assert!(started.elapsed() >= Duration::from_millis(1900));
         assert!(
             libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGKILL,
