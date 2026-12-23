@@ -421,7 +421,11 @@ public:
         m_list->onPaint = [this](ui::Painter &p) { paintList(p); };
         m_previewIcon = m_panel->addChild<FileThemeIcon>(std::string(), 72);
         m_previewIcon->setVisible(false);
+    }
 
+    // Frame clients bind once, so the view must already belong to its window.
+    void bindAnimations()
+    {
         m_openAnim = std::make_unique<ui::Animation>(window());
         m_openAnim->setDuration(std::chrono::milliseconds(170));
         m_openAnim->setEasing(ui::Animation::Easing::OutCubic);
@@ -1035,6 +1039,7 @@ Spotlight::Spotlight(Shell *shell, Sources sources)
     auto view = std::make_unique<SpotlightView>(this);
     m_view = view.get();
     m_window->setContentView(std::move(view));
+    m_view->bindAnimations();
     m_window->onKeyboardFocusChanged = [this](bool focused) {
         if (focused) {
             m_hadKeyboard = true;
