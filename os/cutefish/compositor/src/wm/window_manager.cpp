@@ -7,6 +7,9 @@
 #include "wm/window_visual_controller.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <chrono>
 #include <cmath>
 #include <optional>
@@ -812,6 +815,8 @@ void WindowManager::destroyWindow(Window *window)
     pointerTargetsChanged();
 
     windowRemoved(window);
+    if (autoTiling())
+        tileActiveDesk();
 }
 
 void WindowManager::insertIntoStackingOrder(Window *window)
@@ -1047,6 +1052,8 @@ void WindowManager::onWindowVisibilityChanged(Window *window)
         releaseKeyboardGrab();
     pointerTargetsChanged();
     windowVisibilityChanged(window);
+    if (autoTiling())
+        tileActiveDesk();
 }
 
 void WindowManager::onWindowTargetBoundsChanged(Window *window, const base::Rect &oldBounds,
@@ -1908,6 +1915,118 @@ void WindowManager::onWindowActivated(Window *gainedActive, Window *)
     if (m_seat && !m_keyboardGrab)
         m_seat->setFocusedSurface(gainedActive ? gainedActive->rootSurface() : nullptr);
     activeWindowChanged(gainedActive);
+}
+
+namespace {
+
+std::string autoTilingConfigPath()
+{
+    const char *xdg = std::getenv("XDG_CONFIG_HOME");
+    std::string dir = (xdg && *xdg) ? std::string(xdg) : (std::string(std::getenv("HOME") ? std::getenv("HOME") : "") + "/.config");
+    return dir + "/nexiloop/auto-tiling";
+}
+
+bool readAutoTilingConfig()
+{
+    if (FILE *f = std::fopen(autoTilingConfigPath().c_str(), "r")) {
+        char buf[32] = {};
+        const bool ok = std::fgets(buf, sizeof(buf), f) != nullptr;
+        std::fclose(f);
+        if (ok) {
+            std::string v(buf);
+            while (!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' '))
+                v.pop_back();
+            return v == "on" || v == "1" || v == "true";
+        }
+    }
+    return false;
+}
+
+void writeAutoTilingConfig(bool enabled)
+{
+    const std::string path = autoTilingConfigPath();
+    const auto slash = path.rfind('/');
+    if (slash != std::string::npos) {
+        std::error_code ec;
+        std::filesystem::create_directories(path.substr(0, slash), ec);
+    }
+    if (FILE *f = std::fopen(path.c_str(), "w")) {
+        std::fputs(enabled ? "on\n" : "off\n", f);
+        std::fclose(f);
+    }
+}
+
+} // namespace
+
+bool WindowManager::autoTiling() const
+{
+    return readAutoTilingConfig();
+}
+
+void WindowManager::setAutoTiling(bool enabled)
+{
+    writeAutoTilingConfig(enabled);
+    if (enabled)
+        tileActiveDesk();
+}
+
+void WindowManager::toggleAutoTiling()
+{
+    setAutoTiling(!autoTiling());
+}
+
+void WindowManager::tileActiveDesk()
+{
+    if (!autoTiling())
+        return;
+
+    // Collect visible, non-minimized, non-fullscreen, resizable top-level normal windows on active desk.
+    std::vector<Window *> tiled;
+    for (const auto &owned : m_windows) {
+        Window *w = owned.get();
+        if (!w || w->type() != WindowType::Normal || !w->isVisible() || !w->isResizable())
+            continue;
+        if (w->isModal() || w->transientParent())
+            continue;
+        if (w->state() && (w->state()->isMinimized() || w->state()->isFullscreen()))
+            continue;
+        if (m_desks && !m_desks->belongsToActiveDesk(w))
+            continue;
+        tiled.push_back(w);
+    }
+    if (tiled.empty())
+        return;
+
+    const base::Rect work = workAreaFor(tiled.front());
+    if (work.width() < 200 || work.height() < 200)
+        return;
+
+    constexpr int kGap = 8;
+    const int availW = work.width() - 2 * kGap;
+    const int availH = work.height() - 2 * kGap;
+    const int x0 = work.x() + kGap;
+    const int y0 = work.y() + kGap;
+
+    if (tiled.size() == 1) {
+        tiled[0]->setBounds(base::Rect(x0, y0, availW, availH));
+        return;
+    }
+
+    // Master-stack layout: 1st window gets left master (50% for 2 windows, 55% for 3+),
+    // remaining windows stack evenly in the right column with 8px gaps.
+    const int masterW = (tiled.size() == 2) ? (availW - kGap) / 2 : ((availW - kGap) * 55) / 100;
+    const int stackX = x0 + masterW + kGap;
+    const int stackW = availW - masterW - kGap;
+    tiled[0]->setBounds(base::Rect(x0, y0, masterW, availH));
+
+    const int stackCount = static_cast<int>(tiled.size()) - 1;
+    const int totalStackGaps = kGap * (stackCount - 1);
+    const int eachH = std::max(120, (availH - totalStackGaps) / stackCount);
+    for (int i = 0; i < stackCount; ++i) {
+        const int y = y0 + i * (eachH + kGap);
+        const int h = (i == stackCount - 1) ? std::max(120, (y0 + availH) - y) : eachH;
+        tiled[static_cast<size_t>(i + 1)]->setBounds(base::Rect(stackX, y, stackW, h));
+    }
 }
 
 } // namespace cutefish::wm

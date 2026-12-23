@@ -95,6 +95,9 @@ inline constexpr auto kAcceleratorData = std::to_array<AcceleratorData>({
         // nexiloop: the default terminal (Settings > Default Apps) on Super+T and Ctrl+Alt+T.
         {true, XKB_KEY_t, MetaDown, AcceleratorAction::OpenTerminal},
         {true, XKB_KEY_t, ControlDown | AltDown, AcceleratorAction::OpenTerminal},
+        // nexiloop: optional Auto-Tiling toggle (Super+Shift+T) and global AI coding agent launcher (Super+Shift+Ctrl+A).
+        {true, XKB_KEY_t, MetaDown | ShiftDown, AcceleratorAction::ToggleAutoTiling},
+        {true, XKB_KEY_a, MetaDown | ShiftDown | ControlDown, AcceleratorAction::OpenAiLauncher},
 
         {true, XKB_KEY_XF86AudioPlay, NoModifier, AcceleratorAction::MediaPlayPause},
         {true, XKB_KEY_XF86AudioPause, NoModifier, AcceleratorAction::MediaPause},
@@ -123,6 +126,8 @@ inline constexpr auto kCommandAcceleratorData = std::to_array<AcceleratorData>({
         {true, XKB_KEY_space, MetaDown, AcceleratorAction::ToggleSpotlight},
         // nexiloop: the default terminal on Control+Option+T (Command+T stays the apps' new tab).
         {true, XKB_KEY_t, ControlDown | AltDown, AcceleratorAction::OpenTerminal},
+        {true, XKB_KEY_t, MetaDown | ShiftDown, AcceleratorAction::ToggleAutoTiling},
+        {true, XKB_KEY_a, MetaDown | ShiftDown | ControlDown, AcceleratorAction::OpenAiLauncher},
         {true, XKB_KEY_q, MetaDown, AcceleratorAction::QuitApplication},
         {true, XKB_KEY_h, MetaDown, AcceleratorAction::HideApplication},
         {true, XKB_KEY_h, MetaDown | AltDown, AcceleratorAction::HideOtherApplications},

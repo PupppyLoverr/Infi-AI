@@ -76,6 +76,8 @@ void stopScreenRecording(const CommandContext &context);
 void toggleClipboardHistory(const CommandContext &context);
 void toggleSpotlight(const CommandContext &context);
 void openTerminal(const CommandContext &context);
+void toggleAutoTiling(const CommandContext &context);
+void openAiLauncher(const CommandContext &context);
 void mediaPlayPause(const CommandContext &context);
 void mediaPause(const CommandContext &context);
 void mediaPrevious(const CommandContext &context);

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# nexiloop-diagnose: one-click system/crash log collector + AI diagnosis helper.
+set -u
+OUT="/tmp/nexiloop-diagnose-latest.txt"
+{
+  echo "=== nexiloopOS Crash & System Diagnosis ($(date '+%Y-%m-%d %H:%M:%S %Z')) ==="
+  echo "--- Kernel & OS ---"
+  uname -a
+  grep -E '^(PRETTY_NAME|VERSION)=' /etc/os-release 2>/dev/null || true
+  echo "--- Memory, zram & Swappiness ---"
+  free -h
+  echo "vm.swappiness=$(sysctl -n vm.swappiness 2>/dev/null || echo n/a)"
+  zramctl 2>/dev/null || true
+  echo "--- OOM / Audio / Tiling ---"
+  echo "systemd-oomd: $(systemctl is-active systemd-oomd 2>/dev/null || echo inactive)"
+  echo "rtkit-daemon: $(systemctl is-active rtkit-daemon 2>/dev/null || echo inactive)"
+  echo "auto-tiling:  $(cat "$HOME/.config/nexiloop/auto-tiling" 2>/dev/null || echo off)"
+  echo "--- Failed Systemd Units ---"
+  systemctl --failed --no-pager 2>/dev/null || true
+  echo "--- Recent System Errors (journalctl -p err -n 30) ---"
+  journalctl -p err -n 30 --no-pager 2>/dev/null || true
+  echo "--- Recent Kernel Warnings/Errors ---"
+  dmesg -T --level=err,crit,alert,emerg 2>/dev/null | tail -n 20 || true
+} > "$OUT"
+
+cat "$OUT"
+echo
+echo "Saved full diagnosis report to: $OUT"
+if [ "${1:-}" = "--ai" ]; then
+  if command -v nexiloop-ask >/dev/null 2>&1; then
+    setsid -f nexiloop-ask >/dev/null 2>&1
+  fi
+fi

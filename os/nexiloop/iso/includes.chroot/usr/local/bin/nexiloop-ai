@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# nexiloop-ai: zero-idle-RAM lazy launcher for AI coding agents & visual Ask.
+# Usage:
+#   nexiloop-ai [claude|codex|grok|opencode|aider|ask|list|status|--visual] [args...]
+set -u
+
+say() {
+  printf '%s
+' "$*"
+  command -v notify-send >/dev/null 2>&1 && notify-send -a "nexiloop AI" "$*" 2>/dev/null || true
+}
+
+ensure_node() {
+  command -v npm >/dev/null 2>&1 && return 0
+  say "Installing Node.js/npm for AI coding agents..."
+  pkexec apt-get update -qq && pkexec apt-get install -y nodejs npm
+}
+
+launch_npm_agent() {
+  local bin="$1" pkg="$2"; shift 2
+  if ! command -v "$bin" >/dev/null 2>&1; then
+    ensure_node || return 1
+    say "Installing $bin ($pkg) on first use..."
+    npm install -g --prefix "$HOME/.local" "$pkg" || return 1
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+  exec "$bin" "$@"
+}
+
+launch_pip_agent() {
+  local bin="$1" pkg="$2"; shift 2
+  if ! command -v "$bin" >/dev/null 2>&1; then
+    if ! command -v pipx >/dev/null 2>&1; then
+      say "Installing pipx for $bin..."
+      pkexec apt-get update -qq && pkexec apt-get install -y pipx || return 1
+    fi
+    say "Installing $bin ($pkg) on first use..."
+    pipx install "$pkg" || return 1
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+  exec "$bin" "$@"
+}
+
+status_agents() {
+  echo "== nexiloopOS AI Coding Agents (lazy-loaded, 0 MB idle RAM) =="
+  printf "  %-12s %-14s %s
+" "Agent" "Status" "Command"
+  for pair in "ask:nexiloop-ask" "claude:claude" "codex:codex" "grok:grok" "opencode:opencode" "aider:aider"; do
+    local name="${pair%%:*}" bin="${pair#*:}"
+    if command -v "$bin" >/dev/null 2>&1; then
+      printf "  %-12s %-14s %s
+" "$name" "installed" "$bin"
+    else
+      printf "  %-12s %-14s %s
+" "$name" "lazy (on-demand)" "nexiloop-ai $name"
+    fi
+  done
+  echo
+  echo "Global hotkey: Super+Shift+Ctrl+A   |   Crash diagnosis: nexiloop-diagnose"
+}
+
+cmd="${1:-status}"
+[ $# -gt 0 ] && shift || true
+
+case "$cmd" in
+  --visual|ask)
+    if command -v nexiloop-ask >/dev/null 2>&1; then
+      exec nexiloop-ask "$@"
+    fi
+    exec nexiloop-open-terminal -e nexiloop-ai status
+    ;;
+  claude)   launch_npm_agent claude "@anthropic-ai/claude-code" "$@" ;;
+  codex)    launch_npm_agent codex "@openai/codex" "$@" ;;
+  grok)     launch_npm_agent grok "@vibe-kit/grok-cli" "$@" ;;
+  opencode) launch_npm_agent opencode "opencode-ai" "$@" ;;
+  aider)    launch_pip_agent aider "aider-chat" "$@" ;;
+  list|status|help|-h|--help) status_agents ;;
+  *)
+    echo "Unknown agent: $cmd" >&2
+    status_agents
+    exit 1
+    ;;
+esac

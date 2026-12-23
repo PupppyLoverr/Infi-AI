@@ -88,6 +88,21 @@ void DBusAcceleratorDelegate::openTerminal()
         waitpid(child, nullptr, 0);
 }
 
+void DBusAcceleratorDelegate::openAiLauncher()
+{
+    const pid_t child = fork();
+    if (child == 0) {
+        if (fork() == 0) {
+            setsid();
+            execlp("nexiloop-ai", "nexiloop-ai", "--visual", static_cast<char *>(nullptr));
+            _exit(127);
+        }
+        _exit(0);
+    }
+    if (child > 0)
+        waitpid(child, nullptr, 0);
+}
+
 void DBusAcceleratorDelegate::mediaPlayPause()
 {
     call("org.cutefish.MenuBar", "/MenuBar", "mediaPlayPause");

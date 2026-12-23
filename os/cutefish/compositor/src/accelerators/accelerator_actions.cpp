@@ -56,6 +56,8 @@ constexpr std::array<std::pair<AcceleratorAction, const char *>, 53> kActionName
         {AcceleratorAction::ToggleClipboardHistory, "toggle-clipboard-history"},
         {AcceleratorAction::ToggleSpotlight, "toggle-spotlight"},
         {AcceleratorAction::OpenTerminal, "open-terminal"},
+        {AcceleratorAction::ToggleAutoTiling, "toggle-auto-tiling"},
+        {AcceleratorAction::OpenAiLauncher, "open-ai-launcher"},
         {AcceleratorAction::MediaPlayPause, "media-play-pause"},
         {AcceleratorAction::MediaPause, "media-pause"},
         {AcceleratorAction::MediaPrevious, "media-previous"},

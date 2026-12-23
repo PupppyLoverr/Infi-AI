@@ -196,6 +196,8 @@ bool AcceleratorController::canPerformAction(AcceleratorAction action,
     case AcceleratorAction::ToggleClipboardHistory:
     case AcceleratorAction::ToggleSpotlight:
     case AcceleratorAction::OpenTerminal:
+    case AcceleratorAction::ToggleAutoTiling:
+    case AcceleratorAction::OpenAiLauncher:
     case AcceleratorAction::MediaPlayPause:
     case AcceleratorAction::MediaPause:
     case AcceleratorAction::MediaPrevious:
@@ -320,6 +322,12 @@ void AcceleratorController::performAction(AcceleratorAction action, const Accele
         break;
     case AcceleratorAction::OpenTerminal:
         commands::openTerminal(m_context);
+        break;
+    case AcceleratorAction::ToggleAutoTiling:
+        commands::toggleAutoTiling(m_context);
+        break;
+    case AcceleratorAction::OpenAiLauncher:
+        commands::openAiLauncher(m_context);
         break;
     case AcceleratorAction::MediaPlayPause:
         commands::mediaPlayPause(m_context);

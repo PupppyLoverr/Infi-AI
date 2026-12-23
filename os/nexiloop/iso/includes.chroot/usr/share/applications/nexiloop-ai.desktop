@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=AI Coding Agents
+Comment=Launch Claude Code, Codex, Grok, OpenCode, Aider or Ask (Super+Shift+Ctrl+A)
+Exec=nexiloop-ai --visual
+Icon=system-search
+Categories=Development;Utility;

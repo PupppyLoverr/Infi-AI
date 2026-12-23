@@ -30,6 +30,7 @@ public:
     virtual void toggleSpotlight() {}
     // nexiloop: starts nexiloop-open-terminal, which opens the Default Apps terminal.
     virtual void openTerminal() {}
+    virtual void openAiLauncher() {}
 
     // org.cutefish.MenuBar: control the current MPRIS player.
     virtual void mediaPlayPause() = 0;

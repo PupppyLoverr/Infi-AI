@@ -9,6 +9,10 @@
 #   controller                    Controller mode: Steam Big Picture (installs the gaming pack on first use)
 #   phone                         Android pairing (KDE Connect protocol)
 #   printers                      Printer settings (installs CUPS on first use)
+#   tiling on|off|toggle|status   Hyprland-style Auto-Tiling mode (Super+Shift+T)
+#   ai [agent]                    Lazy AI coding agents (claude, codex, grok, opencode, aider, ask)
+#   diagnose                      One-click crash & hardware diagnosis report
+#   encrypt-disk <device>         Format a partition/disk with LUKS2 full-disk encryption
 set -u
 HELPER=/usr/libexec/nexiloop-setup-helper
 say() { printf '%s\n' "$*"; if [ -n "${NEXILOOP_NOTIFY:-}" ] && command -v notify-send >/dev/null; then notify-send -a nexiloopOS "$*"; fi; }
@@ -150,6 +154,24 @@ migrate_windows() {
   if [ -n "$found" ]; then say "Windows files copied into 'From Windows' folders"; else say "No Windows disk with user folders found"; fi
 }
 
+tiling() {
+  local f="$HOME/.config/nexiloop/auto-tiling" cur
+  cur=$(cat "$f" 2>/dev/null || echo off)
+  case "${1:-status}" in
+    on|1|true)   mkdir -p "$HOME/.config/nexiloop"; echo on > "$f"; say "Auto-Tiling: on (Super+Shift+T to toggle)" ;;
+    off|0|false) mkdir -p "$HOME/.config/nexiloop"; echo off > "$f"; say "Auto-Tiling: off (floating + Snap Layouts active)" ;;
+    toggle)      if [ "$cur" = "on" ]; then tiling off; else tiling on; fi ;;
+    status)      echo "Auto-Tiling: $cur (hotkey: Super+Shift+T)" ;;
+    *)           echo "tiling on|off|toggle|status"; return 1 ;;
+  esac
+}
+encrypt_disk() {
+  local dev="${1:-}"
+  [ -n "$dev" ] && [ -b "$dev" ] || { echo "Usage: nexiloop-control encrypt-disk /dev/<partition>"; return 1; }
+  command -v cryptsetup >/dev/null 2>&1 || { echo "cryptsetup not installed"; return 1; }
+  echo "WARNING: This will format $dev with LUKS2 encryption (AES-XTS-Plain64, Argon2id)."
+  pkexec cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 --hash sha256 "$dev"
+}
 window_buttons() { # window-buttons mac|linux: the classic round lights or plain Linux buttons (same place)
   local style="$1"; case "$style" in mac|linux) ;; *) style=$(cat "$HOME/.config/nexiloop/window-buttons" 2>/dev/null || echo mac); say "Window buttons: $style (nexiloop-control window-buttons mac|linux)"; return 0 ;; esac
   mkdir -p "$HOME/.config/nexiloop"; echo "$style" > "$HOME/.config/nexiloop/window-buttons"
@@ -171,6 +193,10 @@ case "$cmd" in
   controller) controller ;;
   phone) phone ;;
   printers) printers ;;
+  tiling) tiling "$@" ;;
+  ai) exec nexiloop-ai "$@" ;;
+  diagnose) exec nexiloop-diagnose "$@" ;;
+  encrypt-disk) encrypt_disk "$@" ;;
   *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
 rc=$?; pause; exit $rc

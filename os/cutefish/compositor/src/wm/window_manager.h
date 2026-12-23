@@ -226,6 +226,12 @@ public:
     {
         m_snapLayoutsPrompt = std::move(prompt);
     }
+    // nexiloopOS: optional Hyprland-style Auto-Tiling mode (off by default; floating + Snap Layouts stay default).
+    bool autoTiling() const;
+    void setAutoTiling(bool enabled);
+    void toggleAutoTiling();
+    void tileActiveDesk();
+
     void promptSnapLayouts(Window *window, const base::Rect &anchor)
     {
         if (m_snapLayoutsPrompt && hasWindow(window))

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Crash Diagnosis
+Comment=Collect recent crash logs and hardware diagnostics for AI analysis
+Exec=nexiloop-open-terminal -e env NEXILOOP_PAUSE=1 nexiloop-diagnose
+Icon=utilities-system-monitor
+Categories=System;Utility;

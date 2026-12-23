@@ -258,6 +258,17 @@ void openTerminal(const CommandContext &context)
     context.delegate->openTerminal();
 }
 
+void toggleAutoTiling(const CommandContext &context)
+{
+    if (context.windowManager)
+        context.windowManager->toggleAutoTiling();
+}
+
+void openAiLauncher(const CommandContext &context)
+{
+    context.delegate->openAiLauncher();
+}
+
 void mediaPlayPause(const CommandContext &context)
 {
     context.delegate->mediaPlayPause();
