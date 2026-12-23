@@ -7,7 +7,7 @@ use std::sync::mpsc::{channel, sync_channel, Receiver};
 use std::time::{Duration, Instant};
 
 use cupertino_defaults::atomic::write_atomic;
-use cupertino_defaults::watch::{ConfigWatcher, WatchEvent};
+use cupertino_defaults::watch::{ConfigWatcher, WatchEvent, COALESCE};
 
 /// Long enough for a report to arrive on a loaded machine.
 const REPORT: Duration = Duration::from_secs(10);
@@ -46,15 +46,10 @@ fn each_kind_of_change_to_a_watched_file_is_one_report() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("a.conf");
     let rx = watch(vec![file.clone()]);
-    let bursts: [(&str, &dyn Fn()); 4] = [
+    let bursts: [(&str, &dyn Fn()); 3] = [
         ("created", &|| std::fs::write(&file, "start").unwrap()),
         ("replaced atomically", &|| {
             write_atomic(&file, b"two").unwrap()
-        }),
-        ("a burst of writes", &|| {
-            for i in 0..10 {
-                std::fs::write(&file, format!("v{i}")).unwrap();
-            }
         }),
         ("removed", &|| std::fs::remove_file(&file).unwrap()),
     ];
@@ -63,6 +58,24 @@ fn each_kind_of_change_to_a_watched_file_is_one_report() {
         assert_eq!(changed(&rx), std::slice::from_ref(&file), "{row}");
         nothing(&rx, row);
     }
+}
+
+#[test]
+fn a_burst_of_writes_reports_once_after_the_last_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.conf");
+    let mut watcher = ConfigWatcher::new(vec![file.clone()]).unwrap();
+    // Use the poller's clock: a descheduled writer can otherwise span multiple bursts.
+    let mut now = Instant::now();
+    for i in 0..10 {
+        now += COALESCE / 2;
+        std::fs::write(&file, format!("v{i}")).unwrap();
+        assert!(watcher.read(now).is_empty());
+        assert_eq!(watcher.quiet_at(), Some(now + COALESCE));
+    }
+    assert!(watcher.read(now + COALESCE - Duration::from_nanos(1)).is_empty());
+    assert_eq!(watcher.read(now + COALESCE), [WatchEvent::Changed(vec![file])]);
+    assert!(watcher.read(now + QUIET).is_empty());
 }
 
 #[test]
