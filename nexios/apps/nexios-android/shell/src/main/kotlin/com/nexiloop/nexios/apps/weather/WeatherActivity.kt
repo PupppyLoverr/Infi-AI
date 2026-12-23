@@ -59,7 +59,7 @@ private fun symbol(code: Int) = when (code) {
 }
 
 private fun Double.degrees() = "${roundToInt()}°"
-private val glass = Color(0x670D2643)
+private val glass get() = if (com.nexiloop.nexios.ui.GlassStyle.on) Color(0x670D2643) else com.nexiloop.nexios.ui.GlassStyle.Solid
 
 fun currentTemperature(now: Long): String {
     val age = now / 3600000 - Prefs.int("weather_hour", 0)
@@ -138,7 +138,7 @@ class WeatherActivity : ComponentActivity() {
                     else Spacer(Modifier.width(46.dp))
                 }
                 if (search) {
-                    Field(query, { query = it.take(100) }, "Search for a city")
+                    Field(query, { query = it.take(100) }, "Search for a city", fill = glass)
                     T("City searches go to Open-Meteo. No GPS access needed.", Nexi.type.label, Color.White)
                     results.forEach { result ->
                         Row(Modifier.fillMaxWidth().clip(Squircle(22.dp)).background(glass).pressable {

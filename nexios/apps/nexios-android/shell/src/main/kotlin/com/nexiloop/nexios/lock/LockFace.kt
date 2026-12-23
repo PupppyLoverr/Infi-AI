@@ -105,7 +105,7 @@ fun LockClock(modifier: Modifier = Modifier, preview: Boolean = false) {
     Column(modifier.fillMaxWidth().offset(LockStyle.x.dp, LockStyle.y.dp).padding(horizontal = if (side) 28.dp else 0.dp), horizontalAlignment = if (side) Alignment.Start else Alignment.CenterHorizontally) {
         T(date, Nexi.type.headline.copy(fontWeight = FontWeight(600)), Color.White)
         ClockFace(time, style, LockStyle.colors[LockStyle.color], com.nexiloop.nexios.ui.GlassStyle.on && Prefs.bool("lock_glass", true),
-            LockStyle.depth && config.screenHeightDp > config.screenWidthDp * 1.5f, LockStyle.motion, preview, Modifier.padding(top = 12.dp).size(w.dp, h.dp))
+            LockStyle.depth && config.screenHeightDp > config.screenWidthDp * 1.5f, LockStyle.motion, preview, Modifier.padding(top = if (LockStyle.motion == 3) 60.dp else 12.dp).size(w.dp, h.dp))
     }
 }
 

@@ -249,10 +249,10 @@ abstract class ConnectActivity : ComponentActivity() {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(c.surface).padding(vertical = 8.dp)) {
+            Row(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).widthIn(max = 380.dp).padding(horizontal = 24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.surfaceHigh).padding(5.dp)) {
                 Page.entries.forEach { item ->
-                    val color = if (item == page) c.accent else c.textDim
-                    Column(Modifier.weight(1f).pressable { page = item; search = "" }.padding(5.dp),
+                    val color = if (item == page) c.onAccent else c.textDim
+                    Column(Modifier.weight(1f).clip(androidx.compose.foundation.shape.CircleShape).background(if (item == page) c.accent else Color.Transparent).pressable { page = item; search = "" }.padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(item.icon, color, 22.dp)
                         T(item.label, Nexi.type.caption, color)

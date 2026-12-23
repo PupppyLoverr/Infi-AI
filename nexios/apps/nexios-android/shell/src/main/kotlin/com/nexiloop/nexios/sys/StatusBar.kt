@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -488,19 +489,29 @@ internal fun IslandExpanded(item: IslandItem, width: Dp) {
             }
             item.actions.forEach { a ->
                 val title = a.title.toString()
-                val icon = when (title.lowercase()) {
+                val low = title.lowercase()
+                val end = low in listOf("decline", "hang up", "end call", "reject")
+                val icon = when (low) {
+                    "answer", "decline", "hang up", "end call", "reject" -> Icons.Phone
+                    "turn speaker on", "turn speaker off", "speaker" -> Icons.Volume
                     "pause" -> Icons.Pause
                     "resume", "start" -> Icons.Play
                     "stop", "cancel", "dismiss" -> Icons.Close
                     else -> null
                 }
                 val primary = icon == Icons.Pause || icon == Icons.Play || item.kind == IslandKind.Recording
-                Box(Modifier.clip(CircleShape).background(if (primary) kindColor(item.kind) else Color.White)
+                Box(Modifier.clip(CircleShape).background(when {
+                    end -> Color(0xFFFF453A)
+                    low == "answer" -> Color(0xFF30C85A)
+                    primary -> kindColor(item.kind)
+                    icon == Icons.Volume && low != "turn speaker off" -> Color.White.copy(alpha = .22f)
+                    else -> Color.White
+                })
                     .pressable(haptic = true) { Hidden.tryOr(Unit) { a.actionIntent?.send() }; Island.expanded = false }
                     .height(44.dp).widthIn(min = 44.dp, max = 86.dp), Alignment.Center) {
                     if (icon == null) T(title, Nexi.type.label, IslandBlack, Modifier.padding(horizontal = 8.dp), maxLines = 1)
-                    else Icon(icon, if (primary) Color.White else IslandBlack, 19.dp,
-                        Modifier.semantics { contentDescription = title })
+                    else Icon(icon, if (primary || icon == Icons.Phone || icon == Icons.Volume && low != "turn speaker off") Color.White else IslandBlack, 20.dp,
+                        Modifier.graphicsLayer { rotationZ = if (end) 135f else 0f }.semantics { contentDescription = title })
                 }
             }
         }

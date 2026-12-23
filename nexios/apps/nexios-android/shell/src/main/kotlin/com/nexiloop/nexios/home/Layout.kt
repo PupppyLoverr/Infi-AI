@@ -130,9 +130,9 @@ object Layout {
         }
     }
 
-    fun topGap(page: Int): Int {
+    fun topGap(page: Int, cols: Int = this.cols, rows: Int = this.rows): Int {
         val cells = pages.getOrNull(page) ?: return 0
-        val positions = pack(cells).first
+        val positions = pack(cells, cols, rows).first
         val occupied = cells.maxOfOrNull { (positions[it.id]?.row ?: 0) + it.h } ?: 0
         return (rows - occupied).coerceAtLeast(0)
     }

@@ -118,7 +118,7 @@ internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, de
         val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = 1.3.dp.toPx() }
         if (glass) {
             fun a(k: Float) = tint.copy(alpha = k).toArgb()
-            fill.shader = LinearGradient(0f, 0f, w * .25f, h, intArrayOf(a(.66f), a(.40f), a(.54f)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+            fill.shader = LinearGradient(0f, 0f, w * .25f, h, intArrayOf(a(.84f), a(.60f), a(.72f)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
             rim.shader = LinearGradient(0f, 0f, w * .4f, h, intArrayOf(Color.White.copy(.95f).toArgb(), Color.White.copy(.25f).toArgb(), Color.White.copy(.65f).toArgb()), null, Shader.TileMode.CLAMP)
         } else fill.color = tint.toArgb()
         val pad = 60.dp.toPx()
@@ -147,14 +147,29 @@ internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, de
             if (motion == 3) cat(c, w * .80f, h * .035f, 54.dp.toPx(), t)
             mask?.let { m ->
                 val k = maxOf(screen.width() / m.width.toFloat(), screen.height() / m.height.toFloat())
+                val left = (screen.width() - m.width * k) / 2 - origin.x
+                val top = (screen.height() - m.height * k) / 2 - origin.y
+                // The time has to stay readable, so depth steps aside when it would hide too much of it.
+                if (covered(m, k, left, top, w, h) > .3f) return@let
                 c.drawBitmap(m, Matrix().apply {
                     setScale(k, k)
-                    postTranslate((screen.width() - m.width * k) / 2 - origin.x, (screen.height() - m.height * k) / 2 - origin.y)
+                    postTranslate(left, top)
                 }, Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_OUT })
             }
             c.restoreToCount(layer)
         }
     }
+}
+
+/** How much of the lower half of a [w] by [h] clock the mask would hide, from 0 to 1. */
+private fun covered(m: Bitmap, k: Float, left: Float, top: Float, w: Float, h: Float): Float {
+    var hit = 0
+    for (row in 0 until 8) for (col in 0 until 12) {
+        val x = ((w * (col + .5f) / 12 - left) / k).toInt()
+        val y = ((h * (.5f + (row + .5f) / 16) - top) / k).toInt()
+        if (x in 0 until m.width && y in 0 until m.height && m.getPixel(x, y) ushr 24 > 127) hit++
+    }
+    return hit / 96f
 }
 
 /** A small cat that sits on the clock, flicks its tail and blinks. ([x], [y]) is where it sits; [s] is its height. */

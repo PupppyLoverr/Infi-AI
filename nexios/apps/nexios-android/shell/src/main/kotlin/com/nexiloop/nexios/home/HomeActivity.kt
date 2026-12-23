@@ -248,7 +248,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     val drag = remember { DragState() }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val cols = if (wide) (LocalConfiguration.current.screenWidthDp / 115).coerceIn(6, 10) else Prefs.int("columns", 4).coerceIn(4, 5)
+    val cols = if (wide) (LocalConfiguration.current.screenWidthDp / 140).coerceIn(6, 10) else Prefs.int("columns", 4).coerceIn(4, 5)
     // A phone on its side has no room for the date and search rows; the grid and dock get the height.
     val short = LocalConfiguration.current.screenHeightDp < 480
     var grid by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -428,7 +428,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                     ) { page ->
                         val cells = Layout.pages.getOrNull(page).orEmpty()
                         val slots = remember(cells, cols, rows) { Layout.pack(cells, cols, rows).first }
-                        val gap = if (short || page != 0) 0 else Layout.topGap(page)
+                        val gap = if (short || page != 0) 0 else Layout.topGap(page, cols, rows)
                         Box(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                             if (gap >= 2 && chh * rows >= 420.dp) {
                                 Glance(Modifier.align(Alignment.TopCenter).padding(start = 8.dp, end = 8.dp, top = 10.dp).widthIn(max = 520.dp))
@@ -622,7 +622,7 @@ private fun FolderGlyph(folder: FolderCell, modifier: Modifier = Modifier) {
 }
 
 private val LabelStyle
-    @Composable get() = Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(520), shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 6f))
+    @Composable get() = Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(580), shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), 10f))
 
 /** Icon with a label underneath. [lit] marks it as the place a dragged app would drop into. */
 @Composable
