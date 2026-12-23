@@ -1,7 +1,7 @@
 name: notch-freeze
 on:
   push:
-    branches: [grok-consolidation-of-branches-rewrite]
+    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release]
   pull_request:
   workflow_dispatch:
 jobs:
@@ -12,6 +12,6 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Fetch the baseline
-        run: git fetch --no-tags origin 37dc4f9e2a425074e57dc3f1e0af98668213ea8e
-      - name: Frozen notch paths match 37dc4f9e2
+        run: git fetch --no-tags origin a498c4a4de8174261242f06b8ab3927ae144380a
+      - name: Frozen notch paths match a498c4a4d
         run: ci/freeze/notch-freeze.sh
