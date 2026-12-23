@@ -15,6 +15,32 @@ The logs confirm release compression. Both downloaded images passed
 | [amd64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17683646186) | 1,018,167,296 | 907 | `ba9110a5eadc4bfe2c7aee20579e5e0e3973bbeaf20ad1e37c9eee00d5055dbd` |
 | [arm64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17682552773) | 1,037,148,160 | 895 | `5c6626cdb2ac38873e9e4ac30905b67705c5286f57ffa18781756cc6b5709b62` |
 
+### Why try nexiloopOS?
+
+Keyboard users can search and launch from Spotlight, tile windows, then
+drop into Terminal without leaving the desktop. Users moving from a
+traditional desktop can instead start with the taskbar or floating Dock,
+Files, Notes and the Control Centre. The case for switching is the choice
+of workflows on Debian 13, not a claim of lower memory use or universal
+application compatibility.
+
+### CI status at the package checkpoint
+
+For `2806b6c0c`, run `51380802709` built both ISO architectures and the
+amd64 UEFI install passed. Its `Boot and scenarios` job is still running;
+the workflow is not fully green. The Vercel status failed with no GitHub
+job ID. Its status page requests Vercel CLI access to inspect deployment
+logs; that session had no Vercel credentials, so the cause is unverified.
+
+The next image revision is `50b8f2d36`. Package workflow run
+[`51391622252`](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622252)
+completed successfully; amd64/arm64 package and fork checks and notch-freeze
+passed. ISO workflow run `51391622375` targets that exact head but is queued
+with no jobs yet, behind the still-running
+`2806b6c0c` scenario run. The artifacts above therefore do not represent
+the current branch head; fresh-install measurements on `50b8f2d36` remain
+pending.
+
 Local amd64 KVM/UEFI: 48.7 seconds from Install to Finished, 2,247 MiB
 installed root. Smaller downloads did not reduce the installed footprint.
 ARM64 GRUB configuration contains the architecture guards and live user
@@ -89,6 +115,34 @@ The same sampling protocol as below gave:
 | 3 (state unconfirmed) | 642.04 | 29.40 | 35.05 |
 | 3b (repeat) | 866.79 | 36.45 | 6.25 |
 | **Median of 1, 2, 3b** | **855.06** | **36.30** | **5.35** |
+
+### Per-process PSS at 62 seconds
+
+The `7c57a60e7` profile is in
+`/home/ubuntu/audit/public-release-validation/final-install/profile-pss-run/serial.log`:
+854.55 MiB system memory used, 30.33 CPU seconds, 531.46 MiB summed
+process PSS across 37 processes. Linux `comm` names below are truncated.
+
+| Rank | Process comm | PSS (KiB) | CPU (s) |
+|---:|---|---:|---:|
+| 1 | `cutefish-compos` | 249,220 | 11.11 |
+| 2 | `nexiloop-setup-` | 95,345 | 0.54 |
+| 3 | `cutefish-filema` | 84,407 | 0.19 |
+| 4 | `NetworkManager` | 10,999 | 0.06 |
+| 5 | `cutefish-servic` | 9,035 | 0.04 |
+| 6 | `wireplumber` | 7,213 | 0.07 |
+| 7 | `ModemManager` | 6,528 | 0.06 |
+| 8 | `systemd` | 6,370 | 0.80 |
+| 9 | `cutefish-polkit` | 5,529 | 0.01 |
+| 10 | `pipewire` | 5,487 | 0.03 |
+
+The compositor, Setup Assistant and Files are the dominant measured
+consumers. The `a4245c03e` donor report provides 552 MiB system RAM,
+14.05 CPU seconds and 0.80% idle CPU, but no donor per-process PSS table;
+which processes are *extra* versus that build cannot be established from
+these data. The base already includes the identified service and memory
+configuration work. No further safe autostart/service reduction was
+identified from this profile, and no feature was removed.
 
 The third boot had unusually high activity after the sample point and
 no confirmed equivalent desktop state. The repeat showed Setup Assistant.
@@ -229,7 +283,28 @@ set includes captures from an instrumented VM as well as the installed ISO.
 | Settings | `10-settings-lock-screen.png`, `10-settings-appearance.png`, `10-settings-glass-{1,2,3}.png` |
 | Files, Terminal and Notes | `11-files.png`, `12-terminal-fastfetch-direct-argv.png`, `13-notes-{library,new}.png` |
 | App Store and browser | `14-app-store-{fresh,mac,windows}.png`, `15-ask-browser.png` |
-| Spotlight | `06-spotlight-real.png`, `06-spotlight-dbus.png` (activation exercised; clean results capture outstanding) |
+| Spotlight | `06-spotlight-real.png`, `06-spotlight-dbus.png` (older attempts; see the Command-layout keyboard check above) |
+
+### Fresh installed-candidate captures (`2806b6c0c`)
+
+These refreshed captures are from the installed `2806b6c0c` candidate,
+not the queued `50b8f2d36` ISO run. Contact sheet:
+`/home/ubuntu/audit/public-release-shots/final-head-2806c0-contact-sheet.jpg`.
+
+| Surface | Capture |
+|---|---|
+| App Store offline state | `/home/ubuntu/audit/public-release-shots/final-01-app-store-offline.png` |
+| Setup Assistant welcome | `/home/ubuntu/audit/public-release-shots/final-02-setup-assistant-welcome.png` |
+| Calendar and weather widgets | `/home/ubuntu/audit/public-release-shots/final-03-calendar-widget.png` |
+| Lock Caps Lock hint | `/home/ubuntu/audit/public-release-shots/final-04-lock-caps-lock-hint.png` |
+| Terminal Fastfetch branding | `/home/ubuntu/audit/public-release-shots/final-05-terminal-fastfetch.png` |
+| `nexiloop-open-terminal -e` live launch (`sleep 30`) | `/home/ubuntu/audit/public-release-shots/final-06-terminal-open-e.png` |
+| Files Music folder | `/home/ubuntu/audit/public-release-shots/final-07-files-music-folder.png` |
+
+The offline Store message, Setup Assistant wording, brighter-wallpaper
+card contrast, Caps Lock hint and Terminal branding were visually checked.
+The `-e sleep 30` launch showed a separate Terminal window with a `sleep`
+tab. This subset does not replace the older mixed-revision gallery.
 
 ## Known limits
 
@@ -239,6 +314,8 @@ set includes captures from an instrumented VM as well as the installed ISO.
 - The captures span multiple revisions and are not a single full-coverage
   gallery. The first screenshot set predates the subsequent checks above.
   Store tabs were opened, not a real Mac/Windows app installation.
+- On the VM's Command layout, physical Super+Space did not open Spotlight.
+  Physical Alt+Space did open it, and Enter launched a selected result.
 - The bundled browser is nexiloop Ask, not the donor Hi-Fi replacement.
   No second Settings package, donor firmware-pruning hook or media-test
   workflow was imported. Donor notification Focus exceptions/banner Reply,
