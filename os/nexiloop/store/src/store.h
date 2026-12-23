@@ -61,7 +61,6 @@ public:
     void start();
 
     std::shared_ptr<const Catalog> catalog() const { return m_catalog; }
-    bool isLoading() const { return m_loading; }
     const std::string& loadingText() const { return m_loadingText; }
 
     bool isInstalled(const App& app) const;
@@ -104,6 +103,7 @@ public:
 private:
     void loadCatalog(bool rebuildIfStale);
     void refreshFlathub();
+    void catalogUnavailable();
     void refreshInstalled();
     void loadRatings();
     void next();
@@ -119,7 +119,6 @@ private:
     cutefish::base::dbus::Connection* m_bus;
     std::shared_ptr<const Catalog> m_catalog;
     std::shared_ptr<const Catalog> m_previous;
-    bool m_loading = true;
     std::string m_loadingText;
     bool m_flathubRefreshed = false;
 

@@ -27,6 +27,7 @@ namespace store {
 
 static constexpr const char* kDesktopId = "nexiloop-store.desktop";
 static constexpr const char* kFlatpakRepo = "/usr/share/nexiloop-store/flathub.flatpakrepo";
+static constexpr const char* kCatalogUnavailable = "App catalog unavailable. Connect to the internet and reopen App Store to try again.";
 static constexpr int kMaxDownloads = 6;
 
 static bool trace()
@@ -91,11 +92,6 @@ void Store::start()
 void Store::loadCatalog(bool rebuildIfStale)
 {
     const std::string dir = cacheDir();
-    struct Result
-    {
-        std::shared_ptr<const Catalog> cached;
-        std::shared_ptr<const Catalog> fresh;
-    };
     // First what the cache holds (milliseconds), then a rebuild when the sources changed.
     inThread(m_alive, [dir] {
         auto t0 = std::chrono::steady_clock::now();
@@ -108,7 +104,6 @@ void Store::loadCatalog(bool rebuildIfStale)
         if (cached && cached->size()) {
             m_previous = m_catalog;
             m_catalog = cached;
-            m_loading = false;
             catalogChanged();
         }
         if (!rebuildIfStale)
@@ -130,11 +125,12 @@ void Store::loadCatalog(bool rebuildIfStale)
             if (fresh && fresh->size()) {
                 m_previous = m_catalog;
                 m_catalog = fresh;
-                m_loading = false;
                 catalogChanged();
             }
             if (!m_flathubRefreshed)
                 refreshFlathub();
+            else if (!m_catalog)
+                catalogUnavailable();
         });
     });
 }
@@ -142,16 +138,24 @@ void Store::loadCatalog(bool rebuildIfStale)
 void Store::refreshFlathub()
 {
     m_flathubRefreshed = true;
-    if (!flatpak::available())
+    if (!flatpak::available()) {
+        if (!m_catalog)
+            catalogUnavailable();
         return;
+    }
     if (!m_catalog)
         m_loadingText = "Downloading the Flathub catalog…";
     catalogChanged();
+    const char* xdg = std::getenv("XDG_DATA_HOME");
     const char* home = std::getenv("HOME");
-    const std::string userXml = std::string(home ? home : "") + "/.local/share/flatpak/appstream/flathub/";
+    const std::string userXml = (xdg && *xdg ? std::string(xdg) : std::string(home ? home : "") + "/.local/share")
+            + "/flatpak/appstream/flathub/";
     inThread(m_alive, [userXml] {
         std::string error;
-        flatpak::ensureUserRemote(kFlatpakRepo, &error);
+        if (!flatpak::ensureUserRemote(kFlatpakRepo, &error)) {
+            std::fprintf(stderr, "nexiloop-store: Flathub remote: %s\n", error.c_str());
+            return false;
+        }
         // Refreshed every six hours.
         long long age = -1;
         for (const char* arch : {"x86_64", "aarch64"})
@@ -163,16 +167,19 @@ void Store::refreshFlathub()
             if (!changed)
                 std::fprintf(stderr, "nexiloop-store: Flathub metadata: %s\n", error.c_str());
         }
-        return std::make_pair(changed, error);
-    }, [this](std::pair<bool, std::string> result) {
-        if (result.first) {
+        return changed;
+    }, [this](bool updated) {
+        if (updated)
             loadCatalog(true);
-        } else if (!m_catalog) {
-            m_loading = false;
-            m_loadingText = result.second.empty() ? "No apps found." : "Could not reach Flathub: " + result.second;
-            catalogChanged();
-        }
+        else if (!m_catalog)
+            catalogUnavailable();
     });
+}
+
+void Store::catalogUnavailable()
+{
+    m_loadingText = kCatalogUnavailable;
+    catalogChanged();
 }
 
 void Store::refreshInstalled()

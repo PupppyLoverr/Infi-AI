@@ -277,7 +277,7 @@ void StoreWindow::updateStatus()
         text = m_foreignJob && m_foreignJob->isRunning() ? "Working…"
              : m_foreign.empty() ? (m_query.empty() ? "No apps yet. Choose Add… to install one." : "No matching apps.")
              : std::to_string(m_foreign.size()) + " apps";
-    else if (m_store.isLoading())
+    else if (m_page == Page::Discover && !m_store.catalog())
         text = m_store.loadingText();
     else if (m_page == Page::Updates)
         text = m_store.checkingUpdates() ? "Checking for updates…"
@@ -285,6 +285,8 @@ void StoreWindow::updateStatus()
                                          : std::to_string(m_entries.size()) + " updates available";
     else if (m_page == Page::Installed)
         text = std::to_string(m_entries.size()) + " apps installed";
+    else if (m_entries.empty())
+        text = "No matching apps.";
     else
         text = std::to_string(m_entries.size()) + (m_query.empty() ? " apps" : " results");
     m_root->status->setText(text);
