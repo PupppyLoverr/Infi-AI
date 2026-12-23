@@ -18,11 +18,11 @@ Version: $VER
 Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-toolkit, libflatpak0, $(cd "$BUILD" && dpkg-shlibdeps -O -e nexiloop-store 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
-Recommends: flatpak, curl, appstream
+Recommends: flatpak, curl, appstream, nexiloop-macapps, nexiloop-winapps
 Section: admin
 Priority: optional
 Description: nexiloop App Store
- Finds, installs, updates and removes apps from Flathub and the Debian archive in one window.
+ Finds, installs, updates and removes Flathub and Debian apps, and manages Mac and Windows apps.
 CTL
 mkdir -p "$OUT"; rm -f "$OUT"/nexiloop-store_*.deb
 dpkg-deb --root-owner-group -Zzstd -b "$root" "$OUT/nexiloop-store_${VER}_${ARCH}.deb"

@@ -19,7 +19,7 @@ int main(int argc, char** argv)
             return 0;
         }
         if (a == "-h" || a == "--help") {
-            std::printf("Usage: %s\nApp Store: Flathub and Debian apps.\n", argv[0]);
+            std::printf("Usage: %s\nApp Store: Flathub, Debian, Mac and Windows apps.\n", argv[0]);
             return 0;
         }
     }
