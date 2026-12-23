@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+**/build/
+apps/nexios/dist/
+apps/nexios-android/local.properties
+apps/nexios-android/keys/
+node_modules/
+__pycache__/
+out/

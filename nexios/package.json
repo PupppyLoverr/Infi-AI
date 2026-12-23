@@ -1,0 +1,41 @@
+{
+  "name": "vellum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vellum — the local-first design canvas where humans and any agent edit the same HTML.",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @vellum/desktop dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run && pnpm test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "mcp": "pnpm --filter @vellum/mcp start",
+    "gen:example": "tsx scripts/gen-example.ts",
+    "gen:schema": "tsx scripts/gen-schema.ts",
+    "dist:linux": "pnpm --filter @vellum/desktop dist:linux",
+    "postinstall": "pnpm --filter @vellum/desktop exec electron-builder install-app-deps || true",
+    "dev:nexios": "pnpm --filter @nexios/system-prototype dev",
+    "build:nexios": "pnpm --filter @nexios/system-prototype build",
+    "typecheck:nexios": "pnpm --filter @nexios/system-prototype typecheck",
+    "shots:nexios": "node scripts/shot-nexios.mjs",
+    "smoke:nexios": "node scripts/smoke-nexios.mjs",
+    "build:nexios-android": "cd apps/nexios-android && ./gradlew testDebugUnitTest lintDebug assembleDebug",
+    "smoke:nexios-android": "python3 scripts/smoke-nexios-android.py",
+    "smoke:nexios-connect-peer": "python3 scripts/smoke-nexios-connect-peer.py"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.2.2",
+    "@playwright/test": "1.55.0",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2",
+    "vitest": "3.2.4"
+  }
+}

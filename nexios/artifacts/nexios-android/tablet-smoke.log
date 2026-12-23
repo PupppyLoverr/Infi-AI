@@ -1,0 +1,12 @@
+PASS home launcher renders
+PASS Android HOME intent resolves to NexiOS shell
+PASS Settings surface opens
+PASS control centre opens
+PASS deterministic AI answer appears on Android
+PASS wrong pairing code is rejected locally
+PASS correct fixture code pairs over TCP fixture
+PASS Direct sends message over development TCP fixture
+PASS real app-private file is created
+PASS Android notification path responds
+PASS tablet split view renders two app surfaces
+PASS Connect trust persists across process death

@@ -1,0 +1,3 @@
+PASS cross-emulator TCP pairing
+PASS client Direct uses live TCP transport
+PASS server receives cross-emulator Direct message

@@ -1,0 +1,9 @@
+
+> vellum@0.1.0 smoke:nexios /home/ubuntu/repos/test
+> node scripts/smoke-nexios.mjs
+
+PASS control centre wifi toggle changes visible state
+PASS AI deterministic response appears
+PASS wrong Connect pairing code does not pair
+PASS correct Connect pairing code pairs fixture
+PASS Direct message is labelled local-only

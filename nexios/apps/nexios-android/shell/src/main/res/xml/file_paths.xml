@@ -1,0 +1,4 @@
+<paths>
+    <external-path name="storage" path="." />
+    <files-path name="shelf" path="shelf/" />
+</paths>
