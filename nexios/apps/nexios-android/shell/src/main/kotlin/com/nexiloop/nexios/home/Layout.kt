@@ -167,8 +167,8 @@ object Layout {
         if (pages.isEmpty() && apps.any { it.activity == "FilesActivity" }) {
             val available = apps.filter { it.pkg == "com.nexiloop.nexios" }.associateBy { it.activity }
             fun keys(vararg names: String) = names.mapNotNull { available["${it}Activity"]?.key }
-            val first = keys("Files", "Gallery", "Music").map { AppCell(it) }
-            val tools = keys("Clock", "Calendar", "Settings", "Notes", "Link", "Weather", "Calc", "Ai", "Recorder")
+            val first = keys("Files", "Gallery", "Music", "Weather", "Notes", "Calendar", "Clock", "Link", "Calc", "Settings", "Ai").map { AppCell(it) }
+            val tools = keys("Recorder", "Contacts", "Space", "Browser", "Camera", "Phone", "Messages")
             val folder = FolderCell(nextId++, "Tools", tools)
             pages = listOf(first + folder, listOf(WidgetCell(nextId++, WidgetKind.Calendar)))
             save()

@@ -1,5 +1,8 @@
 package com.nexiloop.nexios.lock
 
+import androidx.compose.foundation.layout.offset
+import com.nexiloop.nexios.ui.pressable
+import com.nexiloop.nexios.ui.liquid
 import android.app.KeyguardManager
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -137,15 +140,12 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
     }
     val config = LocalConfiguration.current
     val short = config.screenHeightDp < 520
-    val depth = LockStyle.depth && !short && config.screenHeightDp > config.screenWidthDp * 1.75f
     Box(
         Modifier
             .fillMaxSize()
             .nestedScroll(nested)
             .draggable(drag, Orientation.Vertical, onDragStopped = { v -> release(v) }),
     ) {
-        val summit = if (depth) painterResource(R.drawable.wall_peak) else null
-        if (summit != null) Image(summit, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(
             Modifier
                 .fillMaxSize()
@@ -157,13 +157,10 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.height(when {
-                short -> 6.dp
-                depth -> (config.screenHeightDp * .37f - config.screenWidthDp.coerceAtMost(640) * .46f - 87).coerceAtLeast(18f).dp
-                else -> 22.dp
-            }))
+            Box(Modifier.height(if (short) 6.dp else 20.dp))
             if (!short) Icon(Icons.Lock, Color.White, 17.dp, Modifier.padding(bottom = 10.dp))
             LockClock(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onEdit() }) })
+            if (!short) LockInfo(Modifier.offset(y = LockStyle.y.coerceAtLeast(0).dp))
             val show = android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_show_notifications", 1) != 0
             val secure = ctx.getSystemService(KeyguardManager::class.java).isDeviceSecure ||
                 android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_allow_private_notifications", 1) == 0
@@ -173,7 +170,7 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
             }
             if (LockStyle.notif == 0 && !secure) LazyColumn(
                 Modifier.weight(1f).widthIn(max = 480.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = if (short) 8.dp else 78.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = if (short || Media.active) 8.dp else 40.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.Bottom),
             ) {
                 items(list.take(6), key = { it.key }) { sbn -> NotificationCard(sbn, onOpen = onUnlock) }
@@ -181,36 +178,38 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                 // Icons only: which apps have something waiting, without showing what it says.
                 if (LockStyle.notif != 2) androidx.compose.foundation.layout.Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     list.distinctBy { it.packageName }.take(7).forEach { sbn ->
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)), Alignment.Center) {
+                        Box(Modifier.size(38.dp).liquid(19.dp), Alignment.Center) {
                             val bmp = com.nexiloop.nexios.ui.Images.app(sbn.packageName)
                             if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(22.dp).clip(CircleShape)) else Icon(Icons.Bell, Color.White, 16.dp)
                         }
                     }
                 }
             }
+            if (Media.active && !short) LockMusic(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).widthIn(max = 480.dp))
             Box(Modifier.padding(bottom = 16.dp), Alignment.Center) {
                 LockShortcuts { s -> if (s.needsUnlock) onUnlockThen { s.run?.invoke(ctx) } else s.run?.invoke(ctx) }
                 T("Swipe up to unlock", Nexi.type.label, Color.White.copy(alpha = 0.92f))
             }
         }
-        if (summit != null) {
-            Image(summit, null, Modifier.fillMaxSize().drawWithContent {
-                // Summit's ridgeline in the source wallpaper, transformed with the same centre crop.
-                val k = maxOf(size.width / 410, size.height / 820)
-                val x = (size.width - 410 * k) / 2
-                val y = (size.height - 820 * k) / 2
-                val ridge = Path().apply {
-                    moveTo(x + 156*k, y + 340*k)
-                    lineTo(x + 175*k, y + 324*k)
-                    lineTo(x + 193*k, y + 305*k)
-                    lineTo(x + 207*k, y + 287*k)
-                    lineTo(x + 214*k, y + 285*k)
-                    lineTo(x + 236*k, y + 303*k)
-                    lineTo(x + 254*k, y + 340*k)
-                    close()
-                }
-                clipPath(ridge) { this@drawWithContent.drawContent() }
-            }, contentScale = ContentScale.Crop)
+    }
+}
+
+/** Compact player for whatever is playing. */
+@Composable
+private fun LockMusic(modifier: Modifier) {
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().liquid(26.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val art = Media.art
+        Box(Modifier.size(50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .18f)), Alignment.Center) {
+            if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Music, Color.White, 22.dp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            T(Media.title.ifEmpty { "Playing" }, Nexi.type.headline.copy(fontSize = 15.5.sp), Color.White, maxLines = 1)
+            T(Media.artist, Nexi.type.caption, Color.White.copy(alpha = .8f), maxLines = 1)
+        }
+        listOf(Icons.Prev, if (Media.playing) Icons.Pause else Icons.Play, Icons.Next).forEachIndexed { i, glyph ->
+            Box(Modifier.size(44.dp).pressable(haptic = true) { when (i) { 0 -> Media.previous(); 1 -> Media.toggle(); else -> Media.next() } }, Alignment.Center) {
+                Icon(glyph, Color.White, if (i == 1) 27.dp else 21.dp)
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.sys
 
+import com.nexiloop.nexios.ui.liveGlass
 import android.graphics.Rect
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
@@ -307,9 +308,8 @@ private fun IslandHost(barH: Dp) {
                             BarEnv.islandRect.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
                             BarEnv.onRegionChanged()
                         }
-                        .clip(RoundedCornerShape(corner))
-                        .background(IslandBlack)
-                        .border(if (Shelf.hover) 2.dp else 0.7.dp, if (Shelf.hover) Nexi.colors.accent else kindColor(first.kind).copy(alpha = .24f), RoundedCornerShape(corner))
+                        .then(if (Island.expanded) Modifier.liveGlass(corner) else Modifier.clip(RoundedCornerShape(corner)).background(IslandBlack))
+                        .border(if (Shelf.hover) 2.dp else 0.7.dp, if (Shelf.hover) Nexi.colors.accent else if (Island.expanded) Color.Transparent else kindColor(first.kind).copy(alpha = .24f), RoundedCornerShape(corner))
                         .animateContentSize(Motion.bouncy())
                         .pressable(
                             scaleTo = 0.97f,
