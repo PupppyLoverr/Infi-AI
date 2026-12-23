@@ -39,7 +39,7 @@ subprocess.run([\"nxctl\", \"move\", str(x + width // 2), str(y + height // 2)],
   sleep 2; shot SL1-snap-layouts || exit 1
   click 1500 700; keys esc; run 'pkill -x qt6ct; sleep 2'
 }
-SV1-split-view() { run "$(clean); $(bg cutefish-text-editor); sleep 4; $(bg cutefish-calculator); sleep 15"; keys ctrl-alt-left; sleep 3; shot SV1-split-view-assist; keys esc; run "$(clean)"; }
+SV1-split-view() { run "$(clean); $(bg cutefish-calculator); sleep 4; $(bg cutefish-text-editor); sleep 15"; keys ctrl-alt-left; sleep 3; shot SV1-split-view-assist; keys esc; run "$(clean)"; }
 SC1-scene() { run "nexiloop-scene winter >/dev/null 2>&1; sleep 6"; shot SC1-scene-winter; run "nexiloop-scene none >/dev/null 2>&1 || nexiloop-scene off >/dev/null 2>&1; true"; }
 ST-settings() { for p in appearance notch mac-apps windows-apps default-apps desktop-dock lock-screen displays keyboard; do run "$(settings $p)"; shot "ST-settings-$p"; done; run "$(clean)"; }
 FI1-files() { run "$(clean); mkdir -p \$HOME/Pictures/Demo; cp /usr/share/backgrounds/*/*.jpg \$HOME/Pictures/Demo/ 2>/dev/null; setfattr -n user.xdg.tags -v Work \$HOME/Pictures/Demo/* 2>/dev/null; $(bg cutefish-filemanager \$HOME/Pictures/Demo); sleep 20"; shot FI1-files-tags
