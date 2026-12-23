@@ -2,36 +2,31 @@
 
 Statuses use the required definitions: **Implemented and verified**, **Implemented, not verified**, **Partially implemented**, **Designed only**, **Blocked**, **Not started**.
 
-## Native Android runtime (`apps/nexios-android`)
+## Native Android system (`apps/nexios-android`)
+
+Verified means exercised in the Android 16 emulator. No physical phone has been tested.
 
 | Feature | Status | Evidence / limitation |
 |---|---|---|
-| Android debug APK | Implemented and verified | Gradle `assembleDebug` passed; debug artifact hash recorded in `artifacts/nexios-android/` |
-| JVM unit tests | Implemented and verified | 5 tests passed through `testDebugUnitTest` |
-| Android static analysis | Implemented and verified | `lintDebug` passed with 0 errors and 23 documented warnings |
-| Emulator installation/launch | Implemented and verified | Android 36 x86_64 emulator; phone/tablet smoke logs |
-| Android HOME/launcher candidate | Implemented and verified | `cmd package resolve-activity` resolves HOME to `com.nexiloop.nexios/.MainActivity` |
-| NexiOS OS image | Implemented; verified in the emulator | `build-gsi.sh` x86_64 image starts to the NexiOS home screen; the ARM64 image is built and checked but has not run on a phone |
-| Modified SystemUI | Not implemented | the images keep the stock SystemUI package |
-| Setup and lock shell | Implemented and verified | `phone-01/02`, `tablet-01/02` screenshots |
-| Launcher home/grid/dock | Implemented and verified | `phone-03-home.png`, `tablet-03-home.png` |
-| Nexi Dynamic | Implemented and verified in app shell | native in-app surface; not Android SystemUI/live-update integration |
-| Control centre | Implemented and verified in app shell | prototype connectivity state only; does not control radios/hardware |
-| Settings/Personalisation/Privacy surfaces | Implemented and verified in app shell | native state and controls persist; not platform settings enforcement |
-| Android notification permission/test notification | Implemented and verified | runtime permission dialog captured and notification path passed smoke |
-| App-private Files implementation | Implemented and verified | real file create/list/delete under app-private storage; smoke evidence |
-| Nexi AI | Implemented and verified as deterministic test double | no machine-learning inference or provider credentials |
-| Connect pairing handshake | Implemented and verified as plaintext TCP development fixture | wrong code rejected locally; correct code completed real TCP HELLO/PAIRED flow |
-| Connect server mode | Implemented and verified in two-emulator smoke | adb host-forwarded emulator development transport only |
-| Direct local messaging | Implemented and verified | local persistence plus development TCP send when connected |
-| Direct cross-emulator delivery | Implemented and verified as plaintext development fixture | `connect-peer-*` artifacts; no encryption/backend/E2EE |
-| Connect LAN discovery/encryption/replay protection/file transfer | Designed only / blocked | explicitly absent and disclosed in UI/docs |
-| Tablet adaptive split view | Implemented and verified in app shell | `tablet-12-split-view.png`; single-activity split container, not Android window management |
-| Persistence | Implemented and verified | `SharedPreferences` trust/setup/preference state survived process death in smoke |
-| Browser/Phone integration | Partially implemented | external `ACTION_VIEW`/`ACTION_DIAL` handoff only |
-| Contacts/Gallery/Updater | Partially implemented / designed only | sample or honest boundary surfaces, not provider/system implementations |
-| Accessibility | Partially implemented | scalable native text/contrast/layout foundations; no TalkBack verification |
-| Performance | Partially implemented | debug build size/lint/runtime smoke only; no frame/battery/thermal metrics |
+| x86_64 emulator image | Implemented and verified | `build-image.sh`; starts from a wipe to the NexiOS lock screen |
+| ARM64 phone image | Implemented, not verified | `build-gsi.sh`; files checked, never started |
+| Home, drawer, folders, widgets, dock | Implemented and verified | Music, Notes and Storage widgets not exercised |
+| Lock screen and its editor | Implemented and verified | PIN and fingerprint setup use Android's own screens |
+| Status bar and Nexi Dynamic island | Implemented and verified | calls, texts, media, timers, transfers, recording; hotspot and navigation not exercised |
+| Control centre and notifications | Implemented and verified | |
+| Gestures, recent apps, split view, floating windows | Implemented and verified | |
+| Calls | Implemented and verified | place, answer, decline, hang up; the in-call screen is Android's |
+| Texts | Implemented and verified | receive, alert, threads; sending was not confirmed by a second device |
+| Settings and Personalisation | Implemented and verified | Wi-Fi password join and Bluetooth pairing not exercised |
+| Privacy switches and history | Implemented and verified | |
+| Nexi AI | Partially verified | needs the user's API key; tested only with a local model |
+| Nexi Space, Copy & Go, screen recording | Implemented and verified | recordings have microphone sound only |
+| Nexi Link, phone side | Implemented and verified | tested against `linkd`; QR scan and PIN approval not exercised |
+| Nexi Link, Solyra side | Not started | |
+| Tablet and landscape layouts | Partially verified | main screens checked |
+| Camera app | Android's own | |
+| Updates over the air | Not started | |
+| Smoothness on real hardware | Not measured | the test computer has no GPU |
 
 ## Browser system prototype (`apps/nexios`)
 

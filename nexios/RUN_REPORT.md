@@ -1,4 +1,31 @@
-# NexiOS autonomous run report
+# NexiOS report
+
+## Final system, 2026-12-23
+
+Measured on the x86_64 image in the Android 16 emulator with 3 GB of RAM, after a wiped start:
+
+| | Result |
+|---|---:|
+| System partitions | 1.59 GB |
+| User data after first start | 0.36 GB |
+| Total installed | about 1.95 GB |
+| RAM in use when idle | 1.16 GB |
+| NexiOS shell memory | 52 MB |
+| Wiped start | 35 to 46 s over four starts |
+
+- **Checks:** unit tests and Android lint pass. The final image ran the call and text checks with no crash.
+- **Calls:** a call was answered after ringing for 16 seconds, with a text arriving meanwhile. Decline also ended a call.
+- **Apps:** a new app was installed by opening its APK in Files. The app drawer opened and closed in 8 of 8 swipes.
+- **Fixed in this pass:** incoming texts gave no alert; Answer and Decline disappeared after a few seconds; Wi-Fi was off on first start;
+  the app drawer sometimes did not open or close with a swipe; app files (APKs) could not be installed.
+- **Not done:** no phone was tested, smoothness was not measured without a GPU, and the Solyra side of Nexi Link is not built.
+- **iPhone 11:** not supported. See [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md#iphone-11).
+
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) lists each feature.
+
+# Earlier report
+
+Everything below describes the first prototype and is kept as a record. It no longer describes NexiOS.
 
 ## A. What was actually built
 

@@ -9,7 +9,7 @@ ecosystem. This folder is deliberately isolated from the Solyra desktop code.
 It includes the launcher, lock screen, status area, Nexi Dynamic, panels,
 multitasking, first-party applications, Nexi Link, responsive layouts, and
 Android image tooling. Its debug build, unit tests, Link tests, and Android lint
-pass. The last boot-tested x86_64 system image was about 1.9 GB installed.
+pass. The x86_64 system image takes about 1.95 GB installed.
 
 `apps/nexios` preserves the earlier interactive browser design prototype.
 
@@ -60,6 +60,7 @@ pnpm smoke:nexios-connect-peer -- --server emulator-5556 --client emulator-5554
 - `BUILD.md` — exact build commands and artifact locations.
 - `TESTING.md` — commands, results, limitations, and evidence.
 - `SECURITY.md` — threat assumptions, permissions, secrets, and risks.
+- `USER_GUIDE.md` — everyday use, gestures, and connecting to a computer.
 - `INSTALL.md` — build the images, check a phone, and try NexiOS.
 - `DEVICE_SUPPORT.md` — supported devices, phone requirements, and the iPhone 11.
 - `COMPATIBILITY.md` — Android app, GMS, and companion-device compatibility.
@@ -71,4 +72,4 @@ pnpm smoke:nexios-connect-peer -- --server emulator-5556 --client emulator-5554
 
 ## Repository boundary
 
-NexiOS is mobile. NexiloopOS/Solyra desktop work in `PupppyLoverr/Infi-AI` remains separate and was not modified. Shared Nexiloop concepts are limited to documented interfaces and reusable design/engineering principles.
+NexiOS is mobile. NexiloopOS/Solyra desktop work in `PupppyLoverr/Infi-AI` remains separate. Shared Nexiloop concepts are limited to documented interfaces and reusable design/engineering principles.

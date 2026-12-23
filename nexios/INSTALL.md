@@ -118,8 +118,22 @@ $ANDROID_HOME/emulator/emulator -avd NexiGsi
 `LP` is the folder with `lpdump`, `lpunpack` and `lpmake`; Fedora's `android-tools` package has them.
 For automated tests, `ADB=1 scripts/make-gsi-avd.sh` turns on `adb` in the emulator's copy.
 
+## Run the ready-made emulator package
+
 `scripts/build-image.sh x86_64` makes a different emulator image, based on the SDK's own system
-image. Use that one for everyday development.
+image. Use this one to try NexiOS. `scripts/run/` holds the launchers for it.
+
+You need an Intel or AMD computer with [Android Studio](https://developer.android.com/studio), 8 GB of
+free disk space and hardware virtualisation turned on.
+
+1. Unzip `NexiOS-emulator-x86_64.zip`.
+2. Start it from the unzipped folder:
+   - Linux or Intel Mac: `./run-nexios.sh`
+   - Windows: `powershell -ExecutionPolicy Bypass -File run-nexios.ps1`
+3. Swipe up on the lock screen.
+
+Your data is kept between starts. Add `--wipe` (Windows: `-Wipe`) for a factory reset. Apple
+silicon Macs cannot run this image. The image contains Google's emulator system, so do not publish it.
 
 ## Install only the home screen
 

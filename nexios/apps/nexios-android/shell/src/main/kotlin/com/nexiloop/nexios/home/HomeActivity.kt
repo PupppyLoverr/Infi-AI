@@ -94,6 +94,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nexiloop.nexios.sys.PanelState
@@ -123,7 +127,23 @@ private class DrawerState {
     var query by mutableStateOf("")
     var focusSearch by mutableStateOf(false)
 
+    private var from = 0f
+    private var lastDy = 0f
+
+    fun grab() { from = progress; lastDy = 0f }
+
+    /**
+     * Where a released drag should end. A slow frame can lose the release speed, so a short drag
+     * also counts in the direction the finger was last moving.
+     */
+    fun opens(velocity: Float): Boolean = when {
+        kotlin.math.abs(velocity) > 500f -> velocity < 0
+        kotlin.math.abs(progress - from) > 0.05f -> lastDy < 0
+        else -> from > 0.5f
+    }
+
     fun dragBy(dy: Float) {
+        lastDy = dy
         progress = (progress - dy / travel).coerceIn(0f, 1f)
     }
 
@@ -368,9 +388,9 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                     if (drag.cell != null) drop()
                 }
             }
-            .draggable(vertical, Orientation.Vertical, enabled = openFolder == null, onDragStarted = { pull = 0f }, onDragStopped = { v ->
+            .draggable(vertical, Orientation.Vertical, enabled = openFolder == null, onDragStarted = { pull = 0f; drawer.grab() }, onDragStopped = { v ->
                 pull = 0f
-                if (drawer.progress > 0f) drawer.settle(if (kotlin.math.abs(v) > 500f) v < 0 else drawer.progress > 0.35f, v)
+                if (drawer.progress > 0f) drawer.settle(drawer.opens(v), v)
             })
             .pointerInput(Unit) { detectTapGestures(onLongPress = { sheet = true }) },
     ) {
@@ -738,11 +758,33 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
         Apps.all.filter { it.label.contains(drawer.query.trim(), true) }
     }
     LaunchedEffect(grouped, drawer.query) { state.scrollToItem(0) }
+    // Pulling the list down past its top drags the drawer closed.
+    val pullClosed = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || drawer.progress >= 1f) return Offset.Zero
+                drawer.dragBy(available.y)
+                return Offset(0f, available.y)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                if (drawer.progress >= 1f) drawer.grab()
+                drawer.dragBy(available.y)
+                return Offset(0f, available.y)
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (drawer.progress >= 1f) return Velocity.Zero
+                drawer.settle(drawer.opens(available.y), available.y)
+                return available
+            }
+        }
+    }
     LaunchedEffect(drawer.focusSearch, p >= 1f) { if (drawer.focusSearch && p >= 1f) focus.requestFocus() }
     LaunchedEffect(p > 0.5f) { if (p <= 0.5f) focusManager.clearFocus() }
     Column(
         Modifier
             .fillMaxSize()
+            .nestedScroll(pullClosed)
             .onGloballyPositioned { drawer.travel = it.size.height * 0.7f }
             .graphicsLayer {
                 alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
