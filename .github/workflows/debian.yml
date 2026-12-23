@@ -46,11 +46,34 @@ permissions:
   actions: read
 
 jobs:
+  release-packages:
+    if: github.ref_name == 'consolidation/nexiloop-public-release' && !inputs.iso_run
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.pin.outputs.run }}
+    steps:
+      - id: pin
+        name: Pin one successful package run for both architectures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 1 \
+            --json databaseId,conclusion -q '.[0] | select(.conclusion == "success") | .databaseId')
+          if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Latest package run is not successful. Finish packages before building the release."
+            exit 1
+          fi
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+
   iso:
+    needs: release-packages
     name: ISO ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     # A cancelled package run (superseded by a newer push) builds nothing.
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled') && !inputs.iso_run
+    if: >-
+      !cancelled() && !inputs.iso_run &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled') &&
+      (github.ref_name != 'consolidation/nexiloop-public-release' || needs.release-packages.result == 'success')
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -75,12 +98,13 @@ jobs:
             iso-work/cache/packages.binary
           key: lb2-${{ matrix.arch }}-${{ hashFiles('os/cutefish/packaging/iso/config/package-lists/**', 'os/nexiloop/iso/package-lists/**') }}-${{ github.run_id }}
           restore-keys: lb2-${{ matrix.arch }}-
-      - name: Our packages (newest build of each kind)
+      - name: Our packages
         env:
           GH_TOKEN: ${{ github.token }}
+          PIN: ${{ needs.release-packages.outputs.run }}
         run: |
           mkdir -p debs
-          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 20 --json databaseId -q '.[].databaseId')
+          ids=${PIN:-$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 20 --json databaseId -q '.[].databaseId')}
           for kind in debs rust-debs; do
             got=""
             for id in $ids; do
@@ -88,12 +112,16 @@ jobs:
                 echo "$kind from run $id" | tee -a "$GITHUB_STEP_SUMMARY"; got=1; break
               fi
             done
+            if [[ -z "$got" && -n "$PIN" ]]; then
+              echo "::error::Missing $kind artifact for ${{ matrix.arch }} from release package run $PIN"
+              exit 1
+            fi
             [ -n "$got" ] || echo "$kind: no artifact yet (Cutefish's published packages only)" | tee -a "$GITHUB_STEP_SUMMARY"
           done
-          ls debs | tee -a "$GITHUB_STEP_SUMMARY"
+          find debs -maxdepth 1 -type f -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build ISO
         run: |
-          rel=0; [ "${{ inputs.release }}" = true ] && rel=1
+          rel=0; [ "${{ inputs.release || (github.event_name == 'push' && github.ref_name == 'consolidation/nexiloop-public-release') }}" = true ] && rel=1
           fast=0; [ "${{ inputs.fast_image }}" = true ] && fast=1
           docker run --rm --privileged -v "$PWD:/src" -w /src -e NEXILOOP_RELEASE=$rel -e NEXILOOP_FAST_IMAGE=$fast -e NAME="$NAME" debian:trixie bash -euo pipefail -c '
             apt-get update -qq
@@ -109,10 +137,10 @@ jobs:
           bytes=$(stat -c %s "out/$NAME.iso")
           {
             echo "### ISO ${{ matrix.arch }}"
-            echo "- size: $bytes B ($(( bytes / 1048576 )) MiB); budget 2 GB: $([ $bytes -le 2000000000 ] && echo PASS || echo MISS)"
-            echo "- packages in manifest: $(wc -l < "out/$NAME.packages" 2>/dev/null || echo ?)"
+            echo "- size: $bytes B ($(( bytes / 1048576 )) MiB); budget 2 GB: $([ "$bytes" -le 2000000000 ] && echo PASS || echo MISS)"
+            echo "- packages in manifest: $(wc -l < "out/$NAME.packages" 2>/dev/null || echo '?')"
             echo "- seatd in manifest: $(grep -c '^seatd' "out/$NAME.packages" 2>/dev/null || echo 0)"
-            echo "- our packages: $(cat out/ours-used.txt 2>/dev/null | tr '\n' ' ')"
+            echo "- our packages: $(tr '\n' ' ' 2>/dev/null < out/ours-used.txt)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           (cd out && sha256sum "$NAME.iso" > "$NAME.iso.sha256")
       - name: Upload ISO
@@ -162,7 +190,7 @@ jobs:
           # Hosted runners have no GPU: vgem gives a render node and Mesa's llvmpipe renders on the host.
           sudo apt-get -qq install -y qemu-system-modules-opengl libegl-mesa0 libgbm1 mesa-utils >/dev/null || true
           sudo modprobe vgem || true; sudo chmod 666 /dev/dri/renderD* 2>/dev/null || true; ls -l /dev/dri || true
-          echo "RENDERNODE=$(ls /dev/dri/renderD* 2>/dev/null | head -1)" >> "$GITHUB_ENV"
+          echo "RENDERNODE=$(find /dev/dri -maxdepth 1 -name 'renderD*' -print -quit 2>/dev/null)" >> "$GITHUB_ENV"
       - name: Boot the live ISO and run the scenarios
         # Leaves time for the report, the upload and the published shots within the job's limit.
         timeout-minutes: 215

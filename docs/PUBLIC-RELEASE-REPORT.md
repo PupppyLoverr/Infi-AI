@@ -1,10 +1,115 @@
 # nexiloopOS public release verification
 
-**Status: not yet a release sign-off.** The verified ISO was built at
-`e275faecaf7298a04faed10ac1c03b38ac4a3162`. Later visual fixes and the
-compositor optimization are on the branch but were not part of that ISO.
+**Status: test candidate, not public release sign-off.** The zstd images
+below are from `2806b6c0c`. Results are grouped by build.
 
-## Build and installation
+## Release-compressed images: 2806b6c0c
+
+Both [ISO jobs](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709)
+used desktop and Rust packages from [51375408589](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51375408589).
+The logs confirm release compression. Both downloaded images passed
+`sha256sum -c`. GitHub sign-in is required; CI retains images for seven days.
+
+| Image | Bytes | Manifest rows | SHA-256 |
+|---|---:|---:|---|
+| [amd64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17683646186) | 1,018,167,296 | 907 | `ba9110a5eadc4bfe2c7aee20579e5e0e3973bbeaf20ad1e37c9eee00d5055dbd` |
+| [arm64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17682552773) | 1,037,148,160 | 895 | `5c6626cdb2ac38873e9e4ac30905b67705c5286f57ffa18781756cc6b5709b62` |
+
+Local amd64 KVM/UEFI: 48.7 seconds from Install to Finished, 2,247 MiB
+installed root. Smaller downloads did not reduce the installed footprint.
+ARM64 GRUB configuration contains the architecture guards and live user
+display name. The live medium uses Enter to unlock, not password verification.
+
+The [amd64 UEFI job](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/job/158755128320)
+passed. Three independent snapshots of the installed disk reached Setup
+Assistant after password entry. Same guest configuration and sampling
+method as below, with login initiated 33 seconds after starting QEMU.
+An ARM emulator ran concurrently, so this is not a controlled A/B test.
+
+| Boot | RAM at 62 s (MiB) | Busy through 62 s (CPU s) | Busy 62–82 s (% of one core) |
+|---|---:|---:|---:|
+| 1 | 873.21 | 31.52 | 1.75 |
+| 2 | 860.56 | 30.94 | 0.35 |
+| 3 | 866.93 | 31.16 | 2.10 |
+| **Median** | **866.93** | **31.16** | **1.75** |
+
+After packaging, the Notes release checks detected stale About-page keys.
+`084bc489a` translates the upstream website and source labels in eight
+locales. The full Linux check passed on rerun; it skipped the optional
+WebAssembly check because the target was not installed. This translation
+change is not in the above ISOs.
+
+### Desktop verification and blockers
+
+The live amd64 gallery contains 115 captures, including 28 Settings panes,
+17 setup pages, eight lock layouts, the Dock layouts, Spotlight, Ask with
+local content, and the Store. These are not 115 functional test passes.
+On an installed disk copy with `fonts-alee`, the Korean greeting rendered,
+Alt+Space on the Command layout found Notes, and the lock rejected an
+incorrect password before restoring Notes with the correct password.
+The linked ISOs lack that font. The release branch also has a test-only
+watcher timing fix (`d109b7b94`); ten focused tests passed locally.
+
+ARM64 reached the graphical greeter under UEFI/TCG but failed automatic
+desktop entry. A diagnostic boot with the image's kernel and initrd logged
+PAM opening the nexi session, then `Cannot switch to the session on VT 2 -
+ending it`. The display manager closed the session and started the greeter.
+Its source allows ten seconds for terminal control; the log alone cannot
+distinguish that timeout from failed activation. Retest on native ARM64
+before distribution. Physical GPU, wireless, suspend, peripherals, online
+Flathub and broad Wine/Reef application compatibility remain unverified.
+
+## Installed candidate: 7c57a60e7
+
+Both architectures used the same [package run](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51342586847)
+for the desktop and Rust packages. Both downloaded ISO files passed the
+supplied SHA-256 checks. The [amd64 UEFI installation job](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51350439883/job/158650801329)
+passed; this is not a full desktop scenario pass or an ARM installation test.
+
+| Image | Bytes | SHA-256 |
+|---|---:|---|
+| [amd64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51350439883/artifacts/17670781703) | 1,380,270,080 | `78c52c10840bfff2c153c4f79e27fef71275f8cdd76e4af126a3d8ffd537cec9` |
+| [arm64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51350439883/artifacts/17671295579) | 1,395,396,608 | `6b37a460c65a92d6b9c32b91d851a4ceb4978bc84818700b4abe131446733da4` |
+
+Local amd64 KVM installation on a fresh 20 GiB disk: 37.9 s from Install
+to Finished (not including boot or setup). Installed root: 2,247 MiB,
+above the 2 GB goal. A separate disk boot reached the greeter and Setup
+Assistant. On a disk snapshot the lock screen rejected a wrong password,
+showed Caps Lock and reopened the session with the correct password.
+The same sampling protocol as below gave:
+
+| Boot | RAM at 62 s (MiB) | Busy through 62 s (CPU s) | Busy 62–82 s (% of one core) |
+|---|---:|---:|---:|
+| 1 | 847.44 | 36.30 | 5.35 |
+| 2 | 855.06 | 27.27 | 0.65 |
+| 3 (state unconfirmed) | 642.04 | 29.40 | 35.05 |
+| 3b (repeat) | 866.79 | 36.45 | 6.25 |
+| **Median of 1, 2, 3b** | **855.06** | **36.30** | **5.35** |
+
+The third boot had unusually high activity after the sample point and
+no confirmed equivalent desktop state. The repeat showed Setup Assistant.
+These results do not reproduce the controlled compositor-only CPU figure.
+
+## Subsequent changes and evidence
+
+- `fb3c795f1`: calendar dimming and Caps Lock legibility updates. On the
+  amd64 live image, 28 Settings panes, 17 setup pages and 14 app launches
+  were captured. Notes retained title and body after restart, Ask rendered
+  a local HTTP page, and launching Store again reused its process. The
+  offline catalogue state is not evidence of a working online install.
+- ARM emulation reached a graphical greeter, not a confirmed desktop.
+  `449821891` skips unavailable ARM GRUB modules and `78830c08e` sets
+  the live display name. Neither change is in the measured pair.
+- `2806b6c0c`: Spotlight now binds animations after window attachment.
+  The rebuilt compositor, supplied separately to the live VM, rendered
+  results and previews. Alt+Space on the emulated PC keyboard in Command
+  mode opened search; typing Terminal and pressing Enter launched it.
+- No physical GPU, radio, suspend, printer, phone, or broad Wine/Reef
+  application matrix was certified. No public image has been published.
+
+## Historical baseline: e275faeca
+
+### Build and installation
 
 | Evidence | Result |
 |---|---|
@@ -14,9 +119,8 @@ compositor optimization are on the branch but were not part of that ISO.
 | [arm64 ISO artifact 17663080221](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51331549894/artifacts/17663080221) | Built in CI; not installed locally |
 | amd64 SHA-256 | `196c3ebca9eb957a7f0b15496fb573f67fd56b6ec8890f74b4c9ed97fc5fcfd3` |
 | Fresh local amd64 install | QEMU/KVM + UEFI; 37.7 s from Install to Finished; 2,247 MiB installed root (`du -sxm`); rebooted and logged in with a password |
-| [Latest code package build 51340767229](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51340767229) | `3b6225ba3`; pending when this report was written. No matching ISO verified. |
 
-## First-login performance
+### First-login performance
 
 Method: [donor TEST-REPORT.md](https://github.com/PupppyLoverr/Infi-AI/blob/3e06c4911cfd733a58bd8e6ac83219ab9b93f7c8/docs/consolidation/TEST-REPORT.md).
 Three snapshot boots of the installed amd64 system with Setup Assistant open:
@@ -128,10 +232,8 @@ set includes captures from an instrumented VM as well as the installed ISO.
 - The frozen Grok notch renders Black, Liquid Glass and Acrylic. Requesting
   Frosted falls back to Black. The system Frosted Glass intensity control
   does not add a Frosted notch.
-- The latest fixes require a matching CI package build, ISO, and installed
-  visual retest. Some Settings and app captures contain other windows; the
-  set is not a clean, full-coverage gallery. A saved-and-reopened Notes edit,
-  clean Spotlight results, and a loaded browser page were not verified.
+- The captures span multiple revisions and are not a single full-coverage
+  gallery. The first screenshot set predates the subsequent checks above.
   Store tabs were opened, not a real Mac/Windows app installation.
 - The bundled browser is nexiloop Ask, not the donor Hi-Fi replacement.
   No second Settings package, donor firmware-pruning hook or media-test

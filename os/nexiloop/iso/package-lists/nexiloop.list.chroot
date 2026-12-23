@@ -9,6 +9,9 @@ bubblewrap
 passt
 xdg-utils
 
+# Hangul for the rotating Korean greeting before optional Noto CJK installation.
+fonts-alee
+
 # Memory: compressed swap in RAM (/etc/systemd/zram-generator.conf, 0610-nexiloop-perf)
 systemd-zram-generator
 systemd-oomd
