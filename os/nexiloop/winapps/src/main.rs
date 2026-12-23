@@ -125,6 +125,33 @@ fn ensure_wine() -> Result<PathBuf, String> {
     wine().ok_or_else(|| "Windows app support is still not installed".into())
 }
 
+fn needs_wine32(info: Option<&pe::PeInfo>) -> bool {
+    cfg!(target_arch = "x86_64") && info.is_some_and(|pe| pe.machine == "i386")
+}
+
+fn has_wine32() -> bool {
+    Path::new("/usr/lib/i386-linux-gnu/wine/i386-unix/ntdll.so").is_file()
+}
+
+fn ensure_wine32() -> Result<(), String> {
+    if has_wine32() {
+        return Ok(());
+    }
+    if !wine_on_demand() {
+        return Err("support for 32-bit Windows apps is not installed".into());
+    }
+    core::notify("Getting support for older Windows apps",
+        "This app needs the 32-bit runtime. You will be asked for your password.", "system-software-install");
+    let status = Command::new("pkexec")
+        .args(["sh", "-c", "dpkg --add-architecture i386 && apt-get update -q && apt-get install -y --no-install-recommends wine32:i386 && apt-get clean"])
+        .status()
+        .map_err(|e| format!("could not start pkexec: {e}"))?;
+    if !status.success() || !has_wine32() {
+        return Err("support for 32-bit Windows apps could not be installed".into());
+    }
+    Ok(())
+}
+
 fn wine_env(c: &mut Command, id: &str, recipe: &Recipe) {
     c.env("WINEPREFIX", prefix(id)).env("WINEDEBUG", "-all").env("WINEARCH", "win64");
     let mut overrides = recipe.dll_overrides.clone();
@@ -356,6 +383,10 @@ fn install(file: &Path, name: Option<&str>) -> Result<Installed, String> {
     let mut program: Option<PathBuf> = None;
 
     if matches!(outcome, Outcome::Runs { .. }) {
+        if needs_wine32(info.as_ref()) {
+            ensure_wine()?;
+            ensure_wine32()?;
+        }
         make_prefix(&id, &recipe)?;
         notes.extend(winetricks(&id, &recipe));
         notes.extend(install_translation_layers(&id, &recipe));
@@ -579,6 +610,14 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_x86_installers_need_debian_i386_support() {
+        let pe = |machine| pe::PeInfo { machine, gui: true, dotnet: false, installer: Some("inno") };
+        assert_eq!(needs_wine32(Some(&pe("i386"))), cfg!(target_arch = "x86_64"));
+        assert!(!needs_wine32(Some(&pe("x86_64"))));
+        assert!(!needs_wine32(None));
+    }
 
     #[test]
     fn non_pe_files_are_unsupported_with_a_reason() {
