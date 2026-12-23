@@ -33,7 +33,7 @@ if [[ " $SETS " == *" grub "* ]]; then
   kill $g; wait $g 2>/dev/null
 fi
 mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" live/vmlinuz live/initrd.img)
-APPEND="boot=live components quiet splash loglevel=3 plymouth.force-scale=1 username=nexi hostname=nexiloop nouveau.atomic=1 nexiloop.ci nexiloop.probe"
+APPEND="boot=live components quiet splash loglevel=3 plymouth.force-scale=1 username=nexi user-fullname=nexiloop hostname=nexiloop nouveau.atomic=1 nexiloop.ci nexiloop.probe"
 rm -f "$OUT/vm/serial.log" "$OUT/share/agent-ready" "$OUT/share/probe-apps"
 qemu-system-x86_64 "${ACCEL[@]}" -smp 4 -m "${VM_MEM:-6144}" \
   -kernel "$OUT/k/live/vmlinuz" -initrd "$OUT/k/live/initrd.img" -append "$APPEND" -cdrom "$ISO" \

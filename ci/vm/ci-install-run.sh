@@ -19,7 +19,7 @@ cp "$vars" "$OUT/vm/vars.fd"
 FW=(-drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format=raw,file="$OUT/vm/vars.fd")
 DISK="$OUT/vm/disk.qcow2"; rm -f "$DISK"; qemu-img create -q -f qcow2 "$DISK" 20G
 mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" live/vmlinuz live/initrd.img)
-APPEND="boot=live components quiet loglevel=3 username=nexi hostname=nexiloop nexiloop.install=/dev/vdb"
+APPEND="boot=live components quiet loglevel=3 username=nexi user-fullname=nexiloop hostname=nexiloop nexiloop.install=/dev/vdb"
 COMMON=(-smp 4 -m "${VM_MEM:-6144}" -device virtio-vga,xres=1920,yres=1080 -display none
   -device virtio-keyboard-pci -device virtio-tablet-pci -nic user,model=virtio-net-pci)
 log "live boot, installing"
