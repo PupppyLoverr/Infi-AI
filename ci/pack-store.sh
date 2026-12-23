@@ -16,7 +16,7 @@ Package: nexiloop-store
 Version: $VER
 Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
-Depends: cutefish-toolkit, $(cd "$BUILD" && dpkg-shlibdeps -O -e nexiloop-store 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
+Depends: cutefish-toolkit, libflatpak0, $(cd "$BUILD" && dpkg-shlibdeps -O -e nexiloop-store 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
 Recommends: flatpak, curl, appstream
 Section: admin
 Priority: optional

@@ -33,8 +33,11 @@ struct ScrollView::Private final : Scroller::Target
     PointF position() const override { return view->m_position; }
     void applyPosition(PointF position) override { view->applyPosition(position); }
 
+    bool isMoving = false;
+
     void movingChanged(bool moving) override
     {
+        isMoving = moving;
         view->m_verticalBar->setMoving(moving);
         view->m_horizontalBar->setMoving(moving);
     }
@@ -252,6 +255,11 @@ bool ScrollView::scroll(const ScrollEvent& event)
 {
     Scroller* scroller = d->scroller();
     return scroller && scroller->handleScroll(event);
+}
+
+bool ScrollView::moving() const
+{
+    return d && d->isMoving;
 }
 
 } // namespace cutefish::ui

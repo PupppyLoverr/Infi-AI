@@ -55,6 +55,7 @@ struct Theme
     static Theme dark();
 
     static const Theme& current();
+    static std::string currentIconTheme();
     // Every window lays out and paints again.
     static void setCurrent(const Theme& theme);
     // Counts the changes, for caches of what the theme decides.

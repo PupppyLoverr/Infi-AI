@@ -1848,4 +1848,9 @@ void Window::interruptFrameClients(int interruption)
     }
 }
 
+std::optional<PointF> Window::touchCenter() const
+{
+    return std::nullopt;
+}
+
 } // namespace cutefish::ui

@@ -469,4 +469,17 @@ bool Subsurface::waitForFrame(int timeoutMs)
     return true;
 }
 
+void Subsurface::restack()
+{
+    if (!d || !d->subsurface || !d->parent)
+        return;
+    wl_surface* parentSurface = d->parent->shell()->surface();
+    if (d->stacking == Stacking::Below)
+        wl_subsurface_place_below(d->subsurface, parentSurface);
+    else
+        wl_subsurface_place_above(d->subsurface, parentSurface);
+    if (d->window)
+        d->window->scheduleFrame();
+}
+
 } // namespace cutefish::ui

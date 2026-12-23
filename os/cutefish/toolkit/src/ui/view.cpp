@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <unordered_map>
 #include <utility>
 
 #include "ui/drag.h"
@@ -22,6 +23,11 @@ static uint64_t s_measurementEpoch = 1;
 static int s_layoutDepth = 0;
 // The view whose layout() runs: views under it lay out after it anyway.
 static View* s_layingOut = nullptr;
+static std::unordered_map<const View*, TouchBehavior>& touchBehaviors()
+{
+    static std::unordered_map<const View*, TouchBehavior> map;
+    return map;
+}
 
 View::View() = default;
 
@@ -29,8 +35,24 @@ View::~View()
 {
     forgetBackdrop(this);
     forgetUnderlays(this);
+    touchBehaviors().erase(this);
     if (Window* window = this->window())
         window->viewDestroyed(this);
+}
+
+void View::setTouchBehavior(TouchBehavior behavior)
+{
+    if (behavior == TouchBehavior::Automatic)
+        touchBehaviors().erase(this);
+    else
+        touchBehaviors()[this] = behavior;
+}
+
+TouchBehavior View::touchBehavior() const
+{
+    const auto& map = touchBehaviors();
+    const auto it = map.find(this);
+    return it == map.end() ? TouchBehavior::Automatic : it->second;
 }
 
 Window* View::window() const

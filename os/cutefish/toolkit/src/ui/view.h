@@ -26,6 +26,14 @@ struct Layer;
 class Painter;
 class Window;
 
+enum class TouchBehavior {
+    Automatic,
+    Drag,
+    HorizontalDrag,
+    HoldToDrag,
+    SelectText,
+};
+
 enum class Alignment {
     // The layout's own: start in a column, centre in a row.
     Default,
@@ -247,6 +255,9 @@ public:
     // Only views that accept the pointer receive pointer input; a press goes
     // to the topmost one under the pointer, which keeps it until the release.
     virtual bool acceptsPointer() const { return false; }
+
+    void setTouchBehavior(TouchBehavior behavior);
+    TouchBehavior touchBehavior() const;
 
     // The view is hovered while the pointer is within it, whatever is above it
     // inside it, and hears where the pointer is (hoverMove) on entering, on

@@ -52,6 +52,7 @@ public:
     // Above or below the window, from the window's next frame on; the
     // surface and what it shows stay.
     void setStacking(Stacking stacking);
+    void restack();
     // Device pixels per logical pixel of its buffers, the window's scale
     // while 0. The compositor shows them at the geometry's size. Lands with
     // the window's next frame.

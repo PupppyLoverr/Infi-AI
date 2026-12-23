@@ -79,6 +79,8 @@ protected:
     virtual void positionChanged() {}
 
 private:
+    bool moving() const;
+
     struct Private;
 
     void applyPosition(PointF position);

@@ -345,6 +345,7 @@ public:
     // and a popup only gives the keys back to its parent.
     void hide();
     bool isHidden() const { return m_hidden; }
+    std::optional<PointF> touchCenter() const;
     void startMove();
     void setMaximized(bool maximized);
     void setFullScreen(bool fullScreen);

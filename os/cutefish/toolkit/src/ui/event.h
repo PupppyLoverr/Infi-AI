@@ -88,6 +88,7 @@ struct GestureEvent
         PinchEnd,
         HoldBegin,
         HoldEnd,
+        LongPress,
     };
 
     Type type = Type::SwipeBegin;

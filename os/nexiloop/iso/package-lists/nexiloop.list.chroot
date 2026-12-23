@@ -11,6 +11,8 @@ xdg-utils
 
 # Memory: compressed swap in RAM (/etc/systemd/zram-generator.conf, 0610-nexiloop-perf)
 systemd-zram-generator
+systemd-oomd
+rtkit
 
 # Battery mode (nexiloop-control battery), Hardware Health and Graphics (sensors, SMART, lspci)
 power-profiles-daemon
@@ -20,5 +22,8 @@ pciutils
 # Font presets (nexiloop-control fonts)
 fonts-inter
 fonts-jetbrains-mono
-# App Store: Flathub apps
+# App Store: Flathub apps (libflatpak0
+# Optional LUKS2 full-disk encryption
+cryptsetup is required at runtime by nexiloop-store)
 flatpak
+libflatpak0

@@ -25,6 +25,12 @@ for id in cutefish-settings cutefish-terminal fcitx5-configtool fcitx5-wayland-l
   sed -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' "$f" > /usr/local/share/applications/$id.desktop
 done
 
+# Ensure cutefish-settings.desktop also carries NoDisplay=true in /usr/share/applications so
+# scanners that do not merge /usr/local/share/applications still show only one Settings entry.
+if [ -e /usr/share/applications/cutefish-settings.desktop ]; then
+  sed -i -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' /usr/share/applications/cutefish-settings.desktop
+fi
+
 # os-release: nexiloopOS everywhere (live-build can leave Debian's /etc/os-release behind).
 if [ -e /usr/lib/nexiloop/os-release ]; then
   ln -sf ../usr/lib/nexiloop/os-release /etc/os-release

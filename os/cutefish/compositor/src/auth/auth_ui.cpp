@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "auth/auth_ui.h"
+#include "backend/drm/boot_logo_state.h"
 #include "core/main_loop.h"
 #include "auth/auth_controller.h"
 #include "auth/auth_status.h"
@@ -50,6 +51,8 @@ protected:
         const session::CoverSample sample = m_secure->sample(renderer);
         if (sample.panelOpacity <= 0)
             return;
+        // nexiloopOS: greeter is now painting — stop drawing the DRM boot nL mark over it.
+        nexiloop::g_desktopShown.store(true, std::memory_order_relaxed);
         const base::PointF center = base::RectF(geometry).center();
         base::AffineTransform transform;
         transform.translate(center.x(), center.y());
