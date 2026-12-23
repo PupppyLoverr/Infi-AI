@@ -72,6 +72,7 @@ object Apps {
         val list = launcher.getActivityList(null, Process.myUserHandle())
             .filter { it.componentName.packageName != ctx.packageName || it.componentName.className.endsWith("HomeActivity").not() }
             .filter { it.componentName.packageName !in replaced }
+            .filter { com.nexiloop.nexios.apps.ai.Ai.on || !it.componentName.className.endsWith(".AiActivity") }
             .map { AppEntry(it.label.toString(), it.componentName) }
             .sortedBy { it.label.lowercase() }
         all.clear()

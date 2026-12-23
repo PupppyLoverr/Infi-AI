@@ -65,13 +65,16 @@ class AiActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!Ai.on) return finish()
         window.setDecorFitsSystemWindows(false)
         Ai.load()
         handle(intent)
         setContent { NexiTheme { AiApp(chat, { chat = it }, settings) { settings = it } } }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+    override fun onStart() { super.onStart(); if (!Ai.on) finish() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (Ai.on) handle(intent) }
 
     /** Text selected or shared in another app, or the screen the user asked about, becomes the subject of a new chat. */
     private fun handle(intent: Intent) {

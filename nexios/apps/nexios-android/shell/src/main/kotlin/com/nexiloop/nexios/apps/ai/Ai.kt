@@ -70,6 +70,12 @@ object Ai {
 
     fun enable(ctx: android.content.Context, on: Boolean) {
         Prefs.set("ai_on", on)
+        if (!on) stop()
+        sync(ctx)
+    }
+
+    /** Android can lose the component state across a restart, so this also runs at startup. */
+    fun sync(ctx: android.content.Context) {
         ctx.packageManager.setComponentEnabledSetting(
             android.content.ComponentName(ctx, AiActivity::class.java),
             if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -199,6 +205,7 @@ object Ai {
     }
 
     private fun stream(system: String, history: List<AiMessage>, maxTokens: Int = 2048, onPiece: (String) -> Unit) {
+        check(on) { "Nexi AI is turned off" }
         val anthropic = provider == AiProvider.Anthropic
         val msgs = JSONArray()
         if (!anthropic) msgs.put(JSONObject().put("role", "system").put("content", system))

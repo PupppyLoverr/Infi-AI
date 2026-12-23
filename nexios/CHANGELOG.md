@@ -6,7 +6,7 @@
 - New home card, App Library, Search or ask, recent apps, app icons, and the Drift and Summit wallpapers.
 - Lock clock can be moved, resized, set behind scenery and animated.
 - Round call buttons in the island, and a music player on the lock screen.
-- One switch removes Nexi AI from the phone.
+- One switch removes Nexi AI from the phone, and stays off after a restart.
 - Fixed a crash after a restart when the home screen read calendar data before the first unlock.
 
 ## 2026-12-01 — NexiOS one-shot autonomous implementation
