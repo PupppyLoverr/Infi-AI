@@ -1,7 +1,10 @@
 // The App Store's window.
 #include "storewindow.h"
 
+#include "base/paths.h"
+#include "base/process.h"
 #include "ui/button.h"
+#include "ui/file_chooser.h"
 #include "ui/image_view.h"
 #include "ui/label.h"
 #include "ui/layout.h"
@@ -13,7 +16,9 @@
 #include "ui/window_header.h"
 
 #include <algorithm>
+#include <fstream>
 #include <memory>
+#include <sstream>
 
 using namespace cutefish::ui;
 using store::App;
@@ -93,6 +98,8 @@ public:
         discover = bar->addChild<Button>("Discover");
         installed = bar->addChild<Button>("Installed");
         updates = bar->addChild<Button>("Updates");
+        mac = bar->addChild<Button>("Mac Apps");
+        windows = bar->addChild<Button>("Windows Apps");
         bar->addStretch();
         search = bar->addChild<SearchField>("Search apps");
         search->setLayoutHints({.preferredWidth = 280});
@@ -108,6 +115,8 @@ public:
         status = statusRow->addChild<Label>();
         status->setColor(Theme::current().disabledText);
         status->setLayoutHints({.fillWidth = true});
+        add = statusRow->addChild<Button>("Add…");
+        add->setVisible(false);
 
         list = addChild<ListView>();
         list->setRowHeight(kRowHeight);
@@ -118,6 +127,9 @@ public:
     Button* discover;
     Button* installed;
     Button* updates;
+    Button* mac;
+    Button* windows;
+    Button* add;
     SearchField* search;
     Row* categories;
     Label* status;
@@ -148,11 +160,15 @@ StoreWindow::StoreWindow(store::Store& store)
         setPage(Page::Updates);
         m_store.checkUpdates();
     };
+    m_root->mac->onClicked = [this] { setPage(Page::Mac); };
+    m_root->windows->onClicked = [this] { setPage(Page::Windows); };
+    m_root->add->onClicked = [this] { chooseForeignApp(); };
     m_root->search->onTextChanged = [this] {
         m_query = m_root->search->text();
-        if (m_page != Page::Discover)
-            m_page = Page::Discover;
-        refill();
+        if (!foreignPage() && m_page != Page::Discover)
+            setPage(Page::Discover);
+        else
+            refill();
     };
 
     auto* all = m_root->categories->addChild<Button>("All");
@@ -187,7 +203,9 @@ void StoreWindow::setPage(Page page)
 {
     m_page = page;
     m_error.clear();
+    m_confirmRemove.clear();
     m_root->categories->setVisible(page == Page::Discover);
+    m_root->add->setVisible(foreignPage());
     refill();
 }
 
@@ -201,6 +219,17 @@ void StoreWindow::setCategory(uint32_t bit)
 void StoreWindow::refill()
 {
     m_entries.clear();
+    if (foreignPage()) {
+        const std::string type = m_page == Page::Mac ? "macapps" : "winapps";
+        std::ifstream in(cutefish::base::paths::dataHome() + "/nexiloop/" + type + "/installed.json");
+        std::ostringstream manifest;
+        manifest << in.rdbuf();
+        m_foreign = store::foreignApps(manifest.str(), m_query);
+        m_root->list->setRowCount(m_foreign.size());
+        m_root->list->reload();
+        updateStatus();
+        return;
+    }
     auto catalog = m_store.catalog();
     auto boost = [this](const App& app) { return m_store.popularity(app); };
     if (m_page == Page::Updates) {
@@ -244,6 +273,10 @@ void StoreWindow::updateStatus()
     std::string text;
     if (!m_error.empty())
         text = m_error;
+    else if (foreignPage())
+        text = m_foreignJob && m_foreignJob->isRunning() ? "Working…"
+             : m_foreign.empty() ? (m_query.empty() ? "No apps yet. Choose Add… to install one." : "No matching apps.")
+             : std::to_string(m_foreign.size()) + " apps";
     else if (m_store.isLoading())
         text = m_store.loadingText();
     else if (m_page == Page::Updates)
@@ -259,9 +292,25 @@ void StoreWindow::updateStatus()
 
 void StoreWindow::bind(View* item, size_t row)
 {
+    auto* view = static_cast<AppRow*>(item);
+    view->primary->setEnabled(true);
+    if (foreignPage()) {
+        if (row >= m_foreign.size())
+            return;
+        const auto& app = m_foreign[row];
+        view->icon->setSource(app.icon);
+        view->name->setText(app.name);
+        view->summary->setText(app.status);
+        view->primary->setText("Open");
+        view->primary->setEnabled(app.canOpen);
+        view->secondary->setVisible(true);
+        view->secondary->setText(m_confirmRemove == app.id ? "Confirm remove" : "Remove");
+        view->primary->onClicked = [this, row] { primary(row); };
+        view->secondary->onClicked = [this, row] { secondary(row); };
+        return;
+    }
     if (row >= m_entries.size())
         return;
-    auto* view = static_cast<AppRow*>(item);
     const Entry& entry = m_entries[row];
     const App* app = entry.app;
     const std::string iconSource = app ? app->icon : std::string();
@@ -294,6 +343,14 @@ void StoreWindow::bind(View* item, size_t row)
 
 void StoreWindow::primary(size_t row)
 {
+    if (foreignPage()) {
+        if (row < m_foreign.size() && m_foreign[row].canOpen &&
+            !cutefish::base::Process::startDetached(foreignTool(), {"run", m_page == Page::Mac ? m_foreign[row].path : m_foreign[row].id})) {
+            m_error = "Couldn’t open the app.";
+            updateStatus();
+        }
+        return;
+    }
     if (row >= m_entries.size())
         return;
     const Entry& entry = m_entries[row];
@@ -314,6 +371,19 @@ void StoreWindow::primary(size_t row)
 
 void StoreWindow::secondary(size_t row)
 {
+    if (foreignPage()) {
+        if (row >= m_foreign.size() || (m_foreignJob && m_foreignJob->isRunning()))
+            return;
+        const auto& app = m_foreign[row];
+        if (m_confirmRemove == app.id) {
+            m_confirmRemove.clear();
+            foreignAction("remove", app.id);
+        } else {
+            m_confirmRemove = app.id;
+            m_root->list->reload();
+        }
+        return;
+    }
     if (row >= m_entries.size() || !m_entries[row].app)
         return;
     const App& app = *m_entries[row].app;
@@ -321,4 +391,49 @@ void StoreWindow::secondary(size_t row)
         m_store.cancel(app.key());
     else if (m_store.isInstalled(app))
         m_store.remove(app);
+}
+
+bool StoreWindow::foreignPage() const
+{
+    return m_page == Page::Mac || m_page == Page::Windows;
+}
+
+const char* StoreWindow::foreignTool() const
+{
+    return m_page == Page::Mac ? "nexiloop-macapps" : "nexiloop-winapps";
+}
+
+void StoreWindow::chooseForeignApp()
+{
+    if (m_foreignJob && m_foreignJob->isRunning())
+        return;
+    const bool mac = m_page == Page::Mac;
+    const Page page = m_page;
+    m_chooser = std::make_unique<FileChooser>(&m_window);
+    m_chooser->setMode(FileChooser::Mode::OpenFile);
+    m_chooser->setTitle(mac ? "Add a Mac App" : "Add a Windows App");
+    m_chooser->setAcceptLabel("Install");
+    m_chooser->setFilters({mac ? FileChooser::Filter{"Mac apps", {"*.dmg", "*.app", "*.pkg"}, {}}
+                              : FileChooser::Filter{"Windows apps", {"*.exe", "*.msi"}, {}}});
+    m_chooser->onAccepted = [this, page](const std::vector<std::string>& paths, const std::string&) {
+        if (m_page == page && !paths.empty())
+            foreignAction("install", paths.front());
+    };
+    m_chooser->open();
+}
+
+void StoreWindow::foreignAction(const char* verb, const std::string& value)
+{
+    const Page page = m_page;
+    m_error.clear();
+    m_foreignJob = std::make_unique<cutefish::base::Process>();
+    m_foreignJob->onFinished = [this, page](int code, bool crashed) {
+        if (m_page != page)
+            return;
+        m_error = code == 0 && !crashed ? "" : "Couldn’t complete the app operation.";
+        refill();
+    };
+    if (!m_foreignJob->start(foreignTool(), {verb, value}))
+        m_error = "App support is not installed.";
+    updateStatus();
 }

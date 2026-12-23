@@ -18,7 +18,7 @@ add_custom_command(OUTPUT ${STORE_EMBEDDED}
     DEPENDS ${STORE_ICONS} ${PROJECT_SOURCE_DIR}/cmake/EmbedIcons.cmake
     VERBATIM)
 
-add_library(store-core STATIC src/catalog.cpp src/apt.cpp src/flatpak.cpp src/store.cpp)
+add_library(store-core STATIC src/catalog.cpp src/apt.cpp src/flatpak.cpp src/store.cpp src/foreign_apps.cpp)
 target_include_directories(store-core PUBLIC src)
 target_link_libraries(store-core PUBLIC Cutefish::Toolkit EXPAT::EXPAT ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})
 
@@ -32,4 +32,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(catalog_tool tests/catalog_tool.cpp)
     target_link_libraries(catalog_tool PRIVATE store-core)
+    add_executable(foreign_apps_test tests/foreign_apps_test.cpp)
+    target_link_libraries(foreign_apps_test PRIVATE store-core)
+    add_test(NAME foreign_apps COMMAND foreign_apps_test)
 endif()
