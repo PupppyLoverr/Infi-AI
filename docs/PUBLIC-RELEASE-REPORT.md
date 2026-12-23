@@ -1,7 +1,70 @@
 # nexiloopOS public release verification
 
-**Status: test candidate, not public release sign-off.** The zstd images
-below are from `2806b6c0c`. Results are grouped by build.
+**Status: test candidate, not public release sign-off.** The downloadable build
+verified here is `50b8f2d36`. Later test-harness and documentation commits
+are not part of those downloads. GitHub sign-in is required; artifacts expire.
+
+## Rebuilt images: 50b8f2d36
+
+Both [ISO jobs](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622375)
+used both package sets from [51391622252](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622252).
+Both downloaded images passed `sha256sum -c` and include `fonts-alee` 13.3.
+
+| ISO | Bytes | Manifest rows | SHA-256 |
+|---|---:|---:|---|
+| [amd64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622375/artifacts/17703276315) | 1,018,167,296 | 908 | `130f27f6ff9807fc77fc1af917102b1b0b1827efe4cdbc5b5848524c8034c79d` |
+| [arm64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622375/artifacts/17703261161) | 1,037,615,104 | 896 | `14d668b39bc1ddff41a8f234d41a6a630b4c4feec76191283a65867a8c4c2a83` |
+
+### Installation and first login
+
+[CI UEFI installation and reboot](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622375/job/158914360720)
+passed. Locally the amd64 installer took 53.3 seconds from Install to Finished;
+root occupied 2,250 MiB, 202 MiB above the 2 GiB target. Password login
+reached Setup Assistant and the Korean greeting rendered without manual changes.
+The installed disk was instrumented for sampling and booted in snapshots
+(4 vCPUs, 4 GiB RAM, UEFI/KVM, virtio 1920×1080). Other VM work ran
+concurrently; do not interpret small differences as performance improvements.
+
+| Boot | RAM at 62 s (MiB) | Busy CPU through 62 s (s) | CPU 62–82 s (% one core) |
+|---|---:|---:|---:|
+| 1 | 863.12 | 35.15 | 1.15 |
+| 2 | 858.88 | 42.24 | 1.60 |
+| 3 | 868.32 | 32.21 | 0.25 |
+| Median | 863.12 | 35.15 | 1.15 |
+
+The unmodified arm64 ISO reached the live desktop and installer via AAVMF
+UEFI, QEMU TCG, Cortex-A72, 2 vCPUs, 4 GiB and `-icount shift=1,sleep=off`.
+This does not verify ARM disk installation, normal-speed emulation or hardware.
+
+### Desktop evidence and release gates
+
+The original hosted desktop job was cancelled after the install check because
+it used the same flawed harness as the previous timeout. [The corrected run](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663)
+is separate. No full desktop suite pass is claimed.
+
+- Local corrected P5: Alt+Space opened Spotlight on the Command layout;
+  opposite wheel directions moved Settings; Ask downloaded a 65,536-byte
+  file matching the source and recorded its path in history.
+- Bookmarks, Files tags and the notification panel are captures, not
+  automated passes. No end-to-end inline reply was demonstrated.
+- Notes reopened the saved title and body. Ask rendered local HTTP content.
+  The Store showed its offline state. No online catalogue or purchase was tested.
+- The session gallery has 124 PNGs including 28 Settings panes, 17 setup pages,
+  eight lock layouts, Dock variants, Control Centre, notch states, app windows,
+  installed boots and the arm64 installer. Some views are empty states.
+  Live unlock is not an installed password check. See older evidence below.
+- Physical GPU, Wi-Fi, Bluetooth, phone pairing, printing, suspend, migration,
+  broad Wine/Reef support, AI services and agent isolation need independent
+  validation before public sign-off. The 13-path Grok notch freeze passed.
+
+### Why try nexiloopOS?
+
+Keyboard users can search and launch from Spotlight, tile windows, then
+drop into Terminal without leaving the desktop. Users moving from a
+traditional desktop can instead start with the taskbar or floating Dock,
+Files, Notes and the Control Centre. The case for switching is the choice
+of workflows on Debian 13, not a claim of lower memory use or universal
+application compatibility.
 
 ## Release-compressed images: 2806b6c0c
 
@@ -15,31 +78,9 @@ The logs confirm release compression. Both downloaded images passed
 | [amd64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17683646186) | 1,018,167,296 | 907 | `ba9110a5eadc4bfe2c7aee20579e5e0e3973bbeaf20ad1e37c9eee00d5055dbd` |
 | [arm64](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51380802709/artifacts/17682552773) | 1,037,148,160 | 895 | `5c6626cdb2ac38873e9e4ac30905b67705c5286f57ffa18781756cc6b5709b62` |
 
-### Why try nexiloopOS?
-
-Keyboard users can search and launch from Spotlight, tile windows, then
-drop into Terminal without leaving the desktop. Users moving from a
-traditional desktop can instead start with the taskbar or floating Dock,
-Files, Notes and the Control Centre. The case for switching is the choice
-of workflows on Debian 13, not a claim of lower memory use or universal
-application compatibility.
-
-### CI status at the package checkpoint
-
-For `2806b6c0c`, run `51380802709` built both ISO architectures and the
-amd64 UEFI install passed. Its `Boot and scenarios` job is still running;
-the workflow is not fully green. The Vercel status failed with no GitHub
-job ID. Its status page requests Vercel CLI access to inspect deployment
-logs; that session had no Vercel credentials, so the cause is unverified.
-
-The next image revision is `50b8f2d36`. Package workflow run
-[`51391622252`](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51391622252)
-completed successfully; amd64/arm64 package and fork checks and notch-freeze
-passed. ISO workflow run `51391622375` targets that exact head but is queued
-with no jobs yet, behind the still-running
-`2806b6c0c` scenario run. The artifacts above therefore do not represent
-the current branch head; fresh-install measurements on `50b8f2d36` remain
-pending.
+The amd64 UEFI install passed, but the desktop job timed out after 215 minutes.
+The installer obscured P5 screenshots, invalidating its reported passes.
+The Vercel failure was not investigated further.
 
 Local amd64 KVM/UEFI: 48.7 seconds from Install to Finished, 2,247 MiB
 installed root. Smaller downloads did not reduce the installed footprint.
@@ -288,7 +329,7 @@ set includes captures from an instrumented VM as well as the installed ISO.
 ### Fresh installed-candidate captures (`2806b6c0c`)
 
 These refreshed captures are from the installed `2806b6c0c` candidate,
-not the queued `50b8f2d36` ISO run. Contact sheet:
+not the rebuilt `50b8f2d36` ISO run. Contact sheet:
 `/home/ubuntu/audit/public-release-shots/final-head-2806c0-contact-sheet.jpg`.
 
 | Surface | Capture |
