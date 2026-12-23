@@ -54,6 +54,9 @@ public:
         // Publish the display at once, but start Xwayland only when the first
         // X11 client connects to it.
         bool lazy = false;
+        // A lazy server that has had no X11 client for this long is stopped
+        // and started again by the next client; zero keeps it running.
+        int idleMs = 60000;
     };
 
     XwaylandServer(wl_display*, wayland::PrivilegedClients*, wm::WindowManager*);
@@ -100,6 +103,7 @@ private:
     bool spawn(const std::vector<std::string>& arguments, const std::vector<int>& inherited,
                int waylandSocket);
     void reap();
+    void checkIdle();
     void stopProcess();
     void closeListenWatches();
     void publish();
@@ -127,6 +131,8 @@ private:
     int m_pidWatch = 0;
     base::Timer m_timeout;
     base::Timer m_deferredFailure;
+    base::Timer m_idle, m_idleStop;
+    bool m_wasIdle = false;
     std::string m_deferredError;
     Options m_options;
     std::deque<int64_t> m_restarts;

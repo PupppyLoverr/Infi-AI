@@ -238,8 +238,10 @@ std::string lowerLatin1ToUtf8(std::string latin1)
 }
 
 // The pid in a QueryClientIds reply, or zero when it has none.
-int64_t clientPidFromReply(const void *reply)
+// Every process id in an X-Resource QueryClientIds reply.
+std::vector<int64_t> clientPidsFromReply(const void *reply)
 {
+    std::vector<int64_t> pids;
     const auto *bytes = static_cast<const uint8_t *>(reply);
     uint32_t words = 0, count = 0;
     memcpy(&words, bytes + 4, 4);
@@ -256,11 +258,17 @@ int64_t clientPidFromReply(const void *reply)
         if (mask == kResLocalClientPid && length == 4) {
             uint32_t pid = 0;
             memcpy(&pid, bytes + offset, 4);
-            return pid;
+            pids.push_back(pid);
         }
         offset += length;
     }
-    return 0;
+    return pids;
+}
+
+int64_t clientPidFromReply(const void *reply)
+{
+    const std::vector<int64_t> pids = clientPidsFromReply(reply);
+    return pids.empty() ? 0 : pids.front();
 }
 
 } // namespace
@@ -884,6 +892,23 @@ void Xwm::setScale(double scale)
             present(*w);
         }
     }
+    xcb_flush(m_connection);
+}
+
+void Xwm::countClients(std::function<void(size_t)> done)
+{
+    // Without the processes behind the connections the window manager's own
+    // cannot be told from a client's, and nothing is reported.
+    if (!m_connection || !m_clientPids)
+        return;
+    reply(queryClientPid(m_connection, 0), [this, done = std::move(done)](void *p) {
+        if (!p)
+            return;
+        size_t clients = 0;
+        for (int64_t pid : clientPidsFromReply(p))
+            clients += pid != getpid() && pid != m_serverPid;
+        done(clients);
+    });
     xcb_flush(m_connection);
 }
 

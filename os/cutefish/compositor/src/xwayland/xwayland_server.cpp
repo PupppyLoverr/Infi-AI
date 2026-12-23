@@ -81,7 +81,20 @@ XwaylandServer::XwaylandServer(wl_display* display, wayland::PrivilegedClients* 
     , m_loop(*core::mainLoop())
     , m_timeout(&m_loop)
     , m_deferredFailure(&m_loop)
+    , m_idle(&m_loop)
+    , m_idleStop(&m_loop)
 {
+    m_idle.onTimeout = [this] {
+        checkIdle();
+    };
+    m_idleStop.setSingleShot(true);
+    m_idleStop.onTimeout = [this] {
+        if (!m_ready)
+            return;
+        CF_INFO(logs()) << "Xwayland idle: stopped until the next X11 client";
+        teardown(true);
+        arm();
+    };
     m_timeout.setSingleShot(true);
     m_timeout.onTimeout = [this] {
         fail("startup timeout");
@@ -551,6 +564,31 @@ void XwaylandServer::publish()
         ready();
     if (started)
         started();
+    m_wasIdle = false;
+    if (m_options.lazy && m_options.idleMs > 0) {
+        m_idle.setInterval(std::chrono::milliseconds(m_options.idleMs / 2));
+        m_idle.start();
+    }
+}
+
+// An X11 client that only probed the display leaves Xwayland running with
+// nothing to show. Two checks in a row without a client stop it; the display
+// stays published and the next client starts it again.
+void XwaylandServer::checkIdle()
+{
+    if (!m_ready || !m_xwm)
+        return;
+    m_xwm->countClients([this](size_t clients) {
+        if (clients > 0 || !m_ready) {
+            m_wasIdle = false;
+            return;
+        }
+        if (!std::exchange(m_wasIdle, true))
+            return;
+        m_wasIdle = false;
+        // Not from inside the XWM's own reply.
+        m_idleStop.start(std::chrono::nanoseconds(0));
+    });
 }
 
 void XwaylandServer::deferFailure(const std::string& error)
@@ -673,6 +711,8 @@ void XwaylandServer::teardown(bool keepSession)
         return;
     m_stopping = true;
     m_timeout.stop();
+    m_idle.stop();
+    m_idleStop.stop();
     m_deferredFailure.stop();
     m_deferredError.clear();
     m_ready = m_xwmReady = false;

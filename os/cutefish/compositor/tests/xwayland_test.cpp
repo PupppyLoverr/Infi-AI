@@ -1383,6 +1383,58 @@ TEST_F(XwaylandTest, OnDemandServerStartsForTheFirstClient)
     EXPECT_FALSE(std::filesystem::exists(runtime.path() + "/ready.json"));
 }
 
+TEST_F(XwaylandTest, OnDemandServerStopsWhenIdleAndStartsAgain)
+{
+    if (!std::filesystem::exists("/usr/bin/Xwayland"))
+        GTEST_SKIP() << "system Xwayland unavailable";
+    xwayland::XwaylandServer::Options options;
+    options.software = true;
+    options.lazy = true;
+    options.idleMs = 400;
+    int started = 0;
+    xwayland->started = [&] {
+        ++started;
+    };
+    ASSERT_TRUE(xwayland->start(options)) << xwayland->error();
+    const std::string display = xwayland->display();
+    setenv("XAUTHORITY", xwayland->authority().c_str(), 1);
+    // The window manager's own process does not count as a client, so the
+    // client is another process: it connects and waits to be killed.
+    const auto client = [&] {
+        const pid_t pid = fork();
+        if (pid == 0) {
+            xcb_connection_t *c = xcb_connect(display.c_str(), nullptr);
+            if (xcb_connection_has_error(c))
+                _exit(1);
+            xcb_flush(c);
+            while (true)
+                pause();
+        }
+        return pid;
+    };
+    for (int round = 0; round < 2; ++round) {
+        SCOPED_TRACE(round);
+        const pid_t pid = client();
+        ASSERT_GT(pid, 0);
+        ASSERT_TRUE(until([&] {
+            return xwayland->isReady();
+        }));
+        EXPECT_EQ(started, round + 1);
+        // A connected client keeps the server.
+        test::runFor(std::chrono::milliseconds(1200));
+        EXPECT_TRUE(xwayland->isReady());
+        EXPECT_EQ(waitpid(pid, nullptr, WNOHANG), 0);
+        kill(pid, SIGKILL);
+        waitpid(pid, nullptr, 0);
+        EXPECT_TRUE(until([&] {
+            return !xwayland->isReady() && xwayland->processId() == 0;
+        }));
+        EXPECT_TRUE(xwayland->error().empty());
+        EXPECT_EQ(xwayland->display(), display);
+    }
+    xwayland->stop();
+}
+
 TEST_F(XwaylandTest, NetWmSyncRequestHoldsResizesForTheClientCounter)
 {
     ASSERT_TRUE(start()) << xwayland->error();
