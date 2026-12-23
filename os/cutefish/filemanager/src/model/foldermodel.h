@@ -15,6 +15,7 @@
 #include "base/timer.h"
 
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -280,6 +281,7 @@ private:
     void applyPendingSelection();
     void contentsChanged(const ContentsChange& change);
     void updateNeedSelectUrls();
+    void selectCompletedDrops();
     void rememberNewDocumentPosition(const std::string& name);
     void extractArchive(const FileItem& file);
     void startArchive(OperationTaskPtr task, const std::string& operation, const std::string& outputPath);
@@ -320,6 +322,9 @@ private:
     std::vector<std::string> m_pendingSelection;
     std::vector<std::string> m_needSelectUrls;
     base::Timer m_needSelectTimer;
+    // Completed drops are selected from a listing taken after the operation.
+    std::vector<std::string> m_completedDropPaths;
+    uint64_t m_viewGeneration = 0;
     std::string m_newDocumentUrl;
     // Names asked for by renames still under way, by the file's old URL.
     std::map<std::string, std::string> m_renamingNames;
