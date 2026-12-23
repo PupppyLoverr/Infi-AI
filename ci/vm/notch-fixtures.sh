@@ -99,7 +99,7 @@ chmod +x "$F/cal/make.sh"
 du -sh "$F"; ls -la "$F/Music" "$F/shelf"
 if [ "${APPLY:-1}" = 1 ]; then
   timeout 600 python3 "$HERE/vmstep.py" "$SH" fixtures-$$ '
-    (sudo -n DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=15 install -y -q mpv mpv-mpris playerctl >/tmp/apt-fix.log 2>&1 || tail -3 /tmp/apt-fix.log)
+    (sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q mpv mpv-mpris playerctl >/tmp/apt-fix.log 2>&1 || tail -3 /tmp/apt-fix.log)
     mkdir -p ~/Music/Demo ~/Desktop/ShelfDemo && cp /mnt/share/fixtures/Music/* ~/Music/Demo/ && (cd ~/Music/Demo && i=0; for m in *.mp3; do i=$((i+1)); cp cover$i.jpg "${m%.mp3}.jpg"; done) && cp /mnt/share/fixtures/shelf/* ~/Desktop/ShelfDemo/
     bash /mnt/share/fixtures/cal/make.sh; ls ~/.local/share/cutefish-calendar/calendars/personal; which mpv playerctl' 590
 fi

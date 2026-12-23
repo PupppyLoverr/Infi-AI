@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # surface-scenarios.sh SHOT...|all: the consolidation plan §6 surfaces that the notch, lock, W and
 # traffic-light scenarios do not already shoot: desktop, menu bar and nL menu, Spotlight from a real
-# key press (QMP Meta+Space), Control Center, Notification Centre, Stage Manager, Snap Layouts, split
+# key press (QMP Alt+Space on the Command layout), Control Center, Notification Centre, Stage Manager, Snap Layouts, split
 # view, scenes, Settings panes, Files views, the apps, the Setup Assistant and the installer.
 # Same harness as the other scenarios (guest agent over the 9p share, QMP screendumps).
 # Shots go to $SHOTS (default /workspace/infi-ai-screens/surfaces).
@@ -22,12 +22,24 @@ D01-desktop() { run "$(clean); $(conf WindowManager StageManager false); sleep 4
 D02-nl-menu() { click 22 14; sleep 4; shot D02-nl-menu; keys esc; sleep 2; }
 D03-launchpad() { run "busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad show; sleep 4"; shot D03-launchpad; run "busctl --user call org.cutefish.Launchpad /Launchpad org.cutefish.Launchpad hide; sleep 2"; }
 D04-big-clock() { run "$(conf Desktop BigClock true); sleep 5"; shot D04-big-clock-widgets; run "$(conf Desktop BigClock false)"; }
-SP1-spotlight-key() { run "$(clean)"; keys meta_l-spc; sleep 4; shot SP1-spotlight-key-press; keys esc; sleep 2; }
+SP1-spotlight-key() { run "$(clean)"; keys alt-spc; sleep 4; shot SP1-spotlight-key-press; keys esc; sleep 2; }
 CC1-control-center() { click 1735 15; sleep 6; shot CC1-control-center; keys esc; sleep 3; }
 NC1-notification-centre() { run "notify-send -a Files 'Download complete' 'report.pdf is in Downloads'; sleep 1"; click 1880 15; sleep 6; shot NC1-notification-centre; keys esc; sleep 3; }
 SM1-stage-manager() { run "$(clean); $(bg cutefish-text-editor); $(bg cutefish-calculator); sleep 20; $(conf WindowManager StageManager true); sleep 8"; shot SM1-stage-manager; run "$(conf WindowManager StageManager false); $(clean)"; }
-SL1-snap-layouts() { run "$(clean); $(bg cutefish-text-editor); sleep 20"; keys meta_l-z; sleep 4; shot SL1-snap-layouts; keys esc; sleep 2; }
-SV1-split-view() { run "$(bg cutefish-calculator); sleep 15"; keys meta_l-left; sleep 3; shot SV1-split-view-assist; keys esc; run "$(clean)"; }
+SL1-snap-layouts() {
+  # The compositor offers Snap Layouts on server-decorated caption buttons.
+  run "$(clean); $(bg env QT_QPA_PLATFORM=wayland qt6ct); nxctl wait-window qt6ct 25" || exit 1
+  run 'set -eo pipefail
+    nxctl windows | python3 -c "
+import json, subprocess, sys
+window = next(w for w in json.load(sys.stdin) if w.get(\"appId\") == \"qt6ct\" and w.get(\"captionButtons\"))
+x, y, width, height = window[\"captionButtons\"][2]
+subprocess.run([\"nxctl\", \"move\", str(x + width // 2), str(y + height // 2)], check=True)
+"' || exit 1
+  sleep 2; shot SL1-snap-layouts || exit 1
+  click 1500 700; keys esc; run 'pkill -x qt6ct; sleep 2'
+}
+SV1-split-view() { run "$(clean); $(bg cutefish-text-editor); sleep 4; $(bg cutefish-calculator); sleep 15"; keys ctrl-alt-left; sleep 3; shot SV1-split-view-assist; keys esc; run "$(clean)"; }
 SC1-scene() { run "nexiloop-scene winter >/dev/null 2>&1; sleep 6"; shot SC1-scene-winter; run "nexiloop-scene none >/dev/null 2>&1 || nexiloop-scene off >/dev/null 2>&1; true"; }
 ST-settings() { for p in appearance notch mac-apps windows-apps default-apps desktop-dock lock-screen displays keyboard; do run "$(settings $p)"; shot "ST-settings-$p"; done; run "$(clean)"; }
 FI1-files() { run "$(clean); mkdir -p \$HOME/Pictures/Demo; cp /usr/share/backgrounds/*/*.jpg \$HOME/Pictures/Demo/ 2>/dev/null; setfattr -n user.xdg.tags -v Work \$HOME/Pictures/Demo/* 2>/dev/null; $(bg cutefish-filemanager \$HOME/Pictures/Demo); sleep 20"; shot FI1-files-tags

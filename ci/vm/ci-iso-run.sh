@@ -16,7 +16,7 @@ mkdir -p "$OUT/vm" "$OUT/share/bin" "$OUT/shots"
 chmod 700 "$OUT"
 mkdir -p "$OUT/share"/{queue,done,shots}
 chmod 777 "$OUT/share"/{queue,done,shots}
-for l in infi-ai-vm:vm infi-ai-vmshare:share; do
+for l in infi-ai-vm:vm infi-ai-vmshare:share infi-ai-screens:shots; do
   link=/workspace/${l%%:*}
   if [[ -e "$link" && ! -L "$link" ]]; then echo "$link exists and is not ours; refusing" >&2; exit 1; fi
   sudo mkdir -p /workspace; sudo ln -sfn "$OUT/${l#*:}" "$link"
@@ -78,9 +78,14 @@ if [[ -f "$OUT/share/agent-ready" ]]; then
     case $s in grub|boot) continue ;; esac
     log "== $s"
     case $s in
-      fixtures) timeout 300 python3 "$HERE/vmstep.py" "$SH" aptupd 'sudo -n timeout -k 5 60 apt-get update -qq -o Acquire::Retries=0 -o Acquire::http::Timeout=15 >/tmp/apt-upd.log 2>&1; tail -2 /tmp/apt-upd.log; true' 90
-                timeout 900 bash "$HERE/notch-fixtures.sh" ;;
-      notch) SHOTS="$OUT/shots/notch" timeout 3600 bash "$HERE/notch-scenarios.sh" all ;;
+      fixtures)
+        python3 "$HERE/vmstep.py" "$SH" packages '
+          set -e
+          sudo -n timeout -k 5 60 apt-get update -qq -o Acquire::Retries=0 -o Acquire::http::Timeout=15
+          sudo -n DEBIAN_FRONTEND=noninteractive timeout -k 5 180 apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=15 install -y -q --no-install-recommends mpv mpv-mpris playerctl attr gtk-3-examples zenity qt6ct x11-apps' 270 &&
+          timeout 900 bash "$HERE/notch-fixtures.sh" ;;
+      notch) SHOTS="$OUT/shots/notch" timeout 3600 bash "$HERE/notch-scenarios.sh" all &&
+               test -s "$OUT/shots/notch/G6-dock-after.png" ;;
       notch-upg) SHOTS="$OUT/shots/notch-upg" timeout 1800 bash "$HERE/notch-upg-scenarios.sh" all ;;
       lock) SHOTS="$OUT/shots/lock" timeout 2400 bash "$HERE/lock-scenarios.sh" all ;;
       w) SHOTS="$OUT/shots/w" timeout 1800 bash "$HERE/w-scenarios.sh" all ;;

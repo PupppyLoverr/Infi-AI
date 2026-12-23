@@ -39,8 +39,8 @@ This does not verify ARM disk installation, normal-speed emulation or hardware.
 ### Desktop evidence and release gates
 
 The original hosted desktop job was cancelled after the install check because
-it used the same flawed harness as the previous timeout. [The corrected run](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663)
-is separate. No full desktop suite pass is claimed.
+it used the same flawed harness as the previous timeout. See the separate
+CI evidence below. No full desktop feature pass is claimed.
 
 - Local corrected P5: Alt+Space opened Spotlight on the Command layout;
   opposite wheel directions moved Settings; Ask downloaded a 65,536-byte
@@ -56,6 +56,42 @@ is separate. No full desktop suite pass is claimed.
 - Physical GPU, Wi-Fi, Bluetooth, phone pairing, printing, suspend, migration,
   broad Wine/Reef support, AI services and agent isolation need independent
   validation before public sign-off. The 13-path Grok notch freeze passed.
+
+## Separate CI evidence: 84f63c103
+
+[Run 51429773663](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663)
+passed its package gate, both image jobs, amd64 UEFI installation and
+[desktop job](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663/job/158925532729).
+All eight scripts exited zero. This is not the revision of the downloads above.
+[161 published captures](https://github.com/PupppyLoverr/Infi-AI/tree/3f2afed31/docs/shots/consolidation/ci-latest)
+include boot and probe frames; [raw scenario artifact](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51429773663/artifacts/17708214519).
+
+| Group | Evidence and limits |
+|---|---|
+| Fixtures | Demo media and calendar files staged; mpv and playerctl found. |
+| P5 | Spotlight and wheel movement passed; Ask file and history matched. Bookmarks, Files and notification reply are capture-only. |
+| Surfaces | 32 frames. Control Centre, Launchpad, settings and setup visible. Agent Desktop, Snap Layouts and the separate Spotlight shortcut frame do not demonstrate those features. |
+| Notch | 42 frames including media, lyrics, calendar and materials. G6 Dock capture failed on an output directory permission error. |
+| Notch upgrades | 37 frames including memory, dashboard and HUD sequence. No timing or animation-quality assertion. |
+| Lock | 10 frames including media, lyrics and privacy states. No installed authentication test in this job. |
+| Widgets and layouts | 17 frames including taskbar variants and desktop clock. Start and tray interaction not established. |
+| Window controls | 9 frames. GTK 3, GTK 4, Qt and XWayland samples absent; desktop-only frames are invalid evidence. |
+
+[CI live-session measurements](https://github.com/PupppyLoverr/Infi-AI/blob/3f2afed31/docs/shots/consolidation/ci-latest/measurements.md)
+missed all three budgets: idle PSS 410 MB vs 200 MB, apps PSS 1,271 MB vs
+1,024 MB, summed package Installed-Size 2,321 MiB vs 2.0 GB decimal.
+These are not installed first-login system RAM or measured filesystem usage.
+
+### Follow-up local harness checks
+
+The `84f63c103` harness changed a protected test fixture. The earlier freeze
+check compared commits, not working files. The follow-up restores the original
+fixture and moves package installation to the outer VM runner. No notch UI
+code was changed. On the `50b8f2d36` amd64 ISO with disposable test packages,
+GTK 3, GTK 4, Qt 6 and XWayland each displayed a window. The separate
+Spotlight capture and Qt caption-button Snap Layouts popover were visible.
+The unmodified G6 script wrote its screenshot through the runner's output
+link. These retakes do not retroactively validate the missing CI frames.
 
 ### Why try nexiloopOS?
 
