@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "shell/nexiloop/liquid_glass.h"
 #include "shell/shell_data.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
@@ -23,16 +24,6 @@ bool dark()
     return ui::Theme::current().darkMode;
 }
 
-ui::Color tileColor()
-{
-    return dark() ? rgba(1, 1, 1, 0.12) : rgba(1, 1, 1, 0.55);
-}
-
-ui::Color tileInkColor()
-{
-    return ui::Theme::current().secondBackground;
-}
-
 ui::Color secondaryTextColor()
 {
     return dark() ? rgba(1, 1, 1, 0.6) : ui::Theme::current().disabledText;
@@ -41,6 +32,28 @@ ui::Color secondaryTextColor()
 render::GlassParams panelGlass()
 {
     return dark() ? popupGlass(0.17, 0.17, 0.19, 0.6) : popupGlass(1, 1, 1, 0.6);
+}
+
+render::GlassParams tileGlass()
+{
+    auto glass = fishuiGlassBase();
+    glass.blurSigma = 18;
+    glass.displacement = 23;
+    glass.tintRed = 0.04;
+    glass.tintGreen = 0.06;
+    glass.tintBlue = 0.12;
+    glass.tintAlpha = 0.56;
+    glass = nexiloop::applyMaterial(glass, nexiloop::Material::Glass);
+    glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.48));
+    return glass;
+}
+
+void paintGlassTile(ui::Painter &painter, const ui::RectF &rect, double radius, bool circular)
+{
+    const auto corners = circular ? ui::Corners::Circular : ui::Corners::Continuous;
+    painter.fillRoundedRect(rect, radius, rgba(0.035, 0.055, 0.105, 0.61), corners);
+    painter.strokeRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5,
+                              rgba(0.87, 0.92, 1, 0.24), 1, corners);
 }
 
 ui::Color statusSurfaceColor()
@@ -96,13 +109,6 @@ ui::RectF parityPlate(const ui::RectF &slot, double glyph, double scale)
     const int pixels = slotPixels - ((slotPixels - int(std::lround(glyph * scale))) % 2);
     const double size = pixels / scale;
     return {slot.x + (slot.width - size) / 2, slot.y + (slot.height - size) / 2, size, size};
-}
-
-void paintTile(ui::Painter &painter, const ui::RectF &rect)
-{
-    painter.drawOuterShadow(rect, kTileRadius, ui::themeCorners(), kTileShadowSigma,
-                            dark() ? rgba(0, 0, 0, 0.24) : rgba(0, 0, 0, 0.08), {0, kTileShadowOffset});
-    painter.fillRoundedRect(rect, kTileRadius, tileColor(), ui::themeCorners());
 }
 
 std::string artwork(std::string_view name, bool white)

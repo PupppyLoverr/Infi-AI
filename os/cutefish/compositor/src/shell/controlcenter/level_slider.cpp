@@ -49,10 +49,11 @@ static double angleNotches(const ui::ScrollEvent &event)
     return (y != 0 ? y : -x) / 120;
 }
 
-LevelSlider::LevelSlider()
+LevelSlider::LevelSlider(bool capsule)
 {
     m_track = addChild<LevelTrack>();
     m_track->setSunken(true);
+    m_track->setCapsule(capsule);
     m_settle.setSingleShot(true);
     m_settle.setInterval(kSettle);
     m_settle.onTimeout = [this] {
@@ -165,9 +166,19 @@ TileSlider::TileSlider(std::string title)
 {
     m_title = addChild<ui::Label>(std::move(title));
     m_title->setElide(ui::Label::Elide::Right);
+    m_title->setWeight(600);
+    m_title->setColor(ui::Color::rgb(0xFFFFFF));
     m_chevron = addChild<DetailChevron>();
     m_chevron->setVisible(false);
-    m_slider = addChild<LevelSlider>();
+    m_slider = addChild<LevelSlider>(true);
+    m_low = addChild<SvgIcon>();
+    m_high = addChild<SvgIcon>();
+}
+
+void TileSlider::setEndpoints(std::string low, std::string high)
+{
+    m_low->setFile(panel::artwork(low, true));
+    m_high->setFile(panel::artwork(high, true));
 }
 
 void TileSlider::setTitle(std::string title)
@@ -188,8 +199,8 @@ void TileSlider::setHasDetail(bool detail)
 
 double TileSlider::heightForWidth(double) const
 {
-    const double padding = ui::Theme::current().largeSpacing;
-    const double spacing = ui::Theme::current().smallSpacing;
+    constexpr double padding = 10;
+    constexpr double spacing = 5;
     return padding + alignedLabelHeight(m_title, m_title->capHeight(), windowScale(this)) + spacing
             + LevelSlider::kHeight + padding;
 }
@@ -201,8 +212,8 @@ ui::SizeF TileSlider::sizeHint() const
 
 void TileSlider::layout()
 {
-    const double padding = ui::Theme::current().largeSpacing;
-    const double spacing = ui::Theme::current().smallSpacing;
+    constexpr double padding = 10;
+    constexpr double spacing = 5;
     const double scale = windowScale(this);
     const double width = geometry().width - 2 * padding;
     const double labelTop = alignedLabelTop(m_title, m_title->capHeight(), scale);
@@ -211,17 +222,21 @@ void TileSlider::layout()
     if (m_hasDetail) {
         const double size = DetailChevron::kSize;
         const double capCenter = padding + labelTop + m_title->baselineOffset() - m_title->capHeight() / 2;
-        m_chevron->setColor(panel::secondaryTextColor());
-        m_chevron->setGeometry({padding + width - size, snapToDevice(capCenter - size / 2, scale), size, size});
+        m_chevron->setColor(ui::Color::rgb(0xFFFFFF).withAlpha(0.75));
+        const double right = geometry().width - ui::Theme::current().largeSpacing;
+        m_chevron->setGeometry({right - size, snapToDevice(capCenter - size / 2, scale), size, size});
         titleWidth -= size + ui::Theme::current().smallSpacing;
     }
-    m_title->setGeometry({padding + 3, padding + labelTop, std::max(0.0, titleWidth), labelHeight});
-    m_slider->setGeometry({padding, padding + labelTop + labelHeight + spacing, width, LevelSlider::kHeight});
+    m_title->setGeometry({padding + 7, padding + labelTop, std::max(0.0, titleWidth), labelHeight});
+    const double y = padding + labelTop + labelHeight + spacing;
+    m_low->setGeometry({padding + 4, y + 4, 14, 14});
+    m_high->setGeometry({padding + width - 20, y + 1, 20, 20});
+    m_slider->setGeometry({padding + 24, y, width - 50, LevelSlider::kHeight});
 }
 
 void TileSlider::paint(ui::Painter &painter)
 {
-    panel::paintTile(painter, localRect());
+    panel::paintGlassTile(painter, localRect(), kRadius);
 }
 
 void TileSlider::hoverChanged()

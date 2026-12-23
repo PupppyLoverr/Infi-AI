@@ -56,11 +56,11 @@ private:
 class CardItem : public ui::View
 {
 public:
-    static constexpr double kPlateSize = 28;
+    static constexpr double kPlateSize = 40;
     static constexpr double kIconSize = 16;
-    static constexpr double kHeight = kPlateSize + 12 * 2 + 4;
+    static constexpr double kHeight = 70;
 
-    CardItem();
+    explicit CardItem(bool round = false);
     ~CardItem() override;
 
     void setArtwork(std::string name);
@@ -97,6 +97,7 @@ private:
     bool m_pressed = false;
     bool m_hasDetail = false;
     bool m_platePressed = false;
+    bool m_round;
     SvgIcon *m_svg;
     ui::Icon *m_glyph;
     DetailChevron *m_chevron;
@@ -107,9 +108,13 @@ private:
 class IconButton : public ui::View
 {
 public:
-    IconButton();
+    explicit IconButton(bool glass = false);
 
     void setFile(std::string file);
+    void setGlyph(std::string name);
+    void setText(std::string text);
+    void setHighlighted(bool highlighted);
+    double textWidth() const;
     void setSurfaceColor(ui::Color color);
 
     std::function<void()> onClicked;
@@ -127,7 +132,11 @@ protected:
 
 private:
     SvgIcon *m_icon;
+    ui::Icon *m_glyph = nullptr;
+    ui::Label *m_label = nullptr;
     ui::Color m_surface;
+    bool m_glass;
+    bool m_highlighted = false;
     bool m_pressed = false;
     bool m_inside = false;
 };
@@ -135,7 +144,8 @@ private:
 class MediaTile : public ui::View
 {
 public:
-    static constexpr double kHeight = 60;
+    static constexpr double kHeight = 150;
+    static constexpr double kRadius = 36;
 
     MediaTile();
 
@@ -159,7 +169,6 @@ private:
     void updateArtwork();
 
     MediaState m_state;
-    SvgIcon *m_cover;
     ui::ImageView *m_art;
     ui::Label *m_title;
     ui::Label *m_artist;
@@ -188,6 +197,7 @@ protected:
     void paint(ui::Painter &painter) override;
 
 private:
+    static constexpr double kSlotSize = 28;
     struct Row {
         ui::View *icon;
         ui::Label *sentence;

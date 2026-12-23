@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include "base/dbus.h"
+#include "compositor/buffer.h"
 #include "compositor/compositor.h"
 #include "core/main_loop.h"
 #include "compositor/surface.h"
@@ -308,7 +309,7 @@ protected:
 
 } // namespace
 
-TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
+TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithFloatingGlassTiles)
 {
     int changes = 0;
     base::Subscription subscription = center->panelsChanged.connect([&] { ++changes; });
@@ -325,8 +326,19 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
     EXPECT_EQ(base::Rect(1440 - 360 - 6, 38, 360, bounds.height()), bounds);
     EXPECT_GT(bounds.height(), 400);
     EXPECT_TRUE(window->surface()->glass().enabled);
-    EXPECT_EQ(base::Rect(0, 0, 360, bounds.height()), window->surface()->backgroundBlurRect());
-    EXPECT_EQ(16, window->surface()->backgroundBlurRadius());
+    EXPECT_GE(window->surface()->glass().blurSigma, 16);
+    const auto &tiles = window->surface()->backgroundBlurItems();
+    ASSERT_EQ(12u, tiles.size());
+    const auto &wifi = tiles[0];
+    const auto &bluetooth = tiles[1];
+    const auto &media = tiles[2];
+    EXPECT_TRUE(wifi.circular);
+    EXPECT_LT(wifi.rect.right(), media.rect.x());
+    EXPECT_EQ(wifi.rect.y(), media.rect.y());
+    EXPECT_EQ(bluetooth.rect.bottom(), media.rect.bottom());
+    EXPECT_EQ(tiles[9].rect.width(), tiles[10].rect.width());
+    EXPECT_GT(tiles[9].rect.width(), media.rect.width());
+    EXPECT_LT(tiles.back().rect.width(), media.rect.width());
 
     key(KEY_ESC);
     test::runFor(std::chrono::milliseconds(20));
@@ -339,6 +351,52 @@ TEST_F(ControlCenterTest, TheControlCentreHangsBelowTheBarWithThePanelGlass)
     click(700, 600);
     test::runFor(std::chrono::milliseconds(20));
     EXPECT_FALSE(center->isOpen(Panel::ControlCenter));
+}
+
+TEST_F(ControlCenterTest, TheFloatingTilesPaintActionGlyphsArtworkAndLevels)
+{
+    services->brightnessValue = 1;
+    center->openPanel(Panel::ControlCenter, bar.get(), item(178));
+    frame();
+    auto *window = center->popupWindow(Panel::ControlCenter);
+    auto *view = center->controlCenterView();
+    const auto buffer = window->surface()->buffer();
+    ASSERT_TRUE(buffer);
+    const auto texture = std::dynamic_pointer_cast<testsupport::FakeTexture>(buffer->texture());
+    ASSERT_TRUE(texture);
+    const auto white = [&](int x, int y) {
+        const auto *pixel = &texture->pixels().at(4 * (y * texture->size().width() + x));
+        return pixel[0] > 215 && pixel[1] > 215 && pixel[2] > 215;
+    };
+    for (const std::string name : {"screenshot", "lock"}) {
+        const auto button = std::find_if(view->children().begin(), view->children().end(),
+                                         [&](const auto &child) { return child->name() == name; });
+        ASSERT_NE(button, view->children().end());
+        const auto rect = (*button)->geometry();
+        const auto midpoint = (*button)->mapToWindow({rect.width / 2, rect.height / 2});
+        int whitePixels = 0;
+        for (int dy = -11; dy < 11; ++dy)
+            for (int dx = -11; dx < 11; ++dx)
+                whitePixels += white(int(midpoint.x) + dx, int(midpoint.y) + dy);
+        EXPECT_GT(whitePixels, 12) << name;
+    }
+    const auto *sound = view->soundSlider()->slider();
+    const auto pointAt = [&](double fraction) {
+        return sound->mapToWindow({sound->geometry().width * fraction, sound->geometry().height / 2});
+    };
+    const auto filled = pointAt(0.15);
+    const auto empty = pointAt(0.62);
+    EXPECT_TRUE(white(int(filled.x), int(filled.y)));
+    EXPECT_FALSE(white(int(empty.x), int(empty.y)));
+
+    const auto *display = view->brightnessSlider()->slider();
+    const auto start = display->mapToWindow({display->geometry().height / 2, display->geometry().height / 2});
+    EXPECT_FALSE(white(int(start.x), int(start.y)));
+
+    const auto art = view->media()->mapToWindow({15, 15});
+    for (int y = 8; y < 36; ++y)
+        for (int x = 8; x < 36; ++x)
+            ASSERT_FALSE(white(int(art.x) + x, int(art.y) + y));
 }
 
 TEST_F(ControlCenterTest, CardsToggleTheirServices)
@@ -358,6 +416,10 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_FALSE(center->controlCenterPager()->isShowingDetail());
     clickView(Panel::ControlCenter, view->doNotDisturbCard());
     clickView(Panel::ControlCenter, view->cameraCard());
+    EXPECT_FALSE(view->darkModeCard()->isVisible());
+    clickView(Panel::ControlCenter, view->editButton());
+    frame();
+    ASSERT_TRUE(view->darkModeCard()->isVisible());
     // nexiloop: the dark mode card has the Appearance detail; its plate toggles.
     clickPlate(view->darkModeCard());
     test::runFor(std::chrono::milliseconds(5));
@@ -365,6 +427,8 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     EXPECT_TRUE(services->camera);
     EXPECT_EQ(1, services->darkRequested);
     EXPECT_TRUE(view->doNotDisturbCard()->isChecked());
+    clickView(Panel::ControlCenter, view->editButton());
+    frame();
 
     const int before = center->popupWindow(Panel::ControlCenter)->drawnBounds().height();
     services->hardware = false;
@@ -372,7 +436,10 @@ TEST_F(ControlCenterTest, CardsToggleTheirServices)
     services->changed();
     test::runFor(std::chrono::milliseconds(5));
     frame();
-    EXPECT_FALSE(view->wirelessCard()->isVisible());
+    EXPECT_TRUE(view->wirelessCard()->isVisible());
+    EXPECT_FALSE(view->wirelessCard()->isEnabled());
+    clickPlate(view->wirelessCard());
+    EXPECT_TRUE(services->wireless);
     EXPECT_EQ(before, center->popupWindow(Panel::ControlCenter)->drawnBounds().height());
 }
 
@@ -490,6 +557,8 @@ TEST_F(ControlCenterTest, SlidersMoveTheLevelsAndTheMediaCardControlsThePlayer)
     shell::ControlCenterView *view = center->controlCenterView();
     shell::LevelSlider *sound = view->soundSlider()->slider();
     EXPECT_NEAR(0.36, sound->position(), 1e-9);
+    clickView(Panel::ControlCenter, view->muteButton());
+    EXPECT_TRUE(services->mutedValue);
 
     const ui::PointF origin = sound->mapToWindow({0, 0});
     const base::Rect popup = center->popupWindow(Panel::ControlCenter)->drawnBounds();
@@ -750,10 +819,11 @@ TEST_F(ControlCenterTest, TheDeviceUsersTileShowsWhoUsesTheCamera)
     services->changed();
     test::runFor(std::chrono::milliseconds(5));
     frame();
-    // One row of 20 with 16 round it, and the gap below.
+    // One row of 20, with its padding and the gap below.
     const int after = center->popupWindow(Panel::ControlCenter)->drawnBounds().height();
-    EXPECT_NEAR(before + 20 + 32 + 10, after, 1);
-    EXPECT_NEAR(cards.y + 62, view->wirelessCard()->geometry().y, 0.01);
+    const double usersTileHeight = 20 + 40;
+    EXPECT_NEAR(before + usersTileHeight + 10, after, 1);
+    EXPECT_NEAR(cards.y + usersTileHeight + 10, view->wirelessCard()->geometry().y, 0.01);
     EXPECT_EQ("Camera is using the camera and microphone", shell::deviceUsageText(services->users.front()));
 }
 

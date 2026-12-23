@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "base/dbus.h"
 #include "base/event_loop.h"
 #include "core/main_loop.h"
+#include "shell/common/app_launcher.h"
 #include "shell/controlcenter/control_center_view.h"
 #include "shell/controlcenter/panel_style.h"
 #include "shell/controlcenter/power_dialog.h"
@@ -226,6 +228,22 @@ void ControlCenter::openPanel(Panel panel, ShellWindow *bar, const base::Rect &a
         view->onBluetoothDetail = [this] { showDetail(Panel::Bluetooth); };
         view->onSoundDetail = [this] { showDetail(Panel::Volume); };
         view->onAppearanceDetail = [this] { showAppearanceDetail(); };
+        view->onScreenshot = [this] {
+            close(Panel::ControlCenter);
+            constexpr auto service = "org.cutefish.Screenshot";
+            const base::dbus::Proxy screenshot(base::dbus::Connection::session(core::mainLoop()), service,
+                                              "/Screenshot", service);
+            screenshot.send("takePartialScreenshot", false);
+        };
+        view->onLock = [this] {
+            close(Panel::ControlCenter);
+            if (m_powerActions)
+                m_powerActions->lockScreen();
+        };
+        view->onEditSettings = [this] {
+            close(Panel::ControlCenter);
+            ApplicationLauncher::startDetached("cupertino-settings", {"--pane", "control-panel"});
+        };
         auto pager = std::make_unique<ControlCenterPager>(std::move(view));
         open.pager = pager.get();
         pager->onSizeChanged = [this] { resizeControlCenter(); };
@@ -311,6 +329,10 @@ void ControlCenter::updateWindow(Panel panel)
         height = std::max(1, int(std::lround(open.panel->shownBottom())));
         open.window->resize({double(open.geometry.width()), double(height)});
     }
+    if (open.pager && open.pager->progress() < 1) {
+        window->setBackgroundBlurItems(open.pager->backdropItems(open.window->scale(), height), panel::tileGlass());
+        return;
+    }
     window->setBackgroundBlur(base::Rect(0, 0, open.geometry.width(), height),
                               int(panel::kPanelRadius),
                               panel::panelGlass());
@@ -335,8 +357,10 @@ void ControlCenter::resizeControlCenter()
     if (!open.window || !open.pager)
         return;
     const base::Rect geometry = panelGeometry(Panel::ControlCenter, open.bar, open.anchor);
-    if (geometry == open.geometry)
+    if (geometry == open.geometry) {
+        updateWindow(Panel::ControlCenter);
         return;
+    }
     const bool moved = geometry.topLeft() != open.geometry.topLeft();
     open.geometry = geometry;
     open.window->resize({double(geometry.width()), double(geometry.height())});

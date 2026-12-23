@@ -19,13 +19,14 @@ namespace cutefish::shell {
 
 class DetailChevron;
 class LevelTrack;
+class SvgIcon;
 
 class LevelSlider : public ui::View
 {
 public:
     static constexpr double kHeight = 22;
 
-    LevelSlider();
+    explicit LevelSlider(bool capsule = false);
 
     void setRange(double from, double to, double stepSize);
     void setValue(double value);
@@ -66,10 +67,12 @@ private:
 class TileSlider : public ui::View
 {
 public:
+    static constexpr double kRadius = 24;
     explicit TileSlider(std::string title);
 
     LevelSlider *slider() const { return m_slider; }
     void setTitle(std::string title);
+    void setEndpoints(std::string low, std::string high);
     void setHasDetail(bool detail);
     bool hasDetail() const { return m_hasDetail; }
     DetailChevron *chevron() const { return m_chevron; }
@@ -92,6 +95,8 @@ private:
     ui::Label *m_title;
     DetailChevron *m_chevron;
     LevelSlider *m_slider;
+    SvgIcon *m_low;
+    SvgIcon *m_high;
     bool m_hasDetail = false;
     bool m_detailPressed = false;
 };
