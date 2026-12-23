@@ -343,13 +343,14 @@ protected:
                                double(cards[i].height())};
             m_at = r;
             // A dark veil over the blurred wallpaper keeps white text readable on any picture.
-            p.fillRoundedRect(r, 22 * m_k, kCard.withAlpha(0.46 * m_fade));
+            const std::string &id = ids[i];
+            const double tint = id == "calendar" ? 0.76 : 0.46;
+            p.fillRoundedRect(r, 22 * m_k, kCard.withAlpha(tint * m_fade));
             p.strokeRoundedRect(r, 22 * m_k, kWhite.withAlpha(0.14 * m_fade));
             if (m_dragging && int(i) == m_target && m_target != m_pressed)
                 p.strokeRoundedRect(r, 22 * m_k, kBlue, 2);
             if (m_dragging && int(i) == m_pressed)
                 m_fade *= 0.45;
-            const std::string &id = ids[i];
             if (id == "calendar")
                 calendar(p);
             else if (id == "weather")
@@ -456,8 +457,8 @@ private:
         localtime_r(&now, &t);
         char month[64];
         strftime(month, sizeof month, "%B", &t);
-        title(p, month, kRed);
-        text(p, std::to_string(t.tm_year + 1900), 202, 14, 80, 11, true, 0.6, Align::Right);
+        title(p, month);
+        text(p, std::to_string(t.tm_year + 1900), 202, 14, 80, 11, true, 0.85, Align::Right);
         tm first = t;
         first.tm_mday = 1;
         mktime(&first);
@@ -468,7 +469,7 @@ private:
         const char *names[] = {"S", "M", "T", "W", "T", "F", "S"};
         const double cw = (DesktopWidgets::kWidth - 36) / 7.0, ch = 26, x0 = 18, y0 = 44;
         for (int d = 0; d < 7; ++d)
-            text(p, names[d], x0 + d * cw, y0, cw, 8, true, 0.55, Align::Center);
+            text(p, names[d], x0 + d * cw, y0, cw, 8, true, 0.85, Align::Center);
         for (int day = 1; day <= last.tm_mday; ++day) {
             const int index = first.tm_wday + day - 1;
             const double x = x0 + (index % 7) * cw, y = y0 + 20 + (index / 7) * ch;
