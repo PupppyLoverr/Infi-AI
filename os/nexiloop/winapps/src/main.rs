@@ -108,13 +108,13 @@ fn ensure_wine() -> Result<PathBuf, String> {
     }
     // The live image ships without APT package lists (fetched first when missing) and without
     // Vulkan drivers, which DXVK and vkd3d need, and without icoutils (it pulls in Perl, ~55 MB), which
-    // extracts program icons.
+    // extracts program icons. The downloaded packages are cleared afterwards: a live session keeps them in RAM.
     let status = Command::new("pkexec")
         .args([
             "sh",
             "-c",
             "{ ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1 || apt-get update -q; } && \
-             apt-get install -y --no-install-recommends wine wine64 winetricks mesa-vulkan-drivers icoutils",
+             apt-get install -y --no-install-recommends wine wine64 winetricks mesa-vulkan-drivers icoutils && apt-get clean",
         ])
         .env("DEBIAN_FRONTEND", "noninteractive")
         .status()
