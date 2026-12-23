@@ -50,8 +50,12 @@ incorrect password before restoring Notes with the correct password.
 The linked ISOs lack that font. The release branch also has a test-only
 watcher timing fix (`d109b7b94`); ten focused tests passed locally.
 
-ARM64 reached the graphical greeter under UEFI/TCG but failed automatic
-desktop entry. A diagnostic boot with the image's kernel and initrd logged
+ARM64 booted the unmodified ISO automatically to the graphical desktop
+under AAVMF/UEFI with QEMU `-machine virt,accel=tcg -cpu cortex-a72
+-smp 2 -m 4096 -icount shift=1,sleep=off` and virtio graphics. This is
+a functional check, not a speed measurement or an installation test.
+With `-cpu max -smp 4` and the default clock it stopped at the greeter.
+A diagnostic boot with the image's kernel and initrd logged
 PAM opening the nexi session, then `Cannot switch to the session on VT 2 -
 ending it`. The display manager closed the session and started the greeter.
 Its source allows ten seconds for terminal control; the log alone cannot
