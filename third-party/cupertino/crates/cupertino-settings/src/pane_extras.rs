@@ -4,7 +4,7 @@
 use cupertino_defaults::appearance::{
     time_text, Accent, Highlight, Minutes, ScrollClick, SidebarIcons, TitlebarAction,
 };
-use cupertino_defaults::dock::{StackStyle, DESKTOP_WIDGETS, DESKTOP_WIDGET_SIZES};
+use cupertino_defaults::dock::{StackStyle, DESKTOP_WIDGETS, DESKTOP_WIDGET_SIZES, DOCK_STYLES};
 
 use crate::controls::{Control, SwatchKind};
 use crate::live::Live;
@@ -309,6 +309,15 @@ pub fn dock_dock_rows(settings: &Settings) -> Vec<Row> {
     let d = &settings.dock;
     let dock = |key| Backend::Key(File::Dock, key);
     vec![
+        row(
+            ControlId::DockStyle,
+            "Dock style",
+            Control::Segmented {
+                segments: vec!["Floating", "Docked", "Minimal"],
+                selected: DOCK_STYLES.iter().position(|&style| Some(style) == d.style.as_deref()).unwrap_or(0),
+            },
+            dock("style"),
+        ),
         row(
             ControlId::MinimizeIntoIcon,
             "Minimize windows into application icon",

@@ -39,6 +39,7 @@ pub enum ControlId {
     Reading,
     DesktopWidget(usize),
     DesktopWidgetSize,
+    DockStyle,
     Appearance,
     ShowScrollBars,
     /// What a click in a scroll bar's track off the knob does.
@@ -3182,6 +3183,13 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
                 return Vec::new();
             };
             settings.dock.desktop_widget_size = Some(size.into());
+            store(File::Dock)
+        }
+        ControlId::DockStyle => {
+            let Some(&style) = cupertino_defaults::dock::DOCK_STYLES.get(index_of(value)) else {
+                return Vec::new();
+            };
+            settings.dock.style = Some(style.into());
             store(File::Dock)
         }
         ControlId::More(more) => crate::pane_more::change(more, value, settings, live),

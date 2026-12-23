@@ -512,6 +512,18 @@ TEST_F(ShellComponentsTest, TheDockedStyleSitsFlushOnEachEdgeWithInnerCornersOnl
     EXPECT_EQ(base::Rect(0, kMenuBar, 1440, 960 - kMenuBar - 87), manager.workAreaFor(nullptr));
 }
 
+TEST_F(ShellComponentsTest, MinimalDockHasNoBlurPlate)
+{
+    auto *dock = openDock("[Dock]\nPinned=files, terminal\nStyle=2\n");
+    const auto *surface = dock->window()->surface();
+    EXPECT_EQ(5, dock->edgeGap());
+    EXPECT_TRUE(surface->backgroundBlurRect().isEmpty());
+    dock->dock().settings().setStyle(shell::DockSettings::Floating);
+    EXPECT_EQ(dock->panelRect(), surface->backgroundBlurRect());
+    dock->dock().settings().setStyle(shell::DockSettings::Minimal);
+    EXPECT_TRUE(surface->backgroundBlurRect().isEmpty());
+}
+
 TEST_F(ShellComponentsTest, ALaunchingDockIconBouncesOnceIntoItsRoomWithItsTooltip)
 {
     auto *dock = openDock("[Dock]\nPinned=files\n");

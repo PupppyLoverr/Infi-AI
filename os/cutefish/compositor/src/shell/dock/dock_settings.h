@@ -33,6 +33,8 @@ public:
     enum Style {
         Floating = 0,
         Docked,
+        // nexiloop: floating icons with no plate behind them.
+        Minimal,
     };
 
     static constexpr int kBaseIconSize = 54;

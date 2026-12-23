@@ -216,6 +216,7 @@ pub struct DockSettings {
     pub magnification: Option<bool>,
     pub autohide: Option<bool>,
     pub position: Option<Position>,
+    pub style: Option<String>,
     pub recents: Option<bool>,
     pub stack: Option<StackStyle>,
     /// Windows minimise into their application's tile instead of getting tiles of their own.
@@ -244,6 +245,7 @@ pub struct DockSettings {
 pub const DESKTOP_WIDGETS: &[&str] =
     &["calendar", "weather", "battery", "system", "worldclock", "reminders", "notes", "media", "photos", "hifi"];
 pub const DESKTOP_WIDGET_SIZES: &[&str] = &["small", "medium", "large"];
+pub const DOCK_STYLES: &[&str] = &["floating", "docked", "minimal"];
 
 fn one_of(value: &str, choices: &[&str]) -> Result<String, String> {
     choices
@@ -332,6 +334,12 @@ const KEYS: &[Key<DockSettings>] = &[
         read: |s, v| parse_switch(v).map(|b| s.recents = Some(b)),
         write: |s| s.recents.map(switch_text),
         keep: |s, g| s.recents = g.recents,
+    },
+    Key {
+        name: "style",
+        read: |s, v| one_of(v, DOCK_STYLES).map(|style| s.style = Some(style)),
+        write: |s| s.style.clone(),
+        keep: |s, g| s.style = g.style.clone(),
     },
     Key {
         name: "minimize_to_app",

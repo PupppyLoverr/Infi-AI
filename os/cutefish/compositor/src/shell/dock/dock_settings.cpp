@@ -91,7 +91,8 @@ DockSettings::Values DockSettings::load(const std::string &path)
     values.iconSize = int(settings.intValue("Dock/IconSize", kBaseIconSize));
     values.direction = Direction(settings.intValue("Dock/Direction", Bottom));
     values.visibility = Visibility(settings.intValue("Dock/Visibility", IntellHide));
-    values.style = settings.intValue("Dock/Style", Floating) == int(Docked) ? Docked : Floating;
+    const int style = settings.intValue("Dock/Style", Floating);
+    values.style = style == int(Docked) ? Docked : style == int(Minimal) ? Minimal : Floating;
     values.edgeMargins = int(settings.intValue("Dock/EdgeMargins", 10));
     values.glassTint = std::clamp(settings.doubleValue("Dock/GlassTint", 0.5), 0.0, 1.0);
     values.minimizedArea = settings.boolValue("Dock/MinimizedArea", true);
@@ -140,7 +141,7 @@ void DockSettings::setVisibility(Visibility visibility)
 
 void DockSettings::setStyle(Style style)
 {
-    style = style == Docked ? Docked : Floating;
+    style = style == Docked ? Docked : style == Minimal ? Minimal : Floating;
     if (m_style == style)
         return;
     m_style = style;

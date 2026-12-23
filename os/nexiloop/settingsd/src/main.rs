@@ -198,7 +198,8 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(dock("setMinimizedArea", Arg::B(!min)));
             }
             if let Some(style) = get("style") {
-                out.push(dock("setStyle", Arg::I(if style == "docked" { 1 } else { 0 })));
+                let value = match style { "minimal" => 2, "docked" => 1, _ => 0 };
+                out.push(dock("setStyle", Arg::I(value)));
             }
             // Desktop & Dock > Desktop layout: the macOS dock (default), the Windows 11 taskbar or the
             // dock-only layout ("unified"; "taskbar" is its old name).
@@ -807,6 +808,7 @@ mod tests {
         assert!(a.contains(&dock("setDirection", Arg::I(0))));
         assert!(a.contains(&dock("setVisibility", Arg::I(1))));
         assert!(a.contains(&dock("setMagnifiedIconSize", Arg::I(90))));
+        assert!(translate("dock.conf", &map(&[("style", "minimal")])).contains(&dock("setStyle", Arg::I(2))));
     }
 
     #[test]

@@ -695,6 +695,12 @@ void DockWindow::updateGlass()
     const double radius = std::min(cornerRadius(),
                                    double(std::min(m_drawnPanelRect.width(), m_drawnPanelRect.height())) / 2);
     const render::GlassParams params = glass();
+    m_glassDark = ui::Theme::current().darkMode;
+    m_glassOpaque = render::opaqueBackdrop().has_value();
+    if (m_dock->settings().style() == DockSettings::Minimal) {
+        m_window->setBackgroundBlur({}, 0, params);
+        return;
+    }
     base::Rect blur = m_drawnPanelRect;
     if (m_dock->settings().style() == DockSettings::Docked) {
         // Extend past the screen edge so the glass keeps square corners and no
