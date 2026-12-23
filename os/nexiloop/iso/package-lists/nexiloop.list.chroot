@@ -22,8 +22,8 @@ pciutils
 # Font presets (nexiloop-control fonts)
 fonts-inter
 fonts-jetbrains-mono
-# App Store: Flathub apps (libflatpak0
-# Optional LUKS2 full-disk encryption
-cryptsetup is required at runtime by nexiloop-store)
+# App Store: Flathub apps
 flatpak
 libflatpak0
+# Optional LUKS2 full-disk encryption
+cryptsetup
