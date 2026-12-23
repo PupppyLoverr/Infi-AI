@@ -7,3 +7,4 @@ mod notch;
 mod services;
 mod turns;
 mod desktop_widgets;
+mod lock_screen;

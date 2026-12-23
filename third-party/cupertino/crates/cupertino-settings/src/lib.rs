@@ -26,6 +26,7 @@ pub use cupertino_radios::nm;
 pub mod pages;
 pub mod pane;
 pub mod pane_extras;
+pub mod pane_lock_screen;
 pub mod pane_more;
 pub mod pane_notch;
 pub mod panes;

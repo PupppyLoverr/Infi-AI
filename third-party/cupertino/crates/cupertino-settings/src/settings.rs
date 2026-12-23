@@ -19,6 +19,7 @@ use cupertino_defaults::keyboard::KeyboardSettings;
 use cupertino_defaults::launcher::LauncherSettings;
 use cupertino_defaults::menubar::MenuBarSettings;
 use cupertino_defaults::notch::{IslandSettings, LockSettings};
+use cupertino_defaults::lock_screen::{self, ClockOptions};
 use cupertino_defaults::notifications::NotificationSettings;
 use cupertino_defaults::power::PowerSettings;
 use cupertino_defaults::screen_sharing::ScreenSharingConf;
@@ -201,6 +202,7 @@ pub struct Settings {
     pub island: IslandSettings,
     /// `lock.conf`: the lock screen's layouts, music scene and privacy (§4.4).
     pub lock: LockSettings,
+    pub lock_clock: ClockOptions,
     pub keyboard: KeyboardSettings,
     pub power: PowerSettings,
     pub accessibility: AccessibilitySettings,
@@ -314,12 +316,12 @@ impl Settings {
             })?,
             None => IslandSettings::unset(),
         };
-        let lock = match &paths.lock {
-            Some(p) => LockSettings::load(p, last_good.map(|l| &l.lock)).map(|(s, problems)| {
+        let (lock, lock_clock) = match &paths.lock {
+            Some(p) => lock_screen::load(p, last_good.map(|l| (l.lock.clone(), l.lock_clock.clone())).as_ref()).map(|(s, problems)| {
                 lines("lock.conf", problems);
                 s
             })?,
-            None => LockSettings::unset(),
+            None => Default::default(),
         };
         let keyboard = match &paths.keyboard {
             Some(p) => {
@@ -385,6 +387,7 @@ impl Settings {
             launcher,
             island,
             lock,
+            lock_clock,
             keyboard,
             power,
             accessibility,
@@ -618,7 +621,7 @@ impl Settings {
             File::Appearance => self.appearance.store(path).map(drop),
             File::Launcher => self.launcher.store(path).map(drop),
             File::Island => self.island.store(path).map(drop),
-            File::Lock => self.lock.store(path).map(drop),
+            File::Lock => lock_screen::store(path, &(self.lock.clone(), self.lock_clock.clone())).map(drop),
             File::Keyboard => self.keyboard.store(path).map(drop),
             File::Power => self.power.store(path).map(drop),
             File::DataControl => self.clipboard.store(path),

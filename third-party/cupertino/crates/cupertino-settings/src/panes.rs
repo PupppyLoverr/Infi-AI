@@ -35,6 +35,7 @@ use crate::settings::{File, Settings};
 /// A control of a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlId {
+    LockScreen(crate::pane_lock_screen::LockControl),
     /// A read-only row of a live reading (battery, network devices): it changes nothing.
     Reading,
     DesktopWidget(usize),
@@ -1618,7 +1619,7 @@ pub fn sections(pane: PaneId, settings: &Settings, session: Session, live: &Live
                 rows,
                 footer: file_footer(File::Power),
             }];
-            out.extend(crate::pane_notch::lock_sections(settings));
+            out.extend(crate::pane_lock_screen::sections(settings));
             out
         }
         PaneId::Battery => {
@@ -3193,6 +3194,7 @@ pub fn change(id: ControlId, value: Value, settings: &mut Settings, live: &Live)
             store(File::Dock)
         }
         ControlId::More(more) => crate::pane_more::change(more, value, settings, live),
+        ControlId::LockScreen(control) => crate::pane_lock_screen::change(control, value, settings),
         ControlId::Notch(n) => crate::pane_notch::change(n, value, settings),
         ControlId::BluetoothDevice(i) => {
             match live.bluetooth.ready().and_then(|b| b.devices.get(i)) {

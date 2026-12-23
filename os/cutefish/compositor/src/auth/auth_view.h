@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <ctime>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -128,6 +129,8 @@ protected:
 
 private:
     void tick();
+    std::string lockOption(const std::string &key, const std::string &fallback) const;
+    std::string lockLayout() const;
     void placeClock();
     void retranslate();
     void updateFingerprint();
@@ -160,6 +163,8 @@ private:
     LockMediaScene *m_scene = nullptr;
     LockDepthLayer *m_depth = nullptr;
     RaisedLabel *m_date = nullptr;
+    RaisedLabel *m_glance = nullptr;
+    std::map<std::string, std::string> m_loginStyle;
     RaisedLabel *m_time = nullptr;
     ui::ColumnLayout *m_pod = nullptr;
     UserView *m_user = nullptr;

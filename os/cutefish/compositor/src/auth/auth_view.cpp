@@ -16,6 +16,10 @@
 #include <vector>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
+#include <fcntl.h>
+#include <pwd.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "auth/auth_controller.h"
 #include "auth/lock_media_scene.h"
@@ -1370,13 +1374,66 @@ std::string nexiloopLockOption(const std::string &key, const std::string &fallba
 }
 
 // The layout with no music playing: classic, depth, editorial or glance.
-std::string nexiloopLockLayout()
+std::string checkedLayout(const std::string &layout)
 {
-    const std::string layout = nexiloopLockOption("Layout", "classic");
     if (layout == "depth" || layout == "editorial" || layout == "glance" || layout == "big" || layout == "banner"
         || layout == "corner" || layout == "card")
         return layout;
     return "classic";
+}
+
+std::map<std::string, std::string> greeterStyle(const std::string &user)
+{
+    if (user.empty())
+        return {};
+    const passwd *account = getpwnam(user.c_str());
+    if (!account)
+        return {};
+    const auto uid = account->pw_uid;
+    const std::string path = "/var/lib/nexiloop/lock-style/" + std::to_string(uid) + ".conf";
+    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0)
+        return {};
+    struct stat info {};
+    char data[1024];
+    const auto size = fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == uid
+            && !(info.st_mode & (S_IWGRP | S_IWOTH)) && info.st_size < ssize_t(sizeof data)
+            ? read(fd, data, sizeof data) : -1;
+    close(fd);
+    if (size <= 0 || size >= ssize_t(sizeof data))
+        return {};
+    std::istringstream in(std::string(data, size_t(size)));
+    std::string line;
+    if (!std::getline(in, line) || line != "[Lock]")
+        return {};
+    std::map<std::string, std::string> options;
+    while (std::getline(in, line)) {
+        const auto eq = line.find('=');
+        if (eq != std::string::npos)
+            options[line.substr(0, eq)] = line.substr(eq + 1);
+    }
+    return options;
+}
+
+std::string glanceLine(const LockMedia &media, bool mediaShown)
+{
+    std::string line;
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator("/sys/class/power_supply", error)) {
+        std::string type, scope;
+        std::ifstream(entry.path() / "type") >> type;
+        std::ifstream(entry.path() / "scope") >> scope;
+        if (type != "Battery" || scope == "Device")
+            continue;
+        int level;
+        if (std::ifstream(entry.path() / "capacity") >> level) {
+            line = std::to_string(std::clamp(level, 0, 100)) + "%";
+            break;
+        }
+    }
+    if (!mediaShown && media.present && !media.title.empty())
+        line += (line.empty() ? "" : "  ·  ") + std::string("♪ ") + media.title;
+    return line;
 }
 
 // The layout while music plays (L01, L06, L07): full-art, lyrics or playing-next; off keeps the
@@ -1658,7 +1715,12 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
         closeMenus(position);
     };
 
+    m_glance = addChild<RaisedLabel>(15, 600, kWhite, kBlack.withAlpha(0.3));
+    m_glance->setName("glance");
+    m_glance->setVisible(false);
     const auto userChanged = [this] {
+        if (m_controller->mode() == AuthController::Login)
+            m_loginStyle = greeterStyle(m_controller->userName());
         m_user->setUser(m_controller->displayName(), m_controller->userName(), m_controller->iconSource());
         m_picker->setCurrentIndex(m_controller->userIndex());
         NameInput *input = m_userName->input();
@@ -1684,7 +1746,10 @@ AuthScreen::AuthScreen(ui::Window *window, AuthController *controller)
         updateSwappable();
         updateMessage();
     };
-    m_subscriptions.push_back(m_controller->userChanged.connect(userChanged));
+    m_subscriptions.push_back(m_controller->userChanged.connect([this, userChanged] {
+        userChanged();
+        tick();
+    }));
     m_subscriptions.push_back(m_controller->usersChanged.connect(usersChanged));
     m_subscriptions.push_back(m_controller->sessionsChanged.connect(sessionsChanged));
     m_subscriptions.push_back(m_controller->sessionChanged.connect(sessionsChanged));
@@ -1867,6 +1932,19 @@ void AuthScreen::setClockForTesting(std::time_t now)
     tick();
 }
 
+std::string AuthScreen::lockOption(const std::string &key, const std::string &fallback) const
+{
+    if (m_controller->mode() != AuthController::Login)
+        return nexiloopLockOption(key, fallback);
+    const auto found = m_loginStyle.find(key);
+    return found != m_loginStyle.end() ? found->second : fallback;
+}
+
+std::string AuthScreen::lockLayout() const
+{
+    return checkedLayout(lockOption("Layout", "classic"));
+}
+
 void AuthScreen::tick()
 {
     timespec now {};
@@ -1878,13 +1956,14 @@ void AuthScreen::tick()
     const base::Locale &locale = base::Locale::system();
     const std::string date = locale.toString(
             base::CalendarDate {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday}, "ddd MMM d");
-    const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min}, "hh:mm");
+    const std::string time = locale.toString(base::ClockTime {local.tm_hour, local.tm_min},
+            lockOption("TimeFormat", "24") == "12" ? "h:mm AP" : "hh:mm");
     // With a track loaded the music layout shows (unless MediaLayout is off); otherwise the
     // user's own layout over their wallpaper (L10).
     const LockMedia media = lockMediaSource() ? lockMediaSource()() : LockMedia {};
     const std::string mediaChoice = nexiloopLockMediaLayout();
     m_layout = media.present && mediaChoice != "off" ? (m_mediaOverride.empty() ? mediaChoice : m_mediaOverride)
-                                                     : nexiloopLockLayout();
+                                                     : lockLayout();
     m_time->setOpacity(1);
     m_date->setOpacity(1);
     if (m_layout == "full-art") {
@@ -1974,6 +2053,30 @@ void AuthScreen::tick()
         m_date->setText(date);
         m_time->setText(time);
     }
+    const std::string weight = lockOption("ClockWeight", "auto");
+    if (weight == "light")
+        m_time->setWeight(300);
+    else if (weight == "regular")
+        m_time->setWeight(500);
+    else if (weight == "bold")
+        m_time->setWeight(800);
+
+    const bool showDate = lockOption("ShowDate", "true") == "true";
+    const bool canShowGreeting = m_layout != "depth" && !mediaLayout();
+    if (canShowGreeting && lockOption("ShowGreeting", "false") == "true") {
+        const std::string greeting = local.tm_hour < 5 ? tr("Good night")
+                : local.tm_hour < 12 ? tr("Good morning")
+                : local.tm_hour < 18 ? tr("Good afternoon") : tr("Good evening");
+        m_date->setText(showDate ? greeting + "  ·  " + m_date->text() : greeting);
+    } else if (!showDate) {
+        if (m_layout == "depth")
+            m_time->setText(time);
+        m_date->setVisible(false);
+    }
+    const std::string glance = lockOption("ShowWidgets", "false") == "true"
+            ? glanceLine(media, mediaLayout()) : std::string();
+    m_glance->setText(glance);
+    m_glance->setVisible(!glance.empty());
     // The media is read every second while locked: the scene follows the track, and the lock
     // switches between the music and the no-music layout as playback starts and ends.
     if (m_blocked) {
@@ -2009,7 +2112,7 @@ void AuthScreen::placeClock()
 {
     const double width = geometry().width;
     const double height = geometry().height;
-    const ui::SizeF date = m_date->sizeHint();
+    const ui::SizeF date = m_date->isVisible() ? m_date->sizeHint() : ui::SizeF{};
     const ui::SizeF time = m_time->sizeHint();
     // Label::setLetterSpacing adds trailing space after the last glyph; exclude it when centring.
     const double timeWidth = std::max(0.0, time.width - kTimeLetterSpacing);
@@ -2054,6 +2157,14 @@ void AuthScreen::placeClock()
                              time.height});
     }
 
+    if (m_glance->isVisible()) {
+        const ui::SizeF size = m_glance->sizeHint();
+        const auto clock = m_time->geometry();
+        const auto day = m_date->geometry();
+        const double bottom = std::max(clock.y + clock.height, day.y + day.height);
+        const double y = m_layout == "corner" ? clock.y - size.height - 8 : bottom + 8;
+        m_glance->setGeometry({clock.x, y, std::min(size.width, width - clock.x), size.height});
+    }
 }
 
 void AuthScreen::updateMedia()
@@ -2064,7 +2175,7 @@ void AuthScreen::updateMedia()
     const std::string mediaChoice = nexiloopLockMediaLayout();
     const std::string wanted = media.present && mediaChoice != "off"
             ? (m_mediaOverride.empty() ? mediaChoice : m_mediaOverride)
-            : nexiloopLockLayout();
+            : lockLayout();
     if (wanted != m_layout) {
         // tick() sets the clock for the new layout and calls back here.
         tick();

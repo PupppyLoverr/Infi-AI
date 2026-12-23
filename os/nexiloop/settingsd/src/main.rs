@@ -284,7 +284,14 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
             if let Some(w) = get("Wallpaper").filter(|w| w.is_empty() || w.starts_with('/')) {
                 out.push(shell("Lock", "Wallpaper", w));
             }
-            for key in ["Depth", "MotionArt", "ShowLyricsLocked", "ShowQueueLocked", "ShowControlsLocked"] {
+            if let Some(value) = get("ClockWeight").filter(|v| ["auto", "light", "regular", "bold"].contains(v)) {
+                out.push(shell("Lock", "ClockWeight", value));
+            }
+            if let Some(value) = get("TimeFormat").filter(|v| ["24", "12"].contains(v)) {
+                out.push(shell("Lock", "TimeFormat", value));
+            }
+            for key in ["Depth", "MotionArt", "ShowLyricsLocked", "ShowQueueLocked", "ShowControlsLocked",
+                        "ShowDate", "ShowGreeting", "ShowWidgets"] {
                 if let Some(v) = on(key) {
                     out.push(shell("Lock", key, v.to_string()));
                 }
@@ -556,12 +563,48 @@ fn run(bus: Option<&Connection>, action: &Action) -> Result<(), String> {
     }
 }
 
+fn greeter_lock_style(values: &BTreeMap<String, String>) -> String {
+    let mut text = String::from("[Lock]\n");
+    for action in translate("lock.conf", values) {
+        if let Action::Shell { section: "Lock", key, value } = action {
+            if matches!(key, "Layout" | "ClockWeight" | "TimeFormat" | "ShowDate" | "ShowGreeting" | "ShowWidgets") {
+                text.push_str(&format!("{key}={value}\n"));
+            }
+        }
+    }
+    text
+}
+
+fn publish_lock_style(values: &BTreeMap<String, String>) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+    let dir = std::path::Path::new("/var/lib/nexiloop/lock-style");
+    let user_id = std::fs::metadata("/proc/self")?.uid();
+    let temporary = dir.join(format!(".{user_id}.{}.new", std::process::id()));
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+    let result = file.write_all(greeter_lock_style(values).as_bytes())
+        .and_then(|()| file.set_permissions(std::fs::Permissions::from_mode(0o644)))
+        .and_then(|()| std::fs::rename(&temporary, dir.join(format!("{user_id}.conf"))));
+    if result.is_err() {
+        let _ = std::fs::remove_file(temporary);
+    }
+    result
+}
+
 fn apply_file(bus: Option<&Connection>, name: &str, last: &mut HashMap<String, BTreeMap<String, String>>) {
     let values = if name.ends_with(".json") { read_json_flat(&cupertino(name)) } else { conf::read_flat(&cupertino(name)) };
     let previous = last.get(name).cloned().unwrap_or_default();
+    if name == "lock.conf" && last.get(name) != Some(&values) {
+        if let Err(e) = publish_lock_style(&values) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("settingsd: lock style for login: {e}");
+            }
+        }
+    }
     // Only what changed since the last read, so a Cutefish-side change is not overwritten by stale values.
     let changed: BTreeMap<String, String> = values.iter().filter(|(k, v)| previous.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
     if changed.is_empty() {
+        last.insert(name.to_string(), values);
         return;
     }
     // Magnification needs both of its keys.
@@ -799,6 +842,15 @@ mod tests {
     fn battery_percentage_goes_through_cutefish_menu_bar_service() {
         let a = translate("menubar.conf", &map(&[("show.battery_percentage", "on")]));
         assert!(a.iter().any(|x| matches!(x, Action::Call { dest: "org.cutefish.MenuBar", method: "setBatteryPercentage", arg: Arg::B(true), .. })));
+    }
+
+    #[test]
+    fn lock_clock_options_publish_only_valid_style_keys() {
+        let values = map(&[("Layout", "card"), ("ClockWeight", "bold"), ("TimeFormat", "12"),
+            ("ShowDate", "off"), ("ShowGreeting", "on"), ("ShowWidgets", "on"), ("Wallpaper", "/home/private.jpg")]);
+        assert_eq!(greeter_lock_style(&values),
+            "[Lock]\nLayout=card\nClockWeight=bold\nTimeFormat=12\nShowDate=false\nShowGreeting=true\nShowWidgets=true\n");
+        assert_eq!(greeter_lock_style(&map(&[("ClockWeight", "heavy"), ("TimeFormat", "25")])), "[Lock]\n");
     }
 
     #[test]

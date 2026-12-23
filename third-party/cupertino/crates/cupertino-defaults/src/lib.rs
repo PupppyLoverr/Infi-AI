@@ -15,6 +15,7 @@ pub mod dock;
 pub mod global_shortcuts;
 pub mod keyboard;
 pub mod lock;
+pub mod lock_screen;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
