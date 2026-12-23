@@ -265,6 +265,10 @@ class ShellService : Service() {
         val cr = contentResolver
         if (Settings.Global.getInt(cr, Settings.Global.DEVICE_PROVISIONED, 0) == 0) Settings.Global.putInt(cr, Settings.Global.DEVICE_PROVISIONED, 1)
         if (Settings.Secure.getInt(cr, "user_setup_complete", 0) == 0) Settings.Secure.putInt(cr, "user_setup_complete", 1)
+        if (!Prefs.bool("wifi_first_boot", false)) {
+            Sys.changeWifi(true)
+            Prefs.set("wifi_first_boot", true)
+        }
     }
 
     companion object {

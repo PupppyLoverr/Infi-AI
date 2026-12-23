@@ -106,7 +106,7 @@ object Island {
         main.post {
             flash(
                 IslandItem(
-                    id = sbn.key, kind = IslandKind.Event, glyph = if (n.channelId == "link_approvals") Icons.Laptop else Icons.Bell, title = title.ifEmpty { text },
+                    id = sbn.key, kind = IslandKind.Event, glyph = when (n.channelId) { "link_approvals" -> Icons.Laptop; "texts" -> Icons.Message; else -> Icons.Bell }, title = title.ifEmpty { text },
                     text = if (title.isEmpty()) "" else text, smallIcon = n.smallIcon, pkg = sbn.packageName,
                     open = n.contentIntent, actions = n.actions?.toList().orEmpty().take(3),
                 ),

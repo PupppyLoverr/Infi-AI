@@ -404,7 +404,7 @@ private fun MediaCard(modifier: Modifier) {
 // ---------------------------------------------------------------------------------------------
 // Notifications
 
-private fun visible(list: List<StatusBarNotification>): List<StatusBarNotification> = list.filter { sbn ->
+fun visible(list: List<StatusBarNotification>): List<StatusBarNotification> = list.filter { sbn ->
     val n = sbn.notification
     val summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
     val hasChildren = summary && list.any { it !== sbn && it.groupKey == sbn.groupKey }
@@ -474,6 +474,7 @@ fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, 
     val text = (x.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: x.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
     val icon = remember(sbn.packageName, n.channelId) {
         if (sbn.packageName == ctx.packageName && n.channelId == "link_approvals") Images.app(ctx.packageName, LinkActivity::class.java.name)
+        else if (sbn.packageName == ctx.packageName && n.channelId == "texts") Images.app(ctx.packageName, com.nexiloop.nexios.apps.connect.MessagesActivity::class.java.name)
         else Images.app(sbn.packageName)
     }
     val offset = remember { Animatable(0f) }

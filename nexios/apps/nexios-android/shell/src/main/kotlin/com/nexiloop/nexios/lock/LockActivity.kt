@@ -167,7 +167,7 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
             val show = android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_show_notifications", 1) != 0
             val secure = ctx.getSystemService(KeyguardManager::class.java).isDeviceSecure ||
                 android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_allow_private_notifications", 1) == 0
-            val list = NotifStore.items.filter {
+            val list = com.nexiloop.nexios.sys.visible(NotifStore.items).filter {
                 show && it.isClearable && it.notification.visibility != android.app.Notification.VISIBILITY_SECRET &&
                     it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE) != null
             }

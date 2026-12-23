@@ -48,7 +48,7 @@ private data class TextMessage(val id: Long, val thread: Long, val address: Stri
 private fun stamp(date: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(date))
 
 private enum class Page(val label: String, val icon: NexiIcon) {
-    Dial("Dial", Icons.Grid), Contacts("Contacts", Icons.User), Favourites("Favourites", Icons.Star)
+    Dial("Phone", Icons.Phone), Contacts("Contacts", Icons.User), Favourites("Favourites", Icons.Star)
 }
 
 class PhoneActivity : ConnectActivity()
@@ -60,6 +60,7 @@ abstract class ConnectActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) take(intent)
         setContent {
             NexiTheme {
                 Box(Modifier.fillMaxSize().background(Nexi.colors.bg).systemBarsPadding().imePadding(), Alignment.TopCenter) {
@@ -69,12 +70,56 @@ abstract class ConnectActivity : ComponentActivity() {
         }
     }
 
+    private var requested by mutableStateOf<Long?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        take(intent)
+    }
+    private fun take(intent: Intent) { intent.getLongExtra(TextReceiver.THREAD, -1L).takeIf { it >= 0 }?.let { requested = it } }
+
     override fun onResume() { super.onResume(); refresh++ }
 
     private fun open(intent: Intent) {
         runCatching { startActivity(intent) }.onFailure { Toast.makeText(this, "No compatible app found", Toast.LENGTH_SHORT).show() }
     }
-    private fun dial(number: String) = open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+    private var pendingCall = ""
+    private val callPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) dial(pendingCall) }
+    private var pendingText: (() -> Unit)? = null
+    private val smsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) pendingText?.invoke(); pendingText = null }
+
+    private fun dial(number: String) {
+        if (number.isBlank()) return
+        // Only the system dialler may place emergency calls.
+        val emergency = runCatching {
+            getSystemService(android.telephony.TelephonyManager::class.java).isEmergencyNumber(number)
+        }.getOrDefault(true)
+        if (!emergency && checkSelfPermission(CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            pendingCall = number
+            callPermission.launch(CALL_PHONE)
+            return
+        }
+        open(Intent(if (emergency) Intent.ACTION_DIAL else Intent.ACTION_CALL, Uri.fromParts("tel", number, null)))
+    }
+
+    private fun send(number: String, body: String, sent: () -> Unit) {
+        if (checkSelfPermission(SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            pendingText = { send(number, body, sent) }
+            smsPermission.launch(SEND_SMS)
+            return
+        }
+        runCatching {
+            val sms = getSystemService(android.telephony.SmsManager::class.java)
+            sms.sendMultipartTextMessage(number, null, sms.divideMessage(body), null, null)
+        }.onSuccess { sent() }.onFailure { Toast.makeText(this, "Message couldn’t be sent", Toast.LENGTH_LONG).show() }
+    }
+
+    @Composable
+    private fun nameOf(number: String): String {
+        val name by produceState(number, number, refresh) { value = withContext(Dispatchers.IO) { contactName(this@ConnectActivity, number) } }
+        return name
+    }
+
     private fun compose(number: String, body: String = "") {
         val uri = if (number.isBlank()) Uri.parse("smsto:") else Uri.fromParts("smsto", number, null)
         open(Intent(Intent.ACTION_SENDTO, uri).putExtra("sms_body", body))
@@ -164,11 +209,11 @@ abstract class ConnectActivity : ComponentActivity() {
                         Access(READ_CALL_LOG, "Recent calls", "Allow Phone to show your call history here.") {
                             val calls = rows(Calls.CONTENT_URI, arrayOf(Calls.NUMBER, Calls.CACHED_NAME, Calls.TYPE, Calls.DATE),
                                 "${Calls.DATE} DESC", 100) { Call(it.getString(0).orEmpty(), it.getString(1).orEmpty(), it.getInt(2), it.getLong(3)) }
-                            LazyColumn(Modifier.fillMaxSize().clip(Squircle(24.dp)).background(c.surface)) {
+                            LazyColumn(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
                                 if (calls.isEmpty()) item { Item("No recent calls", "Use the keypad to dial a number", Icons.Phone) }
                                 items(calls) { call ->
                                     val kind = when (call.kind) { Calls.MISSED_TYPE -> "Missed"; Calls.OUTGOING_TYPE -> "Outgoing"; else -> "Incoming" }
-                                    Person(call.name.ifBlank { call.number.ifBlank { "Unknown" } }, "$kind · ${stamp(call.date)}",
+                                    Person(call.name.ifBlank { if (call.number.isBlank()) "Unknown" else nameOf(call.number) }, "$kind · ${stamp(call.date)}",
                                         Icons.Message, { compose(call.number) }) { number = call.number }
                                 }
                             }
@@ -194,7 +239,7 @@ abstract class ConnectActivity : ComponentActivity() {
                         }
                         val list = contacts.filter { (page != Page.Favourites || it.favourite) &&
                             (it.name.contains(search, true) || it.number.contains(search)) }
-                        LazyColumn(Modifier.fillMaxSize().clip(Squircle(24.dp)).background(c.surface)) {
+                        LazyColumn(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
                             if (list.isEmpty()) item { Item(if (page == Page.Favourites) "No favourites" else "No contacts found",
                                 if (page == Page.Favourites) "Star contacts in their details" else "Tap + to add a contact", Icons.User) }
                             items(list) { contact ->
@@ -259,17 +304,49 @@ abstract class ConnectActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun NewMessage(back: () -> Unit, sent: (Long?) -> Unit) {
+        val c = Nexi.colors
+        var to by rememberSaveable { mutableStateOf("") }
+        var body by rememberSaveable { mutableStateOf("") }
+        BackHandler(onBack = back)
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(18.dp)) {
+            Row(Modifier.padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(Icons.ChevronLeft, c.surface, c.text, 44.dp, back)
+                T("New message", Nexi.type.title, modifier = Modifier.padding(start = 14.dp))
+            }
+            Field(to, { to = it }, "Phone number")
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Field(body, { body = it }, "Text message", modifier = Modifier.weight(1f))
+                RoundButton(Icons.Send, c.accent, c.onAccent, 48.dp) {
+                    val number = to.trim()
+                    if (number.any(Char::isDigit) && body.isNotBlank()) send(number, body.trim()) {
+                        sent(runCatching { android.provider.Telephony.Threads.getOrCreateThreadId(this@ConnectActivity, number) }.getOrNull())
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun Messages() {
         val c = Nexi.colors
         var query by rememberSaveable { mutableStateOf("") }
         var thread by rememberSaveable { mutableStateOf<Long?>(null) }
+        var writing by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(requested) { requested?.let { thread = it; writing = false; requested = null } }
+        LaunchedEffect(thread, refresh) { thread?.let { TextReceiver.clear(this@ConnectActivity, it) } }
+        if (writing) {
+            NewMessage({ writing = false }) { writing = false; thread = it }
+            return
+        }
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(18.dp)) {
             if (thread == null) {
-                Header("Messages", Icons.Plus) { compose("") }
+                Header("Messages", Icons.Plus) { writing = true }
                 Field(query, { query = it }, "Search messages")
                 Spacer(Modifier.height(12.dp))
             }
-            Access(READ_SMS, "Messages on this phone", "Allow SMS access to browse conversations. Android’s messaging app handles sending.") {
+            Access(READ_SMS, "Messages on this phone", "Allow SMS access to read and send texts here.") {
                 val messages = rows(Sms.CONTENT_URI, arrayOf(Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE),
                     "${Sms.DATE} DESC") {
                     TextMessage(it.getLong(0), it.getLong(1), it.getString(2).orEmpty(), it.getString(3).orEmpty(),
@@ -279,18 +356,26 @@ abstract class ConnectActivity : ComponentActivity() {
                 if (selected.isEmpty()) {
                     LaunchedEffect(messages) { if (messages.isNotEmpty()) thread = null }
                     val conversations = messages.filter { it.address.contains(query, true) || it.body.contains(query, true) }.distinctBy { it.thread }
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
                         if (conversations.isEmpty()) item { Item("No messages", "Tap + to start a conversation", Icons.Message) }
                         items(conversations, key = { it.thread }) { m ->
-                            Person(m.address, m.body, Icons.ChevronRight, { thread = m.thread }) { thread = m.thread }
+                            Person(nameOf(m.address), m.body, Icons.ChevronRight, { thread = m.thread }) { thread = m.thread }
                         }
                     }
-                    T("Latest 1,000 SMS · Open Android Messages for MMS", Nexi.type.caption, c.textDim,
+                    T("Picture messages open in Android Messages", Nexi.type.caption, c.textDim,
                         Modifier.pressable { packageManager.getLaunchIntentForPackage("com.android.messaging")?.let(::open) }.padding(12.dp))
                 } else {
                     BackHandler { thread = null }
                     val first = selected.first()
-                    Header(first.address, Icons.ChevronLeft) { thread = null }
+                    val name = nameOf(first.address)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RoundButton(Icons.ChevronLeft, c.surface, c.text, 44.dp) { thread = null }
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            T(name, Nexi.type.title, maxLines = 1)
+                            if (name != first.address) T(first.address, Nexi.type.label, c.textDim)
+                        }
+                        RoundButton(Icons.Phone, c.surface, c.accent, 44.dp) { dial(first.address) }
+                    }
                     LazyColumn(Modifier.weight(1f), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(selected, key = { it.id }) { m ->
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.sent) Alignment.End else Alignment.Start) {
@@ -302,8 +387,10 @@ abstract class ConnectActivity : ComponentActivity() {
                     }
                     var reply by rememberSaveable(thread) { mutableStateOf("") }
                     Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Field(reply, { reply = it }, "Draft a reply", modifier = Modifier.weight(1f))
-                        RoundButton(Icons.Send, c.accent, c.onAccent, 48.dp) { compose(first.address, reply) }
+                        Field(reply, { reply = it }, "Text message", modifier = Modifier.weight(1f))
+                        RoundButton(Icons.Send, c.accent, c.onAccent, 48.dp) {
+                            if (reply.isNotBlank()) send(first.address, reply.trim()) { reply = "" }
+                        }
                     }
                 }
             }

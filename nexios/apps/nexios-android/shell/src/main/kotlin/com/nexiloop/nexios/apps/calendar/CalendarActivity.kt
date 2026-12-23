@@ -87,7 +87,6 @@ class CalendarActivity : ComponentActivity() {
                                 modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
                             RoundButton(Icons.ChevronLeft, c.surface, c.text, 42.dp) { day = day.minusMonths(1) }
                             RoundButton(Icons.ChevronRight, c.surface, c.text, 42.dp) { day = day.plusMonths(1) }
-                            RoundButton(Icons.Plus, c.accent, c.onAccent, 40.dp, ::add)
                         }
                         Row(Modifier.padding(vertical = 12.dp)) {
                             val first = WeekFields.of(locale).firstDayOfWeek
@@ -135,7 +134,7 @@ class CalendarActivity : ComponentActivity() {
                 Row(Modifier.padding(top = if (wide) 8.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(day.month.getDisplayName(TextStyle.FULL, locale), Nexi.type.display, modifier = Modifier.weight(1f))
                     T("Today", Nexi.type.headline, c.accent, Modifier.pressable { day = today }.padding(12.dp))
-                    RoundButton(Icons.Plus, c.surface, c.text, 42.dp, ::add)
+                    RoundButton(Icons.Plus, c.accent, c.onAccent, 42.dp, ::add)
                 }
                 if (wide) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.weight(1f)) { grid() }

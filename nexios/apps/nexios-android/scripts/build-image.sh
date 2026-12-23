@@ -108,7 +108,7 @@ T=$(mktemp -d)
     echo '<?xml version="1.0" encoding="utf-8"?>'
     echo '<exceptions>'
     echo "    <exception package=\"$PKG\">"
-    for x in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO POST_NOTIFICATIONS CAMERA RECORD_AUDIO READ_CONTACTS CALL_PHONE \
+    for x in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO POST_NOTIFICATIONS CAMERA RECORD_AUDIO READ_CONTACTS READ_CALL_LOG CALL_PHONE READ_SMS SEND_SMS RECEIVE_SMS \
              ANSWER_PHONE_CALLS READ_PHONE_STATE ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION BLUETOOTH_CONNECT BLUETOOTH_SCAN; do
         echo "        <permission name=\"android.permission.$x\" fixed=\"false\"/>"
     done
