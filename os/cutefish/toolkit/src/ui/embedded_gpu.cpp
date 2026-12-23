@@ -7,8 +7,10 @@
 #include <GLES2/gl2ext.h>
 #include <cstdio>
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
+#include "include/core/SkGraphics.h"
 #include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/gl/GrGLDirectContext.h"
 #include "include/gpu/ganesh/gl/GrGLInterface.h"
@@ -53,6 +55,15 @@ std::unique_ptr<EmbeddedGpu> EmbeddedGpu::createForCurrentContext()
         fprintf(stderr, "cutefish-toolkit: Skia cannot use the host's GL context\n");
         return nullptr;
     }
+    size_t cacheMb = 32;
+    if (const char* env = std::getenv("NEXILOOP_SKIA_CACHE_MB"); env && *env) {
+        const long parsed = std::strtol(env, nullptr, 10);
+        if (parsed >= 8 && parsed <= 512)
+            cacheMb = size_t(parsed);
+    }
+    gpu->d->context->setResourceCacheLimit(cacheMb * 1024 * 1024);
+    SkGraphics::SetResourceCacheTotalByteLimit(12 * 1024 * 1024);
+    SkGraphics::SetFontCacheLimit(2 * 1024 * 1024);
     return gpu;
 }
 

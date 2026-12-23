@@ -14,6 +14,14 @@ unwant multi-user.target wpa_supplicant.service     # NetworkManager starts it o
 unwant graphical.target udisks2.service             # Files/Disks start it over D-Bus
 unwant graphical.target accounts-daemon.service     # the greeter/Settings start it over D-Bus
 unwant multi-user.target packagekit.service         # App Store / Settings start it over D-Bus; ShutdownTimeout=30
+# Do not stall boot waiting for DHCP/network-online.
+unwant network-online.target NetworkManager-wait-online.service
+unwant network-online.target systemd-networkd-wait-online.service
+# Enable systemd-oomd when installed so runaway apps are reaped before freezing the desktop.
+if [ -e /usr/lib/systemd/system/systemd-oomd.service ]; then
+  mkdir -p /etc/systemd/system/multi-user.target.wants
+  ln -sf /usr/lib/systemd/system/systemd-oomd.service /etc/systemd/system/multi-user.target.wants/systemd-oomd.service
+fi
 # ModemManager: started by 90-nexiloop-modem-on-demand.rules when a modem is plugged in.
 if [ -e /usr/lib/systemd/system/ModemManager.service ]; then
   unwant multi-user.target ModemManager.service

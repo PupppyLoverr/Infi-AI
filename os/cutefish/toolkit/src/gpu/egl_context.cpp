@@ -15,6 +15,7 @@
 #include <vector>
 #include <wayland-egl.h>
 
+#include "include/core/SkGraphics.h"
 #include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/gl/GrGLDirectContext.h"
 #include "include/gpu/ganesh/gl/GrGLInterface.h"
@@ -154,6 +155,17 @@ bool EglContext::initialize(wl_display* display)
         fprintf(stderr, "cutefish-toolkit: Skia cannot use the GLES context\n");
         return false;
     }
+    // nexiloopOS: bound Skia GPU/CPU caches per app (default 16 MB GPU, 8 MB CPU, 2 MB font)
+    // without affecting active rendering, frosted blur, or animations.
+    size_t cacheMb = 16;
+    if (const char* env = std::getenv("NEXILOOP_SKIA_CACHE_MB"); env && *env) {
+        const long parsed = std::strtol(env, nullptr, 10);
+        if (parsed >= 4 && parsed <= 512)
+            cacheMb = size_t(parsed);
+    }
+    m_skiaContext->setResourceCacheLimit(cacheMb * 1024 * 1024);
+    SkGraphics::SetResourceCacheTotalByteLimit(8 * 1024 * 1024);
+    SkGraphics::SetFontCacheLimit(2 * 1024 * 1024);
     return true;
 }
 
@@ -234,8 +246,19 @@ void EglContext::armIdleTimer()
                 armIdleTimer();
                 return;
             }
-            // Drawing frees most of what it allocates, and the allocator
-            // keeps those pages until it is asked.
+            // nexiloopOS: release unlocked Skia GPU/CPU caches once a window is idle
+            // (rebuilt lazily on the next frame) and return freed pages to the OS.
+            if (m_skiaContext && m_display != EGL_NO_DISPLAY && m_context != EGL_NO_CONTEXT) {
+                const EGLContext prevCtx = eglGetCurrentContext();
+                const EGLSurface prevDraw = eglGetCurrentSurface(EGL_DRAW);
+                const EGLSurface prevRead = eglGetCurrentSurface(EGL_READ);
+                if (prevCtx == m_context || eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, m_context)) {
+                    m_skiaContext->purgeUnlockedResources(GrPurgeResourceOptions::kAllResources);
+                    if (prevCtx != m_context)
+                        eglMakeCurrent(m_display, prevDraw, prevRead, prevCtx);
+                }
+            }
+            SkGraphics::PurgeAllCaches();
             malloc_trim(0);
         });
     }
