@@ -63,14 +63,15 @@ private fun people(ctx: Context, q: String): List<Found> {
 
 private fun files(ctx: Context, q: String): List<Found> {
     val base = MediaStore.Files.getContentUri("external")
-    val cols = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MIME_TYPE, MediaStore.Files.FileColumns.RELATIVE_PATH)
+    val cols = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MIME_TYPE, MediaStore.Files.FileColumns.RELATIVE_PATH, MediaStore.Files.FileColumns.TITLE)
     val like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    return ctx.contentResolver.query(base, cols, "${cols[1]} LIKE ? ESCAPE '\\' AND ${cols[2]} IS NOT NULL", arrayOf(like), "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use { c ->
+    return ctx.contentResolver.query(base, cols, "(${cols[1]} LIKE ? ESCAPE '\\' OR ${cols[4]} LIKE ? ESCAPE '\\') AND ${cols[2]} IS NOT NULL", arrayOf(like, like), "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use { c ->
         buildList {
             while (c.moveToNext() && size < 4) {
                 val uri = ContentUris.withAppendedId(base, c.getLong(0))
                 val type = c.getString(2)
-                add(Found(if (type.startsWith("image")) Icons.Image else Icons.File, c.getString(1).orEmpty(), c.getString(3).orEmpty().trimEnd('/')) {
+                val song = type.startsWith("audio")
+                add(Found(if (type.startsWith("image")) Icons.Image else if (song) Icons.Music else Icons.File, (if (song) c.getString(4) else null) ?: c.getString(1).orEmpty(), c.getString(3).orEmpty().trimEnd('/')) {
                     it.go(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 })
             }

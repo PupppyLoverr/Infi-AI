@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — NexiOS interface redesign
+
+- One glass material for home, panels, the island and the lock screen, with an off switch, three styles and a tint slider.
+- New home card, App Library, Search or ask, recent apps, app icons, and the Drift and Summit wallpapers.
+- Lock clock can be moved, resized, set behind scenery and animated.
+- Round call buttons in the island, and a music player on the lock screen.
+- One switch removes Nexi AI from the phone.
+- Fixed a crash after a restart when the home screen read calendar data before the first unlock.
+
 ## 2026-12-01 — NexiOS one-shot autonomous implementation
 
 ### Added
