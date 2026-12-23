@@ -2,6 +2,7 @@ package com.nexiloop.nexios.home
 
 import android.app.AlarmManager
 import android.content.Context
+import android.os.UserManager
 import android.text.format.DateFormat
 import com.nexiloop.nexios.ui.Icons
 import com.nexiloop.nexios.ui.NexiIcon
@@ -17,7 +18,9 @@ class NextUp(val icon: NexiIcon, val title: String, val detail: String, val wait
     companion object {
         fun find(ctx: Context, now: Long): NextUp? {
             val zone = ZoneId.systemDefault()
-            val event = ctx.getSharedPreferences("apps.calendar.CalendarActivity", Context.MODE_PRIVATE).all.values.mapNotNull { raw ->
+            // Calendar data stays encrypted until the first unlock after a restart.
+            val saved = if (ctx.getSystemService(UserManager::class.java).isUserUnlocked) ctx.getSharedPreferences("apps.calendar.CalendarActivity", Context.MODE_PRIVATE).all.values else emptyList()
+            val event = saved.mapNotNull { raw ->
                 runCatching {
                     val o = JSONObject(raw as String)
                     val at = LocalDateTime.of(LocalDate.parse(o.getString("day")), LocalTime.parse(o.getString("time"))).atZone(zone).toInstant().toEpochMilli()
