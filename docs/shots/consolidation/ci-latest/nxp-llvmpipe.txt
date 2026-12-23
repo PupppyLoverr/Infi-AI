@@ -1,16 +1,16 @@
 NXP ci-setup share-mounted
 NXP start
-NXP compositor 1152 nexi
+NXP compositor 1140 nexi
 NXP ci-agent ready
 NXP boot 0 
-NXP boot 0 blame: 2.478s live-config.service
-NXP boot 0 blame: 1.070s ldconfig.service
-NXP boot 0 blame: 736ms plymouth-quit-wait.service
-NXP boot 0 blame: 533ms dev-sr0.device
-NXP boot 0 blame: 236ms plymouth-start.service
-NXP boot 0 blame: 229ms dev-loop0.device
-NXP boot 0 blame: 176ms user@1000.service
-NXP boot 0 blame: 170ms NetworkManager.service
+NXP boot 0 blame: 3.500s live-config.service
+NXP boot 0 blame: 1.310s ldconfig.service
+NXP boot 0 blame: 965ms plymouth-quit-wait.service
+NXP boot 0 blame: 833ms dev-sr0.device
+NXP boot 0 blame: 457ms dev-loop0.device
+NXP boot 0 blame: 270ms user@1000.service
+NXP boot 0 blame: 234ms NetworkManager.service
+NXP boot 0 blame: 181ms systemd-udev-trigger.service
 NXP boot 0 ZRAM_WAIT
 NXP render 0 virtio-pci
 NXP seat 0 seatd: unknown ok not-installed
@@ -33,7 +33,7 @@ NXP divert 0 diversion of /etc/issue to /etc/issue.debian by nexiloop-branding
 NXP divert 0 diversion of /usr/lib/os-release to /usr/lib/os-release.debian by cutefish-release
 NXP divert 0 diversion of /usr/share/cutefish/fastfetch/logo.txt to /usr/share/cutefish/fastfetch/logo.txt.cutefish by nexiloop-branding
 NXP size 2321 INSTALLED_MB
-NXP size 89 ROOT_USED_MB
+NXP size 37 ROOT_USED_MB
 NXP size 124 pkg:cutefish-webkit
 NXP size 123 pkg:libllvm19
 NXP size 111 pkg:firmware-iwlwifi
@@ -115,20 +115,17 @@ NXP pkg 0 nexiloop-store 1.0~202612231716
 NXP pkg 0 nexiloop-terminal 1.0~20261204.1
 NXP pkg 0 nexiloop-winapps 1.0~20261204.2
 NXP pkg 0 nexiloop-window-controls 1.0~20261204.1
-NXP idle 504 TOTAL
-NXP idle 410 USER
-NXP idle 260 cutefish-compos
-NXP idle 86 cutefish-filema
+NXP idle 480 TOTAL
+NXP idle 414 USER
+NXP idle 262 cutefish-compos
+NXP idle 88 cutefish-filema
 NXP idle 11 systemd
-NXP idle 11 store
-NXP idle 10 packagekitd
+NXP idle 11 packagekitd
 NXP idle 9 wireplumber
 NXP idle 9 NetworkManager
 NXP idle 9 cutefish-servic
-NXP idle 6 pipewire
+NXP idle 7 pipewire
 NXP idle 6 ModemManager
-NXP idle 5 https
-NXP idle 5 http
 NXP idle 5 cutefish-polkit
 NXP idle 4 systemd-udevd
 NXP idle 3 systemd-journal
@@ -139,39 +136,41 @@ NXP idle 3 cutefish-sessio
 NXP idle 3 cutefish-clock-
 NXP idle 3 cutefish-calend
 NXP idle 3 cutefish-apprun
-NXP idle 3 apt-get
 NXP idle 2 upowerd
 NXP idle 2 systemd-logind
-NXP idle 2 sudo
 NXP idle 2 (sd-pam)
 NXP idle 2 pipewire-pulse
 NXP idle 2 nexiloop-settin
 NXP idle 2 cutefish-dm-hel
 NXP idle 1 systemd-timesyn
 NXP idle 1 systemd-oomd
-NXP idle 1 sqv
 NXP idle 1 power-profiles-
-NXP idle 1 nexiloop-probe
 NXP idle 1 cutefish-dm
 NXP idle 1 accounts-daemon
-NXP idle 0 timeout
-NXP idle 990 USED_FREE_M
+NXP idle 0 sort
+NXP idle 0 rtkit-daemon
+NXP idle 0 nexiloop-probe
+NXP idle 0 nexiloop-guest-
+NXP idle 0 mpris-proxy
+NXP idle 0 cron
+NXP idle 0 awk
+NXP idle 929 USED_FREE_M
 NXP shot probe-idle-desktop
 NXP apps 10 OPENED
-NXP apps 1336 TOTAL
-NXP apps 1271 USER
-NXP apps 478 cutefish-compos
-NXP apps 108 cutefish-clock
-NXP apps 88 nexiloop-termin
-NXP apps 82 cutefish-system
-NXP apps 80 cutefish-calend
+NXP apps 1383 TOTAL
+NXP apps 1319 USER
+NXP apps 481 cutefish-compos
+NXP apps 111 nexiloop-termin
+NXP apps 103 cutefish-clock
+NXP apps 83 cutefish-system
+NXP apps 82 cutefish-calend
+NXP apps 72 cutefish-text-e
 NXP apps 70 cutefish-disk-u
-NXP apps 60 cupertino-setti
+NXP apps 61 cupertino-setti
 NXP apps 58 cutefish-filema
-NXP apps 53 cutefish-text-e
 NXP apps 47 cutefish-previe
-NXP apps 45 cutefish-calcul
-NXP apps 16 python3
+NXP apps 44 cutefish-calcul
+NXP apps 19 python3
 NXP apps 12 cutefish-mountd
 NXP apps 11 systemd
 NXP apps 9 wireplumber
@@ -198,6 +197,6 @@ NXP apps 2 cutefish-apprun
 NXP apps 2 bash
 NXP apps 1 xdg-document-po
 NXP apps 1 systemd-timesyn
-NXP apps 1845 USED_FREE_M
+NXP apps 1892 USED_FREE_M
 NXP shot probe-ten-apps
 NXP done

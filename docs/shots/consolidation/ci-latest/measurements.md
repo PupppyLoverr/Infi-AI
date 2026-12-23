@@ -2,22 +2,19 @@
 
 ### llvmpipe
 
-**idle**: session 410 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 200 MB: MISS); all userspace 504 MB; `free` used 990 MB
+**idle**: session 414 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 200 MB: MISS); all userspace 480 MB; `free` used 929 MB
 
 | MB | process |
 |---:|---|
-| 260 | cutefish-compos |
-| 86 | cutefish-filema |
+| 262 | cutefish-compos |
+| 88 | cutefish-filema |
 | 11 | systemd |
-| 11 | store |
-| 10 | packagekitd |
+| 11 | packagekitd |
 | 9 | wireplumber |
 | 9 | NetworkManager |
 | 9 | cutefish-servic |
-| 6 | pipewire |
+| 7 | pipewire |
 | 6 | ModemManager |
-| 5 | https |
-| 5 | http |
 | 5 | cutefish-polkit |
 | 4 | systemd-udevd |
 | 3 | systemd-journal |
@@ -28,40 +25,42 @@
 | 3 | cutefish-clock- |
 | 3 | cutefish-calend |
 | 3 | cutefish-apprun |
-| 3 | apt-get |
 | 2 | upowerd |
 | 2 | systemd-logind |
-| 2 | sudo |
 | 2 | (sd-pam) |
 | 2 | pipewire-pulse |
 | 2 | nexiloop-settin |
 | 2 | cutefish-dm-hel |
 | 1 | systemd-timesyn |
 | 1 | systemd-oomd |
-| 1 | sqv |
 | 1 | power-profiles- |
-| 1 | nexiloop-probe |
 | 1 | cutefish-dm |
 | 1 | accounts-daemon |
-| 0 | timeout |
+| 0 | sort |
+| 0 | rtkit-daemon |
+| 0 | nexiloop-probe |
+| 0 | nexiloop-guest- |
+| 0 | mpris-proxy |
+| 0 | cron |
+| 0 | awk |
 
-**apps**: session 1271 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1336 MB; `free` used 1845 MB
+**apps**: session 1319 MB PSS (live user's processes, less the live-only installer's 0 MB) (budget 1024 MB: MISS); all userspace 1383 MB; `free` used 1892 MB
 
 | MB | process |
 |---:|---|
 | 10 | OPENED |
-| 478 | cutefish-compos |
-| 108 | cutefish-clock |
-| 88 | nexiloop-termin |
-| 82 | cutefish-system |
-| 80 | cutefish-calend |
+| 481 | cutefish-compos |
+| 111 | nexiloop-termin |
+| 103 | cutefish-clock |
+| 83 | cutefish-system |
+| 82 | cutefish-calend |
+| 72 | cutefish-text-e |
 | 70 | cutefish-disk-u |
-| 60 | cupertino-setti |
+| 61 | cupertino-setti |
 | 58 | cutefish-filema |
-| 53 | cutefish-text-e |
 | 47 | cutefish-previe |
-| 45 | cutefish-calcul |
-| 16 | python3 |
+| 44 | cutefish-calcul |
+| 19 | python3 |
 | 12 | cutefish-mountd |
 | 11 | systemd |
 | 9 | wireplumber |
@@ -89,7 +88,7 @@
 | 1 | xdg-document-po |
 | 1 | systemd-timesyn |
 
-**Installed size** (sum of Installed-Size): 2321 MiB = 2.43 GB decimal (budget 2.0 GB: MISS); live root used 89 MB
+**Installed size** (sum of Installed-Size): 2321 MiB = 2.43 GB decimal (budget 2.0 GB: MISS); live root used 37 MB
 
 <details><summary>40 largest packages (MiB)</summary>
 
@@ -135,7 +134,7 @@
 - 10 fonts-noto-color-emoji
 </details>
 
-**boot**: blame: 2.478s live-config.service; blame: 1.070s ldconfig.service; blame: 736ms plymouth-quit-wait.service; blame: 533ms dev-sr0.device; blame: 236ms plymouth-start.service; blame: 229ms dev-loop0.device; blame: 176ms user@1000.service; blame: 170ms NetworkManager.service (zram wait: no)
+**boot**: blame: 3.500s live-config.service; blame: 1.310s ldconfig.service; blame: 965ms plymouth-quit-wait.service; blame: 833ms dev-sr0.device; blame: 457ms dev-loop0.device; blame: 270ms user@1000.service; blame: 234ms NetworkManager.service; blame: 181ms systemd-udev-trigger.service (zram wait: no)
 
 **seat**: seatd: unknown ok not-installed; session 1 user=nexi seat=seat0 vt=2 type=wayland; session 2 user=nexi seat=- vt=0 type=unspecified; LIBSEAT_BACKEND=
 
