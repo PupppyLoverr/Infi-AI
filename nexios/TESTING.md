@@ -70,9 +70,33 @@ Screenshots were captured with `adb emu screenrecord screenshot`; the initial An
 
 The 16 genuine browser screenshots remain in `artifacts/nexios/` and cover boot, setup, lock, phone home, Nexi Dynamic, notifications, control centre, Settings, Personalisation, Privacy, Nexi AI, Connect, Direct, Files, tablet home, and tablet split view. They are browser prototype evidence, not firmware evidence.
 
+## Generic system image
+
+```bash
+tests/unit/nexios/check-device.test.sh                 # device check, with fake adb and fastboot
+cd apps/nexios-android
+scripts/build-gsi.sh x86_64 && ADB=1 scripts/make-gsi-avd.sh   # then: emulator -avd NexiGsi
+```
+
+Results with shell 0.2.0 on the Android 16 x86_64 emulator, SELinux enforcing:
+
+| Test | Result |
+|---|---|
+| Device check tests | 22 of 22 passed |
+| First start, new data | lock screen, then home screen; about 40 s |
+| Two restarts | both reached the lock screen; display on after about 20 s |
+| Open every app in the launcher list | 26 of 26 |
+| 2,000 random inputs in the shell | no crash and no "not responding" report |
+| Shell memory after those tests | 72 MB PSS |
+| ARM64 image | file system clean, full hash tree verified, shell and browser match the built APKs, 64-bit ARM `init` |
+
+DSU could not be tested in the emulator: it installs, but the emulator's data disk has no partition
+name, so Android goes back to its own system at the restart. The emulator also refuses ARM64
+images on an x86_64 computer.
+
 ## Known test limitations
 
-- No NexiOS/AOSP system image was built or booted.
+- System images were started in the x86_64 emulator only; the ARM64 image has never been started.
 - Android SystemUI, Telephony, Hardware Composer, Keystore, permission-service internals, radios, sensors, recovery, OTA, and verified boot were not tested.
 - Emulator tests used one Android version/API/image architecture: Android 36 x86_64 Google APIs.
 - No physical device, bootloader, modem, battery, thermal, frame-time, memory-pressure, or long-duration soak testing was performed.

@@ -2,9 +2,9 @@
 
 ## Android application compatibility
 
-The repository now includes a native Android debug APK that itself runs on Android 36 x86_64 emulator images. That verifies this application artifact in one emulator configuration only. NexiOS still does not exist as an Android OS distribution and there is no app-compatibility matrix for third-party APKs.
+NexiOS runs as an app and as the system shell of a generic Android 16 image, both verified in the x86_64 emulator only. There is no app-compatibility matrix for third-party APKs yet. Phones are covered in [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md).
 
-Target-state compatibility goals once an AOSP build exists:
+Compatibility goals:
 
 - standard APK installation through Android package management
 - ordinary Android activity, permission, lifecycle, notification, background-execution, and accessibility behaviour
@@ -28,7 +28,7 @@ Lawful alternatives to document for early development builds include direct APK 
 
 ## iPhone and iPad support
 
-An AOSP system image cannot normally replace iOS or iPadOS on ordinary Apple hardware because Apple controls the boot chain, firmware, drivers, and platform security. NexiOS does not attempt unsupported iPhone OS replacement.
+An AOSP system image cannot normally replace iOS or iPadOS on ordinary Apple hardware because Apple controls the boot chain, firmware, drivers, and platform security. NexiOS has no iPhone image; [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md#iphone-11) lists the current state for the iPhone 11.
 
 Future Nexiloop Connect/Direct companion apps for iOS/iPadOS should be separate native applications using Apple's supported development and distribution mechanisms. That is a separate workstream.
 

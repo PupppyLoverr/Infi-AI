@@ -35,6 +35,10 @@ The debug APK is intended only for emulator and development verification.
 emulator image. `arm64-v8a` is also accepted, but that output cannot be
 boot-tested on an x86_64 host.
 
+`scripts/build-gsi.sh arm64` builds the generic image for unlocked ARM64 phones, and
+`scripts/make-gsi-avd.sh` starts its x86_64 twin in the emulator. See
+[INSTALL.md](../../INSTALL.md).
+
 ## Emulator verification
 
 Build the APK, install it on an Android 16 emulator, and start the home screen:

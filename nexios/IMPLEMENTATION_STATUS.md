@@ -11,7 +11,8 @@ Statuses use the required definitions: **Implemented and verified**, **Implement
 | Android static analysis | Implemented and verified | `lintDebug` passed with 0 errors and 23 documented warnings |
 | Emulator installation/launch | Implemented and verified | Android 36 x86_64 emulator; phone/tablet smoke logs |
 | Android HOME/launcher candidate | Implemented and verified | `cmd package resolve-activity` resolves HOME to `com.nexiloop.nexios/.MainActivity` |
-| NexiOS OS image / modified SystemUI | Blocked | this is an app/launcher candidate on an unmodified Android image, not a bootable NexiOS platform build |
+| NexiOS OS image | Implemented; verified in the emulator | `build-gsi.sh` x86_64 image starts to the NexiOS home screen; the ARM64 image is built and checked but has not run on a phone |
+| Modified SystemUI | Not implemented | the images keep the stock SystemUI package |
 | Setup and lock shell | Implemented and verified | `phone-01/02`, `tablet-01/02` screenshots |
 | Launcher home/grid/dock | Implemented and verified | `phone-03-home.png`, `tablet-03-home.png` |
 | Nexi Dynamic | Implemented and verified in app shell | native in-app surface; not Android SystemUI/live-update integration |
@@ -70,7 +71,7 @@ Statuses use the required definitions: **Implemented and verified**, **Implement
 | Feature | Status | Evidence / limitation |
 |---|---|---|
 | AOSP source/build/product config | Blocked | VM fails official disk/RAM requirements |
-| Bootable NexiOS artifact | Blocked | no AOSP build; Android emulator booted the stock platform image, not NexiOS as OS |
+| Bootable NexiOS artifact | Emulator only | remastered from a prebuilt Android 16 image, not built from source; no phone tested |
 | Physical-device boot verification | Blocked | no authorised device/device tree/vendor signing/recovery plan |
 | Real radio/hardware control | Blocked | requires platform services/device hardware |
 | Android permission/privacy dashboard enforcement | Blocked | app prototype cannot alter platform permission service |
