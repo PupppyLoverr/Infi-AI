@@ -1197,8 +1197,8 @@ public:
         : m_opacity(window, 180, ui::Animation::Easing::OutCubic, numberInterpolation(),
                     [this] { setOpacity(m_opacity.value()); })
     {
-        m_label = addChild<RaisedLabel>(13, 400, ui::Color {255, 184, 184, 255},
-                                        kBlack.withAlpha(0.35));
+        m_label = addChild<RaisedLabel>(14, 500, ui::Color {255, 224, 224, 255},
+                                        kBlack.withAlpha(0.45));
         m_label->setElidedCentred();
         m_opacity.setTarget(0);
     }
@@ -1220,8 +1220,12 @@ protected:
     {
         if (m_label->geometry().width <= 0)
             return;
+        painter.drawOuterShadow(m_pill, m_pill.height / 2, ui::Corners::Circular, 4,
+                                kBlack.withAlpha(0.50), {0, 2});
         drawPanelRect(painter, m_pill, m_pill.height / 2,
-                      kBlack.withAlpha(0.68), 1, white(0.22));
+                      kBlack.withAlpha(0.78), 1, white(0.32));
+        const ui::RectF sheen {m_pill.x + 1, 1, m_pill.width - 2, m_pill.height * 0.45};
+        painter.fillRoundedRect(sheen, sheen.height / 2, white(0.07));
     }
 
     void layout() override
