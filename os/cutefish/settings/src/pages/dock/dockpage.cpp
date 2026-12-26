@@ -144,6 +144,12 @@ public:
             };
             m_layouts.push_back(tile);
         }
+        // nexiloop: the notch, per layout (shown by default in all three).
+        Card* notchCard = layouts->addChild<Card>(Card::Style::List);
+        m_notch = notchCard->addChild<SwitchRow>(tr("Show the notch in this layout"));
+        m_notch->setName("dock:notch");
+        m_notch->setMinimumRowHeight(kTallRowHeight);
+        m_notch->onToggled = [this](bool checked) { m_settings.setNotchShown(m_settings.layout(), checked); };
         updateLayout();
 
         Section* position = content()->addChild<Section>(tr("Dock"));
@@ -213,7 +219,7 @@ public:
         dockStyle->onCurrentChanged = [this](int index) { m_settings.setStyle(index); };
 
         SegmentedRow* mode = sliders->addChild<SegmentedRow>(
-                tr("Auto-hide"), std::vector<std::string>{tr("Never hide"), tr("Always auto-hide"), tr("Hide when covered")});
+                tr("Auto-hide"), std::vector<std::string>{tr("Never"), tr("Always"), tr("When covered")});
         SegmentedControl* visibility = mode->control();
         visibility->setName("dock:displayMode");
         visibility->setCurrentIndex(m_settings.visibility());
@@ -240,6 +246,8 @@ private:
         static const char* const ids[] = {"macos", "windows", "unified"};
         for (size_t i = 0; i < m_layouts.size(); ++i)
             m_layouts[i]->setChecked(m_settings.layout() == ids[i]);
+        if (m_notch)
+            m_notch->setChecked(m_settings.notchShown(m_settings.layout()));
     }
 
     void updateDirection()
@@ -254,6 +262,7 @@ private:
     std::vector<ImageSelectionItem*> m_directions;
     std::vector<ImageSelectionItem*> m_layouts;
     SliderRow* m_glass;
+    SwitchRow* m_notch = nullptr;
 };
 
 } // namespace

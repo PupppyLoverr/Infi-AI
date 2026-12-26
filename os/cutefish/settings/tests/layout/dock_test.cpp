@@ -42,20 +42,22 @@ TEST(DockPage, DisplayModeGoesUnderItsLabelWhileHalfTheRowIsTight)
     window.resize({766, 820});
     window.grab();
     EXPECT_EQ(control->geometry().width, 470);
+    // Half of an 856-wide window's row would still crowd the three labels.
     window.resize({856, 820});
     window.grab();
-    EXPECT_EQ(control->geometry().y, 14);
-    EXPECT_EQ(control->geometry().width, 280);
+    EXPECT_EQ(control->geometry().y, 44);
+    EXPECT_EQ(control->geometry().width, 560);
 }
 
 TEST(DockPage, DisplayModeTakesHalfTheRowWhenItsLabelsFit)
 {
     PageFixture page("dock");
     Window& window = page.window->window();
-    window.resize({868, 820});
+    window.resize({1000, 820});
     window.grab();
     auto* control = findView<SegmentedControl>(window.contentView(), "dock:displayMode");
     ASSERT_NE(control, nullptr);
     // The page, the card's padding on both sides, half of the rest.
-    EXPECT_EQ(control->geometry().width, 286);
+    EXPECT_EQ(control->geometry().y, 14);
+    EXPECT_EQ(control->geometry().width, 352);
 }

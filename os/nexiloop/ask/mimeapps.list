@@ -1,4 +1,5 @@
-# nexiloop: Ask is the default browser until another is picked (Setup Assistant, Settings > Default Apps).
+# nexiloop: Ask is the fallback browser; Hi-Fi is the default (os/nexiloop/hifi/mimeapps.list). This
+# file is for running Ask on its own.
 [Default Applications]
 x-scheme-handler/http=nexiloop-ask.desktop
 x-scheme-handler/https=nexiloop-ask.desktop

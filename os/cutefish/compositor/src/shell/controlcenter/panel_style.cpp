@@ -39,9 +39,10 @@ render::GlassParams tileGlass()
     auto glass = fishuiGlassBase();
     glass.blurSigma = 18;
     glass.displacement = 23;
-    glass.tintRed = 0.04;
-    glass.tintGreen = 0.06;
-    glass.tintBlue = 0.12;
+    // The Dock's glass, a shade darker and neutral: the wallpaper's own colour shows
+    // through instead of a fixed blue cast.
+    glass.chroma = 0;
+    glass.tintRed = glass.tintGreen = glass.tintBlue = 0.075;
     glass.tintAlpha = 0.56;
     glass = nexiloop::applyMaterial(glass, nexiloop::Material::Glass);
     glass.tintAlpha = std::max(glass.tintAlpha, glassFixed(0.48));
@@ -51,9 +52,9 @@ render::GlassParams tileGlass()
 void paintGlassTile(ui::Painter &painter, const ui::RectF &rect, double radius, bool circular)
 {
     const auto corners = circular ? ui::Corners::Circular : ui::Corners::Continuous;
-    painter.fillRoundedRect(rect, radius, rgba(0.035, 0.055, 0.105, 0.61), corners);
+    painter.fillRoundedRect(rect, radius, rgba(0.07, 0.07, 0.075, 0.6), corners);
     painter.strokeRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5,
-                              rgba(0.87, 0.92, 1, 0.24), 1, corners);
+                              rgba(1, 1, 1, 0.22), 1, corners);
 }
 
 ui::Color statusSurfaceColor()

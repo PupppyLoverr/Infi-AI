@@ -989,6 +989,18 @@ static std::string canonicalView(const std::string &view)
     return view;
 }
 
+bool Island::wanted()
+{
+    nexiloop::Config &config = nexiloop::Config::instance();
+    if (!config.flag("Island/Enabled", true))
+        return false;
+    const std::string layout = config.value("Dock/Layout", "macos");
+    const char *key = layout == "windows" ? "Island/ShowWindows"
+                      : (layout == "unified" || layout == "taskbar" || layout == "dockonly") ? "Island/ShowUnified"
+                                                                                             : "Island/ShowMacos";
+    return config.flag(key, true);
+}
+
 Island::Island(Shell *shell, IslandSources sources)
     : m_shell(shell)
     , m_sources(std::move(sources))
@@ -1059,7 +1071,7 @@ Island::Island(Shell *shell, IslandSources sources)
     m_body = m_from = m_to = targetBody();
     if (m_shell->windowManager())
         m_desks = std::make_unique<IslandDesks>(this, m_shell);
-    if (nexiloop::Config::instance().flag("Island/Enabled", true))
+    if (wanted())
         apply();
 }
 
@@ -1586,7 +1598,7 @@ void Island::setSuppressed(bool suppressed)
 
 void Island::apply()
 {
-    if (!nexiloop::Config::instance().flag("Island/Enabled", true) || m_locked || m_suppressed) {
+    if (!wanted() || m_locked || m_suppressed) {
         m_window->hide();
         m_shown = false;
         return;
@@ -1696,6 +1708,13 @@ void Island::releaseKeyboard()
 void Island::tick()
 {
     ++m_ticks;
+    // Settings changed the notch's visibility or the desktop layout: show or hide it now.
+    if (const long long revision = nexiloop::Config::instance().revision(); revision != m_configRevision) {
+        const bool first = m_configRevision < 0;
+        m_configRevision = revision;
+        if (!first && m_shown != wanted())
+            apply();
+    }
     Services &sv = *m_services;
     if (m_recording) {
         const auto s = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - m_recordingSince)

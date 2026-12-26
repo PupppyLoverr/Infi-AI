@@ -1,0 +1,7 @@
+# nexiloop: Hi-Fi is the default browser, with Ask as the fallback, until another is picked
+# (Setup Assistant, Settings > Default Apps).
+[Default Applications]
+x-scheme-handler/http=hifi.desktop;nexiloop-ask.desktop;
+x-scheme-handler/https=hifi.desktop;nexiloop-ask.desktop;
+text/html=hifi.desktop;nexiloop-ask.desktop;
+application/xhtml+xml=hifi.desktop;nexiloop-ask.desktop;

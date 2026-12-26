@@ -1021,7 +1021,7 @@ void CompositorShell::initShell()
             [island, screenshot] { island->setRecording(screenshot->isRecording()); }));
     osd->onPresented = [island](shell::Osd::Kind kind, double position) {
         if (island->isSuppressed() || !shell::nexiloop::Config::instance().flag("Island/HUD", true) ||
-            !shell::nexiloop::Config::instance().flag("Island/Enabled", true))
+            !shell::Island::wanted())
             return false;
         island->hud(kind == shell::Osd::Kind::Brightness || kind == shell::Osd::Kind::KeyboardBrightness
                             ? "brightness"
@@ -1130,12 +1130,13 @@ void CompositorShell::initShell()
             w->hide();
         }
     };
-    // nexiloop: the Windows and dock-only layouts have no top bar and no notch.
+    // nexiloop: the Windows and dock-only layouts have no top bar; the notch follows
+    // its per-layout Settings switch (Island::wanted), shown by default in every layout.
     taskbar->layoutChanged = [bar, island](shell::Taskbar::Layout layout) {
         const bool topBar = layout == shell::Taskbar::Layout::MacOS;
         std::fprintf(stderr, "desktop layout: %s\n", shell::Taskbar::layoutName(layout));
         bar->setSuppressed(!topBar);
-        island->setSuppressed(!topBar);
+        island->setSuppressed(false);
     };
     dockService->onSetLayout = [taskbar](const std::string &layout) {
         const bool ok = shell::Taskbar::writeLayout(layout);

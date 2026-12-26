@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <vector>
 #include <string>
 
 #include "base/paths.h"
@@ -15,6 +17,65 @@
 using namespace cutefish::base;
 
 namespace settings {
+
+namespace {
+
+std::string notchKey(const std::string& layout)
+{
+    return layout == "windows" ? "ShowWindows" : layout == "unified" ? "ShowUnified" : "ShowMacos";
+}
+
+// Sets key=value in one section of an INI file, keeping every other line; written atomically.
+bool writeIni(const std::string& path, const std::string& section, const std::string& key, const std::string& value)
+{
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line))
+            lines.push_back(line);
+    }
+    const std::string header = "[" + section + "]";
+    int start = -1, end = -1;
+    bool done = false;
+    for (size_t i = 0; i < lines.size() && !done; ++i) {
+        if (!lines[i].empty() && lines[i].front() == '[') {
+            if (start >= 0)
+                break;
+            if (lines[i] == header)
+                start = end = int(i);
+            continue;
+        }
+        if (start < 0)
+            continue;
+        end = int(i);
+        if (lines[i].rfind(key + "=", 0) == 0) {
+            lines[i] = key + "=" + value;
+            done = true;
+        }
+    }
+    if (!done) {
+        if (start < 0) {
+            lines.push_back(header);
+            lines.push_back(key + "=" + value);
+        } else {
+            lines.insert(lines.begin() + end + 1, key + "=" + value);
+        }
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    {
+        std::ofstream out(path + ".part");
+        for (const std::string& l : lines)
+            out << l << "\n";
+        if (!out)
+            return false;
+    }
+    std::filesystem::rename(path + ".part", path, ec);
+    return !ec;
+}
+
+} // namespace
 
 DockSettings::DockSettings()
     : m_dock(dbus::Connection::session(), "org.cutefish.Dock", "/Dock", "org.cutefish.Dock")
@@ -32,6 +93,7 @@ DockSettings::DockSettings()
     const char* home = getenv("HOME");
     const std::string path = (config && *config ? std::string(config) : std::string(home ? home : "/tmp") + "/.config")
             + "/nexiloop/shell.conf";
+    m_shellPath = path;
     std::ifstream in(path);
     std::string line, section;
     while (std::getline(in, line)) {
@@ -45,6 +107,13 @@ DockSettings::DockSettings()
             const std::string v = line.substr(7);
             m_layout = v == "windows" ? "windows" : (v == "unified" || v == "taskbar") ? "unified" : "macos";
         }
+        if (section == "[Island]") {
+            for (const char* id : {"macos", "windows", "unified"}) {
+                const std::string key = notchKey(id) + "=";
+                if (line.rfind(key, 0) == 0)
+                    m_notch[id] = line.substr(key.size()) != "false";
+            }
+        }
     }
 }
 
@@ -54,6 +123,20 @@ void DockSettings::setLayout(const std::string& layout)
         return;
     m_dock.send("setLayout", layout);
     m_layout = layout;
+}
+
+bool DockSettings::notchShown(const std::string& layout) const
+{
+    const auto it = m_notch.find(layout);
+    return it == m_notch.end() || it->second;
+}
+
+void DockSettings::setNotchShown(const std::string& layout, bool shown)
+{
+    if (shown == notchShown(layout))
+        return;
+    if (writeIni(m_shellPath, "Island", notchKey(layout), shown ? "true" : "false"))
+        m_notch[layout] = shown;
 }
 
 // Called on every slider move; none of these waits for the dock.

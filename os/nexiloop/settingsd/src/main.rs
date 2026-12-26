@@ -202,9 +202,9 @@ pub fn translate(file: &str, values: &BTreeMap<String, String>) -> Vec<Action> {
                 out.push(dock("setStyle", Arg::I(value)));
             }
             // Desktop & Dock > Desktop layout: the macOS dock (default), the Windows 11 taskbar or the
-            // dock-only layout ("unified"; "taskbar" is its old name).
+            // dock-only layout ("unified"). The old Settings offered "taskbar" for the Windows taskbar.
             if let Some(l) = get("Layout").filter(|l| ["macos", "windows", "unified", "taskbar"].contains(l)) {
-                out.push(shell("Dock", "Layout", l));
+                out.push(shell("Dock", "Layout", if l == "taskbar" { "windows" } else { l }));
             }
             if let Some(a) = get("TaskbarAlign").filter(|a| ["center", "left"].contains(a)) {
                 out.push(shell("Dock", "TaskbarAlign", a));
@@ -1034,7 +1034,7 @@ mod tests {
     fn dock_layout_and_taskbar_keys() {
         let a = translate("dock.conf", &map(&[("Layout", "taskbar"), ("TaskbarAlign", "left"), ("TaskbarWidgets", "weather, media"),
             ("TaskbarStocks", "MSFT,AAPL"), ("TaskbarTray", "on"), ("TaskbarClock", "off")]));
-        assert!(a.contains(&shell("Dock", "Layout", "taskbar")));
+        assert!(a.contains(&shell("Dock", "Layout", "windows")));
         assert!(a.contains(&shell("Dock", "TaskbarAlign", "left")));
         assert!(a.contains(&shell("Dock", "TaskbarWidgets", "weather,media")));
         assert!(a.contains(&shell("Dock", "TaskbarStocks", "MSFT,AAPL")));

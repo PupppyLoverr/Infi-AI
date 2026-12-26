@@ -409,7 +409,10 @@ const KEYS: &[Key<DockSettings>] = &[
     trigger_key!(7),
     Key {
         name: "Layout",
-        read: |s, v| one_of(v, &["macos", "taskbar"]).map(|l| s.layout = Some(l)),
+        read: |s, v| {
+            let v = if v == "taskbar" { "windows" } else { v };
+            one_of(v, &["macos", "windows", "unified"]).map(|l| s.layout = Some(l))
+        },
         write: |s| s.layout.clone(),
         keep: |s, g| s.layout = g.layout.clone(),
     },

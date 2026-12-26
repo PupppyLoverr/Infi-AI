@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds, tests and packages the nexiloop C++ forks from source, against the Cutefish packages of
 # download.cutefish.org (trixie-nightly): toolkit (repacked as cutefish-toolkit +nexiloopN),
-# compositor, Files, the installer with the Setup Assistant, and Ask. Used by debs.yml and by hand.
-#   ci/build-forks.sh [component ...]     components: toolkit compositor filemanager installer ask
+# compositor, Files, Settings, the installer with the Setup Assistant, and Ask. Used by debs.yml and by hand.
+#   ci/build-forks.sh [component ...]     components: toolkit compositor filemanager settings installer ask hifi
 # Env: BUILD_ROOT (build trees, default .build), OUT (debs, default out/debs), VER, NO_TESTS=1.
 set -Eeuo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,7 +10,7 @@ BUILD_ROOT="${BUILD_ROOT:-$REPO/.build}"; OUT="${OUT:-$REPO/out/debs}"
 export ARCH="${ARCH:-$(dpkg --print-architecture)}" VER="${VER:-1.0~$(date -u +%Y%m%d%H%M)}" OUT
 JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$BUILD_ROOT" "$OUT" "$REPO/out/test-logs"
-comps=("$@"); (( ${#comps[@]} )) || comps=(toolkit compositor filemanager installer ask store icons)
+comps=("$@"); (( ${#comps[@]} )) || comps=(toolkit compositor filemanager settings installer ask hifi store icons)
 launcher=(); command -v ccache >/dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 cfg() { # name srcdir [cmake args]
   local n=$1 s=$2; shift 2
@@ -64,6 +64,15 @@ for c in "${comps[@]}"; do case $c in
     # docs/CONSOLIDATION.md): the file-operations daemon over a private bus, numeric name sort.
     tst filemanager "" "${FILEMANAGER_GTEST_SKIP-FileOperationsDaemonTest.*:*.NamesSortNumerically}"
     BUILD="$BUILD_ROOT/filemanager" "$REPO/ci/pack-filemanager.sh" ;;
+  settings)
+    cfg settings "$REPO/os/cutefish/settings" -DBUILD_TESTING=ON; bld settings; tst settings
+    pkg="$BUILD_ROOT/settings-deb"
+    mkdir -p "$pkg/src"
+    rsync -a --delete "$REPO/os/cutefish/settings/" "$pkg/src/"
+    cp -a "$REPO/os/cutefish/packaging/debian/settings/debian" "$pkg/src/"
+    (cd "$pkg/src"; dch --force-bad-version --newversion "${VER}+nexiloop1" --distribution trixie \
+      'Build the nexiloopOS Settings fork.'; dpkg-buildpackage -b -us -uc)
+    cp "$pkg/cutefish-settings_${VER}+nexiloop1_${ARCH}.deb" "$OUT/" ;;
   installer)
     cfg installer "$REPO/os/cutefish/installer" -DBUILD_TESTING=ON; bld installer; tst installer
     BUILD="$BUILD_ROOT/installer" "$REPO/ci/pack-setup-assistant.sh"
@@ -71,6 +80,9 @@ for c in "${comps[@]}"; do case $c in
   ask)
     cfg ask "$REPO/os/nexiloop/ask" -DBUILD_TESTING=ON; bld ask; tst ask
     BUILD="$BUILD_ROOT/ask" "$REPO/ci/pack-ask.sh" ;;
+  hifi)
+    cfg hifi "$REPO/os/nexiloop/hifi" -DBUILD_TESTING=ON; bld hifi; tst hifi
+    BUILD="$BUILD_ROOT/hifi" "$REPO/ci/pack-hifi.sh" ;;
   store)
     # New in this build: a failure here is a warning, so the rest of the image still ships.
     { cfg store "$REPO/os/nexiloop/store" -DBUILD_TESTING=OFF && ninja -C "$BUILD_ROOT/store" -j"$JOBS" \

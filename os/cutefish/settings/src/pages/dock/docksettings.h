@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 
 #include "base/dbus.h"
@@ -46,6 +47,11 @@ public:
     const std::string& layout() const { return m_layout; }
     void setLayout(const std::string& layout);
 
+    // nexiloop: whether the notch shows in a layout ([Island] ShowMacos / ShowWindows /
+    // ShowUnified in shell.conf; shown by default). The notch rereads the file itself.
+    bool notchShown(const std::string& layout) const;
+    void setNotchShown(const std::string& layout, bool shown);
+
 private:
     cutefish::base::dbus::Proxy m_dock;
     int m_iconSize = 0;
@@ -56,6 +62,8 @@ private:
     bool m_minimizedArea = true;
     int m_magnifiedIconSize = 0;
     std::string m_layout = "macos";
+    std::map<std::string, bool> m_notch;
+    std::string m_shellPath;
 };
 
 } // namespace settings
