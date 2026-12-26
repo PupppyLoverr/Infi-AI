@@ -155,7 +155,9 @@ jobs:
             echo "- packages in manifest: $(wc -l < "out/$NAME.packages" 2>/dev/null || echo '?')"
             echo "- seatd in manifest: $(grep -c '^seatd' "out/$NAME.packages" 2>/dev/null || echo 0)"
             echo "- our packages: $(tr '\n' ' ' 2>/dev/null < out/ours-used.txt)"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "- branch commit: $GITHUB_SHA"
+            echo "- vouy (installed on demand from vo.uy) codex-fixes: $(git ls-remote https://github.com/mohameodo/vouy refs/heads/codex-fixes 2>/dev/null | cut -c1-40 || echo unknown)"
+          } | tee -a "$GITHUB_STEP_SUMMARY" "out/$NAME.manifest.md"
           (cd out && sha256sum "$NAME.iso" > "$NAME.iso.sha256")
       - name: Upload ISO
         uses: actions/upload-artifact@v4
