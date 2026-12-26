@@ -1,0 +1,30 @@
+#!/bin/sh
+# nexiloop-snapshot: system restore points (Timeshift, rsync mode, so any file system works),
+# taken automatically before every software update and on demand; restore one from Timeshift or
+# from its boot menu entry.
+#
+#   nexiloop-snapshot create [COMMENT] | list | restore | auto on|off | status
+set -eu
+STATE=/etc/nexiloop/snapshots.conf
+auto_on() { [ ! -f "$STATE" ] || ! grep -qx 'Auto=false' "$STATE"; }
+need_root() { [ "$(id -u)" = 0 ] || exec pkexec "$0" "$@"; }
+
+case "${1:-status}" in
+create)
+	need_root "$@"
+	command -v timeshift >/dev/null || { echo "Timeshift is not installed" >&2; exit 1; }
+	timeshift --create --scripted --comments "${2:-nexiloopOS restore point}" --tags O ;;
+list) need_root "$@"; timeshift --list --scripted ;;
+restore) command -v timeshift-launcher >/dev/null && exec timeshift-launcher; need_root "$@"; exec timeshift --restore ;;
+auto)
+	need_root "$@"
+	case "${2:-}" in on) v=true ;; off) v=false ;; *) echo "auto on|off" >&2; exit 2 ;; esac
+	mkdir -p /etc/nexiloop; printf 'Auto=%s\n' "$v" > "$STATE"; echo "automatic restore points: ${2}" ;;
+pre-update)
+	# The APT hook: once per apt run, quietly; an update never fails because of it.
+	auto_on && command -v timeshift >/dev/null || exit 0
+	[ -d /run/systemd/system ] || exit 0
+	timeshift --create --scripted --comments "before software update" --tags O >/dev/null 2>&1 || true ;;
+status) echo "auto=$(auto_on && echo on || echo off)"; command -v timeshift >/dev/null && echo timeshift=installed || echo timeshift=missing ;;
+*) sed -n '2,7p' "$0"; exit 2 ;;
+esac

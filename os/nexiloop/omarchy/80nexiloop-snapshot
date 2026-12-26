@@ -1,0 +1,1 @@
+DPkg::Pre-Invoke { "[ -x /usr/bin/nexiloop-snapshot ] && /usr/bin/nexiloop-snapshot pre-update || true"; };

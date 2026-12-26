@@ -34,3 +34,4 @@ cryptsetup-initramfs
 nftables
 polkitd
 pkexec
+timeshift

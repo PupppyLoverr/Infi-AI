@@ -32,6 +32,11 @@ install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/application
 VY="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/vouy"
 install -Dm755 "$VY/nexiloop-vouy" "$root/usr/bin/nexiloop-vouy"
 install -Dm644 "$VY/nexiloop-vouy.desktop" "$root/usr/share/applications/nexiloop-vouy.desktop"
+# Omarchy-style extras: web apps and restore points before every update.
+OM="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/omarchy"
+install -Dm755 "$OM/nexiloop-webapp" "$root/usr/bin/nexiloop-webapp"
+install -Dm755 "$OM/nexiloop-snapshot" "$root/usr/bin/nexiloop-snapshot"
+install -Dm644 "$OM/80nexiloop-snapshot" "$root/etc/apt/apt.conf.d/80nexiloop-snapshot"
 mkdir -p "$L"
 install -m755 "$AD/agent-sandbox" "$AD/agent-session" "$AD/escape-test" "$AD/escape-probes.py" "$L/"
 # Its agent input and picture: a Weston module (needs libweston-14-dev to build).

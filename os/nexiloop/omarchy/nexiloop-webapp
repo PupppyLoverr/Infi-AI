@@ -1,0 +1,49 @@
+#!/bin/sh
+# nexiloop-webapp: a website as an app of its own, with its icon in Launchpad, Spotlight and the
+# Dock, opening in its own Hi-Fi window.
+#
+#   nexiloop-webapp install NAME URL [ICON-URL]   (the icon defaults to the site's favicon)
+#   nexiloop-webapp remove NAME | list
+set -eu
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+id() { printf 'webapp-%s' "$(printf '%s' "$1" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')"; }
+
+case "${1:-list}" in
+install)
+	name=${2:?name} url=${3:?url}
+	case "$url" in http://* | https://*) ;; *) url="https://$url" ;; esac
+	app=$(id "$name")
+	mkdir -p "$APPS" "$ICONS"
+	host=$(printf '%s' "$url" | sed 's|^[a-z]*://||; s|/.*||')
+	icon_url=${4:-"https://www.google.com/s2/favicons?sz=256&domain=$host"}
+	icon=web-browser
+	if curl -fsSL --max-time 15 -o "$ICONS/$app.png" "$icon_url" 2>/dev/null && [ -s "$ICONS/$app.png" ]; then
+		icon=$app
+	else
+		rm -f "$ICONS/$app.png"
+	fi
+	cat > "$APPS/$app.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=$url
+Exec=hifi --new-instance $url
+Icon=$icon
+Terminal=false
+Categories=Network;WebApp;
+StartupWMClass=$app
+X-Nexiloop-WebApp=$url
+D
+	echo "$name: installed" ;;
+remove)
+	app=$(id "${2:?name}")
+	rm -f "$APPS/$app.desktop" "$ICONS/$app.png"
+	echo "${2}: removed" ;;
+list)
+	for f in "$APPS"/webapp-*.desktop; do
+		[ -f "$f" ] || continue
+		printf '%s\t%s\n' "$(sed -n 's/^Name=//p' "$f")" "$(sed -n 's/^X-Nexiloop-WebApp=//p' "$f")"
+	done ;;
+*) sed -n '2,8p' "$0"; exit 2 ;;
+esac
