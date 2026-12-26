@@ -47,7 +47,7 @@ permissions:
 
 jobs:
   release-packages:
-    if: github.ref_name == 'consolidation/nexiloop-public-release' && !inputs.iso_run
+    if: (github.ref_name == 'consolidation/nexiloop-public-release' || github.ref_name == 'consolidation/nexiloop-public-release-next') && !inputs.iso_run
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -58,10 +58,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" -L 1 \
+          head=()
+          if [[ "$GITHUB_REF_NAME" == consolidation/nexiloop-public-release-next ]]; then
+            head=(--commit "$GITHUB_SHA")
+          fi
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w debs.yml -b "$GITHUB_REF_NAME" "${head[@]}" -L 1 \
             --json databaseId -q '.[0].databaseId')
           if [[ ! "$id" =~ ^[0-9]+$ ]]; then
-            echo "::error::No package run found for the release branch."
+            echo "::error::No matching package run found for the release branch."
             exit 1
           fi
           while true; do
@@ -83,7 +87,7 @@ jobs:
     if: >-
       !cancelled() && !inputs.iso_run &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled') &&
-      (github.ref_name != 'consolidation/nexiloop-public-release' || needs.release-packages.result == 'success')
+      (needs.release-packages.result == 'success' || needs.release-packages.result == 'skipped')
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -131,7 +135,7 @@ jobs:
           find debs -maxdepth 1 -type f -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build ISO
         run: |
-          rel=0; [ "${{ inputs.release || (github.event_name == 'push' && github.ref_name == 'consolidation/nexiloop-public-release') }}" = true ] && rel=1
+          rel=0; [ "${{ inputs.release || github.ref_name == 'consolidation/nexiloop-public-release-next' || (github.event_name == 'push' && github.ref_name == 'consolidation/nexiloop-public-release') }}" = true ] && rel=1
           fast=0; [ "${{ inputs.fast_image }}" = true ] && fast=1
           docker run --rm --privileged -v "$PWD:/src" -w /src -e NEXILOOP_RELEASE=$rel -e NEXILOOP_FAST_IMAGE=$fast -e NAME="$NAME" debian:trixie bash -euo pipefail -c '
             apt-get update -qq
@@ -239,7 +243,7 @@ jobs:
             run/vm/driver.log
           if-no-files-found: ignore
       - name: Publish screenshots to the branch
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && github.ref_name != 'consolidation/nexiloop-public-release-next'
         run: |
           d=ci-latest; [ "${{ inputs.gpu }}" = virgl ] && d=ci-virgl
           tools/ci/publish-shots.sh pub "docs/shots/consolidation/$d" "consolidation: CI shots for ${GITHUB_SHA::7}"
@@ -286,6 +290,6 @@ jobs:
             inst/vm/*.txt
           if-no-files-found: ignore
       - name: Publish screenshots to the branch
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && github.ref_name != 'consolidation/nexiloop-public-release-next'
         run: |
           tools/ci/publish-shots.sh pub-install docs/shots/consolidation/ci-install "consolidation: install shots for ${GITHUB_SHA::7}"

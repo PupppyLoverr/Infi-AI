@@ -1,7 +1,7 @@
 name: notch-freeze
 on:
   push:
-    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release]
+    branches: [grok-consolidation-of-branches-rewrite, consolidation/nexiloop-public-release, consolidation/nexiloop-public-release-next]
   pull_request:
   workflow_dispatch:
 jobs:
