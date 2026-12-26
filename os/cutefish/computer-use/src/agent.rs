@@ -66,6 +66,11 @@ pub fn tools() -> Vec<Value> {
             "description": "nexiloop: writes a text file in the Agent Desktop's home, creating folders inside it as needed.",
             "inputSchema": { "type": "object", "properties": { "path": path(), "contents": { "type": "string" } }, "required": ["path", "contents"] }
         }),
+        json!({
+            "name": "agent_vm",
+            "description": "nexiloop: whole isolated machines (nexiloop-agent-vm) for builds and testing: Linux (Debian 13, ready in seconds), Omarchy (from the user's ISO), Windows 11 (the user's own ISO and licence) and macOS (Apple hardware only). Each has its own screen, input, shell, disk, build cache and network; never the user's desktop or shell. The user can take a VM over at any time, and input commands are refused until they hand it back. Commands: create NAME KIND [--iso FILE] [--mem MB] [--cpus N] [--disk GB]; start NAME --no-viewer; stop NAME; delete NAME; list; status NAME; shell NAME CMD..; shot NAME FILE.png; click NAME X Y [button]; type NAME TEXT; key NAME QCODE[+QCODE]; snapshot NAME TAG; restore NAME TAG; snapshots NAME; give NAME FILE; take NAME FILE DEST; network NAME on|off.",
+            "inputSchema": { "type": "object", "properties": { "argv": { "type": "array", "items": { "type": "string" }, "minItems": 1 } }, "required": ["argv"] }
+        }),
     ]
 }
 
@@ -143,6 +148,22 @@ fn arg<'a>(arguments: &'a Value, key: &str) -> &'a str {
 fn agent_desktop(args: &[&str]) -> Result<String, String> {
     let bin = std::env::var("NEXILOOP_AGENT_DESKTOP_BIN").unwrap_or_else(|_| "nexiloop-agent-desktop".into());
     let out = Command::new(&bin).args(args).output().map_err(|e| format!("Cannot run {bin}: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    if out.status.success() {
+        Ok(if stdout.is_empty() { "ok".into() } else { stdout })
+    } else {
+        Err(if stderr.is_empty() { stdout } else { stderr })
+    }
+}
+
+fn agent_vm(args: &[&str]) -> Result<String, String> {
+    let bin = std::env::var("NEXILOOP_AGENT_VM_BIN").unwrap_or_else(|_| "nexiloop-agent-vm".into());
+    let mut args = args.to_vec();
+    if args.first() == Some(&"start") && !args.contains(&"--no-viewer") {
+        args.push("--no-viewer");
+    }
+    let out = Command::new(&bin).args(&args).output().map_err(|e| format!("Cannot run {bin}: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
     if out.status.success() {
@@ -231,6 +252,15 @@ pub fn call(name: &str, arguments: &Value) -> Option<Result<Value, String>> {
             write_file(&home, arg(arguments, "path"), arg(arguments, "contents"))
                 .map(|p| text(format!("Wrote {}.", p.display())))
         }),
+        "agent_vm" => {
+            let argv: Vec<&str> = arguments.get("argv").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+            match argv.first() {
+                None => Err("argv is needed.".into()),
+                // The viewer and takeover are the person's, not the agent's.
+                Some(&("view" | "takeover" | "handback")) => Err("Only the person at the computer can view, take over or hand back a VM.".into()),
+                Some(_) => agent_vm(&argv).map(text),
+            }
+        }
         _ => return None,
     })
 }
@@ -295,6 +325,8 @@ mod tests {
         }
         assert!(call("island_post", &json!({ "id": "" })).unwrap().is_err());
         assert!(call("agent_desktop_run", &json!({ "argv": [] })).unwrap().is_err());
+        assert!(call("agent_vm", &json!({ "argv": [] })).unwrap().is_err());
+        assert!(call("agent_vm", &json!({ "argv": ["takeover", "a"] })).unwrap().is_err());
         assert!(call("screenshot", &json!({})).is_none());
     }
 }

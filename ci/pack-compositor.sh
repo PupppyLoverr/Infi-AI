@@ -26,6 +26,7 @@ install -Dm755 "$SCENES/nexiloop-scene" "$root/usr/bin/nexiloop-scene"
 AD="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/agent-desktop"
 L="$root/usr/lib/nexiloop/agent-desktop"
 install -Dm755 "$AD/nexiloop-agent-desktop" "$root/usr/bin/nexiloop-agent-desktop"
+install -Dm755 "$AD/nexiloop-agent-vm" "$root/usr/bin/nexiloop-agent-vm"
 install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/applications/nexiloop-agent-desktop.desktop"
 # vouy (vo.uy) with only what the user granted: os/nexiloop/vouy/nexiloop-vouy.
 VY="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/vouy"

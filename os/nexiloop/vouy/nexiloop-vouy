@@ -82,6 +82,7 @@ ask)
 		exit 1
 	}
 	audit "ask${1:+ (with a prompt)}"
+	[ "$(get offline)" = true ] && export VOUY_OFFLINE=1
 	NEXILOOP_TERM_AGENT=1 NEXILOOP_TERM_AGENT_PROVIDER=vouy NEXILOOP_TERM_AGENT_PROMPT="${*:-}" \
 		exec nexiloop-terminal ;;
 stop)

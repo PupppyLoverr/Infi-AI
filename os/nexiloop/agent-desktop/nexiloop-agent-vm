@@ -1,0 +1,366 @@
+#!/bin/sh
+# nexiloop-agent-vm: whole isolated machines for agents, beside the Agent Desktop. Each VM has its
+# own screen, input, shell, disk and network; an agent drives only its VM, never your desktop or
+# shell. You can watch any VM, take it over (the agent's input stops until you hand it back) and
+# use it yourself. Disks are copy-on-write over a shared base, so a new VM starts in seconds and
+# snapshots are cheap; each VM gets its own build cache disk that survives resets.
+#
+#   nexiloop-agent-vm create NAME linux|omarchy|windows|macos [--iso FILE] [--image FILE]
+#                     [--mem MB] [--cpus N] [--disk GB]
+#       linux    Debian 13 cloud image, ready in seconds (downloaded once, then shared)
+#       omarchy  Omarchy Linux from your Omarchy ISO (--iso, from omarchy.org); installs on first boot
+#       windows  Windows 11 from your own ISO and licence (--iso); UEFI, Secure Boot and TPM 2.0
+#       macos    only on Apple hardware, from your own macOS disk image (--image), under Apple's licence
+#   nexiloop-agent-vm start NAME [--no-viewer] | view NAME | stop NAME | delete NAME
+#   nexiloop-agent-vm list | status NAME
+#   nexiloop-agent-vm shell NAME CMD [ARG..]   run a command in the guest (ssh, or the guest agent)
+#   nexiloop-agent-vm shot NAME FILE.png | click NAME X Y [left|right|middle] | type NAME TEXT
+#                     | key NAME QCODE[+QCODE..]   the agent's screen and input (refused during takeover)
+#   nexiloop-agent-vm takeover NAME | handback NAME   you drive it / the agent drives it again
+#   nexiloop-agent-vm snapshot NAME TAG | restore NAME TAG | snapshots NAME
+#   nexiloop-agent-vm give NAME FILE | take NAME FILE DEST   files through its Exchange folder only
+#   nexiloop-agent-vm network NAME on|off   internet access (on by default; applies on start)
+set -eu
+
+ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/nexiloop/agent-vms"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nexiloop/agent-vm-images"
+MACH=$(uname -m)
+case "$MACH" in
+x86_64) QEMU=qemu-system-x86_64 QPKG=qemu-system-x86 DEB_ARCH=amd64 ;;
+aarch64) QEMU=qemu-system-aarch64 QPKG=qemu-system-arm DEB_ARCH=arm64 ;;
+*) echo "nexiloop-agent-vm: $MACH is not supported" >&2; exit 1 ;;
+esac
+DEBIAN_IMAGE="https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-$DEB_ARCH.qcow2"
+
+die() { echo "nexiloop-agent-vm: $*" >&2; exit 1; }
+vm() { [ -n "${1:-}" ] || die "name a VM"; D="$ROOT/$1"; [ -d "$D" ] || die "no VM named $1"; }
+conf() { sed -n "s/^$1=//p" "$D/vm.conf" | tail -n 1; }
+running() { [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; }
+
+# Installed the first time a VM needs them, so the image carries none of it.
+need() {
+	missing=""
+	for pair in "$@"; do
+		cmd=${pair%%:*} pkg=${pair#*:}
+		command -v "$cmd" >/dev/null 2>&1 || [ -e "$cmd" ] || missing="$missing $pkg"
+	done
+	[ -z "$missing" ] && return 0
+	echo "Installing$missing (once)..." >&2
+	pkexec sh -c "apt-get update -q && apt-get install -y --no-install-recommends$missing" >&2 \
+		|| die "could not install$missing"
+}
+
+qmp() {
+	running || die "$(basename "$D") is not running"
+	printf '{"execute":"qmp_capabilities"}\n%s\n' "$1" | socat -t 5 - "UNIX-CONNECT:$D/qmp.sock" | sed -n '3,$p'
+}
+
+agent_input() {
+	running || die "$(basename "$D") is not running"
+	[ -f "$D/takeover" ] && die "a person has taken $(basename "$D") over; wait for handback"
+	true
+}
+
+apple_hardware() {
+	grep -qi apple /sys/class/dmi/id/sys_vendor 2>/dev/null \
+		|| grep -qi apple /proc/device-tree/compatible 2>/dev/null
+}
+
+create() {
+	name=${1:-}; kind=${2:-}
+	[ -n "$name" ] && [ -n "$kind" ] || die "usage: create NAME linux|omarchy|windows|macos"
+	case "$name" in *[!A-Za-z0-9_-]*) die "use letters, digits, - and _ in the name" ;; esac
+	shift 2
+	iso="" image="" mem=4096 cpus=$(( $(nproc) > 4 ? 4 : $(nproc) )) disk=64
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--iso) iso=$(readlink -f "$2"); shift 2 ;;
+		--image) image=$(readlink -f "$2"); shift 2 ;;
+		--mem) mem=$2; shift 2 ;;
+		--cpus) cpus=$2; shift 2 ;;
+		--disk) disk=$2; shift 2 ;;
+		*) die "unknown option $1" ;;
+		esac
+	done
+	D="$ROOT/$name"
+	[ -e "$D" ] && die "$name already exists"
+	case "$kind" in
+	linux) ;;
+	omarchy) [ -f "$iso" ] || die "Omarchy needs its ISO: --iso omarchy.iso (from omarchy.org)" ;;
+	windows)
+		[ -f "$iso" ] || die "Windows 11 needs your own ISO and licence: --iso Win11.iso"
+		[ "$MACH" = x86_64 ] || [ -n "$iso" ] || die "Windows 11 on ARM needs the ARM64 ISO" ;;
+	macos)
+		apple_hardware || die "macOS guests run only on Apple hardware (Apple's licence); this computer is not a Mac"
+		[ -f "$image" ] || die "macOS needs your own disk image: --image macOS.qcow2" ;;
+	*) die "kind is linux, omarchy, windows or macos" ;;
+	esac
+	need "$QEMU:$QPKG" qemu-img:qemu-utils socat:socat ssh-keygen:openssh-client
+	mkdir -p "$D/Exchange" "$CACHE"
+	if [ "$kind" = linux ]; then
+		base="$CACHE/debian-13-generic-$DEB_ARCH.qcow2"
+		if [ ! -f "$base" ]; then
+			echo "Downloading the Debian 13 cloud image (once)..." >&2
+			curl -fL --retry 3 -o "$base.part" "$DEBIAN_IMAGE" && mv "$base.part" "$base"
+		fi
+		qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$D/disk.qcow2" "${disk}G"
+		need xorriso:xorriso
+		ssh-keygen -q -t ed25519 -N "" -C "nexiloop-agent-vm $name" -f "$D/id_ed25519"
+		mkdir -p "$D/seed"
+		printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$D/seed/meta-data"
+		cat > "$D/seed/user-data" <<UD
+#cloud-config
+users:
+  - name: agent
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys: [$(cat "$D/id_ed25519.pub")]
+packages: [qemu-guest-agent, build-essential, git, ccache]
+mounts:
+  - [exchange, /home/agent/Exchange, 9p, "trans=virtio,version=9p2000.L,nofail", "0", "0"]
+  - [/dev/vdb, /home/agent/.cache, ext4, "defaults,nofail", "0", "0"]
+bootcmd:
+  - [sh, -c, "blkid /dev/vdb || mkfs.ext4 -q -L agent-cache /dev/vdb"]
+runcmd:
+  - [chown, -R, "agent:agent", /home/agent/.cache]
+  - [systemctl, enable, --now, qemu-guest-agent]
+UD
+		xorriso -as mkisofs -quiet -V cidata -J -r -o "$D/seed.iso" "$D/seed/user-data" "$D/seed/meta-data" 2>/dev/null
+	elif [ "$kind" = macos ]; then
+		qemu-img create -q -f qcow2 -F "$(qemu-img info --output=json "$image" | sed -n 's/.*"format": "\([a-z0-9]*\)".*/\1/p' | head -1)" \
+			-b "$image" "$D/disk.qcow2"
+	else
+		qemu-img create -q -f qcow2 "$D/disk.qcow2" "${disk}G"
+	fi
+	qemu-img create -q -f qcow2 "$D/cache.qcow2" 32G
+	cat > "$D/vm.conf" <<C
+kind=$kind
+mem=$mem
+cpus=$cpus
+iso=$iso
+network=on
+C
+	echo "$name: created ($kind). Start it with: nexiloop-agent-vm start $name"
+}
+
+start() {
+	vm "${1:-}"; name=$1; viewer=${2:-}
+	running && { [ "$viewer" = --no-viewer ] || view "$name"; return; }
+	kind=$(conf kind) mem=$(conf mem) cpus=$(conf cpus) iso=$(conf iso)
+	accel="-accel tcg"
+	[ -w /dev/kvm ] && accel="-accel kvm -cpu host"
+	set -- -name "agent-$name" $accel -m "$mem" -smp "$cpus" \
+		-drive "file=$D/disk.qcow2,if=virtio,discard=unmap,detect-zeroes=unmap,cache=writeback" \
+		-drive "file=$D/cache.qcow2,if=virtio,discard=unmap,cache=writeback" \
+		-device qemu-xhci -device usb-tablet -device usb-kbd \
+		-virtfs "local,path=$D/Exchange,mount_tag=exchange,security_model=mapped-xattr,id=exchange" \
+		-chardev "socket,path=$D/qga.sock,server=on,wait=off,id=qga" \
+		-device virtio-serial -device "virtserialport,chardev=qga,name=org.qemu.guest_agent.0" \
+		-qmp "unix:$D/qmp.sock,server=on,wait=off" -vnc "unix:$D/vnc.sock" \
+		-pidfile "$D/pid" -daemonize
+	if [ "$MACH" = x86_64 ]; then set -- -machine q35 "$@"; else set -- -machine virt "$@"; fi
+	# A GPU with 3D for the guest when the host can render it; otherwise a plain virtio display.
+	if [ -r /dev/dri/renderD128 ] && [ -w /dev/dri/renderD128 ] && "$QEMU" -device help 2>/dev/null | grep -q virtio-vga-gl; then
+		set -- "$@" -device virtio-vga-gl -display egl-headless,rendernode=/dev/dri/renderD128
+	elif [ "$MACH" = x86_64 ]; then
+		set -- "$@" -device virtio-vga
+	else
+		set -- "$@" -device virtio-gpu-pci
+	fi
+	# Its own user-mode network: no route into the host's other networks; off means no network at all.
+	if [ "$(conf network)" = on ]; then
+		port=$(( 20000 + $(cksum "$D/vm.conf" | cut -c1-4) % 20000 ))
+		echo "$port" > "$D/ssh.port"
+		set -- "$@" -netdev "user,id=net,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=net
+	else
+		set -- "$@" -nic none
+	fi
+	case "$kind" in
+	linux) set -- "$@" -drive "file=$D/seed.iso,if=virtio,media=cdrom,readonly=on" ;;
+	omarchy | windows) [ -f "$iso" ] && set -- "$@" -drive "file=$iso,media=cdrom,readonly=on" ;;
+	esac
+	if [ "$MACH" = x86_64 ]; then
+		need /usr/share/OVMF/OVMF_CODE_4M.fd:ovmf
+		code=/usr/share/OVMF/OVMF_CODE_4M.fd vars=/usr/share/OVMF/OVMF_VARS_4M.fd
+		if [ "$kind" = windows ]; then
+			code=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd vars=/usr/share/OVMF/OVMF_VARS_4M.ms.fd
+		fi
+	else
+		need /usr/share/AAVMF/AAVMF_CODE.fd:qemu-efi-aarch64
+		code=/usr/share/AAVMF/AAVMF_CODE.fd vars=/usr/share/AAVMF/AAVMF_VARS.fd
+	fi
+	[ -f "$D/efivars.fd" ] || cp "$vars" "$D/efivars.fd"
+	set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=$D/efivars.fd"
+	if [ "$kind" = windows ]; then
+		need swtpm:swtpm
+		mkdir -p "$D/tpm"
+		swtpm socket --tpm2 --tpmstate "dir=$D/tpm" --ctrl "type=unixio,path=$D/tpm.sock" --daemon
+		set -- "$@" -chardev "socket,id=tpm,path=$D/tpm.sock" -tpmdev emulator,id=tpm0,chardev=tpm \
+			-device tpm-tis,tpmdev=tpm0 -global ICH9-LPC.disable_s3=1
+	fi
+	rm -f "$D/qmp.sock" "$D/vnc.sock" "$D/qga.sock"
+	"$QEMU" "$@" || die "the VM did not start"
+	echo "$name: running"
+	[ "$viewer" = --no-viewer ] || view "$name"
+}
+
+view() {
+	vm "${1:-}"
+	running || die "$1 is not running"
+	need remote-viewer:virt-viewer
+	setsid remote-viewer --title "Agent VM: $1" "vnc+unix://$D/vnc.sock" >/dev/null 2>&1 &
+}
+
+ga() {
+	printf '%s\n' "$1" | socat -t 30 - "UNIX-CONNECT:$D/qga.sock"
+}
+
+shell() {
+	vm "${1:-}"; shift
+	running || die "$(basename "$D") is not running"
+	if [ -f "$D/ssh.port" ] && [ -f "$D/id_ed25519" ]; then
+		exec ssh -q -i "$D/id_ed25519" -p "$(cat "$D/ssh.port")" -o StrictHostKeyChecking=no \
+			-o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10 agent@127.0.0.1 "$@"
+	fi
+	# Windows, Omarchy and macOS: through the QEMU guest agent installed in the guest.
+	esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+	prog=$(esc "$1"); shift
+	args=""
+	for a in "$@"; do args="$args${args:+,}\"$(esc "$a")\""; done
+	pid=$(ga "{\"execute\":\"guest-exec\",\"arguments\":{\"path\":\"$prog\",\"arg\":[$args],\"capture-output\":true}}" \
+		| sed -n 's/.*"pid": *\([0-9]*\).*/\1/p')
+	[ -n "$pid" ] || die "the guest agent did not answer (install qemu-guest-agent in the guest)"
+	while :; do
+		out=$(ga "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}")
+		case "$out" in *'"exited": true'* | *'"exited":true'*) break ;; esac
+		sleep 0.3
+	done
+	printf '%s' "$out" | sed -n 's/.*"out-data": *"\([^"]*\)".*/\1/p' | base64 -d 2>/dev/null || true
+	code=$(printf '%s' "$out" | sed -n 's/.*"exitcode": *\([0-9]*\).*/\1/p')
+	exit "${code:-0}"
+}
+
+shot() {
+	vm "${1:-}"; [ -n "${2:-}" ] || die "usage: shot NAME FILE.png"
+	running || die "$1 is not running"
+	rm -f "$D/screen.png" "$D/screen.ppm"
+	qmp "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$D/screen.png\",\"format\":\"png\"}}" >/dev/null
+	sleep 0.3
+	if [ ! -s "$D/screen.png" ]; then
+		# QEMU before 7.1 writes only PPM.
+		qmp "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$D/screen.ppm\"}}" >/dev/null
+		sleep 0.3
+		[ -s "$D/screen.ppm" ] || die "no picture of $1"
+		need pnmtopng:netpbm
+		pnmtopng "$D/screen.ppm" > "$D/screen.png"
+		rm -f "$D/screen.ppm"
+	fi
+	mv "$D/screen.png" "$2"
+}
+
+screen_size() {
+	qmp "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$D/size.ppm\"}}" >/dev/null
+	sleep 0.2
+	head -c 20 "$D/size.ppm" | sed -n 2p
+	rm -f "$D/size.ppm"
+}
+
+click() {
+	vm "${1:-}"; agent_input
+	x=${2:?x} y=${3:?y} button=${4:-left}
+	set -- $(screen_size)
+	w=${1:-1280} h=${2:-800}
+	ax=$(( x * 32767 / w )) ay=$(( y * 32767 / h ))
+	ev() { printf '{"type":"btn","data":{"down":%s,"button":"%s"}}' "$1" "$button"; }
+	qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$ax}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$ay}},$(ev true),$(ev false)]}}" >/dev/null
+}
+
+qcode() {
+	case "$1" in
+	[a-z0-9]) echo "$1" ;;
+	[A-Z]) echo "shift+$(printf '%s' "$1" | tr 'A-Z' 'a-z')" ;;
+	' ') echo spc ;; '.') echo dot ;; ',') echo comma ;; '-') echo minus ;; '/') echo slash ;;
+	'=') echo equal ;; ';') echo semicolon ;; "'") echo apostrophe ;; '_') echo shift+minus ;;
+	':') echo shift+semicolon ;; '!') echo shift+1 ;; '?') echo shift+slash ;; '@') echo shift+2 ;;
+	*) echo "" ;;
+	esac
+}
+
+send_keys() {
+	keys=""
+	old=$IFS; IFS=+
+	for k in $1; do keys="$keys${keys:+,}{\"type\":\"qcode\",\"data\":\"$k\"}"; done
+	IFS=$old
+	qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[$keys]}}" >/dev/null
+}
+
+type_text() {
+	vm "${1:-}"; agent_input; text=${2:-}
+	printf '%s' "$text" | fold -w1 | while IFS= read -r c; do
+		[ -z "$c" ] && { send_keys ret; continue; }
+		k=$(qcode "$c"); [ -n "$k" ] && send_keys "$k" || echo "skipped '$c' (use key)" >&2
+	done
+}
+
+snapshot() {
+	vm "${1:-}"; tag=${2:?tag}
+	if running; then
+		qmp "{\"execute\":\"human-monitor-command\",\"arguments\":{\"command-line\":\"savevm $tag\"}}"
+	else
+		qemu-img snapshot -c "$tag" "$D/disk.qcow2"
+	fi
+	echo "$(basename "$D"): snapshot $tag"
+}
+
+restore() {
+	vm "${1:-}"; tag=${2:?tag}
+	if running; then
+		qmp "{\"execute\":\"human-monitor-command\",\"arguments\":{\"command-line\":\"loadvm $tag\"}}"
+	else
+		qemu-img snapshot -a "$tag" "$D/disk.qcow2"
+	fi
+}
+
+stop() {
+	vm "${1:-}"
+	running || return 0
+	qmp '{"execute":"quit"}' >/dev/null 2>&1 || kill "$(cat "$D/pid")"
+	rm -f "$D/pid" "$D/takeover"
+}
+
+cmd=${1:-list}; [ $# -gt 0 ] && shift
+case "$cmd" in
+create) create "$@" ;;
+start) start "$@" ;;
+view) view "$@" ;;
+stop) stop "$@" ;;
+delete) vm "${1:-}"; stop "$1"; rm -rf "$D"; echo "$1: deleted" ;;
+list)
+	[ -d "$ROOT" ] || exit 0
+	for d in "$ROOT"/*/; do
+		[ -f "$d/vm.conf" ] || continue
+		D=${d%/}; n=$(basename "$D")
+		printf '%s\t%s\t%s\n' "$n" "$(conf kind)" "$(running && echo running || echo stopped)"
+	done ;;
+status) vm "${1:-}"; cat "$D/vm.conf"; echo "state=$(running && echo running || echo stopped)"
+	echo "takeover=$([ -f "$D/takeover" ] && echo yes || echo no)" ;;
+shell) shell "$@" ;;
+shot) shot "$@" ;;
+click) click "$@" ;;
+type) type_text "$@" ;;
+key) vm "${1:-}"; agent_input; send_keys "${2:?key}" ;;
+takeover) vm "${1:-}"; touch "$D/takeover"; view "$1"; echo "$1: yours until handback" ;;
+handback) vm "${1:-}"; rm -f "$D/takeover"; echo "$1: the agent drives it again" ;;
+snapshot) snapshot "$@" ;;
+restore) restore "$@" ;;
+snapshots) vm "${1:-}"; qemu-img snapshot -l -U "$D/disk.qcow2" ;;
+give) vm "${1:-}"; cp -- "${2:?file}" "$D/Exchange/" ;;
+take)
+	vm "${1:-}"
+	src=$(readlink -f "$D/Exchange/${2:?file}")
+	case "$src" in "$D/Exchange/"*) cp -- "$src" "${3:?dest}" ;; *) die "only files in its Exchange folder" ;; esac ;;
+network)
+	vm "${1:-}"; case "${2:-}" in on|off) ;; *) die "network on|off" ;; esac
+	sed -i "s/^network=.*/network=$2/" "$D/vm.conf"; echo "$1: network $2 (applies on start)" ;;
+*) sed -n '2,30p' "$0"; exit 2 ;;
+esac
