@@ -39,5 +39,6 @@ accesskit_consumer = { git = "https://github.com/zeronsh/zgx", rev = "3218e80e09
 
 [profile.release]
 strip = true
-lto = "thin"
-codegen-units = 4
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
