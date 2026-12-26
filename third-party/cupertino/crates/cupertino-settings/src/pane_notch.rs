@@ -84,8 +84,8 @@ const CLOCK_NAMES: &[&str] = &["One line", "Large"];
 const FOCUS_MINUTES: &[u32] = &[15, 20, 25, 30, 45, 50, 60, 90];
 const BREAK_MINUTES: &[u32] = &[3, 5, 10, 15, 20, 30];
 const REFRESH_MINUTES: &[u32] = &[1, 2, 5, 10, 15, 30, 60];
-const DOCK_LAYOUTS: &[&str] = &["macos", "taskbar"];
-const DOCK_LAYOUT_NAMES: &[&str] = &["macOS Dock", "Taskbar"];
+const DOCK_LAYOUTS: &[&str] = &["macos", "windows", "unified"];
+const DOCK_LAYOUT_NAMES: &[&str] = &["macOS Dock", "Windows Taskbar", "Windows 12"];
 const ALIGNS: &[&str] = &["center", "left"];
 const ALIGN_NAMES: &[&str] = &["Centre", "Left"];
 pub const TASKBAR_WIDGETS: &[&str] = &["weather", "stocks", "media"];
@@ -586,7 +586,7 @@ pub fn dock_layout_section(settings: &Settings) -> Section {
         },
         key("Layout"),
     )];
-    if layout == "taskbar" {
+    if layout != "macos" {
         rows.push(row(
             id(Notch::TaskbarAlign),
             "Taskbar alignment",
@@ -628,7 +628,7 @@ pub fn dock_layout_section(settings: &Settings) -> Section {
     Section {
         header: header("Layout"),
         rows,
-        footer: Some(if layout == "taskbar" {
+        footer: Some(if layout != "macos" {
             "A full-width bar with the apps in the middle, widgets on the left and the tray and clock on the right."
                 .to_string()
         } else {

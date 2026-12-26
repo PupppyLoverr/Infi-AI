@@ -56,7 +56,7 @@ fn the_taskbar_options_show_only_with_the_taskbar() {
     // the layout picker and the big clock switch
     assert_eq!(dock_layout_section(&s).rows.len(), 2);
     change(Notch::DockLayout, Value::Index(1), &mut s);
-    assert_eq!(s.dock.layout.as_deref(), Some("taskbar"));
+    assert_eq!(s.dock.layout.as_deref(), Some("windows"));
     assert_eq!(dock_layout_section(&s).rows.len(), 1 + 1 + 3 + 2 + 1);
     change(Notch::TaskbarWidget(1), Value::Bool(false), &mut s);
     assert_eq!(s.dock.taskbar_widgets.as_deref().unwrap(), ["weather", "media"]);
