@@ -43,16 +43,23 @@ log "live run ended after $(( $(date +%s) - start )) s"; cat "$OUT/install.txt"
 ok=$(awk '$4 ~ /^finished/ {print $3}' "$OUT/install.txt" | tail -1)
 secs=$(awk '$4 == "seconds" {print $3}' "$OUT/install.txt" | tail -1)
 # Installed size from the disk itself.
-size_mb=""
+size_mb=""; encrypted=0
 if sudo modprobe nbd max_part=8 2>/dev/null && sudo qemu-nbd -c /dev/nbd0 "$DISK" 2>/dev/null; then
   sleep 2; mkdir -p "$OUT/vm/mnt"
-  root=$(lsblk -lnpo NAME,FSTYPE /dev/nbd0 | awk '$2 ~ /ext4|btrfs|xfs/ {print $1}' | tail -1)
+  # Installs are encrypted by default (LUKS2, unlocked with the account password "nexiloop").
+  luks=$(lsblk -lnpo NAME,FSTYPE /dev/nbd0 | awk '$2 == "crypto_LUKS" {print $1}' | tail -1)
+  if [[ -n "$luks" ]]; then
+    encrypted=1
+    printf %s nexiloop | sudo cryptsetup open --key-file - "$luks" nlci-root && sleep 1
+  fi
+  root=$(lsblk -lnpo NAME,FSTYPE /dev/nbd0 /dev/mapper/nlci-root 2>/dev/null | awk '$2 ~ /ext4|btrfs|xfs/ {print $1}' | tail -1)
   if [[ -n "$root" ]] && sudo mount -o ro "$root" "$OUT/vm/mnt"; then
     size_mb=$(sudo du -sxm "$OUT/vm/mnt" | awk '{print $1}')
     sudo ls "$OUT/vm/mnt/home" > "$OUT/vm/homes.txt" 2>/dev/null
     sudo umount "$OUT/vm/mnt"
   fi
   sudo lsblk -o NAME,SIZE,FSTYPE,PARTLABEL /dev/nbd0 > "$OUT/vm/partitions.txt" 2>&1
+  [[ -e /dev/mapper/nlci-root ]] && sudo cryptsetup close nlci-root
   sudo qemu-nbd -d /dev/nbd0 >/dev/null
 fi
 log "installed size: ${size_mb:-?} MB"
@@ -64,6 +71,8 @@ if [[ "$ok" == 1 ]]; then
     -qmp unix:"$OUT/vm/boot.sock",server,nowait -serial file:"$OUT/vm/installed-serial.log" > "$OUT/vm/qemu-installed.log" 2>&1 & B=$!
   for t in 15 30 45 60 75 90 105 120 150 180; do
     sleep 15; [[ $t -gt 120 ]] && sleep 15
+    # GRUB asks for the passphrase of the encrypted root; the initramfs then uses its key file.
+    [[ $encrypted == 1 && $t -le 30 ]] && GAP=0.05 python3 "$HERE/qmp.py" "$OUT/vm/boot.sock" keys n e x i l o o p ret >/dev/null 2>&1
     python3 "$HERE/qmp.py" "$OUT/vm/boot.sock" screendump "$OUT/shots/install/J$(printf %03d $t)-installed.png" >/dev/null 2>&1 && booted=1
   done
   kill $B 2>/dev/null; wait $B 2>/dev/null
@@ -73,6 +82,7 @@ fi
   echo "- result: $([[ "$ok" == 1 ]] && echo PASS || echo FAIL)"
   echo "- install time: ${secs:-?} s (Install call to Finished)"
   echo "- installed size: ${size_mb:-?} MB (du of the installed root)"
+  echo "- root encrypted (LUKS2): $([[ $encrypted == 1 ]] && echo yes || echo no)"
   echo "- installed disk pictured: $([[ $booted == 1 ]] && echo yes || echo no)"
   echo "- stages: $(awk '$4 ~ /^stage:/ {sub(/^stage:/, "", $4); printf "%s ", $4}' "$OUT/install.txt")"
   [[ -s "$OUT/vm/partitions.txt" ]] && { echo; echo '```'; cat "$OUT/vm/partitions.txt"; echo '```'; }
