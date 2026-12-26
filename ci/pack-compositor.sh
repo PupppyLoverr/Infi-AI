@@ -82,7 +82,7 @@ Version: $VER
 Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Depends: cutefish-compositor, $(cd "$BUILD" && dpkg-shlibdeps -O -e cutefish-compositor 2>/dev/null | sed 's/^shlibs:Depends=//' || echo libc6)
-Recommends: weston, bubblewrap, passt, python3
+Recommends: weston, bubblewrap, passt, python3, qemu-system, qemu-utils, ovmf, swtpm, virt-viewer, netpbm
 Section: x11
 Priority: optional
 Description: nexiloop fork of cutefish-compositor (Dynamic Island, Spotlight, Liquid Glass)
