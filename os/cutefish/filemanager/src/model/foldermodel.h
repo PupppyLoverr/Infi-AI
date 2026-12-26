@@ -195,6 +195,7 @@ public:
     void setWallpaperSelected();
     void openPropertiesDialog();
     void openInTerminal();
+    void askVouy();
     void openChangeWallpaperDialog();
     void openDeleteDialog();
     void openInNewWindow(const std::string& url = {});

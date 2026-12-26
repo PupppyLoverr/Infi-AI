@@ -9,6 +9,7 @@
 #   nexiloop-vouy grant NAME true|false    terminal, spotlight, shortcut, agent-desktop,
 #                                          notifications, files, offline
 #   nexiloop-vouy ask [PROMPT]             open Terminal's Agent mode with vouy
+#   nexiloop-vouy files PATH...            ask vouy about files picked in Files (the files grant)
 #   nexiloop-vouy stop                     stop every vouy process and pause the Agent Desktop
 #   nexiloop-vouy apply                    bring ~/.vouy/mcp.json in line with the grants
 #   nexiloop-vouy install                  install the vouy CLI from vo.uy (as the user)
@@ -84,6 +85,20 @@ ask)
 	audit "ask${1:+ (with a prompt)}"
 	[ "$(get offline)" = true ] && export VOUY_OFFLINE=1
 	NEXILOOP_TERM_AGENT=1 NEXILOOP_TERM_AGENT_PROVIDER=vouy NEXILOOP_TERM_AGENT_PROMPT="${*:-}" \
+		exec nexiloop-terminal ;;
+files)
+	shift
+	[ "$(get files)" = true ] || {
+		notify-send "vouy" "vouy may not see your files. Allow it in Settings > Privacy > vouy." 2>/dev/null || true
+		exit 1
+	}
+	[ $# -gt 0 ] || { echo "usage: nexiloop-vouy files PATH..." >&2; exit 2; }
+	audit "files: $#"
+	[ "$(get offline)" = true ] && export VOUY_OFFLINE=1
+	list=""; for f in "$@"; do list="$list
+- $f"; done
+	cd "$(dirname "$1")"
+	NEXILOOP_TERM_AGENT=1 NEXILOOP_TERM_AGENT_PROVIDER=vouy NEXILOOP_TERM_AGENT_PROMPT="Look at these files and tell me what they are and anything I should know:$list" \
 		exec nexiloop-terminal ;;
 stop)
 	audit "stop all"

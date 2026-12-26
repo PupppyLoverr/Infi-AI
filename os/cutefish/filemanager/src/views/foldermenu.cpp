@@ -39,6 +39,7 @@ void triggerAction(FolderModel& model, const std::string& name)
         {"del", [](FolderModel& m) { m.openDeleteDialog(); }},
         {"rename", [](FolderModel& m) { m.requestRename.emit(); }},
         {"terminal", [](FolderModel& m) { m.openInTerminal(); }},
+        {"askVouy", [](FolderModel& m) { m.askVouy(); }},
         {"wallpaper", [](FolderModel& m) { m.setWallpaperSelected(); }},
         {"properties", [](FolderModel& m) { m.openPropertiesDialog(); }},
         {"changeBackground", [](FolderModel& m) { m.openChangeWallpaperDialog(); }},
@@ -202,8 +203,10 @@ std::unique_ptr<ui::Menu> createFolderMenu(FolderModel& model, EditTagsHandler e
     item("trash", selection);
     item("del", selection);
     item("rename", selection);
-    separator(selection && (model.action("terminal").visible || model.action("wallpaper").visible));
+    separator(selection && (model.action("terminal").visible || model.action("askVouy").visible
+                             || model.action("wallpaper").visible));
     item("terminal", selection);
+    item("askVouy", selection);
     item("wallpaper", selection);
     // nexiloop: colour tags on the selected local files (user.xdg.tags).
     if (selection) {

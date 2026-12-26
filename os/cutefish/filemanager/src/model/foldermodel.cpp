@@ -13,9 +13,11 @@
 #include "base/application_registry.h"
 #include "base/dbus.h"
 #include "base/event_loop.h"
+#include "base/file.h"
 #include "base/i18n.h"
 #include "base/mime_database.h"
 #include "base/paths.h"
+#include "base/process.h"
 #include "base/strings.h"
 #include "base/url.h"
 #include "ui/clipboard.h"
@@ -1395,6 +1397,29 @@ void FolderModel::openInTerminal()
     launcher::launchTerminal(path);
 }
 
+// Settings > Privacy > vouy: "Files" lets vouy be asked about selected files.
+static bool vouyMayReadFiles()
+{
+    const char* config = getenv("XDG_CONFIG_HOME");
+    const char* home = getenv("HOME");
+    const std::string path = (config && *config ? std::string(config) : std::string(home ? home : "") + "/.config")
+                             + "/nexiloop/agents/vouy.conf";
+    const std::string text = "\n" + cutefish::base::file::read(path).value_or("");
+    const size_t at = text.rfind("\nfiles=");
+    return at != std::string::npos && text.compare(at + 8, 4, "true") == 0
+           && ::access("/usr/bin/nexiloop-vouy", X_OK) == 0;
+}
+
+void FolderModel::askVouy()
+{
+    std::vector<std::string> arguments {"files"};
+    for (const int row : selectedRows())
+        if (const FileItemPtr file = item(row); file->isLocalFile() && !file->path.empty())
+            arguments.push_back(file->path);
+    if (arguments.size() > 1)
+        cutefish::base::Process::startDetached("/usr/bin/nexiloop-vouy", arguments, rootItem().path);
+}
+
 void FolderModel::openChangeWallpaperDialog()
 {
     if (::access("/usr/bin/cupertino-settings", X_OK) == 0)
@@ -1808,6 +1833,7 @@ void FolderModel::createActions()
         {"del", tr("Delete")},
         {"rename", tr("Rename")},
         {"terminal", tr("Open in Terminal")},
+        {"askVouy", tr("Ask vouy")},
         {"wallpaper", tr("Set as Wallpaper")},
         {"properties", tr("Properties")},
         {"changeBackground", tr("Change background")},
@@ -1892,6 +1918,7 @@ void FolderModel::updateActions()
     set("emptyTrash", trash && count() > 0, true);
     set("del", trash && canMoveItems, true);
     set("terminal", items.size() == 1 && items.front()->isDir && !trash, true);
+    set("askVouy", !rows.empty() && !trash && !hasRemoteFiles && vouyMayReadFiles(), true);
     set("wallpaper", items.size() == 1 && !trash && supportSetAsWallpaper(items.front()->mimeType), true);
     set("properties", !trash, true);
     set("showHidden", !trash, true);
