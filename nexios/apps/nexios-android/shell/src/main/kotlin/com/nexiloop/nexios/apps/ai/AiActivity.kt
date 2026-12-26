@@ -65,16 +65,23 @@ class AiActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!Ai.on) return finish()
         window.setDecorFitsSystemWindows(false)
         Ai.load()
         handle(intent)
         setContent { NexiTheme { AiApp(chat, { chat = it }, settings) { settings = it } } }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+    override fun onStart() { super.onStart(); if (!Ai.on) finish() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (Ai.on) handle(intent) }
 
     /** Text selected or shared in another app, or the screen the user asked about, becomes the subject of a new chat. */
     private fun handle(intent: Intent) {
+        intent.getStringExtra(EXTRA_ASK)?.takeIf { it.isNotBlank() }?.let { q ->
+            chat = Ai.newChat().also { if (Ai.ready) Ai.send(it, q) else settings = true }
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_SETTINGS, false)) { settings = true; return }
         val about = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             ?: intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -86,6 +93,7 @@ class AiActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SETTINGS = "settings"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_ASK = "ask"
 
         /** Opens Nexi AI on the content of the app that is in front right now. */
         fun askScreen(ctx: Context) {

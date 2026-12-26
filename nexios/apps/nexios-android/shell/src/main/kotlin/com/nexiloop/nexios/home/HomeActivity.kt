@@ -1,5 +1,7 @@
 package com.nexiloop.nexios.home
 
+import androidx.compose.animation.core.tween
+import com.nexiloop.nexios.ui.liquid
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
@@ -246,7 +248,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     val drag = remember { DragState() }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val cols = if (wide) (LocalConfiguration.current.screenWidthDp / 115).coerceIn(6, 10) else Prefs.int("columns", 4).coerceIn(4, 5)
+    val cols = if (wide) (LocalConfiguration.current.screenWidthDp / 140).coerceIn(6, 10) else Prefs.int("columns", 4).coerceIn(4, 5)
     // A phone on its side has no room for the date and search rows; the grid and dock get the height.
     val short = LocalConfiguration.current.screenHeightDp < 480
     var grid by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -350,6 +352,8 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
     }
 
     var pull by remember { mutableFloatStateOf(0f) }
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(homeSignal) { searching = false }
     val vertical = rememberDraggableState { dy ->
         // Up opens the drawer; down from a closed drawer pulls the notification panel.
         if (drawer.progress > 0f || dy < 0f && pull <= 0f) drawer.dragBy(dy) else {
@@ -409,9 +413,9 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                 .navigationBarsPadding(),
         ) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val rows = ((maxHeight - 30.dp) / 100.dp).toInt().coerceAtLeast(2)
+                val rows = ((maxHeight - 48.dp) / 100.dp).toInt().coerceAtLeast(2)
                 val cw = (maxWidth - 28.dp) / cols
-                val chh = (maxHeight - 30.dp) / rows
+                val chh = (maxHeight - 48.dp) / rows
                 val apps = Apps.homeApps()
                 LaunchedEffect(cols, rows, apps) { Layout.sync(apps, cols, rows) }
                 with(density) { cellW = cw.toPx(); cellH = chh.toPx() }
@@ -424,15 +428,10 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                     ) { page ->
                         val cells = Layout.pages.getOrNull(page).orEmpty()
                         val slots = remember(cells, cols, rows) { Layout.pack(cells, cols, rows).first }
-                        val gap = if (short || page != 0) 0 else Layout.topGap(page)
+                        val gap = if (short || page != 0) 0 else Layout.topGap(page, cols, rows)
                         Box(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                            if (gap >= 2) {
-                                val header = chh * gap
-                                if (gap >= 3) Glance(Modifier.align(Alignment.TopCenter).padding(top = (header * 0.09f).coerceAtMost(80.dp)))
-                                SearchPill(Modifier.align(Alignment.TopCenter).offset(y = header - 80.dp).widthIn(max = 500.dp).padding(horizontal = 17.dp)) {
-                                    drawer.focusSearch = true
-                                    scope.launch { drawer.settle(true) }
-                                }
+                            if (gap >= 2 && chh * rows >= 420.dp) {
+                                Glance(Modifier.align(Alignment.TopCenter).padding(start = 8.dp, end = 8.dp, top = 10.dp).widthIn(max = 520.dp))
                             }
                             cells.forEach { cell ->
                                 key(cell.id) {
@@ -490,14 +489,15 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        val count = Layout.pages.size
-                        if (count > 1) repeat(count) { i ->
-                            val on by animateFloatAsState(if (pager.currentPage == i) 1f else 0f, Motion.snappy(), label = "dot")
-                            Box(
-                                Modifier.padding(horizontal = 3.dp).size((5 + on).dp).clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.35f + 0.6f * on)),
-                            )
+                    // The search pill turns into page dots while the pages move.
+                    Box(Modifier.fillMaxWidth().height(48.dp), Alignment.Center) {
+                        val moving by animateFloatAsState(if (pager.isScrollInProgress) 1f else 0f, tween(if (pager.isScrollInProgress) 90 else 260), label = "dots")
+                        if (moving < 1f) SearchPill(Modifier.graphicsLayer { alpha = 1f - moving }) { searching = true }
+                        if (moving > 0f) Row(Modifier.graphicsLayer { alpha = moving }) {
+                            repeat(Layout.pages.size) { i ->
+                                val on by animateFloatAsState(if (pager.currentPage == i) 1f else 0f, Motion.snappy(), label = "dot")
+                                Box(Modifier.padding(horizontal = 3.dp).size((6 + on).dp).clip(CircleShape).background(Color.White.copy(alpha = 0.35f + 0.6f * on)))
+                            }
                         }
                     }
                 }
@@ -515,6 +515,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
             if (f == null) openFolder = null
             else FolderView(f, cols, renaming, onDismiss = { openFolder = null }) { app, r -> drag.arm(AppCell(app.key), r, fid) }
         }
+        if (searching) SearchSheet({ searching = false }) { app, m -> IconGlyph(app, m) }
         menu?.let { m -> PopMenu(m, onDismiss = { menu = null }) }
         if (sheet) HomeSheet(onWidgets = { sheet = false; widgetSheet = true }) { sheet = false }
         if (widgetSheet) NexiTheme { WidgetSheet(onDismiss = { widgetSheet = false }) { kind ->
@@ -546,23 +547,35 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
 private fun Glance(modifier: Modifier) {
     val now = Sys.now
     val context = LocalContext.current
-    val shadow = Shadow(Color(0x30301020), Offset(0f, 2f), 12f)
     val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", now).toString()
-    val size = with(LocalDensity.current) { (LocalConfiguration.current.screenWidthDp * .212f).coerceAtMost(98f).dp.toSp() }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            T(DateFormat.format("EEE d MMM", now).toString(), Nexi.type.headline.copy(fontSize = 20.sp, shadow = shadow), Color.White,
-                Modifier.pressable { openWidget(context, WidgetKind.Calendar) })
-            val temp = com.nexiloop.nexios.apps.weather.currentTemperature(now)
-            Row(Modifier.pressable {
+    val temp = com.nexiloop.nexios.apps.weather.currentTemperature(now)
+    val next = remember(now / 60_000) { NextUp.find(context, now) }
+    val dim = Color.White.copy(alpha = .86f)
+    Column(modifier.fillMaxWidth().liquid(32.dp).padding(horizontal = 19.dp, vertical = 15.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).pressable { openWidget(context, WidgetKind.Clock) }) {
+                T(DateFormat.format("EEEE d MMMM", now).toString(), Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(580)), Color.White, maxLines = 1)
+                T(time, Nexi.type.display.copy(fontFamily = com.nexiloop.nexios.ui.Arc, fontWeight = FontWeight.Normal, fontSize = 70.sp, lineHeight = 76.sp, letterSpacing = 0.em), Color.White, maxLines = 1)
+            }
+            Column(Modifier.pressable {
                 context.startActivity(Intent(context, com.nexiloop.nexios.apps.weather.WeatherActivity::class.java))
-            }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-                Icon(Icons.Cloud, Color.White, 24.dp)
-                if (temp.isNotBlank()) T(temp, Nexi.type.headline.copy(shadow = shadow), Color.White)
+            }, horizontalAlignment = Alignment.End) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Cloud, Color.White, 24.dp)
+                    if (temp.isNotBlank()) T(temp, Nexi.type.title.copy(fontSize = 27.sp, fontWeight = FontWeight(520)), Color.White)
+                }
+                T(if (temp.isBlank()) "Set up weather" else "Weather", Nexi.type.caption.copy(fontSize = 12.5.sp), dim, Modifier.padding(top = 3.dp))
             }
         }
-        T(time, Nexi.type.display.copy(fontSize = size, lineHeight = size * 1.07f, fontWeight = FontWeight(510), letterSpacing = (-0.048).em, shadow = shadow),
-            Color.White, Modifier.pressable { openWidget(context, WidgetKind.Clock) }, maxLines = 1)
+        Box(Modifier.padding(top = 9.dp, bottom = 10.dp).fillMaxWidth().height(.7.dp).background(Color.White.copy(alpha = .26f)))
+        Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f) { openWidget(context, next?.widget ?: WidgetKind.Calendar) }, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .18f)), Alignment.Center) { Icon(next?.icon ?: Icons.Calendar, Color.White, 18.dp) }
+            Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+                T(next?.title ?: "Nothing coming up", Nexi.type.body.copy(fontSize = 15.sp, fontWeight = FontWeight(620)), Color.White, maxLines = 1)
+                T(next?.detail ?: "Your next event or alarm shows here", Nexi.type.caption.copy(fontSize = 12.5.sp), dim, maxLines = 1)
+            }
+            if (next != null) T(next.wait, Nexi.type.label.copy(fontWeight = FontWeight(640)), Color.White)
+        }
     }
 }
 
@@ -590,7 +603,7 @@ private fun IconGlyph(app: AppEntry, modifier: Modifier = Modifier) {
 @Composable
 private fun FolderGlyph(folder: FolderCell, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(Squircle(14.dp)).background(Color.White.copy(alpha = 0.65f)).padding(6.dp),
+        modifier.liquid(16.dp).background(Color.White.copy(alpha = 0.16f)).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         folder.keys.take(9).chunked(3).forEach { row ->
@@ -609,7 +622,7 @@ private fun FolderGlyph(folder: FolderCell, modifier: Modifier = Modifier) {
 }
 
 private val LabelStyle
-    @Composable get() = Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(520), shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 6f))
+    @Composable get() = Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(580), shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), 10f))
 
 /** Icon with a label underneath. [lit] marks it as the place a dragged app would drop into. */
 @Composable
@@ -627,7 +640,7 @@ private fun Tile(
         modifier.pressable(scaleTo = 0.88f, onLongClick = { onMenu(bounds) }) { onClick(bounds) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconSize = (Prefs.int("icon_size", 58).coerceIn(46, 64) - if (Prefs.int("columns", 4) == 5) 4 else 0).dp
+        val iconSize = (Prefs.int("icon_size", 58).coerceIn(46, 64) - when { LocalConfiguration.current.screenWidthDp >= 600 && LocalConfiguration.current.screenHeightDp >= 480 -> -10; Prefs.int("columns", 4) == 5 -> 4; else -> 0 }).dp
         Box(Modifier.padding(top = 6.dp).size(iconSize), contentAlignment = Alignment.Center) {
             if (glow > 0f) Box(
                 Modifier.size(60.dp).graphicsLayer { scaleX = 1f + 0.3f * glow; scaleY = 1f + 0.3f * glow; alpha = glow }
@@ -704,21 +717,13 @@ private fun FolderView(folder: FolderCell, cols: Int, rename: Boolean, onDismiss
 
 @Composable
 private fun SearchPill(modifier: Modifier, onClick: () -> Unit) {
-    val ctx = LocalContext.current
+    val ai = com.nexiloop.nexios.apps.ai.Ai.on
     Row(
-        modifier.fillMaxWidth().height(46.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.88f))
-            .pressable(scaleTo = 0.97f, onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.height(34.dp).liquid(17.dp).pressable(scaleTo = 0.95f, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Icon(Icons.Search, Color(0xFF496FFF), 24.dp, weight = 3f)
-        Spacer(Modifier.weight(1f))
-        Icon(Icons.Sparkle, Color(0xFF535062), 22.dp, Modifier.pressable {
-            Apps.all.firstOrNull { it.activity == "AiActivity" }?.let { Apps.launch(it, null) }
-        })
-        Spacer(Modifier.width(22.dp))
-        Icon(Icons.Qr, Color(0xFF26242D), 22.dp, Modifier.pressable {
-            ctx.startActivity(Intent(ctx, com.nexiloop.nexios.sys.LinkPairActivity::class.java))
-        })
+        Icon(if (ai) Icons.Sparkle else Icons.Search, Color.White, 15.dp)
+        T(if (ai) "Search or ask" else "Search", Nexi.type.label.copy(fontSize = 13.sp, fontWeight = FontWeight(600)), Color.White)
     }
 }
 
@@ -729,7 +734,9 @@ private fun Dock(cols: Int, modifier: Modifier, carried: String?, onMenu: (AppEn
         modifier
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
             .fillMaxWidth()
-            .height(86.dp),
+            .height(88.dp)
+            .liquid(34.dp)
+            .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -737,7 +744,7 @@ private fun Dock(cols: Int, modifier: Modifier, carried: String?, onMenu: (AppEn
             key(app.key) {
                 AppIcon(
                     app,
-                    Modifier.weight(1f).offset(y = (-3).dp).graphicsLayer { alpha = if (carried == app.key) 0f else 1f },
+                    Modifier.weight(1f).graphicsLayer { alpha = if (carried == app.key) 0f else 1f },
                     label = false,
                     onMenu = { onMenu(app, it) },
                 )
@@ -751,12 +758,14 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
     val p = drawer.progress
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var grouped by remember { mutableStateOf(Prefs.bool("drawer_groups", false)) }
+    var view by remember { mutableIntStateOf(Prefs.int("drawer_view", 0)) }
+    val grouped = view == 1
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
-    val list = remember(drawer.query, Apps.all.toList()) {
+    val matches = remember(drawer.query, Apps.all.toList()) {
         Apps.all.filter { it.label.contains(drawer.query.trim(), true) }
     }
+    val list = if (view == 2 && drawer.query.isBlank()) Apps.recent().ifEmpty { matches } else matches
     LaunchedEffect(grouped, drawer.query) { state.scrollToItem(0) }
     // Pulling the list down past its top drags the drawer closed.
     val pullClosed = remember {
@@ -796,14 +805,15 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
             .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.padding(top = 28.dp, bottom = 24.dp).height(40.dp).clip(CircleShape)
-            .background(Color(0x32FFFFFF)).padding(3.dp)) {
-            listOf("All", "Categories").forEachIndexed { index, text ->
-                val active = grouped == (index == 1)
-                Box(Modifier.width(96.dp).fillMaxHeight().clip(CircleShape)
-                    .background(if (active) Color.White else Color.Transparent)
-                    .pressable { grouped = index == 1; Prefs.set("drawer_groups", grouped) }, Alignment.Center) {
-                    T(text, Nexi.type.label, if (active) Color(0xFF1B1923) else Color.White)
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 14.dp)) {
+            T("App Library", Nexi.type.title.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight(660), letterSpacing = (-0.03).em), Color.White)
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("A–Z", "Categories", "Recent").forEachIndexed { index, text ->
+                    val active = view == index
+                    Box(Modifier.height(36.dp).then(if (active) Modifier.clip(CircleShape).background(Color.White) else Modifier.liquid(18.dp))
+                        .pressable(haptic = true) { view = index; Prefs.set("drawer_view", index) }.padding(horizontal = 16.dp), Alignment.Center) {
+                        T(text, Nexi.type.label, if (active) Color(0xFF14202E) else Color.White)
+                    }
                 }
             }
         }
@@ -825,7 +835,7 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
                         }
                     }
                 }
-                if (!grouped && drawer.query.isBlank() && LocalConfiguration.current.screenHeightDp >= 560) {
+                if (view == 0 && drawer.query.isBlank() && LocalConfiguration.current.screenHeightDp >= 560) {
                     Column(Modifier.width(25.dp).fillMaxHeight().padding(vertical = 10.dp),
                         verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
                         for (letter in 'A'..'Z') {
@@ -842,7 +852,7 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
         }
         Row(
             Modifier.widthIn(max = 540.dp).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp).fillMaxWidth().height(48.dp)
-                .clip(CircleShape).background(Color.White.copy(alpha = 0.22f)).padding(horizontal = 18.dp),
+                .liquid(25.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Search, Color.White.copy(alpha = 0.9f), 19.dp)
@@ -906,8 +916,7 @@ private fun PopMenu(menu: Menu, onDismiss: () -> Unit) {
                     val s = 0.86f + 0.14f * appear.floatValue * grow
                     scaleX = s; scaleY = s; alpha = appear.floatValue
                 }
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xF21A1C23))
+                .liquid(24.dp)
                 .padding(vertical = 6.dp),
         ) {
             menu.items.forEach { item ->
@@ -921,7 +930,7 @@ private fun PopMenu(menu: Menu, onDismiss: () -> Unit) {
 private fun HomeSheet(onWidgets: () -> Unit, onDismiss: () -> Unit) {
     val appear = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { AnimationState(0f).animateTo(1f, Motion.smooth()) { appear.floatValue = value } }
-    val current = Prefs.int("wallpaper", 0)
+    val current = Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER)
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f * appear.floatValue))
             .pointerInput(Unit) { detectTapGestures { onDismiss() } },
@@ -933,8 +942,7 @@ private fun HomeSheet(onWidgets: () -> Unit, onDismiss: () -> Unit) {
                 .padding(12.dp)
                 .fillMaxWidth()
                 .graphicsLayer { translationY = (1f - appear.floatValue) * 320.dp.toPx(); alpha = appear.floatValue }
-                .clip(Squircle(34.dp))
-                .background(Color(0x60332338))
+                .liquid(34.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(vertical = 18.dp),
         ) {

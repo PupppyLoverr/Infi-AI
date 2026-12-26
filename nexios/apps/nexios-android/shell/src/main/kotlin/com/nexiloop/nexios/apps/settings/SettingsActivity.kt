@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.settings
 
+import com.nexiloop.nexios.ui.liquid
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -425,7 +426,7 @@ private fun WallpaperPreview(res: Int, name: String, modifier: Modifier) {
 private fun LookPage(back: () -> Unit) {
     val c = Nexi.colors
     val ctx = LocalContext.current
-    val wall = Prefs.int("wallpaper", 5)
+    val wall = Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER)
     val accent = Prefs.int("accent", 0)
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -435,7 +436,7 @@ private fun LookPage(back: () -> Unit) {
                 listOf("Lock screen", "Home screen").forEachIndexed { index, name ->
                     Column(Modifier.weight(1f).clip(Squircle(24.dp)).background(c.surface).pressable {
                         if (index == 0) ctx.startActivity(Intent(ctx, com.nexiloop.nexios.lock.LockEditActivity::class.java))
-                        else scope.launch { scroll.animateScrollToItem(2) }
+                        else scope.launch { scroll.animateScrollToItem(4) }
                     }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(100.dp, 186.dp).clip(Squircle(18.dp)).background(c.textDim)) {
                             Apps.wallpapers.getOrNull(wall)?.let { WallpaperPreview(it.second, name, Modifier.fillMaxSize()) }
@@ -466,6 +467,23 @@ private fun LookPage(back: () -> Unit) {
                 }
             }
             Hint("Any photo can be a wallpaper: open it in Gallery and choose Set as wallpaper.")
+        }
+        group("Glass") {
+            val glass = com.nexiloop.nexios.ui.GlassStyle.on
+            Toggle("Use glass", glass, "Off gives solid panels and buttons everywhere") { Prefs.set("glass", it) }
+            if (glass) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(116.dp).clip(Squircle(22.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        com.nexiloop.nexios.ui.Backdrop.bitmap?.let { WallpaperPreview(Apps.wallpapers.getOrNull(wall)?.second ?: com.nexiloop.nexios.R.drawable.wall_drift, "", Modifier.fillMaxSize()) }
+                        Row(Modifier.liquid(24.dp).padding(horizontal = 22.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                            Icon(Icons.Sun, Color.White, 22.dp)
+                            T("How panels look", Nexi.type.headline, Color.White)
+                        }
+                    }
+                }
+                Segments(com.nexiloop.nexios.ui.GlassStyle.names, com.nexiloop.nexios.ui.GlassStyle.style) { Prefs.set("glass_style", it) }
+                Slide(Icons.Contrast, "Tint: clear to solid", com.nexiloop.nexios.ui.GlassStyle.tint / 100f) { Prefs.set("glass_tint", (it * 100).toInt()) }
+            }
         }
         group("Home screen") {
             Segments(listOf("4 columns", "5 columns"), Prefs.int("columns", 4) - 4) { Prefs.set("columns", it + 4) }
@@ -698,7 +716,13 @@ private fun PrivacyPage(back: () -> Unit, go: (Page) -> Unit) {
     val using = Privacy.Sensor.entries.associateWith { Privacy.active[it].orEmpty() }
     LaunchedEffect(using) { history = withContext(Dispatchers.IO) { Privacy.history() } }
     var clip by remember { mutableStateOf(SettingsData.secure("clipboard_show_access_notifications", 1) == 1) }
+    val ctx = LocalContext.current
     Screen("Privacy", back) {
+        group("Nexi AI") {
+            Toggle("Use Nexi AI", com.nexiloop.nexios.apps.ai.Ai.on, if (com.nexiloop.nexios.apps.ai.Ai.on) "Asks before it acts. Uses the provider you chose" else "Off everywhere. Nothing is sent to any provider", Icons.Sparkle, Color(0xFF6C63FF)) {
+                com.nexiloop.nexios.apps.ai.Ai.enable(ctx, it)
+            }
+        }
         group("Access for all apps") {
             Toggle("Camera", !Privacy.cameraBlocked, if (Privacy.cameraBlocked) "Off: no app can open the camera" else "Apps with permission can use it", Icons.Camera, Color(0xFF34B36B)) { Privacy.block(Privacy.Sensor.Camera, !it) }
             Toggle("Microphone", !Privacy.micBlocked, if (Privacy.micBlocked) "Off: apps hear silence" else "Apps with permission can use it", Icons.Mic, Color(0xFFFF9F2E)) { Privacy.block(Privacy.Sensor.Mic, !it) }

@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.sys
 
+import com.nexiloop.nexios.ui.liquid
 import android.app.Notification
 import android.content.Intent
 import android.provider.Settings
@@ -82,7 +83,6 @@ import com.nexiloop.nexios.ui.pressable
 import kotlinx.coroutines.launch
 import java.util.Date
 
-private val Tile: Color @Composable get() = if (Nexi.colors.dark) Color(0x72120F1D) else Color(0x40120F1D)
 
 @Composable
 fun PanelContent() {
@@ -170,7 +170,7 @@ private fun PanelHeader() {
             T(DateFormat.format("EEE d MMM", now).toString(), Nexi.type.headline, Color.White, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (PanelState.page == PanelState.CONTROLS) RoundAction(Icons.Sparkle) {
+            if (PanelState.page == PanelState.CONTROLS && com.nexiloop.nexios.apps.ai.Ai.on) RoundAction(Icons.Sparkle) {
                 PanelState.close()
                 com.nexiloop.nexios.apps.ai.AiActivity.askScreen(ctx)
             }
@@ -192,7 +192,7 @@ private fun launch(ctx: android.content.Context, intent: Intent) {
 
 @Composable
 private fun RoundAction(icon: NexiIcon, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(Tile).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).liquid(40.dp).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, Color.White, 19.dp)
     }
 }
@@ -227,7 +227,7 @@ private fun ControlsPage() {
                 Level(Sys.volume, if (Sys.volume <= .01f) Icons.Mute else Icons.Volume, Nexi.colors.accent, Modifier.width(cell), Sys::changeVolume)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Row(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
+                Row(Modifier.weight(1f).height(66.dp).liquid(24.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf(Icons.Bell, Icons.Vibrate, Icons.Mute).forEachIndexed { index, icon ->
                         val active = Sys.ringer == 2 - index
@@ -323,10 +323,9 @@ private fun ControlsPage() {
 @Composable
 private fun WideTile(icon: NexiIcon, title: String, state: String, on: Boolean, modifier: Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = Nexi.colors
-    val bg = Tile
     val fg = Color.White
     Row(
-        modifier.clip(RoundedCornerShape(24.dp)).background(bg).pressable(haptic = true, onLongClick = onLong, onClick = onClick).padding(horizontal = 11.dp),
+        modifier.liquid(24.dp).pressable(haptic = true, onLongClick = onLong, onClick = onClick).padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -343,9 +342,9 @@ private fun WideTile(icon: NexiIcon, title: String, state: String, on: Boolean, 
 @Composable
 private fun RoundTile(icon: NexiIcon, label: String, on: Boolean, cell: Dp, onClick: () -> Unit) {
     val c = Nexi.colors
-    val bg by animateColorAsState(if (on) Color.White else Tile, Motion.snappy(), label = "round")
+    val lit by animateColorAsState(if (on) Color.White else Color.Transparent, Motion.snappy(), label = "round")
     Column(Modifier.width(cell), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size((cell - 13.dp).coerceAtMost(66.dp)).clip(Squircle(22.dp)).background(bg).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size((cell - 13.dp).coerceAtMost(66.dp)).liquid(40.dp).background(lit).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
             Icon(icon, if (on) c.accent else Color.White, 25.dp)
         }
         T(label, Nexi.type.caption, Color.White, maxLines = 1)
@@ -354,7 +353,7 @@ private fun RoundTile(icon: NexiIcon, label: String, on: Boolean, cell: Dp, onCl
 
 @Composable
 private fun Level(value: Float, icon: NexiIcon, tint: Color, modifier: Modifier, set: (Float) -> Unit) {
-    Box(modifier.fillMaxHeight().clip(RoundedCornerShape(25.dp)).background(Tile)
+    Box(modifier.fillMaxHeight().liquid(25.dp)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
@@ -377,7 +376,7 @@ private fun MediaCard(modifier: Modifier) {
         if (Media.active) Media.open() else launch(ctx, Intent(ctx, com.nexiloop.nexios.apps.music.MusicActivity::class.java))
     }
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(25.dp)).background(Tile).pressable(scaleTo = .98f) { open() }
+        modifier.fillMaxHeight().liquid(25.dp).pressable(scaleTo = .98f) { open() }
             .padding(horizontal = 15.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -424,13 +423,13 @@ private fun NotificationsPage() {
     val (silent, regular) = list.partition { NotifStore.silent(it.key) }
     Column(Modifier.fillMaxSize()) {
         if (live != null) BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)).background(Color(0xBB080710))) {
+            .liquid(24.dp)) {
             IslandExpanded(live, maxWidth)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             T("Notifications", Nexi.type.title, Color.White, Modifier.weight(1f))
             if (list.any { it.isClearable }) {
-                Box(Modifier.clip(CircleShape).background(Tile).pressable(haptic = true) { NotifService.instance?.cancelAllNotifications() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Box(Modifier.liquid(40.dp).pressable(haptic = true) { NotifService.instance?.cancelAllNotifications() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
                     T("Clear all", Nexi.type.label, Color.White)
                 }
             }
@@ -488,8 +487,7 @@ fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, 
                 translationX = offset.value
                 alpha = 1f - (kotlin.math.abs(offset.value) / widthPx).coerceIn(0f, 1f) * 0.8f
             }
-            .clip(RoundedCornerShape(21.dp))
-            .background(c.surface.copy(alpha = .86f))
+            .liquid(24.dp, light = !c.dark)
             .pointerInput(sbn.key) {
                 detectHorizontalDragGestures(
                     onDragEnd = {

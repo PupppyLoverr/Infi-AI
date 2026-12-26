@@ -18,7 +18,11 @@
 
 - Hold an icon and drag it to move it. Drop one app on another to make a folder.
 - Hold an empty part of the home screen to add widgets.
-- Hold the clock on the lock screen to change its style, colour and shortcuts.
+- **Search or ask** on the home screen finds apps, contacts, songs and files, then offers the web and Nexi AI.
+- Hold the clock on the lock screen to edit it. Drag the clock to move it. The tabs change its style,
+  size, colour, effects, widgets, buttons and alerts.
+- **Depth**, under Effects, puts the scenery in front of the clock. It works on the Summit wallpaper.
+- Settings, Personalisation, **Glass** turns glass off everywhere, or changes its style and tint.
 - Settings, Personalisation has wallpapers, accent colours, and light and dark themes.
 
 ## Calls and texts
@@ -31,7 +35,7 @@ On a phone these need a working SIM and a compatible modem. In the emulator, use
 
 ## Two apps at once
 
-Open recent apps. The two buttons on a card start split view or a floating window.
+Open recent apps. **Split** and **Window** act on the card in the middle.
 
 ## Island
 
@@ -41,7 +45,7 @@ or hold for controls. Drag text onto it to carry it to another app.
 ## Nexi AI
 
 Open the Nexi AI app and choose Anthropic, OpenAI, OpenRouter or a custom address, then enter your
-own key. The provider may charge you. The spark button in the control centre asks about the app on
+own key. To remove Nexi AI from the whole phone, turn it off in Settings, Privacy. The provider may charge you. The spark button in the control centre asks about the app on
 screen.
 
 ## Connect a computer

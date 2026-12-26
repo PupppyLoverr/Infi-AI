@@ -175,9 +175,9 @@ fun Choice(title: String, options: List<String>, selected: Int, onDismiss: () ->
 }
 
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, hint: String, password: Boolean = false, modifier: Modifier = Modifier) {
+fun Field(value: String, onChange: (String) -> Unit, hint: String, password: Boolean = false, modifier: Modifier = Modifier, fill: Color = Nexi.colors.surface) {
     val c = Nexi.colors
-    Box(modifier.fillMaxWidth().height(52.dp).clip(Squircle(16.dp)).background(c.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.fillMaxWidth().height(52.dp).clip(Squircle(16.dp)).background(fill).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
         if (value.isEmpty()) T(hint, Nexi.type.body, c.textFaint)
         BasicTextField(
             value, onChange, Modifier.fillMaxWidth(), singleLine = true,

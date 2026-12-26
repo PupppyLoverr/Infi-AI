@@ -87,6 +87,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.MANAGE_ROLE_HOLDERS" tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.CAPTURE_VIDEO_OUTPUT" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.READ_CLIPBOARD_IN_BACKGROUND" tools:ignore="ProtectedPermissions" />
@@ -164,10 +165,21 @@
             </intent-filter>
         </activity>
         <activity android:name=".apps.connect.PhoneActivity" android:label="Phone" android:exported="true"
-            android:icon="@drawable/nexi_phone" android:taskAffinity="com.nexiloop.nexios.phone">
+            android:icon="@drawable/nexi_phone" android:taskAffinity="com.nexiloop.nexios.phone" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
             </intent-filter>
         </activity>
         <activity android:name=".apps.connect.MessagesActivity" android:label="Messages" android:exported="true"
@@ -409,6 +421,19 @@
         <receiver android:name=".apps.clock.ClockReceiver" android:exported="false" />
 
         <service android:name=".sys.ShellService" android:exported="false" />
+
+        <service android:name=".apps.call.CallService" android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".apps.call.CallAction" android:exported="false" />
+        <activity android:name=".apps.call.CallActivity" android:label="Call" android:exported="false"
+            android:icon="@drawable/nexi_phone" android:taskAffinity="com.nexiloop.nexios.call" android:launchMode="singleInstance"
+            android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density" />
 
         <service
             android:name=".sys.NotifService"

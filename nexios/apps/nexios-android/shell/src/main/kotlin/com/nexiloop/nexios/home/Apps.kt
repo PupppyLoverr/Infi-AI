@@ -72,6 +72,7 @@ object Apps {
         val list = launcher.getActivityList(null, Process.myUserHandle())
             .filter { it.componentName.packageName != ctx.packageName || it.componentName.className.endsWith("HomeActivity").not() }
             .filter { it.componentName.packageName !in replaced }
+            .filter { com.nexiloop.nexios.apps.ai.Ai.on || !it.componentName.className.endsWith(".AiActivity") }
             .map { AppEntry(it.label.toString(), it.componentName) }
             .sortedBy { it.label.lowercase() }
         all.clear()
@@ -123,7 +124,11 @@ object Apps {
     /** Root view of the home screen; launch animations grow out of it. */
     var host: java.lang.ref.WeakReference<android.view.View>? = null
 
+    /** Most recently opened apps, newest first. */
+    fun recent(): List<AppEntry> = Prefs.string("recent_apps", "").split('\n').mapNotNull(::byKey)
+
     fun launch(app: AppEntry, from: Rect?) {
+        Prefs.set("recent_apps", (listOf(app.key) + Prefs.string("recent_apps", "").split('\n').filter { it != app.key }).take(12).joinToString("\n"))
         val view = host?.get()
         val opts = if (from != null && view != null) ActivityOptions.makeClipRevealAnimation(view, from.left, from.top, from.width(), from.height()) else null
         try {
@@ -162,10 +167,13 @@ object Apps {
         ).distinct()
     }
 
+    /** Index of the wallpaper a new phone starts with. */
+    const val DEFAULT_WALLPAPER = 7
+
     val wallpapers = listOf(
         "Aurora" to R.drawable.wall_aurora, "Ember" to R.drawable.wall_ember, "Tide" to R.drawable.wall_tide,
         "Mist" to R.drawable.wall_mist, "Graphite" to R.drawable.wall_graphite,
-        "Rose" to R.drawable.wall_rose, "Summit" to R.drawable.wall_peak,
+        "Rose" to R.drawable.wall_rose, "Summit" to R.drawable.wall_peak, "Drift" to R.drawable.wall_drift,
     )
 
     fun applyWallpaper(index: Int) {
@@ -180,7 +188,7 @@ object Apps {
 
     /** First boot: replace the stock wallpaper with ours. */
     private fun ensureWallpaper() {
-        if (Prefs.int("wallpaper", -1) == -1) applyWallpaper(5)
+        if (Prefs.int("wallpaper", -1) == -1) applyWallpaper(DEFAULT_WALLPAPER)
     }
 
     fun openSettings() = try {

@@ -212,7 +212,7 @@ private fun NotesApp(open: Long?, onOpen: (Long?) -> Unit) {
 private fun NoteList(onOpen: (Long) -> Unit) {
     val c = Nexi.colors
     var query by remember { mutableStateOf("") }
-    var single by remember { mutableStateOf(com.nexiloop.nexios.ui.Prefs.bool("notes_list", false)) }
+    var single by remember { mutableStateOf(com.nexiloop.nexios.ui.Prefs.bool("notes_list", true)) }
     val q = query.trim()
     val notes = remember(Notes.all, q) {
         Notes.all.filter { q.isEmpty() || it.title.contains(q, true) || it.body.contains(q, true) }
@@ -229,37 +229,50 @@ private fun NoteList(onOpen: (Long) -> Unit) {
                     com.nexiloop.nexios.ui.Prefs.set("notes_list", single)
                 }
             }
-            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(c.surface)
-                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Search, c.textDim, 20.dp)
-                Box(Modifier.weight(1f).padding(start = 10.dp)) {
-                    if (query.isEmpty()) T("Search notes", Nexi.type.body, c.textFaint)
-                    BasicTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        textStyle = Nexi.type.body.copy(color = c.text), cursorBrush = SolidColor(c.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
-                }
-                if (query.isNotEmpty()) Icon(Icons.Close, c.textDim, 20.dp, Modifier.pressable { query = "" })
-            }
+            com.nexiloop.nexios.ui.SearchField(query, { query = it }, "Search notes", Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(10.dp))
             when {
                 notes.isEmpty() && q.isNotEmpty() -> Empty(Icons.Search, "Nothing found", "No notes contain \"$q\"")
                 notes.isEmpty() -> Empty(Icons.Note, "No notes yet", "Tap + to write your first one")
                 else -> LazyVerticalStaggeredGrid(
-                    if (single) StaggeredGridCells.Fixed(1) else StaggeredGridCells.Adaptive(158.dp), Modifier.fillMaxSize(),
+                    StaggeredGridCells.Adaptive(158.dp), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 130.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
                 ) {
                     val pinned = notes.count { it.pinned }
                     if (pinned > 0) item(span = StaggeredGridItemSpan.FullLine, key = "h1") { T("Pinned", Nexi.type.caption, c.textDim, Modifier.padding(start = 6.dp, top = 6.dp)) }
                     items(notes.take(pinned), key = { it.id }) { Card(it) { onOpen(it.id) } }
-                    if (pinned > 0 && pinned < notes.size) item(span = StaggeredGridItemSpan.FullLine, key = "h2") { T("Others", Nexi.type.caption, c.textDim, Modifier.padding(start = 6.dp, top = 10.dp)) }
-                    items(notes.drop(pinned), key = { it.id }) { Card(it) { onOpen(it.id) } }
+                    if (pinned > 0 && pinned < notes.size) item(span = StaggeredGridItemSpan.FullLine, key = "h2") { T("All notes", Nexi.type.caption, c.textDim, Modifier.padding(start = 6.dp, top = 10.dp)) }
+                    val rest = notes.drop(pinned)
+                    if (single) item(span = StaggeredGridItemSpan.FullLine, key = "list") {
+                        Column(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
+                            rest.forEachIndexed { i, n ->
+                                if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(.6.dp).background(c.stroke))
+                                Line(n) { onOpen(n.id) }
+                            }
+                        }
+                    } else items(rest, key = { it.id }) { Card(it) { onOpen(it.id) } }
                 }
             }
         }
         Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(22.dp)) {
             RoundButton(Icons.Plus, c.accent, c.onAccent, 64.dp) { onOpen(Notes.create().id) }
         }
+    }
+}
+
+@Composable
+private fun Line(n: Note, onClick: () -> Unit) {
+    val c = Nexi.colors
+    val text = n.plain.lines().filter { it.isNotBlank() }
+    Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (n.color > 0) Box(Modifier.padding(end = 12.dp).size(8.dp).clip(CircleShape).background(noteTints[n.color.coerceIn(noteTints.indices)]))
+        Column(Modifier.weight(1f)) {
+            T(n.title.ifBlank { text.firstOrNull() ?: "Note" }, Nexi.type.headline, maxLines = 1)
+            val preview = text.drop(if (n.title.isBlank()) 1 else 0).joinToString(", ")
+            if (preview.isNotEmpty()) T(preview, Nexi.type.label, c.textDim, Modifier.padding(top = 2.dp), maxLines = 1)
+        }
+        T(ago(n.modified), Nexi.type.label, c.textDim, Modifier.padding(start = 12.dp))
     }
 }
 

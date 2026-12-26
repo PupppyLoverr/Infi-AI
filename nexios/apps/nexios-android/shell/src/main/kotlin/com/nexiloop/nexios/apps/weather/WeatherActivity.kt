@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +60,12 @@ private fun symbol(code: Int) = when (code) {
 }
 
 private fun Double.degrees() = "${roundToInt()}°"
-private val glass = Color(0x670D2643)
+private fun Modifier.pane(corner: androidx.compose.ui.unit.Dp): Modifier {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner)
+    return clip(shape).background(glass).then(if (!com.nexiloop.nexios.ui.GlassStyle.on) Modifier else
+        Modifier.border(.8.dp, Brush.linearGradient(listOf(Color.White.copy(.45f), Color.White.copy(.08f), Color.White.copy(.24f))), shape))
+}
+private val glass get() = if (com.nexiloop.nexios.ui.GlassStyle.on) Color(0x4D12304D) else com.nexiloop.nexios.ui.GlassStyle.Solid
 
 fun currentTemperature(now: Long): String {
     val age = now / 3600000 - Prefs.int("weather_hour", 0)
@@ -107,8 +113,8 @@ class WeatherActivity : ComponentActivity() {
             try {
                 val response = withContext(Dispatchers.IO) {
                     getJson("https://api.open-meteo.com/v1/forecast?latitude=${location.getDouble("latitude")}" +
-                        "&longitude=${location.getDouble("longitude")}&timezone=auto&current=temperature_2m,weather_code" +
-                        "&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min")
+                        "&longitude=${location.getDouble("longitude")}&timezone=auto&current=temperature_2m,weather_code,wind_speed_10m" +
+                        "&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max")
                 }
                 val temp = response.getJSONObject("current").getDouble("temperature_2m").degrees()
                 response.getJSONObject("daily")
@@ -138,7 +144,7 @@ class WeatherActivity : ComponentActivity() {
                     else Spacer(Modifier.width(46.dp))
                 }
                 if (search) {
-                    Field(query, { query = it.take(100) }, "Search for a city")
+                    Field(query, { query = it.take(100) }, "Search for a city", fill = glass)
                     T("City searches go to Open-Meteo. No GPS access needed.", Nexi.type.label, Color.White)
                     results.forEach { result ->
                         Row(Modifier.fillMaxWidth().clip(Squircle(22.dp)).background(glass).pressable {
@@ -170,25 +176,49 @@ private fun Forecast(data: JSONObject) {
     val temp = current.getDouble("temperature_2m").degrees()
     T(temp, Nexi.type.display.copy(fontSize = 98.sp, lineHeight = 106.sp, fontWeight = FontWeight(400)))
     T(condition(current.getInt("weather_code")) + "  ·  " + now.format(DateTimeFormatter.ofPattern("EEE HH:mm")), Nexi.type.headline)
-    Spacer(Modifier.height(48.dp))
-    Row(Modifier.fillMaxWidth().clip(Squircle(28.dp)).background(glass).padding(vertical = 20.dp)) {
-        for (i in now.hour until now.hour + 5) {
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                T(if (i == now.hour) "Now" else "%02d:00".format(i % 24), Nexi.type.label)
-                Icon(symbol(hourly.getJSONArray("weather_code").getInt(i)), Color.White, 23.dp)
+    val highs = daily.getJSONArray("temperature_2m_max")
+    val lows = daily.getJSONArray("temperature_2m_min")
+    val days = daily.getJSONArray("time").length()
+    T("High ${highs.getDouble(0).degrees()}   Low ${lows.getDouble(0).degrees()}", Nexi.type.body)
+    Spacer(Modifier.height(26.dp))
+    Row(Modifier.fillMaxWidth().pane(28.dp).padding(vertical = 18.dp, horizontal = 6.dp)) {
+        for (i in now.hour until now.hour + 6) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(if (i == now.hour) "Now" else "%02d".format(i % 24), Nexi.type.label)
+                Icon(symbol(hourly.getJSONArray("weather_code").getInt(i)), Color.White, 22.dp)
                 T(hourly.getJSONArray("temperature_2m").getDouble(i).degrees(), Nexi.type.headline)
             }
         }
     }
-    Column(Modifier.fillMaxWidth().clip(Squircle(28.dp)).background(glass).padding(horizontal = 20.dp, vertical = 10.dp)) {
-        for (i in 0 until daily.getJSONArray("time").length()) {
+    val coldest = (0 until days).minOf { lows.getDouble(it) }
+    val span = ((0 until days).maxOf { highs.getDouble(it) } - coldest).coerceAtLeast(1.0)
+    Column(Modifier.fillMaxWidth().pane(28.dp).padding(horizontal = 18.dp, vertical = 8.dp)) {
+        for (i in 0 until days) {
             val day = LocalDate.parse(daily.getJSONArray("time").getString(i))
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                T(if (i == 0) "Today" else day.format(DateTimeFormatter.ofPattern("EEEE")), modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(if (i == 0) "Today" else day.format(DateTimeFormatter.ofPattern("EEEE")), modifier = Modifier.width(108.dp), maxLines = 1)
                 Icon(symbol(daily.getJSONArray("weather_code").getInt(i)), Color.White, 20.dp)
-                val hi = daily.getJSONArray("temperature_2m_max").getDouble(i).degrees()
-                val lo = daily.getJSONArray("temperature_2m_min").getDouble(i).degrees()
-                T("$hi  /  $lo", modifier = Modifier.padding(start = 25.dp))
+                T(lows.getDouble(i).degrees(), Nexi.type.body, Color.White.copy(.75f), Modifier.width(48.dp), align = androidx.compose.ui.text.style.TextAlign.End)
+                androidx.compose.foundation.Canvas(Modifier.weight(1f).padding(horizontal = 12.dp).height(5.dp)) {
+                    val round = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(.2f), cornerRadius = round)
+                    val from = ((lows.getDouble(i) - coldest) / span * size.width).toFloat()
+                    val to = ((highs.getDouble(i) - coldest) / span * size.width).toFloat()
+                    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF7ED3C4), Color(0xFFF6C65B)), 0f, size.width),
+                        androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size((to - from).coerceAtLeast(size.height), size.height), round)
+                }
+                T(highs.getDouble(i).degrees(), Nexi.type.body, modifier = Modifier.width(36.dp), align = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+    }
+    val wind = current.optDouble("wind_speed_10m")
+    val uv = daily.optJSONArray("uv_index_max")?.optDouble(0) ?: Double.NaN
+    if (!wind.isNaN() && !uv.isNaN()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        val level = when { uv < 3 -> "Low"; uv < 6 -> "Moderate"; uv < 8 -> "High"; uv < 11 -> "Very high"; else -> "Extreme" }
+        listOf(Triple(Icons.Navigation, "Wind", "${wind.roundToInt()} km/h"), Triple(Icons.Sun, "UV index", "${uv.roundToInt()} $level")).forEach { (icon, name, value) ->
+            Column(Modifier.weight(1f).pane(24.dp).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, Color.White, 15.dp); T(name, Nexi.type.label, modifier = Modifier.padding(start = 6.dp)) }
+                T(value, Nexi.type.title, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
             }
         }
     }

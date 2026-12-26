@@ -45,10 +45,19 @@ import java.util.Date
 private data class Contact(val id: Long, val name: String, val number: String, val favourite: Boolean)
 private data class Call(val number: String, val name: String, val kind: Int, val date: Long)
 private data class TextMessage(val id: Long, val thread: Long, val address: String, val body: String, val date: Long, val sent: Boolean)
-private fun stamp(date: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(date))
+/** The time today, the weekday this week, then the date. */
+private fun stamp(date: Long): String {
+    val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.Instant.ofEpochMilli(date).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), java.time.LocalDate.now())
+    return when (days) {
+        0L -> DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(date))
+        1L -> "Yesterday"
+        in 2L..6L -> java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(Date(date))
+        else -> DateFormat.getDateInstance(DateFormat.SHORT).format(Date(date))
+    }
+}
 
 private enum class Page(val label: String, val icon: NexiIcon) {
-    Dial("Phone", Icons.Phone), Contacts("Contacts", Icons.User), Favourites("Favourites", Icons.Star)
+    Dial("Dial", Icons.Grid), Contacts("Contacts", Icons.User), Favourites("Favourites", Icons.Star)
 }
 
 class PhoneActivity : ConnectActivity()
@@ -76,7 +85,12 @@ abstract class ConnectActivity : ComponentActivity() {
         super.onNewIntent(intent)
         take(intent)
     }
-    private fun take(intent: Intent) { intent.getLongExtra(TextReceiver.THREAD, -1L).takeIf { it >= 0 }?.let { requested = it } }
+    /** A number passed in by another app, shown on the keypad ready to call. */
+    private var asked by mutableStateOf<String?>(null)
+    private fun take(intent: Intent) {
+        intent.data?.takeIf { it.scheme == "tel" }?.let { asked = it.schemeSpecificPart }
+        intent.getLongExtra(TextReceiver.THREAD, -1L).takeIf { it >= 0 }?.let { requested = it }
+    }
 
     override fun onResume() { super.onResume(); refresh++ }
 
@@ -99,7 +113,8 @@ abstract class ConnectActivity : ComponentActivity() {
             callPermission.launch(CALL_PHONE)
             return
         }
-        open(Intent(if (emergency) Intent.ACTION_DIAL else Intent.ACTION_CALL, Uri.fromParts("tel", number, null)))
+        open(Intent(if (emergency) Intent.ACTION_DIAL else Intent.ACTION_CALL, Uri.fromParts("tel", number, null))
+            .apply { if (emergency) setPackage(getSystemService(android.telecom.TelecomManager::class.java).systemDialerPackage) })
     }
 
     private fun send(number: String, body: String, sent: () -> Unit) {
@@ -193,10 +208,27 @@ abstract class ConnectActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun Conversation(name: String, text: String, time: String, open: () -> Unit) {
+        val c = Nexi.colors
+        val tint = AccentPresets[Math.floorMod(name.hashCode(), AccentPresets.size)]
+        Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f, onClick = open).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(tint.copy(alpha = .16f)), Alignment.Center) { T(name.take(1).uppercase(), Nexi.type.headline, tint) }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T(name, Nexi.type.headline, modifier = Modifier.weight(1f), maxLines = 1)
+                    T(time, Nexi.type.label, c.textDim, Modifier.padding(start = 10.dp))
+                }
+                T(text, Nexi.type.label, c.textDim, Modifier.padding(top = 2.dp), maxLines = 1)
+            }
+        }
+    }
+
+    @Composable
     private fun Dialler() {
         val c = Nexi.colors
         var page by rememberSaveable { mutableStateOf(if (this is ContactsActivity) Page.Contacts else Page.Dial) }
         var number by rememberSaveable { mutableStateOf("") }
+        LaunchedEffect(asked) { asked?.let { number = it; page = Page.Dial; asked = null } }
         var search by rememberSaveable { mutableStateOf("") }
         val layout = androidx.compose.ui.platform.LocalConfiguration.current
         val wide = layout.screenWidthDp >= 660 && page == Page.Dial
@@ -213,7 +245,7 @@ abstract class ConnectActivity : ComponentActivity() {
                                 if (calls.isEmpty()) item { Item("No recent calls", "Use the keypad to dial a number", Icons.Phone) }
                                 items(calls) { call ->
                                     val kind = when (call.kind) { Calls.MISSED_TYPE -> "Missed"; Calls.OUTGOING_TYPE -> "Outgoing"; else -> "Incoming" }
-                                    Person(call.name.ifBlank { if (call.number.isBlank()) "Unknown" else nameOf(call.number) }, "$kind · ${stamp(call.date)}",
+                                    Person(call.name.ifBlank { if (call.number.isBlank()) "Unknown" else nameOf(call.number) }, "${stamp(call.date)} · $kind",
                                         Icons.Message, { compose(call.number) }) { number = call.number }
                                 }
                             }
@@ -230,7 +262,7 @@ abstract class ConnectActivity : ComponentActivity() {
                         keypad()
                     }
                 } else {
-                    Field(search, { search = it }, "Search contacts")
+                    SearchField(search, { search = it }, "Search contacts")
                     Spacer(Modifier.height(12.dp))
                     Access(READ_CONTACTS, "Your contacts", "Show names and numbers saved on this phone.") {
                         val contacts = rows(Phone.CONTENT_URI, arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.STARRED),
@@ -249,16 +281,7 @@ abstract class ConnectActivity : ComponentActivity() {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(c.surface).padding(vertical = 8.dp)) {
-                Page.entries.forEach { item ->
-                    val color = if (item == page) c.accent else c.textDim
-                    Column(Modifier.weight(1f).pressable { page = item; search = "" }.padding(5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(item.icon, color, 22.dp)
-                        T(item.label, Nexi.type.caption, color)
-                    }
-                }
-            }
+            TabBar(Page.entries.map { it.icon to it.label }, page.ordinal, Modifier.align(Alignment.CenterHorizontally)) { page = Page.entries[it]; search = "" }
         }
         selected?.let { person ->
             BackHandler { selected = null }
@@ -342,8 +365,8 @@ abstract class ConnectActivity : ComponentActivity() {
         }
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(18.dp)) {
             if (thread == null) {
-                Header("Messages", Icons.Plus) { writing = true }
-                Field(query, { query = it }, "Search messages")
+                Header("Messages", Icons.Edit) { writing = true }
+                SearchField(query, { query = it }, "Search messages")
                 Spacer(Modifier.height(12.dp))
             }
             Access(READ_SMS, "Messages on this phone", "Allow SMS access to read and send texts here.") {
@@ -356,10 +379,10 @@ abstract class ConnectActivity : ComponentActivity() {
                 if (selected.isEmpty()) {
                     LaunchedEffect(messages) { if (messages.isNotEmpty()) thread = null }
                     val conversations = messages.filter { it.address.contains(query, true) || it.body.contains(query, true) }.distinctBy { it.thread }
-                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
-                        if (conversations.isEmpty()) item { Item("No messages", "Tap + to start a conversation", Icons.Message) }
+                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                        if (conversations.isEmpty()) item { Item("No messages", "Tap the pencil to start a conversation", Icons.Message) }
                         items(conversations, key = { it.thread }) { m ->
-                            Person(nameOf(m.address), m.body, Icons.ChevronRight, { thread = m.thread }) { thread = m.thread }
+                            Conversation(nameOf(m.address), m.body.replace('\n', ' '), stamp(m.date)) { thread = m.thread }
                         }
                     }
                     T("Picture messages open in Android Messages", Nexi.type.caption, c.textDim,

@@ -141,38 +141,12 @@ private fun ClockApp(tab: Int, onTab: (Int) -> Unit) {
                 }
             }
         }
-        TabBar(tab, onTab, Modifier.align(Alignment.BottomCenter))
+        com.nexiloop.nexios.ui.TabBar(listOf(Icons.Alarm to "Alarm", Icons.Globe to "World", Icons.Stopwatch to "Stopwatch", Icons.Timer to "Timer"),
+            tab, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), onTab)
         editing?.let { a -> AlarmEditor(a) { editing = null } }
         if (addingCity) CityPicker { addingCity = false }
     }
 }
-
-@Composable
-private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier) {
-    val c = Nexi.colors
-    val tabs = listOf(Icons.Alarm to "Alarm", Icons.Globe to "World", Icons.Stopwatch to "Stopwatch", Icons.Timer to "Timer")
-    Row(
-        modifier.navigationBarsPadding().padding(bottom = 14.dp).height(64.dp).clip(CircleShape).background(c.surfaceHigh).padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEachIndexed { i, (icon, label) ->
-            val on by animateFloatAsState(if (i == tab) 1f else 0f, Motion.snappy(), label = "tab")
-            Row(
-                Modifier.height(52.dp).clip(CircleShape).background(c.accent.copy(alpha = on)).pressable(scaleTo = 0.92f) { onTab(i) }
-                    .padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon, if (i == tab) c.onAccent else c.textDim, 22.dp)
-                if (i == tab) {
-                    Spacer(Modifier.width(8.dp))
-                    T(label, Nexi.type.label, c.onAccent)
-                }
-            }
-        }
-    }
-}
-
-
 
 // ---- Alarm ----
 
