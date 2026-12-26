@@ -22,29 +22,29 @@ Debian 13 (trixie) + Cutefish. Size, RAM and CPU figures are goals, reported as 
 | Agent sandboxes | `nexiloop-agent-vm`: Linux, Omarchy (its ISO), Windows 11 (user's ISO, TPM + Secure Boot), macOS (Apple hosts only); screen, input, guest shell, exchange folder, build cache, snapshots, network on/off, human takeover/handback; agents drive it through the computer-use MCP, which refuses view/takeover/handback | Linux guest booted and driven locally |
 | vouy | Setup Assistant opt-in per capability; Settings → Privacy → vouy (revocable, Stop, offline); audit log; Terminal provider, Spotlight, shortcut, Files "Ask vouy", Hi-Fi page agent, Agent Desktop MCP. No service, no autostart, no host shell or admin rights | wrapper run locally |
 
-## Release candidate
+## Release
 
-Built from `16a4393c4` in [CI run 51985785441](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51985785441); both ISOs re-checked against their `.sha256` after download.
+Built from `341546e48` in [CI run 52011646086](https://github.com/PupppyLoverr/Infi-AI/actions/runs/52011646086) (packages: run 52011613615); both ISOs re-checked against their `.sha256` after download.
 
 | ISO | Size | SHA-256 |
 |---|---|---|
-| amd64 | 1,020,264,448 B (973 MiB) | `7025c9f2997406e6fabf3555831770cfef2db6d3fb2abd9deb3777941e86d0c1` |
-| arm64 | 1,039,568,896 B (991 MiB) | `a92c470d50e478ed03823643e302e2b8059548a9d8cba3f9aa63ee9dc28b11ac` |
+| amd64 | 1,028,653,056 B (981 MiB) | `65adec5209b4e5b75f8725fa5abf2877e6eb9e5112623f5f612e2929852eb2c5` |
+| arm64 | 1,047,601,152 B (999 MiB) | `b67bfc457e937f2cbe6f0d5d31a391a4d94e06e6cf98c9757b54b6f0ab8085f7` |
 
-- amd64 UEFI install (KVM, real installer service): PASS in 49.8 s; root LUKS2; installed boot asks for the
-  passphrase at GRUB and reaches the login screen; installed root 2,243 MB.
-- arm64 (QEMU `virt`, AAVMF, TCG, `-cpu cortex-a72 -smp 2 -icount shift=1,sleep=off`): live desktop and installer
-  reached. With `-cpu max -smp 4` it stayed on the boot splash. Emulation only.
-- No nL Intelligence or Canvas package in either manifest.
-- Desktop scenarios (amd64, KVM, software rendering): all sets passed, idle desktop in 11 s.
+- amd64 UEFI install (KVM, real installer service): PASS in 40.2 s; root LUKS2; firewall enabled at boot on the
+  installed disk; installed boot asks for the passphrase at GRUB and reaches the login screen; installed root 2,263 MB.
+- Desktop scenarios (amd64, KVM, software rendering): every set passed.
+- arm64 (QEMU `virt`, AAVMF, TCG, `-cpu cortex-a72 -smp 2 -icount shift=1,sleep=off`): live desktop reached.
+  With `-cpu max -smp 4` it stayed on the boot splash. Emulation only.
+- vouy 0.1.42 and libsecret-tools in both package manifests; no nL Intelligence or Canvas package.
 
 ## Measurements against the goals (amd64, llvmpipe, from the scenario run)
 
 | Goal | Measured | Status |
 |---|---|---|
-| Idle RAM 50–200 MB | 416 MB session PSS (compositor 266 MB) | missed |
-| About 1 GB with ten apps | 1,287 MB session PSS | missed |
-| System 600 MB–1 GB | ISO 973 MiB; installed 2,243 MB (du) | ISO met, install missed |
+| Idle RAM 50–200 MB | 407 MB session PSS | missed |
+| About 1 GB with ten apps | 1,304 MB session PSS | missed |
+| System 600 MB–1 GB | ISO 981 MiB; installed 2,263 MB (du) | ISO met, install missed |
 
 CPU idle / ten-app figures were not captured by this run.
 
