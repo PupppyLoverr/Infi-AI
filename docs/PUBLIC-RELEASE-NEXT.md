@@ -36,6 +36,17 @@ Built from `16a4393c4` in [CI run 51985785441](https://github.com/PupppyLoverr/I
 - arm64 (QEMU `virt`, AAVMF, TCG, `-cpu cortex-a72 -smp 2 -icount shift=1,sleep=off`): live desktop and installer
   reached. With `-cpu max -smp 4` it stayed on the boot splash. Emulation only.
 - No nL Intelligence or Canvas package in either manifest.
+- Desktop scenarios (amd64, KVM, software rendering): all sets passed, idle desktop in 11 s.
+
+## Measurements against the goals (amd64, llvmpipe, from the scenario run)
+
+| Goal | Measured | Status |
+|---|---|---|
+| Idle RAM 50–200 MB | 416 MB session PSS (compositor 266 MB) | missed |
+| About 1 GB with ten apps | 1,287 MB session PSS | missed |
+| System 600 MB–1 GB | ISO 973 MiB; installed 2,243 MB (du) | ISO met, install missed |
+
+CPU idle / ten-app figures were not captured by this run.
 
 ## Not verified yet
 
