@@ -25,14 +25,16 @@ fi
 mkdir -p "$root/DEBIAN" "$BUILD/debian"
 touch "$BUILD/debian/control"
 deps=$(cd "$BUILD" && dpkg-shlibdeps -O -e hifi -e hifi-browser | sed 's/^shlibs:Depends=//')
+# The toolkit fork keeps the ABI (ci/pack-toolkit.sh), so either build satisfies it.
 toolkit=$(dpkg-query -W -f='${Version}' cutefish-toolkit)
+toolkit=${toolkit%%+nexiloop*}
 cat > "$root/DEBIAN/control" <<CTL
 Package: nexiloop-hifi
 Version: $VER
 Architecture: $ARCH
 Maintainer: nexiloopOS <nexiloop@users.noreply.github.com>
 Installed-Size: $installed_kb
-Depends: cutefish-webkit, cutefish-toolkit (= $toolkit), $deps
+Depends: cutefish-webkit, cutefish-toolkit (>= $toolkit), $deps
 Provides: www-browser
 Recommends: nexiloop-ask
 Section: web
