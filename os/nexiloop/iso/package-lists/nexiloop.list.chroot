@@ -35,3 +35,4 @@ nftables
 polkitd
 pkexec
 timeshift
+libsecret-tools

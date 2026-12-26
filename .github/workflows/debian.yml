@@ -133,6 +133,18 @@ jobs:
             [ -n "$got" ] || echo "$kind: no artifact yet (Cutefish's published packages only)" | tee -a "$GITHUB_STEP_SUMMARY"
           done
           find debs -maxdepth 1 -type f -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: vouy
+        env:
+          VOUY_TAG: codex-fixes-28c9ca4
+        run: |
+          # vouy's headless engine (/usr/bin/vouy only; no service, no autostart), pinned by hash.
+          case "${{ matrix.arch }}" in
+            amd64) sum=c884f132c0b42af1a8b183927c7bdd96b0abade5eb6987f09f55b8a0584eacad ;;
+            arm64) sum=4609ca2915fbe3fe3ad6ae5ca9b2db68f649946a210f9b1cf75a396ca423247c ;;
+          esac
+          deb=vouy_0.1.42_${{ matrix.arch }}.deb
+          curl -fsSL --retry 3 -o "debs/$deb" "https://github.com/PupppyLoverr/vouy/releases/download/$VOUY_TAG/$deb"
+          echo "$sum  debs/$deb" | sha256sum -c
       - name: Build ISO
         run: |
           rel=0; [ "${{ inputs.release || github.ref_name == 'consolidation/nexiloop-public-release-next' || (github.event_name == 'push' && github.ref_name == 'consolidation/nexiloop-public-release') }}" = true ] && rel=1
@@ -156,7 +168,8 @@ jobs:
             echo "- seatd in manifest: $(grep -c '^seatd' "out/$NAME.packages" 2>/dev/null || echo 0)"
             echo "- our packages: $(tr '\n' ' ' 2>/dev/null < out/ours-used.txt)"
             echo "- branch commit: $GITHUB_SHA"
-            echo "- vouy (installed on demand from vo.uy) codex-fixes: $(git ls-remote https://github.com/mohameodo/vouy refs/heads/codex-fixes 2>/dev/null | cut -c1-40 || echo unknown)"
+            echo "- vouy: PupppyLoverr/vouy codex-fixes 28c9ca44020812faa883e52439aade4e83c4c46f (release codex-fixes-28c9ca4, vouy 0.1.42)"
+            echo "- vouy upstream mohameodo/vouy codex-fixes: $(git ls-remote https://github.com/mohameodo/vouy refs/heads/codex-fixes 2>/dev/null | cut -c1-40 || echo unknown)"
           } | tee -a "$GITHUB_STEP_SUMMARY" "out/$NAME.manifest.md"
           (cd out && sha256sum "$NAME.iso" > "$NAME.iso.sha256")
       - name: Upload ISO

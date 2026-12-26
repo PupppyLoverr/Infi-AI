@@ -53,5 +53,5 @@ CPU idle / ten-app figures were not captured by this run.
 - No physical ARM hardware was tested.
 - Plaintext (opt-out) install and firewall state after reboot were not run in CI.
 - Windows 11 and Omarchy guests need the user's own ISO; macOS guests need an Apple host. Neither was booted here.
-- vouy: the nexiloopOS contract (`vouy ask`, `VOUY_OFFLINE`, libsecret keys, Debian packages) is not yet in vouy's `codex-fixes`; vouy is installed on demand from vo.uy and its commit at build time is recorded in the ISO manifest.
+- vouy ships preinstalled from [PupppyLoverr/vouy `codex-fixes` 28c9ca4](https://github.com/PupppyLoverr/vouy/commit/28c9ca44020812faa883e52439aade4e83c4c46f) (engine package 0.1.42, `/usr/bin/vouy` only, hash-pinned). Checked on Debian 13 amd64 in a container: installs, `vouy ask` runs, `VOUY_OFFLINE=1` refuses non-local models. It reports its version as 0.0.20. arm64 package not run outside the ISO. Upstream mohameodo/vouy is still at a99824596.
 - RAM, CPU and size against goals on this branch: measured after the ISO builds.
