@@ -83,6 +83,19 @@ AgentCommand configuredAgent()
     // hifi.conf (ask.conf before it) "agent = COMMAND ARGS…".
     if (std::vector<std::string> words = splitCommand(configValue("agent")); !words.empty())
         return {words.front(), {words.begin() + 1, words.end()}};
+    // vouy, when Settings > Privacy > vouy lets it help in Hi-Fi.
+    if (onPath("nexiloop-vouy") && onPath("vouy")) {
+        const char* config = getenv("XDG_CONFIG_HOME");
+        const char* home = getenv("HOME");
+        std::ifstream grants((config && *config ? std::string(config) : std::string(home ? home : "") + "/.config") +
+                             "/nexiloop/agents/vouy.conf");
+        bool browser = false;
+        for (std::string line; std::getline(grants, line);)
+            if (line.rfind("browser=", 0) == 0)
+                browser = line == "browser=true";
+        if (browser)
+            return {"nexiloop-vouy", {"page"}};
+    }
     const std::vector<std::vector<std::string>> known = {
         {"claude", "-p"}, {"codex", "exec", "-"}, {"opencode", "run"}, {"llm"}};
     for (const auto& k : known) {

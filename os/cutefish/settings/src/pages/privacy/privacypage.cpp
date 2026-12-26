@@ -66,6 +66,7 @@ const VouyGrant kVouyGrants[] = {
         {"agent-desktop", "Work in the isolated Agent Desktop"},
         {"notifications", "Notify when a task finishes"},
         {"files", "Read files you hand it"},
+        {"browser", "Help with pages in Hi-Fi"},
         {"offline", "Offline: local models only"},
 };
 

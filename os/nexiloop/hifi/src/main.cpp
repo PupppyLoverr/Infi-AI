@@ -812,8 +812,8 @@ public:
             } else {
                 const hifi::AgentCommand agent = hifi::configuredAgent();
                 if (agent.empty()) {
-                    rows.push_back(note("No agent program is set up. Install an agent CLI (claude, codex, opencode "
-                                        "or llm), or set \"agent = COMMAND\" in ~/.config/nexiloop/hifi.conf."));
+                    rows.push_back(note("No agent program is set up. Install an agent CLI (vouy, claude, codex, "
+                                        "opencode or llm), or set \"agent = COMMAND\" in ~/.config/nexiloop/hifi.conf."));
                 } else if (m_conversation.empty()) {
                     rows.push_back(note("Ask about this page, or give a task to do in it. Answers come from: " +
                                         agent.display() + ". Anything that pays, deletes, sends or signs in "

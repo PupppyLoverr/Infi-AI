@@ -176,7 +176,8 @@ SetupWindow::SetupWindow()
                                       {"shortcut", tr("Global Shortcut"), tr("Super+Shift+Ctrl+A opens vouy"), "preferences-desktop-keyboard"},
                                       {"agent-desktop", tr("Agent Desktop"), tr("Work in its own isolated desktop, never yours"), "computer"},
                                       {"notifications", tr("Notifications"), tr("Tell you when a long task finishes"), "notification-active"},
-                                      {"files", tr("Files You Choose"), tr("Read only what you hand it"), "folder"}},
+                                      {"files", tr("Files You Choose"), tr("Read only what you hand it"), "folder"},
+                                      {"browser", tr("Hi-Fi"), tr("Answer questions about the page you are on"), "web-browser"}},
             true);
     // Kept off the image (2 GB budget); installed from Debian and Cutefish after setup.
     m_pages[Extras] = m_extras = p->addChild<OptionsPage>(

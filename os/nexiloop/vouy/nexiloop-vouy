@@ -10,6 +10,7 @@
 #                                          notifications, files, offline
 #   nexiloop-vouy ask [PROMPT]             open Terminal's Agent mode with vouy
 #   nexiloop-vouy files PATH...            ask vouy about files picked in Files (the files grant)
+#   nexiloop-vouy page                     Hi-Fi's agent: the prompt on stdin, the answer on stdout (the browser grant)
 #   nexiloop-vouy stop                     stop every vouy process and pause the Agent Desktop
 #   nexiloop-vouy apply                    bring ~/.vouy/mcp.json in line with the grants
 #   nexiloop-vouy install                  install the vouy CLI from vo.uy (as the user)
@@ -18,7 +19,7 @@ CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/agents/vouy.conf"
 AUDIT="${XDG_STATE_HOME:-$HOME/.local/state}/nexiloop/vouy-audit.log"
 MCP="$HOME/.vouy/mcp.json"
 MARK="nexiloop-managed"
-NAMES="terminal spotlight shortcut agent-desktop notifications files offline"
+NAMES="terminal spotlight shortcut agent-desktop notifications files browser offline"
 
 audit() {
 	mkdir -p "$(dirname "$AUDIT")"
@@ -86,6 +87,13 @@ ask)
 	[ "$(get offline)" = true ] && export VOUY_OFFLINE=1
 	NEXILOOP_TERM_AGENT=1 NEXILOOP_TERM_AGENT_PROVIDER=vouy NEXILOOP_TERM_AGENT_PROMPT="${*:-}" \
 		exec nexiloop-terminal ;;
+page)
+	[ "$(get browser)" = true ] || { echo "vouy may not help in Hi-Fi. Allow it in Settings > Privacy > vouy." >&2; exit 1; }
+	command -v vouy >/dev/null || { echo "vouy is not installed." >&2; exit 1; }
+	audit "page"
+	[ "$(get offline)" = true ] && export VOUY_OFFLINE=1
+	prompt=$(cat)
+	exec vouy ask --quiet --no-color --effort low --ask -- "$prompt" ;;
 files)
 	shift
 	[ "$(get files)" = true ] || {
