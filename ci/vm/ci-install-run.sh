@@ -43,7 +43,7 @@ log "live run ended after $(( $(date +%s) - start )) s"; cat "$OUT/install.txt"
 ok=$(awk '$4 ~ /^finished/ {print $3}' "$OUT/install.txt" | tail -1)
 secs=$(awk '$4 == "seconds" {print $3}' "$OUT/install.txt" | tail -1)
 # Installed size from the disk itself.
-size_mb=""; encrypted=0
+size_mb=""; encrypted=0; firewall=0
 if sudo modprobe nbd max_part=8 2>/dev/null && sudo qemu-nbd -c /dev/nbd0 "$DISK" 2>/dev/null; then
   sleep 2; mkdir -p "$OUT/vm/mnt"
   # Installs are encrypted by default (LUKS2, unlocked with the account password "nexiloop").
@@ -56,6 +56,8 @@ if sudo modprobe nbd max_part=8 2>/dev/null && sudo qemu-nbd -c /dev/nbd0 "$DISK
   if [[ -n "$root" ]] && sudo mount -o ro "$root" "$OUT/vm/mnt"; then
     size_mb=$(sudo du -sxm "$OUT/vm/mnt" | awk '{print $1}')
     sudo ls "$OUT/vm/mnt/home" > "$OUT/vm/homes.txt" 2>/dev/null
+    sudo test -L "$OUT/vm/mnt/etc/systemd/system/sysinit.target.wants/nexiloop-firewall.service" \
+      && sudo test -x "$OUT/vm/mnt/usr/local/sbin/nexiloop-firewall" && firewall=1
     sudo umount "$OUT/vm/mnt"
   fi
   sudo lsblk -o NAME,SIZE,FSTYPE,PARTLABEL /dev/nbd0 > "$OUT/vm/partitions.txt" 2>&1
@@ -83,6 +85,7 @@ fi
   echo "- install time: ${secs:-?} s (Install call to Finished)"
   echo "- installed size: ${size_mb:-?} MB (du of the installed root)"
   echo "- root encrypted (LUKS2): $([[ $encrypted == 1 ]] && echo yes || echo no)"
+  echo "- firewall enabled at boot on the installed disk: $([[ $firewall == 1 ]] && echo yes || echo no)"
   echo "- installed disk pictured: $([[ $booted == 1 ]] && echo yes || echo no)"
   echo "- stages: $(awk '$4 ~ /^stage:/ {sub(/^stage:/, "", $4); printf "%s ", $4}' "$OUT/install.txt")"
   [[ -s "$OUT/vm/partitions.txt" ]] && { echo; echo '```'; cat "$OUT/vm/partitions.txt"; echo '```'; }
