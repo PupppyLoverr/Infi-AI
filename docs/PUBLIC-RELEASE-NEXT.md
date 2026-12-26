@@ -22,10 +22,25 @@ Debian 13 (trixie) + Cutefish. Size, RAM and CPU figures are goals, reported as 
 | Agent sandboxes | `nexiloop-agent-vm`: Linux, Omarchy (its ISO), Windows 11 (user's ISO, TPM + Secure Boot), macOS (Apple hosts only); screen, input, guest shell, exchange folder, build cache, snapshots, network on/off, human takeover/handback; agents drive it through the computer-use MCP, which refuses view/takeover/handback | Linux guest booted and driven locally |
 | vouy | Setup Assistant opt-in per capability; Settings → Privacy → vouy (revocable, Stop, offline); audit log; Terminal provider, Spotlight, shortcut, Files "Ask vouy", Hi-Fi page agent, Agent Desktop MCP. No service, no autostart, no host shell or admin rights | wrapper run locally |
 
+## Release candidate
+
+Built from `16a4393c4` in [CI run 51985785441](https://github.com/PupppyLoverr/Infi-AI/actions/runs/51985785441); both ISOs re-checked against their `.sha256` after download.
+
+| ISO | Size | SHA-256 |
+|---|---|---|
+| amd64 | 1,020,264,448 B (973 MiB) | `7025c9f2997406e6fabf3555831770cfef2db6d3fb2abd9deb3777941e86d0c1` |
+| arm64 | 1,039,568,896 B (991 MiB) | `a92c470d50e478ed03823643e302e2b8059548a9d8cba3f9aa63ee9dc28b11ac` |
+
+- amd64 UEFI install (KVM, real installer service): PASS in 49.8 s; root LUKS2; installed boot asks for the
+  passphrase at GRUB and reaches the login screen; installed root 2,243 MB.
+- arm64 (QEMU `virt`, AAVMF, TCG, `-cpu cortex-a72 -smp 2 -icount shift=1,sleep=off`): live desktop and installer
+  reached. With `-cpu max -smp 4` it stayed on the boot splash. Emulation only.
+- No nL Intelligence or Canvas package in either manifest.
+
 ## Not verified yet
 
-- Final amd64 and arm64 ISOs from this branch, their checksums, encrypted install + reboot in CI.
-- arm64 runs only under QEMU; no physical ARM hardware was tested.
+- No physical ARM hardware was tested.
+- Plaintext (opt-out) install and firewall state after reboot were not run in CI.
 - Windows 11 and Omarchy guests need the user's own ISO; macOS guests need an Apple host. Neither was booted here.
 - vouy: the nexiloopOS contract (`vouy ask`, `VOUY_OFFLINE`, libsecret keys, Debian packages) is not yet in vouy's `codex-fixes`; vouy is installed on demand from vo.uy and its commit at build time is recorded in the ISO manifest.
 - RAM, CPU and size against goals on this branch: measured after the ISO builds.
