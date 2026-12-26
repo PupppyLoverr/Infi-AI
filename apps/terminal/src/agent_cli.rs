@@ -18,6 +18,10 @@ pub struct AgentRequest {
     pub model: String,
     pub effort: String,
     pub auto: bool,
+    /// "auto" (vouy, then claude, then codex), or one of them.
+    pub provider: String,
+    /// The workspace the agent works in; empty for the app's own directory.
+    pub cwd: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -201,28 +205,53 @@ pub fn build_codex_args(req: &AgentRequest, help_text: &str) -> Vec<String> {
     args
 }
 
+/// vouy's headless single-shot mode (`vouy ask`, VOUY_GUIDE.md).
+pub fn build_vouy_args(req: &AgentRequest) -> Vec<String> {
+    let mut args = vec!["ask".to_string(), "--quiet".to_string(), "--no-color".to_string()];
+    // The picker's generic names ("Default", "Fastest", ...) leave vouy on its configured model.
+    if !req.model.trim().is_empty() && normalize_model(&req.model).is_none() && req.model.trim() != "Default" {
+        args.push("--model".to_string());
+        args.push(req.model.trim().to_string());
+    }
+    args.push("--effort".to_string());
+    args.push(normalize_effort(&req.effort).to_string());
+    args.push(if req.auto { "--auto" } else { "--ask" }.to_string());
+    args.push("--".to_string());
+    args.push(req.prompt.clone());
+    args
+}
+
 pub fn resolve_invocation(req: &AgentRequest) -> AgentInvocation {
-    if let Some(claude) = find_in_path("claude") {
+    let wants = |name: &str| req.provider == name || req.provider.is_empty() || req.provider == "auto";
+    if wants("vouy") {
+        if let Some(vouy) = find_in_path("vouy") {
+            return AgentInvocation::Exec { args: build_vouy_args(req), program: vouy };
+        }
+    }
+    if !wants("claude") && !wants("codex") {
+        return AgentInvocation::LocalFallback(
+            "vouy is not installed. Install it from the Store (or vo.uy), or pick another agent in Terminal Settings."
+                .to_string(),
+        );
+    }
+    if let Some(claude) = find_in_path("claude").filter(|_| wants("claude")) {
         let help = claude_help_cached(&claude);
         return AgentInvocation::Exec {
             args: build_claude_args(req, help),
             program: claude,
         };
     }
-    if let Some(codex) = find_in_path("codex") {
+    if let Some(codex) = find_in_path("codex").filter(|_| wants("codex")) {
         let help = codex_help_cached(&codex);
         return AgentInvocation::Exec {
             args: build_codex_args(req, help),
             program: codex,
         };
     }
-    AgentInvocation::LocalFallback(format!(
-        "Local mode — install `claude` or `codex` CLI for live model replies (model: {}, effort: {}, mode: {}). Prompt: {}",
-        if req.model.trim().is_empty() { "default" } else { req.model.trim() },
-        normalize_effort(&req.effort),
-        if req.auto { "Auto" } else { "Manual" },
-        req.prompt
-    ))
+    AgentInvocation::LocalFallback(
+        "No agent is installed. Install vouy from the Store (or vo.uy), or the claude or codex CLI, then ask again."
+            .to_string(),
+    )
 }
 
 pub fn run_request(runtime: &AgentRuntime, gen_id: u64, req: &AgentRequest) -> Option<String> {
@@ -238,7 +267,11 @@ pub fn run_request(runtime: &AgentRuntime, gen_id: u64, req: &AgentRequest) -> O
             }
         }
         AgentInvocation::Exec { program, args } => {
-            let child = match Command::new(&program)
+            let mut command = Command::new(&program);
+            if !req.cwd.is_empty() && std::path::Path::new(&req.cwd).is_dir() {
+                command.current_dir(&req.cwd);
+            }
+            let child = match command
                 .args(&args)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -295,6 +328,8 @@ mod tests {
             model: "Most capable".into(),
             effort: "High".into(),
             auto: true,
+            provider: "auto".into(),
+            cwd: String::new(),
         };
         let help = "Usage: claude [options]\n  --model <m>\n  --effort <e>\n  --permission-mode <mode>\n";
         let args = build_claude_args(&req, help);
@@ -320,6 +355,8 @@ mod tests {
             model: "Haiku 5.5".into(),
             effort: "Low".into(),
             auto: false,
+            provider: "auto".into(),
+            cwd: String::new(),
         };
         let help = "Usage: claude [options]\n  --model <m>\n  --permission-mode <mode>\n";
         let args = build_claude_args(&req, help);
@@ -343,6 +380,8 @@ mod tests {
             model: "Sonnet 5.5".into(),
             effort: "Medium".into(),
             auto: true,
+            provider: "auto".into(),
+            cwd: String::new(),
         };
         let help = "Usage: codex exec\n  --model <m>\n  --full-auto\n  --config <kv>\n";
         let args = build_codex_args(&req, help);
@@ -373,7 +412,25 @@ mod tests {
             model: "Most capable".into(),
             effort: "High".into(),
             auto: false,
+            provider: "auto".into(),
+            cwd: String::new(),
         };
         assert_eq!(run_request(&rt, g1, &req), None);
+    }
+
+    #[test]
+    fn vouy_runs_headless_with_effort_and_permissions() {
+        let req = AgentRequest {
+            prompt: "fix the build".into(),
+            model: "Default".into(),
+            effort: "High".into(),
+            auto: false,
+            provider: "vouy".into(),
+            cwd: String::new(),
+        };
+        assert_eq!(
+            build_vouy_args(&req),
+            ["ask", "--quiet", "--no-color", "--effort", "high", "--ask", "--", "fix the build"]
+        );
     }
 }

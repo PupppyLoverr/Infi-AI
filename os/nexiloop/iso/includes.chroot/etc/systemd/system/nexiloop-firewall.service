@@ -1,0 +1,16 @@
+[Unit]
+Description=nexiloopOS firewall (inbound denied, outbound allowed)
+Documentation=man:nft(8)
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nexiloop-firewall apply
+ExecReload=/usr/local/sbin/nexiloop-firewall apply
+
+[Install]
+WantedBy=sysinit.target

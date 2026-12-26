@@ -154,7 +154,20 @@ ui.theme.tokens {
 		claude = "#d97757",
 	},
 }
-ui.theme.default(ui.theme.load("glass.json"))
+local GLASS = ui.theme.load("glass.json")
+ui.theme.default(GLASS)
+-- Terminal Settings' theme (src/term_settings.rs): the app's glass, the
+-- system's light or dark appearance, or a standard theme.
+local chosen_theme = ui.shared("settings", nil)
+ui.effect(function()
+	local name = (chosen_theme:get() or {}).theme or "glass"
+	if name == "system" then
+		ui.theme.follow_system({ dark = "zgx-dark", light = "zgx-light" })
+	else
+		ui.theme.follow_system(false)
+		ui.theme.set(if name == "glass" then GLASS else name)
+	end
+end)
 
 return {
 	tint = "$glass.tint",

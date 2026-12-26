@@ -93,6 +93,15 @@ M.lifted = ui.state("lifted", "")
 M.address_focus = ui.state("address_focus", "")
 -- The agents sidebar is open.
 M.sidebar = ui.state("sidebar", true)
+-- The Terminal's settings (src/term_settings.rs), as the host last saved them.
+M.settings = ui.shared("settings", nil)
+-- The side panel (components/sidepanel.luau): open, its tab, the workspace it
+-- shows (files, Git changes) and the diff of the file picked in it.
+M.side_panel = ui.state("side_panel", (M.settings:peek() or {}).side_panel == true)
+M.side_tab = ui.state("side_tab", "changes")
+M.side_file = ui.state("side_file", "")
+M.workspace = ui.shared("workspace", nil)
+M.workspace_diff = ui.shared("workspace_diff", "")
 -- The panel palette (⌘K) is open; what is typed in it, and the row chosen.
 M.palette = ui.state("palette", false)
 M.palette_query = ui.state("palette_query", "")

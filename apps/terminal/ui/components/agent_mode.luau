@@ -5,6 +5,10 @@
 -- seamlessly back to the split-pane Terminal mode.
 local theme = require("../theme")
 local state = require("../state")
+local sessions = require("../sessions")
+local actions = require("../actions")
+-- Opened by `nexiloop-vouy ask`: this window asks that agent.
+local START_PROVIDER: string = ui.shared("start_agent_provider", ""):peek() or ""
 local icons = require("../icons")
 local controls = require("./controls")
 local sidebar = require("./sidebar")
@@ -39,6 +43,8 @@ local function submit()
 		model = state.agent_model:peek(),
 		effort = state.agent_effort:peek(),
 		auto = state.agent_auto:peek(),
+		provider = if START_PROVIDER ~= "" then START_PROVIDER else (state.settings:peek() or {}).provider or "auto",
+		cwd = sessions.cwd_of(actions.current()),
 	})
 end
 
@@ -47,17 +53,16 @@ local function stop_thinking()
 	ui.invoke("agent_stop", {})
 end
 
--- Seed Agent Mode when launched with NEXILOOP_TERM_AGENT=1 (e.g. VM screenshot)
+-- Opened in Agent Mode (NEXILOOP_TERM_AGENT=1, `nexiloop-vouy ask`): a prompt
+-- passed along is asked at once; otherwise the composer waits.
+local START_PROMPT: string = ui.shared("start_agent_prompt", ""):peek() or ""
 ui.effect(function()
 	if state.start_agent_mode:get() then
 		state.agent_mode:set(true)
-		if #state.agent_messages:peek() == 0 then
-			state.agent_title:set("write a 500 word story")
-			state.agent_workspace:set("work")
-			state.agent_messages:set({
-				{ role = "user", text = "write a 500 word story" },
-			})
-			state.agent_thinking:set(true)
+		if START_PROMPT ~= "" and #state.agent_messages:peek() == 0 then
+			state.agent_draft:set(START_PROMPT)
+			START_PROMPT = ""
+			submit()
 		end
 	end
 end)

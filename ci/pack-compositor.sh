@@ -27,6 +27,10 @@ AD="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/agent-desktop"
 L="$root/usr/lib/nexiloop/agent-desktop"
 install -Dm755 "$AD/nexiloop-agent-desktop" "$root/usr/bin/nexiloop-agent-desktop"
 install -Dm644 "$AD/nexiloop-agent-desktop.desktop" "$root/usr/share/applications/nexiloop-agent-desktop.desktop"
+# vouy (vo.uy) with only what the user granted: os/nexiloop/vouy/nexiloop-vouy.
+VY="$(cd "$(dirname "$0")/.." && pwd)/os/nexiloop/vouy"
+install -Dm755 "$VY/nexiloop-vouy" "$root/usr/bin/nexiloop-vouy"
+install -Dm644 "$VY/nexiloop-vouy.desktop" "$root/usr/share/applications/nexiloop-vouy.desktop"
 mkdir -p "$L"
 install -m755 "$AD/agent-sandbox" "$AD/agent-session" "$AD/escape-test" "$AD/escape-probes.py" "$L/"
 # Its agent input and picture: a Weston module (needs libweston-14-dev to build).

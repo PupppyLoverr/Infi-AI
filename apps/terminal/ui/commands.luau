@@ -109,6 +109,34 @@ function M.declare()
 	command("toggle_sidebar", "Toggle Agents Sidebar", "View", "ctrl+shift+s", function()
 		state.sidebar:set(not state.sidebar:peek())
 	end)
+	command("toggle_side_panel", "Toggle Side Panel", "View", "ctrl+shift+b", function()
+		state.side_panel:set(not state.side_panel:peek())
+	end)
+	-- Terminal settings (src/term_settings.rs): each command saves the change.
+	local function set_setting(key: string, value: any)
+		local next = table.clone(state.settings:peek() or {})
+		next[key] = value
+		ui.invoke("save_settings", next)
+	end
+	for _, theme_id in { "glass", "system", "zgx-dark", "zgx-light" } do
+		command("theme_" .. theme_id, "Theme: " .. theme_id, "Settings", nil, function()
+			set_setting("theme", theme_id)
+		end)
+	end
+	for _, provider in { "auto", "vouy", "claude", "codex" } do
+		command("agent_" .. provider, "Agent: " .. provider, "Settings", nil, function()
+			set_setting("provider", provider)
+		end)
+	end
+	command("font_bigger", "Text Size: Larger", "Settings", nil, function()
+		set_setting("font_size", math.min(32, ((state.settings:peek() or {}).font_size or 13) + 1))
+	end)
+	command("font_smaller", "Text Size: Smaller", "Settings", nil, function()
+		set_setting("font_size", math.max(8, ((state.settings:peek() or {}).font_size or 13) - 1))
+	end)
+	command("side_panel_default", "Open Side Panel at Launch", "Settings", nil, function()
+		set_setting("side_panel", not ((state.settings:peek() or {}).side_panel == true))
+	end)
 	command("equalize", "Equalize Panes", "View", "ctrl+alt+shift+=", function()
 		local root = actions.root_of(active:peek())
 		if root then

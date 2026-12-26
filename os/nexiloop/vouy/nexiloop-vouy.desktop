@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ask vouy
+GenericName=AI Agent
+Comment=Ask vouy in Terminal's Agent mode (Settings > Privacy > vouy)
+Exec=nexiloop-vouy ask
+Icon=utilities-terminal
+Terminal=false
+Categories=Utility;Development;
+Keywords=vouy;agent;ai;ask;assistant;

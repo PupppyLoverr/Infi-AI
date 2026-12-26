@@ -27,6 +27,7 @@ local tabs = require("@components/tabs")
 local sidebar = require("@components/sidebar")
 local content = require("@components/content")
 local agent_mode = require("@components/agent_mode")
+local sidepanel = require("@components/sidepanel")
 local confirm = require("@components/confirm")
 local palette = require("@components/palette")
 local consent = require("@components/consent")
@@ -73,6 +74,8 @@ return ui.row {
 		end,
 		agent_mode.View(),
 	},
+	-- A browser, the workspace's changes and its files (components/sidepanel.luau).
+	sidepanel.Panel(),
 	-- The window lights, drawn by the app from the shared spec (components/lights.luau).
 	lights.Lights(),
 	-- Over the sidebar's header and the titlebar, past the traffic lights.

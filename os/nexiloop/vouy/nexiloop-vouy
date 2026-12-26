@@ -1,0 +1,96 @@
+#!/bin/sh
+# nexiloop-vouy: vouy (vo.uy) on nexiloopOS, with only what the user granted.
+# Grants live in ~/.config/nexiloop/agents/vouy.conf (Setup Assistant writes
+# them; Settings > Privacy > vouy changes them). Every change and every
+# request made through here is written to ~/.local/state/nexiloop/vouy-audit.log.
+# Nothing runs in the background: vouy starts when asked and stops with it.
+#
+#   nexiloop-vouy status                   the grants, one "name=true|false" a line
+#   nexiloop-vouy grant NAME true|false    terminal, spotlight, shortcut, agent-desktop,
+#                                          notifications, files, offline
+#   nexiloop-vouy ask [PROMPT]             open Terminal's Agent mode with vouy
+#   nexiloop-vouy stop                     stop every vouy process and pause the Agent Desktop
+#   nexiloop-vouy apply                    bring ~/.vouy/mcp.json in line with the grants
+#   nexiloop-vouy install                  install the vouy CLI from vo.uy (as the user)
+set -eu
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nexiloop/agents/vouy.conf"
+AUDIT="${XDG_STATE_HOME:-$HOME/.local/state}/nexiloop/vouy-audit.log"
+MCP="$HOME/.vouy/mcp.json"
+MARK="nexiloop-managed"
+NAMES="terminal spotlight shortcut agent-desktop notifications files offline"
+
+audit() {
+	mkdir -p "$(dirname "$AUDIT")"
+	printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$AUDIT"
+}
+
+# The grant's value; off unless granted (offline: off unless chosen).
+get() {
+	[ -f "$CONF" ] || { echo false; return; }
+	v=$(sed -n "s/^$1=//p" "$CONF" | tail -n 1)
+	[ "$v" = true ] && echo true || echo false
+}
+
+set_grant() {
+	case " $NAMES " in *" $1 "*) ;; *) echo "unknown grant: $1" >&2; exit 2 ;; esac
+	case "$2" in true|false) ;; *) echo "grant takes true or false" >&2; exit 2 ;; esac
+	mkdir -p "$(dirname "$CONF")"
+	{
+		echo "[vouy]"
+		for n in $NAMES; do
+			if [ "$n" = "$1" ]; then echo "$n=$2"; else echo "$n=$(get "$n")"; fi
+		done
+	} > "$CONF.part"
+	mv "$CONF.part" "$CONF"
+	audit "grant $1=$2"
+}
+
+apply() {
+	if [ "$(get agent-desktop)" = true ]; then
+		if [ ! -f "$MCP" ] || grep -q "$MARK" "$MCP"; then
+			mkdir -p "$(dirname "$MCP")"
+			cat > "$MCP.part" <<JSON
+{
+  "_comment": "$MARK: nexiloopOS adds the isolated Agent Desktop while Settings > Privacy > vouy allows it",
+  "mcpServers": {
+    "nexiloop-agent-desktop": {
+      "command": "/usr/bin/cutefish-computer-use",
+      "args": [],
+      "transport": "stdio"
+    }
+  }
+}
+JSON
+			mv "$MCP.part" "$MCP"
+			audit "agent-desktop tools offered to vouy"
+		else
+			echo "~/.vouy/mcp.json is your own; add nexiloop-agent-desktop from /usr/share/nexiloop/agent-desktop/mcp.json to it." >&2
+		fi
+	elif [ -f "$MCP" ] && grep -q "$MARK" "$MCP"; then
+		rm -f "$MCP"
+		audit "agent-desktop tools withdrawn from vouy"
+	fi
+}
+
+case "${1:-status}" in
+status) for n in $NAMES; do echo "$n=$(get "$n")"; done ;;
+grant) [ $# -eq 3 ] || { echo "usage: nexiloop-vouy grant NAME true|false" >&2; exit 2; }; set_grant "$2" "$3"; apply ;;
+ask)
+	shift
+	[ "$(get terminal)" = true ] || [ "$(get spotlight)" = true ] || [ "$(get shortcut)" = true ] || {
+		notify-send "vouy" "vouy is off. Turn it on in Settings > Privacy > vouy." 2>/dev/null || true
+		exit 1
+	}
+	audit "ask${1:+ (with a prompt)}"
+	NEXILOOP_TERM_AGENT=1 NEXILOOP_TERM_AGENT_PROVIDER=vouy NEXILOOP_TERM_AGENT_PROMPT="${*:-}" \
+		exec nexiloop-terminal ;;
+stop)
+	audit "stop all"
+	pkill -x vouy 2>/dev/null || true
+	command -v nexiloop-agent-desktop >/dev/null && nexiloop-agent-desktop pause >/dev/null 2>&1 || true ;;
+apply) apply ;;
+install)
+	audit "install from vo.uy"
+	curl -fsSL --retry 2 https://vo.uy/install | sh ;;
+*) sed -n '2,20p' "$0"; exit 2 ;;
+esac

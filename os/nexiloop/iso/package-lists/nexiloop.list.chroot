@@ -30,3 +30,7 @@ flatpak
 libflatpak0
 # Optional LUKS2 full-disk encryption
 cryptsetup
+cryptsetup-initramfs
+nftables
+polkitd
+pkexec

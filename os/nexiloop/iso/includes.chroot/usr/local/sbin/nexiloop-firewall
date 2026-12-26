@@ -1,0 +1,58 @@
+#!/bin/sh
+# nexiloopOS firewall: inbound denied except replies, loopback, ICMP/ICMPv6
+# essentials, DHCP replies and mDNS on the local network; outbound allowed.
+# It lives in its own nftables table (inet nexiloop_firewall), so container,
+# VPN and Agent Desktop rules in other tables are left alone.
+#   nexiloop-firewall status|enable|disable|apply
+set -eu
+STATE=/etc/nexiloop/firewall.conf
+TABLE="inet nexiloop_firewall"
+
+enabled() {
+	[ ! -f "$STATE" ] && return 0
+	! grep -qx 'Enabled=false' "$STATE"
+}
+
+ruleset() {
+	cat <<'NFT'
+table inet nexiloop_firewall {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid drop
+		iifname "lo" accept
+		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
+		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept
+		udp sport 67 udp dport 68 accept
+		udp sport 547 udp dport 546 ip6 saddr fe80::/10 accept
+		udp dport 5353 ip daddr 224.0.0.251 accept
+		udp dport 5353 ip6 daddr ff02::fb accept
+		iifname { "virbr*", "nlagent*" } accept
+	}
+	chain forward {
+		type filter hook forward priority filter; policy accept;
+	}
+}
+NFT
+}
+
+flush() { nft list table $TABLE >/dev/null 2>&1 && nft delete table $TABLE || true; }
+
+apply() {
+	flush
+	if enabled; then ruleset | nft -f -; fi
+}
+
+save() {
+	mkdir -p "$(dirname "$STATE")"
+	printf '[Firewall]\nEnabled=%s\n' "$1" > "$STATE.part"
+	mv "$STATE.part" "$STATE"
+}
+
+case "${1:-status}" in
+status) if enabled; then echo on; else echo off; fi ;;
+enable) save true; apply ;;
+disable) save false; apply ;;
+apply) apply ;;
+*) echo "usage: nexiloop-firewall status|enable|disable|apply" >&2; exit 2 ;;
+esac

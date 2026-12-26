@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdlib>
 #include "accelerators/accelerator_delegate.h"
 
 #include "base/dbus.h"
@@ -98,6 +99,9 @@ void DBusAcceleratorDelegate::openAiLauncher()
     if (child == 0) {
         if (fork() == 0) {
             setsid();
+            // vouy, when Settings > Privacy > vouy grants it the shortcut.
+            if (system("nexiloop-vouy status 2>/dev/null | grep -qx shortcut=true") == 0)
+                execlp("nexiloop-vouy", "nexiloop-vouy", "ask", static_cast<char *>(nullptr));
             execlp("nexiloop-ai", "nexiloop-ai", "--visual", static_cast<char *>(nullptr));
             _exit(127);
         }

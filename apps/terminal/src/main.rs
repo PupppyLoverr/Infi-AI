@@ -23,6 +23,10 @@ mod program_status;
 
 mod session;
 
+mod term_settings;
+
+mod workspace;
+
 use std::{path::Path, time::Duration};
 use zgx_desktop::{Application, FontData, Glass, Titlebar, WindowOptions};
 use zgx_script::{Capability, ScriptHost, Value};
@@ -134,6 +138,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .and_then(|json| Value::from_json(&json))
                 .unwrap_or(Value::Nil);
             host.shared("saved_layout", saved);
+            // The Terminal's settings (src/term_settings.rs): read once, saved
+            // from the Settings sheet (components/settings.luau).
+            let settings = host.shared(
+                "settings",
+                Value::from_json(&term_settings::Settings::load().to_json().to_string()).unwrap_or(Value::Nil),
+            );
+            host.action("save_settings", move |value| {
+                let parsed = serde_json::from_str::<serde_json::Value>(&value.to_json()).unwrap_or_default();
+                let clean = term_settings::Settings::from_json(&parsed);
+                if let Err(e) = clean.save() {
+                    eprintln!("nexiloop-terminal: could not save settings: {e}");
+                }
+                settings.set(Value::from_json(&clean.to_json().to_string()).unwrap_or(Value::Nil));
+            });
+            // The side panel's workspace (src/workspace.rs): files, Git
+            // changes and one file's diff, read on request, never written.
+            let ws = host.shared("workspace", Value::Nil);
+            let ws_diff = host.shared("workspace_diff", "");
+            host.action("workspace_scan", move |dir| {
+                if let Value::Str(dir) = dir {
+                    let json = workspace::published(Path::new(&dir.to_string())).to_string();
+                    ws.set(Value::from_json(&json).unwrap_or(Value::Nil));
+                }
+            });
+            host.action("workspace_diff", move |req| {
+                if let (Some(Value::Str(dir)), Some(Value::Str(path))) = (req.field("dir"), req.field("path")) {
+                    let text = workspace::diff(Path::new(&dir.to_string()), &path.to_string());
+                    ws_diff.set(text.as_str().into());
+                }
+            });
             host.action("end_session", |id| {
                 if let Value::Str(id) = id {
                     session::kill(&id);
@@ -235,6 +269,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "start_agent_mode",
                 Value::Bool(std::env::var("NEXILOOP_TERM_AGENT").as_deref() == Ok("1")),
             );
+            // `nexiloop-vouy ask`: the agent and a first prompt for this window.
+            host.shared(
+                "start_agent_provider",
+                std::env::var("NEXILOOP_TERM_AGENT_PROVIDER").unwrap_or_default().as_str(),
+            );
+            host.shared(
+                "start_agent_prompt",
+                std::env::var("NEXILOOP_TERM_AGENT_PROMPT").unwrap_or_default().as_str(),
+            );
             let agent_reply = host.shared("agent_reply", "");
             let agent_reply_seq = host.shared("agent_reply_seq", "");
             let agent_runtime = agent_cli::AgentRuntime::new();
@@ -276,10 +319,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Some(Value::Bool(b)) => *b,
                         _ => true,
                     };
+                    let provider = match req.field("provider") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => "auto".to_string(),
+                    };
+                    let cwd = match req.field("cwd") {
+                        Some(Value::Str(s)) => s.to_string(),
+                        _ => String::new(),
+                    };
                     let gen_id = rt.cancel_current();
                     let tx = agent_tx.clone();
                     let rt_thread = rt.clone();
-                    let agent_req = agent_cli::AgentRequest { prompt, model, effort, auto };
+                    let agent_req = agent_cli::AgentRequest { prompt, model, effort, auto, provider, cwd };
                     std::thread::spawn(move || {
                         if let Some(text) = agent_cli::run_request(&rt_thread, gen_id, &agent_req) {
                             tx.send((gen_id, text));
