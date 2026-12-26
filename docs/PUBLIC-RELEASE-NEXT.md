@@ -51,7 +51,7 @@ CPU idle / ten-app figures were not captured by this run.
 ## Not verified yet
 
 - No physical ARM hardware was tested.
-- Plaintext (opt-out) install and firewall state after reboot were not run in CI.
+- Plaintext (opt-out) install was not run in CI. The firewall is checked as enabled on the installed disk, but its live rules after a reboot were not inspected.
 - Windows 11 and Omarchy guests need the user's own ISO; macOS guests need an Apple host. Neither was booted here.
 - vouy ships preinstalled from [PupppyLoverr/vouy `codex-fixes` 28c9ca4](https://github.com/PupppyLoverr/vouy/commit/28c9ca44020812faa883e52439aade4e83c4c46f) (engine package 0.1.42, `/usr/bin/vouy` only, hash-pinned). Checked on Debian 13 amd64 in a container: installs, `vouy ask` runs, `VOUY_OFFLINE=1` refuses non-local models. It reports its version as 0.0.20. arm64 package not run outside the ISO. Upstream mohameodo/vouy is still at a99824596.
-- RAM, CPU and size against goals on this branch: measured after the ISO builds.
+- CPU use against the goals was not measured.
