@@ -85,7 +85,9 @@ TEST_F(TimeZoneMapFixture, InfoSaysTheDifferenceInWords)
     EXPECT_FALSE(info.time.empty());
     if (map.currentTimeZoneId() == "Asia/Singapore")
         EXPECT_EQ(info.difference, "2 h 30 min behind");
-    EXPECT_EQ(map.info(map.currentTimeZoneId()).difference, "Same time as now");
+    // UTC hosts (CI) use Etc/UTC, which is not a place on the map.
+    if (const auto here = map.info(map.currentTimeZoneId()); !here.id.empty())
+        EXPECT_EQ(here.difference, "Same time as now");
     EXPECT_TRUE(map.info("Nowhere/Land").id.empty());
 }
 

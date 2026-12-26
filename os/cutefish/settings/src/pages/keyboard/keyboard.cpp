@@ -5,11 +5,13 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <libintl.h>
 #include <memory>
 
 #include <expat.h>
 #include <unicode/ucol.h>
+#include <unicode/uloc.h>
 
 #include "base/file.h"
 
@@ -101,8 +103,9 @@ std::vector<KeyboardLayout> readKeyboardLayouts(const std::string& path)
     }
 
     // By name in the user's language, ignoring case.
+    // The C/POSIX locale collates by code point, so it falls back to the root collation.
     UErrorCode status = U_ZERO_ERROR;
-    std::unique_ptr<UCollator, decltype(&ucol_close)> collator(ucol_open(nullptr, &status), ucol_close);
+    std::unique_ptr<UCollator, decltype(&ucol_close)> collator(ucol_open(std::strstr(uloc_getDefault(), "POSIX") ? "" : nullptr, &status), ucol_close);
     if (U_SUCCESS(status)) {
         ucol_setStrength(collator.get(), UCOL_SECONDARY);
         std::stable_sort(reader.layouts.begin(), reader.layouts.end(),
