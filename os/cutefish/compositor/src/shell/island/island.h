@@ -68,10 +68,6 @@ class Island : public Component
 public:
     enum class State { Idle, Compact, Peek, Expanded, Hud, Approval, Reply, Desks };
 
-    // Whether the notch shows: [Island] Enabled and, for the current [Dock] Layout,
-    // ShowMacos / ShowWindows / ShowUnified (all shown by default).
-    static bool wanted();
-
     struct Activity {
         std::string id;     // "music", "recording", "timer", "agent", "event", "charging", "call"
         std::string label;
@@ -212,7 +208,6 @@ private:
     bool m_recording = false;
     bool m_locked = false;
     bool m_suppressed = false;
-    long long m_configRevision = -1;
     bool m_hovering = false;
     ui::PointF m_hoverPoint {-1e6, -1e6};
     bool m_editing = false;
