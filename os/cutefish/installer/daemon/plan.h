@@ -35,6 +35,17 @@ std::vector<size_t> mountOrder(const std::vector<std::string>& mountPoints);
 
 std::string hosts(const std::string& hostName);
 
+// nexiloop encryption: /etc/crypttab for the LUKS2 root (by the container's
+// UUID, unlocked by the key file the initramfs carries, so the passphrase is
+// typed once, to GRUB) and, when there is one, swap with a random key each
+// boot (by PARTUUID, as its contents and UUID do not survive).
+inline constexpr char kRootMapper[] = "nexiloop-root";
+inline constexpr char kSwapMapper[] = "nexiloop-swap";
+inline constexpr char kRootKeyFile[] = "/etc/cryptsetup-keys.d/nexiloop-root.key";
+std::string crypttab(const std::string& rootLuksUuid, const std::string& swapPartUuid);
+// cryptsetup luksFormat for the root: LUKS2 with PBKDF2, which GRUB can open.
+std::vector<std::string> luksFormatCommand(const std::string& device);
+
 // nexiloop fast mode: the commands that put a block image of the root file
 // system (ext4, zstd-compressed, `rootfs.img.zst` beside the squashfs) on
 // `device`, grow it to the partition and give it its own UUID and label.

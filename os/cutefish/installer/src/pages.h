@@ -17,6 +17,7 @@
 #include <vector>
 
 namespace cutefish::ui {
+class CheckBox;
 class BusyIndicator;
 class DropDownPopup;
 class ListView;
@@ -149,6 +150,9 @@ private:
     Field m_hostName;
     Field m_password;
     cutefish::ui::TextField* m_confirm;
+    // nexiloop: encrypt the disk (on by default); off is the advanced choice and warns.
+    cutefish::ui::CheckBox* m_encrypt;
+    cutefish::ui::Label* m_encryptNote;
     cutefish::ui::Label* m_message;
     bool m_userNameEdited = false;
     bool m_hostNameEdited = false;

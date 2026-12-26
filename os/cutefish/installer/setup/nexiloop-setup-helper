@@ -527,6 +527,7 @@ install_system() {
 }
 install_user() {
   case "$1" in
+    vouy)         fetch https://vo.uy/install | sh ;;
     claude)       fetch https://claude.ai/install.sh | bash ;;
     codex)        npm install -g --prefix "$HOME/.local" @openai/codex ;;
     gemini)       npm install -g --prefix "$HOME/.local" @google/gemini-cli ;;

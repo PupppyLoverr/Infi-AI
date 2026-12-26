@@ -62,6 +62,7 @@ private:
     bool installPackagesFromMedium(const std::vector<std::string>& packages);
     void copyLog();
     void unmountAll();
+    bool configureEncryption();
 
     // The program with its arguments, its input on stdin; every line it
     // writes to stdout or stderr is logged and passed to `line`.
@@ -86,6 +87,7 @@ private:
         std::string fsType;
         bool format = false;
     };
+    bool encryptRoot(Target& target);
 
     Paths m_paths;
     installer::Options m_options;
@@ -95,6 +97,10 @@ private:
     bool m_freshEsp = false;
     // nexiloop fast mode: the root partition was written from the block image.
     bool m_imageCopied = false;
+    // nexiloop encryption: the LUKS2 partition under the root, and the swap
+    // partition swapped to through dm-crypt; empty without encryption.
+    std::string m_luksDevice;
+    std::string m_cryptSwapDevice;
     std::vector<Target> m_targets;
     std::vector<std::string> m_mounts;
     std::string m_error;

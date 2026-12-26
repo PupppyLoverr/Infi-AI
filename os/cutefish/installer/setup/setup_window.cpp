@@ -14,6 +14,7 @@
 #include "ui/color_provider.h"
 #include "ui/dialog_window.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -159,10 +160,23 @@ SetupWindow::SetupWindow()
             true);
     m_pages[Agents] = m_agents = p->addChild<OptionsPage>(
             tr("Terminal Agents"), tr("Coding agents for nexiloop Terminal's Agent mode, from official sources."), "utilities-terminal",
-            std::vector<SetupOption> {{"claude", "Claude Code", tr("claude.ai/install.sh"), "utilities-terminal"},
+            std::vector<SetupOption> {{"vouy", "vouy", tr("vo.uy/install · your own models or keys"), "utilities-terminal"},
+                                      {"claude", "Claude Code", tr("claude.ai/install.sh"), "utilities-terminal"},
                                       {"codex", "Codex CLI", tr("npm · @openai/codex"), "utilities-terminal"},
                                       {"gemini", "Gemini CLI", tr("npm · @google/gemini-cli"), "utilities-terminal"},
                                       {"cursor-agent", "Cursor Agent", tr("cursor.com/install"), "utilities-terminal"}},
+            true);
+    // vouy, deeper than on other systems, and only with what is ticked here; each can be
+    // taken back in Settings > Privacy > vouy (nexiloop-vouy keeps the grants and an audit log).
+    m_pages[Vouy] = m_vouy = p->addChild<OptionsPage>(
+            tr("vouy on nexiloopOS"), tr("Choose what vouy may do. Nothing runs until you ask it, and Settings > Privacy > vouy changes this later."),
+            "utilities-terminal",
+            std::vector<SetupOption> {{"terminal", tr("Terminal Agent Mode"), tr("Chat with vouy beside your terminals"), "utilities-terminal"},
+                                      {"spotlight", tr("Spotlight"), tr("\"Ask vouy\" from Super+Space"), "system-search"},
+                                      {"shortcut", tr("Global Shortcut"), tr("Super+Shift+Ctrl+A opens vouy"), "preferences-desktop-keyboard"},
+                                      {"agent-desktop", tr("Agent Desktop"), tr("Work in its own isolated desktop, never yours"), "computer"},
+                                      {"notifications", tr("Notifications"), tr("Tell you when a long task finishes"), "notification-active"},
+                                      {"files", tr("Files You Choose"), tr("Read only what you hand it"), "folder"}},
             true);
     // Kept off the image (2 GB budget); installed from Debian and Cutefish after setup.
     m_pages[Extras] = m_extras = p->addChild<OptionsPage>(
@@ -201,7 +215,7 @@ SetupWindow::SetupWindow()
     m_pages[Done] = p->addChild<GreetingPage>(false, tr("You're all set. Enjoy nexiloopOS."));
     m_window.setContentView(std::move(root));
 
-    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_extras, m_analytics, m_focus, m_look})
+    for (OptionsPage* page : {m_accessibility, m_wifi, m_migrate, m_aiTools, m_agents, m_vouy, m_extras, m_analytics, m_focus, m_look})
         page->onChanged = [this] { updateButtons(); };
     m_browser->onChanged = [this] { updateButtons(); };
     m_timeZone->onSelectionChanged = [this] { updateButtons(); };
@@ -370,6 +384,7 @@ void SetupWindow::updateButtons()
     case Migrate:
     case AiTools:
     case Agents:
+    case Vouy:
     case Extras:
         m_root->other->setVisible(true);
         m_root->other->setText(tr("Not Now"));
@@ -435,6 +450,7 @@ void SetupWindow::fillFinish()
                         {tr("Transfer"), titlesOf(m_migrate)},
                         {tr("Developer apps"), titlesOf(m_aiTools)},
                         {tr("Terminal agents"), titlesOf(m_agents)},
+                        {tr("vouy"), titlesOf(m_vouy)},
                         {tr("Optional components"), titlesOf(m_extras)},
                         {tr("Time zone"), zone ? zone->city : tr("Unchanged")},
                         {tr("Analytics"), titlesOf(m_analytics)},
@@ -493,6 +509,7 @@ void SetupWindow::apply()
             << "  \"migrate\": \"" << join(m_migrate->selected()) << "\",\n"
             << "  \"ai_tools\": \"" << join(m_aiTools->selected()) << "\",\n"
             << "  \"agents\": \"" << join(m_agents->selected()) << "\",\n"
+            << "  \"vouy\": \"" << join(m_vouy->selected()) << "\",\n"
             << "  \"extras\": \"" << join(m_extras->selected()) << "\",\n"
             << "  \"timezone\": \"" << (zone ? zone->id : std::string()) << "\",\n"
             << "  \"analytics\": \"" << join(m_analytics->selected()) << "\",\n"
@@ -520,6 +537,12 @@ void SetupWindow::apply()
                 + "; ";
     if (!m_agents->selected().empty())
         command += "/usr/libexec/nexiloop-setup-helper --user-install " + join(m_agents->selected()) + "; ";
+    // vouy's grants: each option ticked on, the rest off.
+    for (const SetupOption& option : m_vouy->options()) {
+        const std::vector<std::string> granted = m_vouy->selected();
+        const bool on = std::find(granted.begin(), granted.end(), option.id) != granted.end();
+        command += "nexiloop-vouy grant " + option.id + (on ? " true; " : " false; ");
+    }
     command += "true) >> ~/.local/state/nexiloop/setup.log 2>&1 &";
     std::system(command.c_str());
 }

@@ -9,6 +9,7 @@
 #include "base/i18n.h"
 #include "base/strings.h"
 #include "ui/cell_layout.h"
+#include "ui/check_box.h"
 #include "ui/color_provider.h"
 #include "ui/drop_down_popup.h"
 #include "ui/icon.h"
@@ -597,6 +598,21 @@ AccountPage::AccountPage()
     m_confirm->setEchoMode(TextField::EchoMode::Password);
     m_userName.field->setMaximumLength(32);
     m_hostName.field->setMaximumLength(63);
+    m_encrypt = content()->addChild<CheckBox>(tr("Encrypt the disk with this password"));
+    m_encrypt->setName("account:encrypt");
+    m_encrypt->setChecked(true);
+    m_encryptNote = addLabel(content(), {}, 12);
+    m_encryptNote->setWrap(true);
+    m_encryptNote->setTextAlignment(Label::TextAlignment::Center);
+    const auto explainEncryption = [this] {
+        m_encryptNote->setText(m_encrypt->isChecked()
+                ? tr("The password is asked for when the computer starts. Without it the files cannot be read, "
+                     "so keep it safe: it cannot be recovered.")
+                : tr("Advanced: without encryption, anyone with the disk can read every file on it, including "
+                     "if the computer is lost or stolen."));
+    };
+    m_encrypt->onToggled = [explainEncryption](bool) { explainEncryption(); };
+    explainEncryption();
     m_message = addLabel(content(), {}, 12);
     m_message->setWrap(true);
     m_message->setTextAlignment(Label::TextAlignment::Center);
@@ -692,6 +708,7 @@ void AccountPage::fill(installer::Options& options) const
     options.userName = m_userName.field->text();
     options.hostName = m_hostName.field->text();
     options.password = m_password.field->text();
+    options.encrypt = m_encrypt->isChecked();
     if (m_picture)
         options.picture = std::filesystem::path(m_picture->file()).filename().string();
 }

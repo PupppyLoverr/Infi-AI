@@ -28,7 +28,7 @@ class SetupWindow
 {
 public:
     enum Step {
-        Hello, Language, Accessibility, WiFi, Migrate, Terms, Account, AiTools, Agents, Extras, TimeZone,
+        Hello, Language, Accessibility, WiFi, Migrate, Terms, Account, AiTools, Agents, Vouy, Extras, TimeZone,
         Analytics, Focus, Look, Browser, Finish, Done, StepCount
     };
 
@@ -56,7 +56,7 @@ private:
     const ::TimeZone* chosenZone() const;
     static std::string currentTimeZone();
     OptionsPage *m_accessibility = nullptr, *m_wifi = nullptr, *m_migrate = nullptr, *m_aiTools = nullptr,
-                *m_agents = nullptr, *m_extras = nullptr, *m_analytics = nullptr, *m_focus = nullptr, *m_look = nullptr;
+                *m_agents = nullptr, *m_vouy = nullptr, *m_extras = nullptr, *m_analytics = nullptr, *m_focus = nullptr, *m_look = nullptr;
     BrowserPage* m_browser = nullptr;
     FinishPage* m_finish = nullptr;
     int m_step = Hello;

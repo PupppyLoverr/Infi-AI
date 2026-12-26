@@ -40,6 +40,9 @@ struct Options
     std::string picture;
     // A PartitionPlan's toMap(), empty to erase the disk.
     cutefish::base::dbus::VariantMap partitioning;
+    // nexiloop: the root file system in LUKS2, unlocked with `password` at
+    // boot, and swap with a fresh random key each boot. On unless turned off.
+    bool encrypt = true;
 };
 
 cutefish::base::dbus::VariantMap toMap(const Options& options);

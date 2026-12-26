@@ -226,14 +226,22 @@ bool InstallJob::partition()
         m_targets.push_back({device, partition.mountPoint, partition.fsType, partition.format});
     }
 
-    for (const Target& target : m_targets) {
+    for (Target& target : m_targets) {
         // udev may still be making the nodes of a disk it was not watching.
         for (int attempt = 0; attempt < 50 && !fs::exists(target.device); ++attempt)
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (!fs::exists(target.device))
             return fail("The partition " + target.device + " did not appear.");
+        if (target.mountPoint == installer::kMountSwap && m_options.encrypt) {
+            // Swapped to through dm-crypt with a fresh key each boot (crypttab); it stays
+            // unformatted here, and nothing on it is kept.
+            m_cryptSwapDevice = target.device;
+            continue;
+        }
         if (!target.format)
             continue;
+        if (target.mountPoint == "/" && m_options.encrypt && !encryptRoot(target))
+            return false;
         if (target.mountPoint == "/") {
             const std::string image = plan::fastImagePath(m_paths.squashfs);
             const auto commands = plan::imageCopyCommands(image, target.device, target.fsType);
@@ -284,6 +292,66 @@ bool InstallJob::partition()
     return true;
 }
 
+bool InstallJob::encryptRoot(Target& target)
+{
+    log("Encrypting the root partition (LUKS2).\n");
+    if (!exec(plan::luksFormatCommand(target.device), m_options.password)
+        || !exec({"cryptsetup", "open", "--key-file", "-", "--allow-discards", target.device, plan::kRootMapper},
+                 m_options.password))
+        return fail("Cannot encrypt " + target.device + '.');
+    m_luksDevice = target.device;
+    target.device = std::string("/dev/mapper/") + plan::kRootMapper;
+    return true;
+}
+
+// The key file the initramfs unlocks the root with (GRUB asked for the passphrase),
+// crypttab, the initramfs hook's settings and GRUB's cryptodisk support.
+bool InstallJob::configureEncryption()
+{
+    std::string swapPartUuid;
+    if (!m_cryptSwapDevice.empty()) {
+        std::string output;
+        if (exec({"blkid", "--match-tag", "PARTUUID", "--output", "value", m_cryptSwapDevice}, {}, {}, &output))
+            swapPartUuid = std::string(strings::trimmed(output));
+    }
+    if (m_luksDevice.empty() && swapPartUuid.empty())
+        return true;
+    std::error_code error;
+    if (!m_luksDevice.empty()) {
+        const std::string luksUuid = uuidOf(m_luksDevice);
+        if (luksUuid.empty())
+            return fail("The encrypted partition has no UUID.");
+        fs::create_directories(inTarget("/etc/cryptsetup-keys.d"), error);
+        ::chmod(inTarget("/etc/cryptsetup-keys.d").c_str(), 0700);
+        const std::string key = inTarget(plan::kRootKeyFile);
+        if (!exec({"dd", "if=/dev/urandom", "of=" + key, "bs=512", "count=1", "status=none"}))
+            return false;
+        ::chmod(key.c_str(), 0400);
+        if (!exec({"cryptsetup", "luksAddKey", "--batch-mode", "--pbkdf", "pbkdf2", "--pbkdf-force-iterations",
+                   "1000", "--key-file", "-", m_luksDevice, key},
+                  m_options.password))
+            return fail("Cannot add the boot key to the encrypted partition.");
+        fs::create_directories(inTarget("/etc/cryptsetup-initramfs"), error);
+        fs::create_directories(inTarget("/etc/default/grub.d"), error);
+        fs::create_directories(inTarget("/etc/initramfs-tools/conf.d"), error);
+        if (!writeFile(inTarget("/etc/crypttab"), plan::crypttab(luksUuid, swapPartUuid), 0600)
+            || !writeFile(inTarget("/etc/cryptsetup-initramfs/conf-hook"),
+                          "KEYFILE_PATTERN=\"/etc/cryptsetup-keys.d/*.key\"\n")
+            || !writeFile(inTarget("/etc/initramfs-tools/conf.d/nexiloop-umask"), "UMASK=0077\n")
+            || !writeFile(inTarget("/etc/default/grub.d/60-nexiloop-cryptodisk.cfg"), "GRUB_ENABLE_CRYPTODISK=y\n"))
+            return false;
+    } else if (!writeFile(inTarget("/etc/crypttab"), plan::crypttab({}, swapPartUuid), 0600)) {
+        return false;
+    }
+    if (!swapPartUuid.empty()) {
+        std::string tab = file::read(inTarget("/etc/fstab")).value_or("");
+        tab += std::string("/dev/mapper/") + plan::kSwapMapper + " none swap sw 0 0\n";
+        if (!writeFile(inTarget("/etc/fstab"), tab))
+            return false;
+    }
+    return true;
+}
+
 bool InstallJob::mountChrootFileSystems()
 {
     std::error_code error;
@@ -307,6 +375,8 @@ bool InstallJob::configure()
 {
     std::vector<plan::Mount> mounts;
     for (const Target& target : m_targets) {
+        if (target.device == m_cryptSwapDevice)
+            continue;
         const std::string uuid = uuidOf(target.device);
         if (uuid.empty())
             return fail("The file system on " + target.device + " has no UUID.");
@@ -315,6 +385,8 @@ bool InstallJob::configure()
     if (!writeFile(inTarget("/etc/fstab"), plan::fstab(mounts))
         || !writeFile(inTarget("/etc/hostname"), m_options.hostName + '\n')
         || !writeFile(inTarget("/etc/hosts"), plan::hosts(m_options.hostName)))
+        return false;
+    if (!configureEncryption())
         return false;
 
     std::error_code error;
@@ -569,6 +641,8 @@ void InstallJob::unmountAll()
             exec({"umount", "--lazy", *it});
     }
     m_mounts.clear();
+    if (!m_luksDevice.empty())
+        exec({"cryptsetup", "close", plan::kRootMapper});
 }
 
 bool InstallJob::exec(const std::vector<std::string>& command, const std::string& input,

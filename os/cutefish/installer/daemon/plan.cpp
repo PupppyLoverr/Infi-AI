@@ -64,6 +64,24 @@ std::vector<size_t> mountOrder(const std::vector<std::string>& mountPoints)
     return order;
 }
 
+std::string crypttab(const std::string& rootLuksUuid, const std::string& swapPartUuid)
+{
+    std::string text = "# <name> <device> <key> <options>\n";
+    if (!rootLuksUuid.empty())
+        text += std::string(kRootMapper) + " UUID=" + rootLuksUuid + " " + kRootKeyFile + " luks,discard,initramfs\n";
+    if (!swapPartUuid.empty())
+        text += std::string(kSwapMapper) + " PARTUUID=" + swapPartUuid
+                + " /dev/urandom swap,cipher=aes-xts-plain64,size=512,discard\n";
+    return text;
+}
+
+std::vector<std::string> luksFormatCommand(const std::string& device)
+{
+    return {"cryptsetup", "luksFormat", "--batch-mode", "--type", "luks2", "--pbkdf", "pbkdf2",
+            "--cipher", "aes-xts-plain64", "--key-size", "512", "--label", "nexiloopOS-crypt",
+            "--key-file", "-", device};
+}
+
 std::string hosts(const std::string& hostName)
 {
     return "127.0.0.1\tlocalhost\n"

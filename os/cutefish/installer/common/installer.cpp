@@ -34,6 +34,7 @@ dbus::VariantMap toMap(const Options& options)
         map["picture"] = dbus::Variant(options.picture);
     if (!options.partitioning.empty())
         map["partitioning"] = dbus::Variant(options.partitioning);
+    map["encrypt"] = dbus::Variant(options.encrypt);
     return map;
 }
 
@@ -67,6 +68,12 @@ std::optional<Options> optionsFromMap(const dbus::VariantMap& map)
         if (!picture)
             return std::nullopt;
         options.picture = *picture;
+    }
+    if (const auto found = map.find("encrypt"); found != map.end()) {
+        const std::optional<bool> encrypt = found->second.get<bool>();
+        if (!encrypt)
+            return std::nullopt;
+        options.encrypt = *encrypt;
     }
     if (const auto found = map.find("partitioning"); found != map.end()) {
         const std::optional<dbus::VariantMap> partitioning = found->second.get<dbus::VariantMap>();

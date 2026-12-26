@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Reion Wong <reionwong@gmail.com>
 // SPDX-License-Identifier: BSD-3-Clause
 
+#include <algorithm>
 #include "disks.h"
 #include "installjob.h"
 #include "plan.h"
@@ -37,6 +38,26 @@ TEST(Plan, onDisk)
     EXPECT_FALSE(isOnDisk("/dev/loop10", "/dev/loop1"));
     EXPECT_TRUE(isOnDisk("/dev/loop1p1", "/dev/loop1"));
     EXPECT_FALSE(isOnDisk("/dev/loop1p", "/dev/loop1"));
+}
+
+TEST(Plan, crypttabUnlocksTheRootWithTheInitramfsKeyAndSwapsWithARandomKey)
+{
+    EXPECT_EQ(plan::crypttab("L", "P"),
+              "# <name> <device> <key> <options>\n"
+              "nexiloop-root UUID=L /etc/cryptsetup-keys.d/nexiloop-root.key luks,discard,initramfs\n"
+              "nexiloop-swap PARTUUID=P /dev/urandom swap,cipher=aes-xts-plain64,size=512,discard\n");
+    EXPECT_EQ(plan::crypttab("L", ""),
+              "# <name> <device> <key> <options>\n"
+              "nexiloop-root UUID=L /etc/cryptsetup-keys.d/nexiloop-root.key luks,discard,initramfs\n");
+    EXPECT_EQ(plan::crypttab("", "P").find("nexiloop-root"), std::string::npos);
+}
+
+TEST(Plan, luksFormatUsesLuks2WithAKdfGrubOpens)
+{
+    const std::vector<std::string> command = plan::luksFormatCommand("/dev/sda2");
+    EXPECT_EQ(command.back(), "/dev/sda2");
+    EXPECT_NE(std::find(command.begin(), command.end(), "luks2"), command.end());
+    EXPECT_NE(std::find(command.begin(), command.end(), "pbkdf2"), command.end());
 }
 
 TEST(Plan, fstab)
