@@ -8,14 +8,17 @@ say() { echo "NXP install $*" > "$out"; }
 disk=$(sed -n 's/.*nexiloop\.install=\([^ ]*\).*/\1/p' /proc/cmdline)
 [[ -b "$disk" ]] || { say 0 no-disk-"$disk"; systemctl poweroff; exit 0; }
 say 1 start
+# nexiloop.encrypt=0 tests the advanced plaintext option; installs are encrypted otherwise.
+encrypt=true; grep -qw 'nexiloop.encrypt=0' /proc/cmdline && encrypt=false
+say "$([[ $encrypt == true ]] && echo 1 || echo 0)" encrypt
 uefi=0; [[ -d /sys/firmware/efi ]] && uefi=1; say "$uefi" uefi
 # Listen for Progress and Finished before starting.
 busctl --system monitor --match "type='signal',interface='org.cutefish.Installer'" --json=short > /run/installer-signals.json 2>/dev/null &
 mon=$!
 sleep 1
 t0=$(date +%s.%N)
-if ! err=$(busctl --system --timeout=600 call org.cutefish.Installer /org/cutefish/Installer org.cutefish.Installer Install 'a{sv}' 6 \
-     disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop hostName s nexiloop timeZone s Etc/UTC 2>&1); then
+if ! err=$(busctl --system --timeout=600 call org.cutefish.Installer /org/cutefish/Installer org.cutefish.Installer Install 'a{sv}' 7 \
+     encrypt b $encrypt disk s "$disk" fullName s "Nexi Loop" userName s nexi password s nexiloop hostName s nexiloop timeZone s Etc/UTC 2>&1); then
   say 0 "call-failed:$(echo "$err" | tr ' ' _ | head -c 200)"; kill $mon; sleep 2; systemctl poweroff; exit 0
 fi
 # Running stays true until the job ends; Finished carries the result.

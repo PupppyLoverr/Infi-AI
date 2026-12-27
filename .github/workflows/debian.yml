@@ -285,11 +285,18 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       - name: Install with the real installer service, then boot the installed disk
         run: ci/vm/ci-install-run.sh out/nexiloopOS-debian13-amd64.iso inst
+      - name: Install again with the advanced unencrypted option
+        if: always()
+        env:
+          PLAIN: 1
+        run: ci/vm/ci-install-run.sh out/nexiloopOS-debian13-amd64.iso inst-plain
       - name: Report
         if: always()
         run: |
           cat inst/install-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          cat inst-plain/install-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           mkdir -p pub-install
+          cp inst-plain/install-summary.md pub-install/install-summary-plain.md 2>/dev/null || true
           for f in inst/shots/install/*.png; do [ -e "$f" ] || continue; convert "$f" -resize 1280x -quality 82 "pub-install/$(basename "${f%.png}").jpg"; done
           cp inst/install-summary.md inst/install.txt pub-install/ 2>/dev/null || true
       - name: Upload run

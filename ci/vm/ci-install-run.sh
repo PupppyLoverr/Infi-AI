@@ -20,6 +20,8 @@ FW=(-drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format
 DISK="$OUT/vm/disk.qcow2"; rm -f "$DISK"; qemu-img create -q -f qcow2 "$DISK" 20G
 mkdir -p "$OUT/k"; (cd "$OUT/k" && bsdtar -xf "$ISO" live/vmlinuz live/initrd.img)
 APPEND="boot=live components quiet loglevel=3 username=nexi user-fullname=nexiloop hostname=nexiloop nexiloop.install=/dev/vdb"
+# PLAIN=1: the advanced unencrypted option (nexiloop.encrypt=0).
+[[ "${PLAIN:-0}" == 1 ]] && APPEND="$APPEND nexiloop.encrypt=0"
 COMMON=(-smp 4 -m "${VM_MEM:-6144}" -device virtio-vga,xres=1920,yres=1080 -display none
   -device virtio-keyboard-pci -device virtio-tablet-pci -nic user,model=virtio-net-pci)
 log "live boot, installing"
@@ -66,7 +68,7 @@ if sudo modprobe nbd max_part=8 2>/dev/null && sudo qemu-nbd -c /dev/nbd0 "$DISK
 fi
 log "installed size: ${size_mb:-?} MB"
 # The installed disk alone.
-booted=0
+booted=0; rules=0
 if [[ "$ok" == 1 ]]; then
   log "booting the installed disk"
   qemu-system-x86_64 "${ACCEL[@]}" "${FW[@]}" "${COMMON[@]}" -drive file="$DISK",if=virtio,format=qcow2 \
@@ -78,17 +80,33 @@ if [[ "$ok" == 1 ]]; then
     python3 "$HERE/qmp.py" "$OUT/vm/boot.sock" screendump "$OUT/shots/install/J$(printf %03d $t)-installed.png" >/dev/null 2>&1 && booted=1
   done
   kill $B 2>/dev/null; wait $B 2>/dev/null
+  # The rules the installed system loaded at that boot, read back from its disk.
+  if sudo qemu-nbd -c /dev/nbd0 "$DISK" 2>/dev/null; then
+    sleep 2
+    luks=$(lsblk -lnpo NAME,FSTYPE /dev/nbd0 | awk '$2 == "crypto_LUKS" {print $1}' | tail -1)
+    [[ -n "$luks" ]] && { printf %s nexiloop | sudo cryptsetup open --key-file - "$luks" nlci-root; sleep 1; }
+    root=$(lsblk -lnpo NAME,FSTYPE /dev/nbd0 /dev/mapper/nlci-root 2>/dev/null | awk '$2 ~ /ext4|btrfs|xfs/ {print $1}' | tail -1)
+    if [[ -n "$root" ]] && sudo mount -o ro "$root" "$OUT/vm/mnt"; then
+      sudo cat "$OUT/vm/mnt/var/lib/nexiloop/firewall-loaded.nft" > "$OUT/vm/firewall-journal.txt" 2>&1
+      grep -q 'policy drop' "$OUT/vm/firewall-journal.txt" && grep -q 'table inet nexiloop_firewall' "$OUT/vm/firewall-journal.txt" && rules=1
+      sudo umount "$OUT/vm/mnt"
+    fi
+    [[ -e /dev/mapper/nlci-root ]] && sudo cryptsetup close nlci-root
+    sudo qemu-nbd -d /dev/nbd0 >/dev/null
+  fi
 fi
 {
-  echo "### Install test (UEFI, real installer service)"
+  echo "### Install test (UEFI, real installer service$([[ "${PLAIN:-0}" == 1 ]] && echo ", unencrypted option"))"
   echo "- result: $([[ "$ok" == 1 ]] && echo PASS || echo FAIL)"
   echo "- install time: ${secs:-?} s (Install call to Finished)"
   echo "- installed size: ${size_mb:-?} MB (du of the installed root)"
   echo "- root encrypted (LUKS2): $([[ $encrypted == 1 ]] && echo yes || echo no)"
   echo "- firewall enabled at boot on the installed disk: $([[ $firewall == 1 ]] && echo yes || echo no)"
+  echo "- firewall rules loaded on the installed boot (read back from the disk): $([[ $rules == 1 ]] && echo yes || echo no)"
   echo "- installed disk pictured: $([[ $booted == 1 ]] && echo yes || echo no)"
   echo "- stages: $(awk '$4 ~ /^stage:/ {sub(/^stage:/, "", $4); printf "%s ", $4}' "$OUT/install.txt")"
   [[ -s "$OUT/vm/partitions.txt" ]] && { echo; echo '```'; cat "$OUT/vm/partitions.txt"; echo '```'; }
 } > "$OUT/install-summary.md"
 cat "$OUT/install-summary.md"
-[[ "$ok" == 1 ]]
+want=1; [[ "${PLAIN:-0}" == 1 ]] && want=0
+[[ "$ok" == 1 && $encrypted == $want && $rules == 1 ]]

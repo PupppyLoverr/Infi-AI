@@ -10,6 +10,8 @@ After=local-fs.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/nexiloop-firewall apply
+# The rules this boot loaded (the install test reads them back from the disk after a reboot).
+ExecStartPost=-/bin/sh -c 'mkdir -p /var/lib/nexiloop && nft list table inet nexiloop_firewall > /var/lib/nexiloop/firewall-loaded.nft 2>&1'
 ExecReload=/usr/local/sbin/nexiloop-firewall apply
 
 [Install]

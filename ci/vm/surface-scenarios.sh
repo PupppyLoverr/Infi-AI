@@ -44,7 +44,9 @@ SC1-scene() { run "nexiloop-scene winter >/dev/null 2>&1; sleep 6"; shot SC1-sce
 ST-settings() { for p in appearance notch mac-apps windows-apps default-apps desktop-dock lock-screen displays keyboard; do run "$(settings $p)"; shot "ST-settings-$p"; done; run "$(clean)"; }
 FI1-files() { run "$(clean); mkdir -p \$HOME/Pictures/Demo; cp /usr/share/backgrounds/*/*.jpg \$HOME/Pictures/Demo/ 2>/dev/null; setfattr -n user.xdg.tags -v Work \$HOME/Pictures/Demo/* 2>/dev/null; $(bg cutefish-filemanager \$HOME/Pictures/Demo); sleep 20"; shot FI1-files-tags
   keys ctrl-3; sleep 4; shot FI2-files-columns; keys ctrl-4; sleep 4; shot FI3-files-gallery; keys ctrl-1; run "$(clean)"; }
-AP1-terminal() { run "$(clean); $(bg nexiloop-terminal); sleep 15"; shot AP1-nexiloop-terminal; run "$(clean); $(bg cutefish-terminal); sleep 15"; shot AP2-terminal-basic; run "$(clean)"; }
+AP1-terminal() { run "$(clean); $(bg nexiloop-terminal); sleep 15"; shot AP1-nexiloop-terminal
+  # A script error leaves an empty glass window: fail on it rather than picture it.
+  timeout 60 python3 "$HERE/vmstep.py" "$SH" "sf-term-$$" "pgrep -f nexiloop-terminal >/dev/null && ! journalctl --user -b --no-pager -o cat | grep -E 'nexiloop-terminal.*runtime error|^app.luau: runtime error'" 50 || { echo "nexiloop Terminal failed to start its interface" >&2; exit 1; }; run "$(clean); $(bg cutefish-terminal); sleep 15"; shot AP2-terminal-basic; run "$(clean)"; }
 AP3-ask() { run "$(clean); $(bg nexiloop-ask https://example.org); sleep 25"; shot AP3-ask; run "$(clean)"; }
 AP4-agent-desktop() { run "$(clean); nexiloop-agent-desktop --start >/tmp/ad.log 2>&1; sleep 25"; shot AP4-agent-desktop; run "nexiloop-agent-desktop --stop >/dev/null 2>&1; true"; }
 SA-setup() { for n in 1 7 13 15; do run "$(clean); $(bg nexiloop-setup-assistant --page $n); sleep 20"; shot "SA-setup-page-$n"; done; run "$(clean)"; }
