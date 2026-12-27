@@ -35,7 +35,8 @@ class BrowserActivity : Activity() {
     private lateinit var body: FrameLayout
     private lateinit var address: EditText
     private lateinit var title: TextView
-    private lateinit var star: TextView
+    private lateinit var star: ImageView
+    private lateinit var forward: View
     private lateinit var progress: ProgressBar
     private lateinit var tabCount: TextView
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
@@ -48,6 +49,20 @@ class BrowserActivity : Activity() {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         gravity = Gravity.CENTER
         if (click != null) setOnClickListener { click() }
+    }
+    private fun icon(res: Int, name: String, click: () -> Unit) = ImageView(this).apply {
+        setImageResource(res)
+        setColorFilter(ink)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = name
+        setOnClickListener { click() }
+    }
+    private fun tool(res: Int, name: String, click: () -> Unit) = label(name, 11, click).apply {
+        val image = getDrawable(res)!!.mutate().apply { setTint(ink); setBounds(0, 0, dp(22), dp(22)) }
+        setCompoundDrawables(null, image, null, null)
+        compoundDrawablePadding = dp(3)
+        setPadding(0, dp(9), 0, dp(7))
+        maxLines = 1
     }
     private fun LinearLayout.part(child: View, height: Int) = addView(child, LinearLayout.LayoutParams(0, dp(height), 1f))
 
@@ -69,7 +84,7 @@ class BrowserActivity : Activity() {
         }
         root.addView(title, MATCH_PARENT, WRAP_CONTENT)
         val search = row().apply { background = card(28) }
-        search.addView(label("⌕", 26) { address.requestFocus(); getSystemService(InputMethodManager::class.java).showSoftInput(address, 0) }, dp(46), dp(48))
+        search.addView(icon(R.drawable.ic_search, "Search") { address.requestFocus(); getSystemService(InputMethodManager::class.java).showSoftInput(address, 0) }, dp(46), dp(48))
         address = EditText(this).apply {
             background = null
             hint = "Search or enter address"
@@ -83,7 +98,7 @@ class BrowserActivity : Activity() {
             setOnEditorActionListener { _, _, _ -> open(text.toString()); true }
         }
         search.part(address, 50)
-        star = label("☆", 24) {
+        star = icon(R.drawable.ic_star, "Favourite") {
             val url = current?.url
             if (url == null) library("Favourites") else {
                 val fav = read("Favourites").toMutableList()
@@ -98,14 +113,16 @@ class BrowserActivity : Activity() {
         root.addView(progress, MATCH_PARENT, dp(3))
         body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        val nav = row().apply { setBackgroundColor(surface) }
-        nav.part(label("‹", 32) { back() }, 54)
-        nav.part(label("›", 32) { current?.goForward() }, 54)
-        nav.part(label("Home", 14) { show(null) }, 54)
-        tabCount = label("Tabs", 14) { chooseTab() }
-        nav.part(tabCount, 54)
-        nav.part(label("•••", 18) { menu() }, 54)
-        root.addView(nav)
+        val nav = row().apply { background = card(32); elevation = dp(6).toFloat(); setPadding(dp(8), 0, dp(8), 0) }
+        nav.part(tool(R.drawable.ic_back, "Back") { back() }, 60)
+        forward = tool(R.drawable.ic_forward, "Forward") { current?.goForward() }
+        nav.part(forward, 60)
+        nav.part(tool(R.drawable.ic_home, "Home") { show(null) }, 60)
+        tabCount = tool(R.drawable.ic_tabs, "Tabs") { chooseTab() }
+        nav.part(tabCount, 60)
+        nav.part(tool(R.drawable.ic_menu, "Menu") { menu() }, 60)
+        val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(480))
+        root.addView(nav, LinearLayout.LayoutParams(width, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, dp(8), 0, dp(8)) })
         setContentView(root)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         show(null)
@@ -127,9 +144,10 @@ class BrowserActivity : Activity() {
     private fun update() {
         val url = current?.url.orEmpty()
         if (!address.hasFocus()) address.setText(url)
-        star.text = if (url in read("Favourites")) "★" else "☆"
-        star.setTextColor(blue)
-        tabCount.text = "Tabs  ${tabs.size}"
+        star.setImageResource(if (url in read("Favourites")) R.drawable.ic_starred else R.drawable.ic_star)
+        star.setColorFilter(blue)
+        forward.alpha = if (current?.canGoForward() == true) 1f else .35f
+        tabCount.text = if (tabs.isEmpty()) "Tabs" else "Tabs ${tabs.size}"
     }
     private fun show(web: WebView?, key: String = "Recent") {
         current?.onPause()
@@ -137,7 +155,7 @@ class BrowserActivity : Activity() {
         current = web
         title.visibility = if (web == null && resources.configuration.screenHeightDp > 500) View.VISIBLE else View.GONE
         address.clearFocus()
-        progress.progress = 0
+        progress.visibility = View.INVISIBLE
         update()
         if (web == null) library(key) else {
             body.addView(web)
@@ -222,7 +240,10 @@ class BrowserActivity : Activity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, value: Int) {
-                    if (view == current) this@BrowserActivity.progress.progress = if (value == 100) 0 else value
+                    if (view == current) this@BrowserActivity.progress.apply {
+                        progress = value
+                        visibility = if (value == 100) View.INVISIBLE else View.VISIBLE
+                    }
                 }
             }
             setDownloadListener { url, _, disposition, mime, _ ->

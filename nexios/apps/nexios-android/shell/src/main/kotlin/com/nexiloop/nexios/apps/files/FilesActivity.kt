@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.files
 
+import androidx.compose.ui.unit.sp
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.ThumbnailUtils
@@ -335,6 +336,49 @@ private fun Home(onOpen: (Place) -> Unit, onFile: (File) -> Unit) {
             Header("Files", null) { RoundButton(Icons.Search, c.surfaceHigh, c.text, 44.dp) { onOpen(Place.Search) } }
         }
         item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Downloads" to Environment.DIRECTORY_DOWNLOADS, "Documents" to Environment.DIRECTORY_DOCUMENTS, "Pictures" to Environment.DIRECTORY_PICTURES, "Music" to Environment.DIRECTORY_MUSIC).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (label, d) ->
+                            val dir = File(FilesEngine.root, d)
+                            val n = remember(FilesEngine.revision) { dir.list()?.size ?: 0 }
+                            Column(Modifier.weight(1f).clip(Squircle(26.dp)).background(c.surface).pressable { onOpen(Place.Dir(dir)) }.padding(horizontal = 17.dp, vertical = 16.dp)) {
+                                FolderArt(Modifier.size(54.dp, 43.dp))
+                                T(label, Nexi.type.headline.copy(fontSize = 16.5.sp), modifier = Modifier.padding(top = 13.dp), maxLines = 1)
+                                T("$n ${if (n == 1) "item" else "items"}", Nexi.type.label.copy(fontSize = 13.5.sp), c.textDim, Modifier.padding(top = 1.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (recent.isNotEmpty()) {
+            item { T("Recent", Nexi.type.headline, modifier = Modifier.padding(start = 22.dp, top = 14.dp, bottom = 6.dp)) }
+            items(recent, key = { it.path }) { f -> FileRow(f, false, false, true, { onFile(f) }, null) }
+        }
+        item { T("On this phone", Nexi.type.headline, modifier = Modifier.padding(start = 22.dp, top = 16.dp, bottom = 6.dp)) }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(Squircle(26.dp)).background(c.surface).padding(vertical = 8.dp)) {
+                Category.entries.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { cat ->
+                            Column(
+                                Modifier.weight(1f).pressable { onOpen(Place.Cat(cat)) }.padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                val tint = catColors.getValue(cat)
+                                Box(Modifier.size(42.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
+                                    Icon(catIcons.getValue(cat), Color.White, 21.dp)
+                                }
+                                T(cat.label, Nexi.type.label, modifier = Modifier.padding(top = 7.dp))
+                                if ((counts[cat] ?: 0) > 0) T("${counts[cat]}", Nexi.type.caption, c.textDim)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
             val (used, total) = storage
             val frac by animateFloatAsState(if (total == 0L) 0f else used / total.toFloat(), Motion.gentle(), label = "used")
             Column(
@@ -358,27 +402,6 @@ private fun Home(onOpen: (Place) -> Unit, onFile: (File) -> Unit) {
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(Squircle(26.dp)).background(c.surface).padding(vertical = 8.dp)) {
-                Category.entries.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { cat ->
-                            Column(
-                                Modifier.weight(1f).pressable { onOpen(Place.Cat(cat)) }.padding(vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                val tint = catColors.getValue(cat)
-                                Box(Modifier.size(42.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-                                    Icon(catIcons.getValue(cat), Color.White, 21.dp)
-                                }
-                                T(cat.label, Nexi.type.label, modifier = Modifier.padding(top = 7.dp))
-                                if ((counts[cat] ?: 0) > 0) T("${counts[cat]}", Nexi.type.caption, c.textDim)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item {
             val link = com.nexiloop.nexios.sys.Link
             Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clip(Squircle(22.dp)).background(c.surface)) {
                 com.nexiloop.nexios.apps.settings.Item(link.peerName.ifBlank { "Nexi Link" },
@@ -387,28 +410,15 @@ private fun Home(onOpen: (Place) -> Unit, onFile: (File) -> Unit) {
                     })
             }
         }
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "Downloads" to Environment.DIRECTORY_DOWNLOADS, "Documents" to Environment.DIRECTORY_DOCUMENTS,
-                    "Camera" to Environment.DIRECTORY_DCIM, "Pictures" to Environment.DIRECTORY_PICTURES, "Music" to Environment.DIRECTORY_MUSIC,
-                ).forEach { (label, d) ->
-                    Row(
-                        Modifier.clip(CircleShape).background(c.surfaceHigh).pressable { onOpen(Place.Dir(File(FilesEngine.root, d))) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Folder, c.accent, 18.dp)
-                        T(label, Nexi.type.label, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            }
-        }
-        if (recent.isNotEmpty()) {
-            item { T("Recent", Nexi.type.headline, modifier = Modifier.padding(start = 22.dp, top = 14.dp, bottom = 6.dp)) }
-            items(recent, key = { it.path }) { f -> FileRow(f, false, false, true, { onFile(f) }, null) }
-        }
     }
+}
+
+@Composable
+private fun FolderArt(modifier: Modifier) = androidx.compose.foundation.Canvas(modifier) {
+    val r = androidx.compose.ui.geometry.CornerRadius(size.height * .15f)
+    drawRoundRect(Color(0xFFF2A30F), size = androidx.compose.ui.geometry.Size(size.width * .5f, size.height * .6f), cornerRadius = r)
+    drawRoundRect(Color(0xFFF2A30F), androidx.compose.ui.geometry.Offset(0f, size.height * .13f), androidx.compose.ui.geometry.Size(size.width, size.height * .6f), r)
+    drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFCB57), Color(0xFFFFB62E))), androidx.compose.ui.geometry.Offset(0f, size.height * .28f), androidx.compose.ui.geometry.Size(size.width, size.height * .72f), r)
 }
 
 @Composable
@@ -449,8 +459,8 @@ private fun FileRow(f: File, picking: Boolean, picked: Boolean, showFolder: Bool
     ) {
         Thumb(f, 48.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            T(f.name, Nexi.type.label, maxLines = 1)
-            T(sub, Nexi.type.caption, c.textDim, Modifier.padding(top = 2.dp), maxLines = 1)
+            T(f.name, Nexi.type.headline.copy(fontSize = 16.sp), maxLines = 1)
+            T(sub, Nexi.type.label.copy(fontSize = 13.5.sp), c.textDim, Modifier.padding(top = 2.dp), maxLines = 1)
         }
         if (picking) {
             Box(Modifier.size(24.dp).clip(CircleShape).background(if (picked) c.accent else c.glassHigh), contentAlignment = Alignment.Center) {

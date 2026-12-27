@@ -1,5 +1,10 @@
 package com.nexiloop.nexios.sys
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.nexiloop.nexios.ui.liquid
 import android.app.Notification
 import android.content.Intent
 import android.provider.Settings
@@ -82,7 +87,6 @@ import com.nexiloop.nexios.ui.pressable
 import kotlinx.coroutines.launch
 import java.util.Date
 
-private val Tile: Color @Composable get() = if (Nexi.colors.dark) Color(0x72120F1D) else Color(0x40120F1D)
 
 @Composable
 fun PanelContent() {
@@ -131,11 +135,16 @@ fun PanelContent() {
             .draggable(drag, Orientation.Vertical, onDragStopped = { v -> PanelState.release(v) })
             .pointerInput(Unit) { detectTapGestures { PanelState.close() } },
     ) {
+        val ctx = LocalContext.current
+        val locked = remember(PanelState.attached) { ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }
+        androidx.compose.runtime.CompositionLocalProvider(com.nexiloop.nexios.ui.LocalWall provides if (locked) com.nexiloop.nexios.lock.LockStyle.wall else null) {
         com.nexiloop.nexios.ui.Frost(p)
-        Box(Modifier.fillMaxSize().background(Color(0xFF110C1A).copy(alpha = (if (c.dark) .58f else .28f) * p)))
+        Box(Modifier.fillMaxSize().background(Color(0xFF08090C).copy(alpha = .46f * p)))
         if (p > .8f) StatusStrip(barH, Modifier.fillMaxWidth().height(barH), (p - .8f) * 5f)
         // On tablets and in landscape the panel is a column at the side it was pulled from, not a full-width sheet.
-        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+        val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val both = width >= 800
+        val wide = width >= 600 && !both
         Column(
             (if (wide) Modifier.align(if (PanelState.page == PanelState.NOTIFICATIONS) Alignment.TopStart else Alignment.TopEnd).width(440.dp).fillMaxHeight() else Modifier.fillMaxSize())
                 .graphicsLayer {
@@ -147,41 +156,44 @@ fun PanelContent() {
                 .padding(top = barH + 6.dp)
                 .nestedScroll(nested),
         ) {
-            PanelHeader()
+            if (both) Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f).widthIn(max = 720.dp)) { PanelHeader(false, bare = true); NotificationsPage() }
+                Column(Modifier.width(392.dp)) { PanelHeader(true); ControlsPage() }
+            } else {
+            PanelHeader(PanelState.page == PanelState.CONTROLS)
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                 if (page == PanelState.NOTIFICATIONS) NotificationsPage() else ControlsPage()
             }
+            }
+        }
         }
     }
 }
 
+/** Set while the round controls are being chosen. */
+private var editing by mutableStateOf(false)
+
 @Composable
-private fun PanelHeader() {
-    val c = Nexi.colors
+private fun PanelHeader(controls: Boolean, bare: Boolean = false) {
     val ctx = LocalContext.current
     val now = Sys.now
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 18.dp, top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (PanelState.page == PanelState.NOTIFICATIONS) {
-            T(DateFormat.format(if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm", now).toString(),
-                Nexi.type.display.copy(fontSize = 46.sp, lineHeight = 52.sp), Color.White)
-            Spacer(Modifier.width(9.dp))
-            T(DateFormat.format("MMM d\nEEE", now).toString(), Nexi.type.label, Color.White, Modifier.weight(1f))
-        } else {
-            T(DateFormat.format("EEE d MMM", now).toString(), Nexi.type.headline, Color.White, Modifier.weight(1f))
+    LaunchedEffect(PanelState.attached) { if (!PanelState.attached) editing = false }
+    if (controls) Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundAction(if (editing) Icons.Check else Icons.Plus, if (editing) "Finish editing" else "Choose controls") { editing = !editing }
+        T(if (editing) "Tap to add or remove" else DateFormat.format("EEE d MMM", now).toString(), Nexi.type.headline.copy(fontSize = 15.5.sp, fontWeight = FontWeight(620)), Color.White, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
+        RoundAction(Icons.Power, "Lock and sleep") {
+            PanelState.close()
+            Sys.injectKey(android.view.KeyEvent.KEYCODE_SLEEP)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (PanelState.page == PanelState.CONTROLS) RoundAction(Icons.Sparkle) {
-                PanelState.close()
-                com.nexiloop.nexios.apps.ai.AiActivity.askScreen(ctx)
-            }
-            RoundAction(Icons.Settings) {
-                PanelState.close()
-                launch(ctx, Intent(ctx, SettingsActivity::class.java))
-            }
-            if (PanelState.page == PanelState.CONTROLS) RoundAction(Icons.Power) {
-                PanelState.close()
-                Sys.injectKey(android.view.KeyEvent.KEYCODE_SLEEP)
-            }
+    } else Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 18.dp, top = 12.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            T(DateFormat.format(if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm", now).toString(),
+                Nexi.type.display.copy(fontSize = 56.sp, lineHeight = 58.sp, fontWeight = FontWeight(640), letterSpacing = (-0.045).em), Color.White)
+            T(DateFormat.format("EEEE d MMMM", now).toString(), Nexi.type.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight(540)), Color.White.copy(alpha = .85f))
+        }
+        val hidden = ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+        if (!hidden && visible(NotifStore.items).any { it.isClearable }) Box(Modifier.height(36.dp).liquid(18.dp).pressable(haptic = true) { NotifService.instance?.cancelAllNotifications() }.padding(horizontal = 18.dp), Alignment.Center) {
+            T("Clear all", Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(620)), Color.White)
         }
     }
 }
@@ -191,8 +203,8 @@ private fun launch(ctx: android.content.Context, intent: Intent) {
 }
 
 @Composable
-private fun RoundAction(icon: NexiIcon, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(Tile).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
+private fun RoundAction(icon: NexiIcon, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).semantics { contentDescription = label }.liquid(40.dp).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, Color.White, 19.dp)
     }
 }
@@ -205,87 +217,64 @@ private fun ControlsPage() {
     val ctx = LocalContext.current
     var ask by remember(PanelState.attached) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { PanelState.close() } }) {
-        val gap = 11.dp
+        val gap = 15.dp
         val cell = (maxWidth - 44.dp - gap * 3) / 4
+        val pill = Modifier.height(70.dp)
+        fun settings(action: String) { PanelState.close(); launch(ctx, Intent(ctx, SettingsActivity::class.java).setAction(action)) }
+        fun after(ms: Long, run: () -> Unit) { PanelState.close(); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(run, ms) }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 48.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(top = 6.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                WideTile(
-                    Icons.Wifi, "Wi-Fi", if (!Sys.wifiEnabled) "Off" else Sys.wifiName.ifEmpty { if (Sys.wifiConnected) "Connected" else "On" },
-                    Sys.wifiEnabled, Modifier.weight(1f).height(72.dp), onLong = { PanelState.close(); launch(ctx, Intent(ctx, SettingsActivity::class.java).setAction(Settings.ACTION_WIFI_SETTINGS)) },
-                ) { Sys.changeWifi(!Sys.wifiEnabled) }
-                WideTile(
-                    Icons.Bluetooth, "Bluetooth", if (!Sys.btEnabled) "Off" else Sys.btDevice.ifEmpty { "On" },
-                    Sys.btEnabled, Modifier.weight(1f).height(72.dp), onLong = { PanelState.close(); launch(ctx, Intent(ctx, SettingsActivity::class.java).setAction(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                ) { Sys.changeBluetooth(!Sys.btEnabled) }
+                WideTile(Icons.Wifi, "Wi-Fi", if (!Sys.wifiEnabled) "Off" else Sys.wifiName.ifEmpty { if (Sys.wifiConnected) "Connected" else "On" },
+                    Sys.wifiEnabled, pill.weight(1f), onLong = { settings(Settings.ACTION_WIFI_SETTINGS) }) { Sys.changeWifi(!Sys.wifiEnabled) }
+                WideTile(Icons.Bluetooth, "Bluetooth", if (!Sys.btEnabled) "Off" else Sys.btDevice.ifEmpty { "On" },
+                    Sys.btEnabled, pill.weight(1f), onLong = { settings(Settings.ACTION_BLUETOOTH_SETTINGS) }) { Sys.changeBluetooth(!Sys.btEnabled) }
             }
-            Row(Modifier.height((cell * 2 + gap).coerceIn(153.dp, 174.dp)), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.height((cell * 2 + gap).coerceIn(160.dp, 180.dp)), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 MediaCard(Modifier.weight(1f))
-                Level(Sys.brightness, Icons.Sun, Color(0xFFF7A723), Modifier.width(cell), Sys::changeBrightness)
-                Level(Sys.volume, if (Sys.volume <= .01f) Icons.Mute else Icons.Volume, Nexi.colors.accent, Modifier.width(cell), Sys::changeVolume)
+                Level(Sys.brightness, Icons.Sun, Modifier.width(cell), Sys::changeBrightness)
+                Level(Sys.volume, if (Sys.volume <= .01f) Icons.Mute else Icons.Volume, Modifier.width(cell), Sys::changeVolume)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Row(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf(Icons.Bell, Icons.Vibrate, Icons.Mute).forEachIndexed { index, icon ->
-                        val active = Sys.ringer == 2 - index
-                        Box(Modifier.size((cell * .54f).coerceAtMost(48.dp)).clip(CircleShape)
-                            .background(if (active) Color.White else Color.Transparent)
-                            .pressable(haptic = true) { Sys.selectRinger(2 - index) }, Alignment.Center) {
-                            Icon(icon, if (active) Color(0xFFF45163) else Color.White, 22.dp)
-                        }
-                    }
-                }
-                WideTile(Icons.Laptop, Link.peerName.ifBlank { "Nexi Link" },
-                    if (Link.connected) "Connected" else if (Link.paired) "Offline" else "Pair device", Link.connected,
-                    Modifier.weight(1f).height(66.dp)) {
+                val data = Sys.mobileData && Sys.simReady
+                WideTile(Icons.Data, "Mobile data", if (!Sys.simReady) "No SIM" else if (data) Sys.cellType.ifEmpty { "On" } else "Off", data, pill.weight(1f)) { Sys.changeMobileData(!Sys.mobileData) }
+                WideTile(Icons.Laptop, "Nexi Link", if (Link.connected) Link.peerName.ifBlank { "Connected" } else if (Link.paired) "Offline" else "Pair a device", Link.connected, pill.weight(1f)) {
                     PanelState.close()
                     launch(ctx, Intent(ctx, LinkActivity::class.java))
                 }
             }
-            Spacer(Modifier.height(2.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                RoundTile(Icons.Torch, "Torch", Sys.torch, cell) { Sys.changeTorch(!Sys.torch) }
-                RoundTile(Icons.Location, "Location", Sys.locationOn, cell) { Sys.changeLocation(!Sys.locationOn) }
-                RoundTile(Icons.Airplane, "Flight mode", Sys.airplane, cell) { Sys.changeAirplane(!Sys.airplane) }
-                RoundTile(Icons.Rotate, "Auto-rotate", Sys.autoRotate, cell) { Sys.changeAutoRotate(!Sys.autoRotate) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                RoundTile(Icons.Moon, "Focus", Sys.dnd, cell) { Sys.changeDnd(!Sys.dnd) }
-                RoundTile(Icons.Hotspot, "Hotspot", Sys.hotspot, cell) { Sys.changeHotspot(!Sys.hotspot) }
-                RoundTile(Icons.Contrast, "Dark", Sys.darkMode, cell) { Sys.changeDarkMode(!Sys.darkMode) }
-                RoundTile(Icons.Screenshot, "Capture", false, cell) {
-                    PanelState.close()
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Sys.screenshot() }, 450)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                RoundTile(Icons.Record, if (Recorder.running) "Stop" else "Record", Recorder.running, cell) {
-                    if (Recorder.running) {
-                        Recorder.stop(ctx)
-                        PanelState.close()
-                    } else ask = true
-                }
-                RoundTile(Icons.Leaf, "Saver", Sys.powerSave, cell) { Sys.changePowerSave(!Sys.powerSave) }
-                RoundTile(Icons.Layers, "Space", false, cell) {
-                    PanelState.close()
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ com.nexiloop.nexios.apps.space.Space.captureScreen(ctx) }, 450)
-                }
-                RoundTile(Icons.Calculator, "Calculator", false, cell) {
-                    PanelState.close()
-                    launch(ctx, Intent(ctx, com.nexiloop.nexios.apps.calc.CalcActivity::class.java))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                RoundTile(Icons.Camera, "Camera", !Privacy.cameraBlocked, cell) { Privacy.block(Privacy.Sensor.Camera, !Privacy.cameraBlocked) }
-                RoundTile(Icons.Mic, "Mic", !Privacy.micBlocked, cell) { Privacy.block(Privacy.Sensor.Mic, !Privacy.micBlocked) }
-                RoundTile(Icons.Data, "Mobile data", Sys.mobileData && Sys.simReady, cell) { Sys.changeMobileData(!Sys.mobileData) }
-                RoundTile(Icons.Qr, "Pair", false, cell) {
-                    PanelState.close()
-                    launch(ctx, Intent(ctx, LinkPairActivity::class.java))
+            val every = listOf(
+                Control("flight", Icons.Airplane, "Flight mode", Sys.airplane) { Sys.changeAirplane(!Sys.airplane) },
+                Control("torch", Icons.Torch, "Torch", Sys.torch) { Sys.changeTorch(!Sys.torch) },
+                Control("focus", Icons.Moon, "Focus", Sys.dnd) { Sys.changeDnd(!Sys.dnd) },
+                Control("rotate", Icons.Rotate, "Rotation", Sys.autoRotate) { Sys.changeAutoRotate(!Sys.autoRotate) },
+                Control("hotspot", Icons.Hotspot, "Hotspot", Sys.hotspot) { Sys.changeHotspot(!Sys.hotspot) },
+                Control("saver", Icons.Leaf, "Saver", Sys.powerSave) { Sys.changePowerSave(!Sys.powerSave) },
+                Control("ring", listOf(Icons.Mute, Icons.Vibrate, Icons.Bell)[Sys.ringer.coerceIn(0, 2)], listOf("Silent", "Vibrate", "Ring")[Sys.ringer.coerceIn(0, 2)], Sys.ringer != 2) { Sys.selectRinger((Sys.ringer + 2) % 3) },
+                Control("shot", Icons.Screenshot, "Screenshot", false) { after(450) { Sys.screenshot() } },
+                Control("record", Icons.Record, if (Recorder.running) "Stop" else "Record", Recorder.running) { if (Recorder.running) { Recorder.stop(ctx); PanelState.close() } else ask = true },
+                Control("timer", Icons.Timer, "Timer", false) { PanelState.close(); launch(ctx, Intent(ctx, com.nexiloop.nexios.apps.clock.ClockActivity::class.java)) },
+                Control("calc", Icons.Calculator, "Calculator", false) { PanelState.close(); launch(ctx, Intent(ctx, com.nexiloop.nexios.apps.calc.CalcActivity::class.java)) },
+                Control("dark", Icons.Contrast, "Dark mode", Sys.darkMode) { Sys.changeDarkMode(!Sys.darkMode) },
+                Control("settings", Icons.Settings, "Settings", false) { PanelState.close(); launch(ctx, Intent(ctx, SettingsActivity::class.java)) },
+                Control("location", Icons.Location, "Location", Sys.locationOn) { Sys.changeLocation(!Sys.locationOn) },
+                Control("space", Icons.Layers, "Space", false) { after(450) { com.nexiloop.nexios.apps.space.Space.captureScreen(ctx) } },
+                Control("ai", Icons.Sparkle, "Ask screen", false) { PanelState.close(); com.nexiloop.nexios.apps.ai.AiActivity.askScreen(ctx) },
+                Control("cam", Icons.Camera, "Camera use", !Privacy.cameraBlocked) { Privacy.block(Privacy.Sensor.Camera, !Privacy.cameraBlocked) },
+                Control("mic", Icons.Mic, "Mic use", !Privacy.micBlocked) { Privacy.block(Privacy.Sensor.Mic, !Privacy.micBlocked) },
+                Control("pair", Icons.Qr, "Pair", false) { PanelState.close(); launch(ctx, Intent(ctx, LinkPairActivity::class.java)) },
+            ).filter { it.id != "ai" || com.nexiloop.nexios.apps.ai.Ai.on }
+            val off = com.nexiloop.nexios.ui.Prefs.string("controls_off", "space,cam,mic,pair,location").split(',').toSet()
+            (if (editing) every else every.filter { it.id !in off }).chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { t ->
+                        if (editing) Box(Modifier.graphicsLayer { alpha = if (t.id in off) .4f else 1f }) {
+                            RoundTile(t.icon, t.label, false, cell) { com.nexiloop.nexios.ui.Prefs.set("controls_off", (if (t.id in off) off - t.id else off + t.id).filter { it.isNotEmpty() }.joinToString(",")) }
+                            Box(Modifier.align(Alignment.TopEnd).padding(end = 6.dp).size(20.dp).clip(CircleShape).background(Color.White), Alignment.Center) { Icon(if (t.id in off) Icons.Plus else Icons.Minus, Color.Black, 13.dp) }
+                        } else RoundTile(t.icon, t.label, t.on, cell, t.run)
+                    }
                 }
             }
         }
@@ -320,41 +309,41 @@ private fun ControlsPage() {
     }
 }
 
+private class Control(val id: String, val icon: NexiIcon, val label: String, val on: Boolean, val run: () -> Unit)
+
+private val Lit = Color(0xFF0A7AFF)
+
 @Composable
 private fun WideTile(icon: NexiIcon, title: String, state: String, on: Boolean, modifier: Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    val c = Nexi.colors
-    val bg = Tile
-    val fg = Color.White
     Row(
-        modifier.clip(RoundedCornerShape(24.dp)).background(bg).pressable(haptic = true, onLongClick = onLong, onClick = onClick).padding(horizontal = 11.dp),
+        modifier.liquid(35.dp).pressable(haptic = true, onLongClick = onLong, onClick = onClick).padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) Color.White else Color(0x30FFFFFF)), contentAlignment = Alignment.Center) {
-            Icon(icon, if (on) c.accent else fg, 21.dp)
+        Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Lit else Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
+            Icon(icon, Color.White, 23.dp)
         }
         Column {
-            T(title, Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(650)), fg, maxLines = 1)
-            T(state, Nexi.type.caption.copy(fontSize = 12.sp), fg.copy(alpha = 0.7f), maxLines = 1)
+            T(title, Nexi.type.label.copy(fontSize = 15.sp, fontWeight = FontWeight(630)), Color.White, maxLines = 1)
+            T(state, Nexi.type.caption.copy(fontSize = 13.sp), Color.White.copy(alpha = 0.72f), maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun RoundTile(icon: NexiIcon, label: String, on: Boolean, cell: Dp, onClick: () -> Unit) {
-    val c = Nexi.colors
-    val bg by animateColorAsState(if (on) Color.White else Tile, Motion.snappy(), label = "round")
+    val lit by animateColorAsState(if (on) Color.White else Color.Transparent, Motion.snappy(), label = "round")
     Column(Modifier.width(cell), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size((cell - 13.dp).coerceAtMost(66.dp)).clip(Squircle(22.dp)).background(bg).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(icon, if (on) c.accent else Color.White, 25.dp)
+        Box(Modifier.size((cell - 8.dp).coerceAtMost(66.dp)).liquid(40.dp).background(lit).pressable(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, if (on) Lit else Color.White, 25.dp)
         }
-        T(label, Nexi.type.caption, Color.White, maxLines = 1)
+        T(label, Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(550)), Color.White.copy(alpha = .92f), maxLines = 1)
     }
 }
 
 @Composable
-private fun Level(value: Float, icon: NexiIcon, tint: Color, modifier: Modifier, set: (Float) -> Unit) {
-    Box(modifier.fillMaxHeight().clip(RoundedCornerShape(25.dp)).background(Tile)
+private fun Level(value: Float, icon: NexiIcon, modifier: Modifier, set: (Float) -> Unit) {
+    Box(modifier.fillMaxHeight().liquid(34.dp)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
@@ -365,7 +354,7 @@ private fun Level(value: Float, icon: NexiIcon, tint: Color, modifier: Modifier,
             }
         }, Alignment.BottomCenter) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceIn(0f, 1f)).background(Color(0xF7FFFFFF)))
-        Icon(icon, if (value > .17f) tint else Color.White, 24.dp, Modifier.padding(bottom = 18.dp))
+        Icon(icon, if (value > .17f) Color(0xFF5B5E66) else Color.White, 26.dp, Modifier.padding(bottom = 20.dp))
     }
 }
 
@@ -377,8 +366,8 @@ private fun MediaCard(modifier: Modifier) {
         if (Media.active) Media.open() else launch(ctx, Intent(ctx, com.nexiloop.nexios.apps.music.MusicActivity::class.java))
     }
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(25.dp)).background(Tile).pressable(scaleTo = .98f) { open() }
-            .padding(horizontal = 15.dp, vertical = 11.dp),
+        modifier.fillMaxHeight().liquid(34.dp).pressable(scaleTo = .98f) { open() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         val art = Media.art
@@ -424,16 +413,8 @@ private fun NotificationsPage() {
     val (silent, regular) = list.partition { NotifStore.silent(it.key) }
     Column(Modifier.fillMaxSize()) {
         if (live != null) BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)).background(Color(0xBB080710))) {
+            .liquid(24.dp)) {
             IslandExpanded(live, maxWidth)
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("Notifications", Nexi.type.title, Color.White, Modifier.weight(1f))
-            if (list.any { it.isClearable }) {
-                Box(Modifier.clip(CircleShape).background(Tile).pressable(haptic = true) { NotifService.instance?.cancelAllNotifications() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    T("Clear all", Nexi.type.label, Color.White)
-                }
-            }
         }
         if (list.isEmpty() && live == null) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { PanelState.close() } }, contentAlignment = Alignment.Center) {
@@ -465,7 +446,7 @@ private fun appLabel(ctx: android.content.Context, pkg: String): String = labels
 }
 
 @Composable
-fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, onOpen: () -> Unit = { PanelState.close() }) = NexiTheme {
+fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, onOpen: () -> Unit = { PanelState.close() }) = NexiTheme(dark = true) {
     val c = Nexi.colors
     val ctx = LocalContext.current
     val n = sbn.notification
@@ -488,8 +469,7 @@ fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, 
                 translationX = offset.value
                 alpha = 1f - (kotlin.math.abs(offset.value) / widthPx).coerceIn(0f, 1f) * 0.8f
             }
-            .clip(RoundedCornerShape(21.dp))
-            .background(c.surface.copy(alpha = .86f))
+            .liquid(26.dp)
             .pointerInput(sbn.key) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
@@ -514,10 +494,10 @@ fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, 
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (icon != null) Image(icon, appLabel(ctx, sbn.packageName), Modifier.size(40.dp).clip(Squircle(11.dp)))
+            if (icon != null) Image(icon, appLabel(ctx, sbn.packageName), Modifier.size(46.dp).clip(Squircle(13.dp)))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    T(title.ifBlank { appLabel(ctx, sbn.packageName) }, Nexi.type.headline.copy(fontSize = 15.5.sp), modifier = Modifier.weight(1f), maxLines = 1)
+                    T(title.ifBlank { appLabel(ctx, sbn.packageName) }, Nexi.type.headline.copy(fontSize = 16.sp), modifier = Modifier.weight(1f), maxLines = 1)
                     T(DateFormat.getTimeFormat(ctx).format(Date(sbn.postTime)), Nexi.type.caption, c.textFaint)
                 }
                 if (text.isNotEmpty()) T(text, Nexi.type.body.copy(fontSize = 14.sp), c.textDim, maxLines = 3)
@@ -532,11 +512,11 @@ fun NotificationCard(sbn: StatusBarNotification, modifier: Modifier = Modifier, 
         }
         val actions = n.actions?.filter { it.remoteInputs.isNullOrEmpty() }.orEmpty().take(3)
         if (actions.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = 58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 actions.forEach { a ->
                     Box(
                         Modifier.clip(CircleShape).background(c.glassHigh).pressable(haptic = true) { Hidden.tryOr(Unit) { a.actionIntent?.send() } }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) { T(a.title?.toString().orEmpty(), Nexi.type.label, c.accent, maxLines = 1) }
+                    ) { T(a.title?.toString().orEmpty(), Nexi.type.label.copy(fontWeight = FontWeight(620)), Color.White, maxLines = 1) }
                 }
             }
         }

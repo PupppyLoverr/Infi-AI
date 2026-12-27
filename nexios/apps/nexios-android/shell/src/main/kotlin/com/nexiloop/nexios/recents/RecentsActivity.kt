@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.recents
 
+import com.nexiloop.nexios.ui.liquid
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -184,20 +185,36 @@ private fun Recents(
                         val delta = card?.let { kotlin.math.abs(it.offset + it.size / 2 - mid).toFloat() / it.size } ?: 0f
                         scaleX = 1f - .06f * delta.coerceAtMost(1f)
                         scaleY = scaleX
-                    }, picked = splitFirst?.id == t.id, picking = splitFirst != null, { onOpen(t) }, { onClose(t) }, { onFloat(t) }, { onSplit(t) })
+                    }, picked = splitFirst?.id == t.id, { onOpen(t) }, { onClose(t) })
                 }
             }
             Spacer(Modifier.height(26.dp))
-            Row(
-                Modifier.clip(CircleShape).background(if (splitFirst != null) Nexi.colors.accent else Color(0xEEFFFFFF))
-                    .pressable(haptic = true, onClick = { if (splitFirst != null) onSplit(null) else onClear() })
-                    .padding(horizontal = 26.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val fg = if (splitFirst != null) Nexi.colors.onAccent else Color(0xFF16171C)
-                T(if (splitFirst != null) "Pick the second app  ·  Cancel" else "Close all", Nexi.type.body, fg)
+            val centred by remember {
+                androidx.compose.runtime.derivedStateOf {
+                    val info = list.layoutInfo
+                    val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                    info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - mid) }?.key
+                }
+            }
+            if (splitFirst != null) Action(null, "Pick the second app  ·  Cancel") { onSplit(null) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val now = tasks.firstOrNull { it.id == centred }
+                Action(Icons.Split, "Split") { now?.let(onSplit) }
+                Action(Icons.Window, "Window") { now?.let(onFloat) }
+                Action(Icons.Close, "Close all", onClear)
             }
         }
+    }
+}
+
+@Composable
+private fun Action(icon: com.nexiloop.nexios.ui.NexiIcon?, text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.height(48.dp).liquid(24.dp).pressable(haptic = true, onClick = onClick).padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) com.nexiloop.nexios.ui.Icon(icon, Color.White, 18.dp)
+        T(text, Nexi.type.label, Color.White)
     }
 }
 
@@ -208,11 +225,8 @@ private fun Card(
     h: androidx.compose.ui.unit.Dp,
     modifier: Modifier,
     picked: Boolean,
-    picking: Boolean,
     onOpen: () -> Unit,
     onClose: () -> Unit,
-    onFloat: () -> Unit,
-    onSplit: () -> Unit,
 ) {
     var shot by remember(t.id) { mutableStateOf<ImageBitmap?>(null) }
     var icon by remember(t.id) { mutableStateOf<ImageBitmap?>(null) }
@@ -247,12 +261,6 @@ private fun Card(
             }
             Spacer(Modifier.width(10.dp))
             T(t.label, Nexi.type.label, maxLines = 1, modifier = Modifier.weight(1f))
-            if (!picking) {
-                HeaderButton(Icons.Split, onSplit)
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(Icons.Window, onFloat)
-                Spacer(Modifier.width(6.dp))
-            }
         }
         Box(
             Modifier.width(w).height(h)
@@ -268,10 +276,3 @@ private fun Card(
     }
 }
 
-@Composable
-private fun HeaderButton(icon: com.nexiloop.nexios.ui.NexiIcon, onClick: () -> Unit) {
-    Box(
-        Modifier.size(34.dp).clip(CircleShape).background(Nexi.colors.glassHigh).pressable(haptic = true, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { com.nexiloop.nexios.ui.Icon(icon, Nexi.colors.text, 17.dp) }
-}

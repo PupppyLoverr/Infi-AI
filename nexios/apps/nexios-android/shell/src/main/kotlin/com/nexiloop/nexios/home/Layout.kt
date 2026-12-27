@@ -29,8 +29,10 @@ data class WidgetCell(val wid: Int, val kind: WidgetKind) : Cell {
 }
 
 enum class WidgetKind(val title: String, val blurb: String, val w: Int, val h: Int) {
+    Weather("Weather", "Now, and today's high and low", 2, 2),
+    Today("Calendar", "The next two things in your day", 2, 2),
     Clock("Clock", "The time at a glance", 2, 2),
-    Calendar("Calendar", "Today and this month", 4, 2),
+    Calendar("Month", "Today and this month", 4, 2),
     Battery("Battery", "Charge level and state", 2, 2),
     Music("Music", "What's playing, with controls", 4, 2),
     Notes("Notes", "Your pinned or latest note", 2, 2),
@@ -51,6 +53,8 @@ object Layout {
         private set
     var rows = 6
         private set
+    /** The arrangement the user made. [pages] is this reflowed to the current grid, so turning the screen never rearranges it. */
+    private var base: List<List<Cell>> = emptyList()
     private var nextId = 1
     private var loaded = false
 
@@ -63,7 +67,7 @@ object Layout {
             val o = JSONObject(raw)
             nextId = o.optInt("next", 1)
             val ps = o.getJSONArray("pages")
-            pages = List(ps.length()) { i ->
+            base = List(ps.length()) { i ->
                 val p = ps.getJSONArray(i)
                 (0 until p.length()).mapNotNull { j ->
                     val c = p.getJSONObject(j)
@@ -76,13 +80,13 @@ object Layout {
                 }
             }
         } catch (_: Exception) {
-            pages = emptyList()
+            base = emptyList()
         }
     }
 
     fun save() {
         val ps = JSONArray()
-        pages.forEach { p ->
+        base.forEach { p ->
             val a = JSONArray()
             p.forEach { c ->
                 a.put(
@@ -130,13 +134,6 @@ object Layout {
         }
     }
 
-    fun topGap(page: Int): Int {
-        val cells = pages.getOrNull(page) ?: return 0
-        val positions = pack(cells).first
-        val occupied = cells.maxOfOrNull { (positions[it.id]?.row ?: 0) + it.h } ?: 0
-        return (rows - occupied).coerceAtLeast(0)
-    }
-
     /** Pushes anything that no longer fits onto the following page and, when [prune], drops empty pages. */
     private fun settle(input: List<List<Cell>>, prune: Boolean): List<List<Cell>> {
         val out = input.map { it.toMutableList() }.toMutableList()
@@ -156,6 +153,7 @@ object Layout {
 
     private fun commit(next: List<List<Cell>>, prune: Boolean = true) {
         pages = settle(next, prune)
+        base = pages
         save()
     }
 
@@ -164,18 +162,18 @@ object Layout {
         load()
         this.cols = cols
         this.rows = rows
-        if (pages.isEmpty() && apps.any { it.activity == "FilesActivity" }) {
+        if (base.isEmpty() && apps.any { it.activity == "FilesActivity" }) {
             val available = apps.filter { it.pkg == "com.nexiloop.nexios" }.associateBy { it.activity }
             fun keys(vararg names: String) = names.mapNotNull { available["${it}Activity"]?.key }
-            val first = keys("Files", "Gallery", "Music").map { AppCell(it) }
-            val tools = keys("Clock", "Calendar", "Settings", "Notes", "Link", "Weather", "Calc", "Ai", "Recorder")
+            val first = keys("Camera", "Gallery", "Clock", "Settings", "Notes", "Files", "Calendar", "Ai", "Link", "Recorder", "Calc").map { AppCell(it) }
+            val tools = keys("Weather", "Contacts", "Space", "Browser", "Music", "Phone", "Messages")
             val folder = FolderCell(nextId++, "Tools", tools)
-            pages = listOf(first + folder, listOf(WidgetCell(nextId++, WidgetKind.Calendar)))
+            base = listOf(listOf(WidgetCell(nextId++, WidgetKind.Weather), WidgetCell(nextId++, WidgetKind.Today)) + first + folder, listOf(WidgetCell(nextId++, WidgetKind.Music), WidgetCell(nextId++, WidgetKind.Calendar)))
             save()
         }
         val live = apps.map { it.key }.toSet()
         val seen = HashSet<String>()
-        val next = pages.map { p ->
+        val next = base.map { p ->
             p.mapNotNull { c ->
                 when (c) {
                     is AppCell -> c.takeIf { it.key in live && seen.add(it.key) }
@@ -194,8 +192,10 @@ object Layout {
         if (next.isEmpty()) next += mutableListOf<Cell>()
         // New apps go after everything else, in the order given.
         next.last().addAll(apps.filter { it.key !in seen }.map { AppCell(it.key) })
+        val kept = next.filter { it.isNotEmpty() }
+        if (kept != base) { base = kept; save() }
         val settled = settle(next, prune = true)
-        if (settled != pages) { pages = settled; save() }
+        if (settled != pages) pages = settled
     }
 
     fun find(id: String): Pair<Int, Int>? {
@@ -211,6 +211,7 @@ object Layout {
         while (next.size <= page) next += mutableListOf<Cell>()
         next[page].add(index.coerceIn(0, next[page].size), cell)
         pages = settle(next, prune = false)
+        base = pages
     }
 
     fun insert(cell: Cell, page: Int, index: Int = Int.MAX_VALUE) {
@@ -218,6 +219,7 @@ object Layout {
         while (next.size <= page) next += mutableListOf<Cell>()
         next[page].add(index.coerceIn(0, next[page].size), cell)
         pages = settle(next, prune = false)
+        base = pages
     }
 
     /** Adds an empty page at the end so a dragged item can be carried onto it. */
@@ -258,6 +260,7 @@ object Layout {
         while (next.size <= page) next += mutableListOf<Cell>()
         next[page].add(AppCell(key))
         pages = settle(next, prune = false)
+        base = pages
         save()
     }
 

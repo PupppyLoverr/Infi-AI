@@ -1,5 +1,8 @@
 package com.nexiloop.nexios.apps.ai
 
+import androidx.compose.animation.core.animateFloat
+import com.nexiloop.nexios.home.inkField
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -65,16 +68,23 @@ class AiActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!Ai.on) return finish()
         window.setDecorFitsSystemWindows(false)
         Ai.load()
         handle(intent)
-        setContent { NexiTheme { AiApp(chat, { chat = it }, settings) { settings = it } } }
+        setContent { NexiTheme(dark = true) { AiApp(chat, { chat = it }, settings) { settings = it } } }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+    override fun onStart() { super.onStart(); if (!Ai.on) finish() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (Ai.on) handle(intent) }
 
     /** Text selected or shared in another app, or the screen the user asked about, becomes the subject of a new chat. */
     private fun handle(intent: Intent) {
+        intent.getStringExtra(EXTRA_ASK)?.takeIf { it.isNotBlank() }?.let { q ->
+            chat = Ai.newChat().also { if (Ai.ready) Ai.send(it, q) else settings = true }
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_SETTINGS, false)) { settings = true; return }
         val about = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             ?: intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -86,6 +96,7 @@ class AiActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SETTINGS = "settings"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_ASK = "ask"
 
         /** Opens Nexi AI on the content of the app that is in front right now. */
         fun askScreen(ctx: Context) {
@@ -107,21 +118,21 @@ private fun AiApp(chat: AiChat?, onChat: (AiChat?) -> Unit, settings: Boolean, o
     var history by remember { mutableStateOf(false) }
     val current = chat ?: remember { Ai.newChat() }.also { if (chat == null) LaunchedEffect(Unit) { onChat(it) } }
     BackHandler(settings && Ai.ready) { onSettings(false) }
-    val backdrop = if (c.dark) listOf(Color(0xFF191E32), c.bg) else listOf(Color(0xFFE6EFFF), Color(0xFFFAF0F8), c.bg)
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(backdrop)), Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(Color.Black), Alignment.TopCenter) {
+        if (com.nexiloop.nexios.ui.GlassStyle.on) {
+            com.nexiloop.nexios.ui.Frost(1f)
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, .6f to Color.Black.copy(alpha = .94f), 1f to Color.Black.copy(alpha = .35f))))
+        }
         if (settings || !Ai.ready) {
             Setup(canClose = Ai.ready && settings, hold = { onSettings(true) }) { onSettings(false) }
         } else {
             Column(Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T("Nexi AI", Nexi.type.title)
-                        T("${Ai.provider.label} · ${Ai.model}", Nexi.type.caption, c.textDim, maxLines = 1)
-                    }
+                    Box(Modifier.weight(1f)) { if (current.messages.isNotEmpty()) Orb(50.dp, Ai.busy) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RoundButton(Icons.Plus, c.surfaceHigh, c.text, 44.dp) { if (!Ai.busy) onChat(Ai.newChat()) }
-                        RoundButton(Icons.Clock, c.surfaceHigh, c.text, 44.dp) { history = true }
-                        RoundButton(Icons.Settings, c.surfaceHigh, c.text, 44.dp) { onSettings(true) }
+                        RoundButton(Icons.Plus, Color(0x24FFFFFF), c.text, 44.dp) { if (!Ai.busy) onChat(Ai.newChat()) }
+                        RoundButton(Icons.Clock, Color(0x24FFFFFF), c.text, 44.dp) { history = true }
+                        RoundButton(Icons.Settings, Color(0x24FFFFFF), c.text, 44.dp) { onSettings(true) }
                     }
                 }
                 Conversation(current, Modifier.weight(1f))
@@ -156,12 +167,13 @@ private fun Conversation(chat: AiChat, modifier: Modifier) {
     if (chat.messages.isEmpty()) {
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            AiMark()
+            Orb(150.dp, true)
             T(if (chat.context.isBlank()) "How can I help?" else "Ask about ${chat.contextTitle.ifBlank { "this" }}", Nexi.type.display.copy(fontSize = 30.sp, lineHeight = 36.sp), modifier = Modifier.padding(top = 18.dp))
+            T("${Ai.provider.label} · ${Ai.model}", Nexi.type.label, c.textDim, Modifier.padding(top = 6.dp), maxLines = 1)
             if (chat.context.isNotBlank()) {
                 T(chat.context.replace('\n', ' '), Nexi.type.body, c.textDim, Modifier.padding(top = 10.dp).clip(Squircle(18.dp)).background(c.surface).padding(14.dp), maxLines = 4)
             }
-            Column(Modifier.padding(top = 40.dp).widthIn(max = 480.dp).clip(Squircle(24.dp)).background(c.surface)) {
+            Column(Modifier.padding(top = 40.dp).widthIn(max = 480.dp).clip(Squircle(28.dp)).background(Color(0x1FFFFFFF))) {
                 (if (chat.context.isBlank()) openers else starters).forEachIndexed { i, s ->
                     com.nexiloop.nexios.apps.settings.Item(s, icon = listOf(Icons.Calendar, Icons.Edit, Icons.Globe, Icons.Bolt)[i],
                         tint = com.nexiloop.nexios.ui.AccentPresets[i], chevron = true, onClick = { Ai.send(chat, s) })
@@ -170,7 +182,7 @@ private fun Conversation(chat: AiChat, modifier: Modifier) {
         }
         return
     }
-    LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (chat.context.isNotBlank()) item {
             Row(Modifier.clip(CircleShape).background(c.surface).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Layers, c.textDim, 14.dp)
@@ -178,16 +190,13 @@ private fun Conversation(chat: AiChat, modifier: Modifier) {
             }
         }
         items(chat.messages) { m ->
-            if (m.user) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    T(m.text, Nexi.type.body, c.onAccent, Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).background(c.accent).padding(horizontal = 16.dp, vertical = 10.dp))
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(Icons.Sparkle, c.accent, 15.dp) }
-                    if (m.text.isEmpty()) T("Thinking…", Nexi.type.body, c.textFaint, Modifier.padding(top = 3.dp))
-                    else SelectionContainer(Modifier.weight(1f).padding(top = 3.dp)) { androidx.compose.foundation.text.BasicText(markdown(m.text, c.accent, c.surfaceHigh), style = Nexi.type.body.copy(lineHeight = 23.sp, color = c.text)) }
-                }
+            if (m.user) T(m.text, Nexi.type.body.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(520)), Color.White.copy(alpha = .58f), Modifier.padding(top = 14.dp))
+            else if (m.text.isEmpty()) T("Thinking…", Nexi.type.title.copy(fontSize = 22.sp), Color.White.copy(alpha = .5f))
+            else {
+                // A short answer is read at a glance, so it is set large; a long one is set for reading.
+                val short = m.text.length < 200 && !m.text.contains("```")
+                val style = if (short) Nexi.type.title.copy(fontSize = 24.sp, lineHeight = 31.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(560)) else Nexi.type.body.copy(fontSize = 17.sp, lineHeight = 25.sp)
+                SelectionContainer { androidx.compose.foundation.text.BasicText(markdown(m.text, c.accent, Color(0x26FFFFFF)), style = style.copy(color = Color.White)) }
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
@@ -199,12 +208,12 @@ private fun Composer(chat: AiChat) {
     val c = Nexi.colors
     var draft by remember(chat.id) { mutableStateOf("") }
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(c.surfaceHigh).padding(horizontal = 18.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-            if (draft.isEmpty()) T("Ask anything", Nexi.type.body, c.textFaint)
+        Box(with(Modifier) { weight(1f).heightIn(min = 54.dp).inkField() }.padding(horizontal = 18.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+            if (draft.isEmpty()) T(if (chat.messages.isEmpty()) "Ask anything" else "Ask a follow-up", Nexi.type.body.copy(fontSize = 17.sp), Color.White.copy(alpha = .7f))
             BasicTextField(draft, { draft = it }, Modifier.fillMaxWidth().heightIn(max = 140.dp), textStyle = Nexi.type.body.copy(color = c.text), cursorBrush = SolidColor(c.accent))
         }
         if (Ai.busy) RoundButton(Icons.Close, c.surfaceHigh, c.text, 52.dp) { Ai.stop() }
-        else RoundButton(Icons.Send, if (draft.isBlank()) c.surfaceHigh else c.accent, if (draft.isBlank()) c.textFaint else c.onAccent, 52.dp) {
+        else RoundButton(Icons.Send, if (draft.isBlank()) Color(0x24FFFFFF) else c.accent, if (draft.isBlank()) c.textFaint else c.onAccent, 52.dp) {
             if (draft.isNotBlank()) { Ai.send(chat, draft); draft = "" }
         }
     }
@@ -225,10 +234,15 @@ private fun Field(label: String, value: String, hint: String, secret: Boolean = 
     }
 }
 
+/** The Nexi AI orb. While it is awake it breathes and slowly turns. */
 @Composable
-private fun AiMark() {
-    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.nexiloop.nexios.R.drawable.nexi_ai),
-        null, Modifier.size(78.dp).clip(Squircle(23.dp)))
+private fun Orb(size: androidx.compose.ui.unit.Dp, awake: Boolean) {
+    val pic = androidx.compose.ui.res.painterResource(com.nexiloop.nexios.R.drawable.ai_orb)
+    if (!awake) return androidx.compose.foundation.Image(pic, null, Modifier.size(size))
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "orb")
+    val s by t.animateFloat(.96f, 1.04f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1900), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
+    val a by t.animateFloat(-9f, 9f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3700), androidx.compose.animation.core.RepeatMode.Reverse), label = "turn")
+    androidx.compose.foundation.Image(pic, null, Modifier.size(size).graphicsLayer { scaleX = s; scaleY = s; rotationZ = a })
 }
 
 @Composable
@@ -241,7 +255,7 @@ private fun Setup(canClose: Boolean, hold: () -> Unit, onClose: () -> Unit) {
     var status by remember(p) { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 620.dp).fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
-        if (!canClose) Box(Modifier.padding(top = com.nexiloop.nexios.ui.appTitleInset, bottom = 22.dp)) { AiMark() }
+        if (!canClose) Box(Modifier.padding(top = com.nexiloop.nexios.ui.appTitleInset, bottom = 22.dp)) { Orb(96.dp, true) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (canClose) { RoundButton(Icons.ChevronLeft, c.surfaceHigh, c.text, 44.dp, onClose); Spacer(Modifier.width(12.dp)) }
             T("Nexi AI", if (canClose) Nexi.type.title else Nexi.type.display)

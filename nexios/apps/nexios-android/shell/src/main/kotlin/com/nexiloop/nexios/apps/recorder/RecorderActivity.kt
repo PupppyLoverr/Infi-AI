@@ -193,11 +193,11 @@ class RecorderActivity : ComponentActivity() {
             val compact = maxHeight < 495.dp
             Column(Modifier.widthIn(max = 600.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("Recorder", Nexi.type.display, modifier = Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 44.dp, bottom = 16.dp))
-                LazyColumn(Modifier.fillMaxWidth().weight(1f).clip(Squircle(26.dp)).background(c.surface)) {
+                Box(Modifier.fillMaxWidth().weight(1f)) { LazyColumn(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
                     if (clips.isEmpty()) item { T("Recordings will appear here", Nexi.type.body, c.textDim, Modifier.padding(22.dp)) }
                     items(clips, key = { it.uri.toString() }) { clip ->
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RoundButton(if (playing == clip.uri) Icons.Pause else Icons.Play, red, Color.White, 42.dp) {
+                            RoundButton(if (playing == clip.uri) Icons.Pause else Icons.Play, c.surface, if (playing == clip.uri) red else c.text, 42.dp) {
                                 if (!active) play(clip)
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -211,6 +211,7 @@ class RecorderActivity : ComponentActivity() {
                             RoundButton(Icons.Trash, c.surface, c.textDim, 44.dp) { deleting = clip }
                         }
                     }
+                }
                 }
                 T(elapsed(time), Nexi.type.display.copy(fontSize = if (compact) 32.sp else 62.sp, lineHeight = if (compact) 38.sp else 70.sp),
                     modifier = Modifier.padding(top = if (compact) 4.dp else 36.dp))

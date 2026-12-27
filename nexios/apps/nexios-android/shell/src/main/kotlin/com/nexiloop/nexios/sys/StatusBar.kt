@@ -1,5 +1,9 @@
 package com.nexiloop.nexios.sys
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import com.nexiloop.nexios.ui.liveGlass
 import android.graphics.Rect
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
@@ -53,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -252,6 +257,25 @@ private fun BatteryPill(level: Int, charging: Boolean, saver: Boolean, fg: Color
 
 private val IslandBlack = Color(0xFF060609)
 
+/** The album's own colours, brightened, for the glow under the open island and its level bars. */
+@Composable
+private fun glow(art: androidx.compose.ui.graphics.ImageBitmap?): Pair<Color, Color>? = remember(art) {
+    art ?: return@remember null
+    Hidden.tryOr(null) {
+        val bmp = art.asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
+        val small = android.graphics.Bitmap.createScaledBitmap(bmp, 8, 8, true)
+        // Of 64 samples, the two most colourful ones that sit in different halves of the cover.
+        fun pick(xs: IntRange): Color {
+            val hsv = FloatArray(3)
+            val best = xs.flatMap { x -> (0..7).map { small.getPixel(x, it) } }.maxByOrNull { android.graphics.Color.colorToHSV(it, hsv); hsv[1] * (.3f + hsv[2]) } ?: 0
+            android.graphics.Color.colorToHSV(best, hsv)
+            hsv[2] = hsv[2].coerceAtLeast(.85f)
+            return Color(android.graphics.Color.HSVToColor(hsv))
+        }
+        pick(0..3) to pick(4..7)
+    }
+}
+
 @Composable
 private fun IslandHost(barH: Dp) {
     val items = Island.items
@@ -261,14 +285,14 @@ private fun IslandHost(barH: Dp) {
     val top = ((barH - 34.dp) / 2).coerceAtLeast(4.dp)
     val first = items.firstOrNull()
     val second = items.getOrNull(1)?.takeIf { screenW >= 365.dp }
-    val expandedW = (screenW - 18.dp).coerceAtMost(478.dp)
+    val expandedW = (screenW - 28.dp).coerceAtMost(478.dp)
     val safeWidth = (screenW - 198.dp).coerceIn(94.dp, 218.dp)
     val avoid = cut != null && with(density) { kotlin.math.abs(cut.centerX() - screenW.toPx() / 2) < (safeWidth.toPx() + cut.width()) / 2 }
     val lens = with(density) { cut?.let { maxOf(it.width(), it.height()).toDp() } ?: 17.dp }
     val centered = cut != null && with(density) { kotlin.math.abs(cut.centerX() - screenW.toPx() / 2) < 4.dp.toPx() }
     val wrapLens = centered && lens <= 32.dp && safeWidth >= 142.dp
     val y = when {
-        Island.expanded && cut != null -> barH + 3.dp
+        Island.expanded && cut != null -> with(density) { cut.centerY().toDp() - 20.dp }.coerceAtLeast(6.dp)
         wrapLens -> with(density) { cut!!.centerY().toDp() - 17.dp }.coerceAtLeast(0.dp)
         avoid -> barH + 3.dp
         else -> top
@@ -299,7 +323,8 @@ private fun IslandHost(barH: Dp) {
             val balance = wrapLens && second != null && !Island.expanded
             if (balance) Spacer(Modifier.width(34.dp))
             if (first != null) {
-                val corner by animateDpAsState(if (Island.expanded) 29.dp else 17.dp, Motion.bouncy(), label = "corner")
+                val under = glow(first.art)
+                val corner by animateDpAsState(if (Island.expanded) 44.dp else 17.dp, Motion.bouncy(), label = "corner")
                 Box(
                     Modifier
                         .onGloballyPositioned { c ->
@@ -307,15 +332,20 @@ private fun IslandHost(barH: Dp) {
                             BarEnv.islandRect.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
                             BarEnv.onRegionChanged()
                         }
-                        .clip(RoundedCornerShape(corner))
-                        .background(IslandBlack)
-                        .border(if (Shelf.hover) 2.dp else 0.7.dp, if (Shelf.hover) Nexi.colors.accent else kindColor(first.kind).copy(alpha = .24f), RoundedCornerShape(corner))
+                        .then(if (Island.expanded) Modifier.liveGlass(corner) else Modifier.clip(RoundedCornerShape(corner)).background(IslandBlack))
+                        .drawBehind {
+                            if (Island.expanded && under != null) {
+                                drawRect(Brush.radialGradient(listOf(under.first.copy(alpha = .42f), Color.Transparent), Offset(size.width * .28f, size.height * 1.12f), size.width * .5f))
+                                drawRect(Brush.radialGradient(listOf(under.second.copy(alpha = .34f), Color.Transparent), Offset(size.width * .8f, size.height * 1.14f), size.width * .46f))
+                            }
+                        }
+                        .border(if (Shelf.hover) 2.dp else 0.7.dp, if (Shelf.hover) Nexi.colors.accent else if (Island.expanded) Color.Transparent else Color.White.copy(alpha = .13f), RoundedCornerShape(corner))
                         .animateContentSize(Motion.bouncy())
                         .pressable(
                             scaleTo = 0.97f,
                             onLongClick = { Island.expanded = !Island.expanded },
                         ) {
-                            if (Island.expanded) Island.expanded = false else openIsland(first)
+                            if (Island.expanded) { if (first.kind == IslandKind.Call) openIsland(first); Island.expanded = false } else openIsland(first)
                         },
                 ) {
                     AnimatedContent(
@@ -463,13 +493,14 @@ private fun Ring(progress: Float, color: Color) {
 
 @Composable
 private fun Equalizer(playing: Boolean) {
+    val tints = glow(Media.art) ?: (Color(0xFFFF8A5C) to Color(0xFFFFB347))
     val t = rememberInfiniteTransition(label = "eq")
     Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (i in 0 until 4) {
+        for (i in 0 until 6) {
             val h by if (playing) {
-                t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(380 + i * 110), RepeatMode.Reverse), label = "bar$i")
+                t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(340 + i * 137 % 420), RepeatMode.Reverse), label = "bar$i")
             } else remember { mutableStateOf(0.3f) }
-            Box(Modifier.width(2.5.dp).height(16.dp * h).clip(CircleShape).background(Nexi.colors.accent))
+            Box(Modifier.width(2.5.dp).height(16.dp * h).clip(CircleShape).background(if (i % 2 == 0) tints.first else tints.second))
         }
     }
 }
@@ -477,8 +508,8 @@ private fun Equalizer(playing: Boolean) {
 @Composable
 internal fun IslandExpanded(item: IslandItem, width: Dp) {
     if (item.kind in listOf(IslandKind.Timer, IslandKind.Recording, IslandKind.Call) && item.actions.isNotEmpty() && item.actions.size <= 2) {
-        Row(Modifier.width(width).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(43.dp).clip(CircleShape).background(kindColor(item.kind).copy(alpha = .16f)), Alignment.Center) {
+        Row(Modifier.width(width).padding(start = 16.dp, end = 16.dp, top = if (width < 380.dp || BarEnv.cutout == null) 20.dp else 24.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(50.dp).clip(CircleShape).background(kindColor(item.kind).copy(alpha = .18f)), Alignment.Center) {
                 IslandGlyph(item, 22.dp)
             }
             Column(Modifier.weight(1f)) {
@@ -488,39 +519,50 @@ internal fun IslandExpanded(item: IslandItem, width: Dp) {
             }
             item.actions.forEach { a ->
                 val title = a.title.toString()
-                val icon = when (title.lowercase()) {
+                val low = title.lowercase()
+                val end = low in listOf("decline", "hang up", "end call", "reject")
+                val icon = when (low) {
+                    "answer", "decline", "hang up", "end call", "reject" -> Icons.Phone
+                    "turn speaker on", "turn speaker off", "speaker" -> Icons.Volume
                     "pause" -> Icons.Pause
                     "resume", "start" -> Icons.Play
                     "stop", "cancel", "dismiss" -> Icons.Close
                     else -> null
                 }
                 val primary = icon == Icons.Pause || icon == Icons.Play || item.kind == IslandKind.Recording
-                Box(Modifier.clip(CircleShape).background(if (primary) kindColor(item.kind) else Color.White)
+                Box(Modifier.clip(CircleShape).background(when {
+                    end -> Color(0xFFFF453A)
+                    low == "answer" -> Color(0xFF30C85A)
+                    primary -> kindColor(item.kind)
+                    icon == Icons.Volume && low != "turn speaker off" -> Color.White.copy(alpha = .22f)
+                    else -> Color.White
+                })
                     .pressable(haptic = true) { Hidden.tryOr(Unit) { a.actionIntent?.send() }; Island.expanded = false }
-                    .height(44.dp).widthIn(min = 44.dp, max = 86.dp), Alignment.Center) {
+                    .height(50.dp).widthIn(min = 50.dp, max = 90.dp), Alignment.Center) {
                     if (icon == null) T(title, Nexi.type.label, IslandBlack, Modifier.padding(horizontal = 8.dp), maxLines = 1)
-                    else Icon(icon, if (primary) Color.White else IslandBlack, 19.dp,
-                        Modifier.semantics { contentDescription = title })
+                    else Icon(icon, if (primary || icon == Icons.Phone || icon == Icons.Volume && low != "turn speaker off") Color.White else IslandBlack, 20.dp,
+                        Modifier.graphicsLayer { rotationZ = if (end) 135f else 0f }.semantics { contentDescription = title })
                 }
             }
         }
         return
     }
-    Column(Modifier.width(width).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.width(width).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val art = item.art
             if (art != null) {
-                Image(art, null, Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+                Image(art, null, Modifier.size(66.dp).clip(RoundedCornerShape(17.dp)), contentScale = ContentScale.Crop)
             } else {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(kindColor(item.kind).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     IslandGlyph(item, 26.dp)
                 }
             }
             Column(Modifier.weight(1f)) {
-                T(item.title, Nexi.type.headline, Color.White, maxLines = 1)
+                T(item.title, Nexi.type.headline.copy(fontSize = 17.sp), Color.White, maxLines = 1)
                 if (item.text.isNotEmpty()) T(item.text, Nexi.type.body.copy(fontSize = 14.sp), Color.White.copy(alpha = 0.62f), maxLines = 2)
             }
             val trailing = chronoText(item)
+            if (item.kind == IslandKind.Media) Equalizer(Media.playing)
             if (trailing.isNotEmpty()) {
                 T(trailing, Nexi.type.title.copy(fontFeatureSettings = "tnum"), kindColor(item.kind))
             }
@@ -564,7 +606,7 @@ internal fun IslandExpanded(item: IslandItem, width: Dp) {
 
 @Composable
 private fun ShelfExpanded(width: Dp) {
-    Column(Modifier.width(width).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.width(width).padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T("Copy & Go", Nexi.type.headline, Color.White)
@@ -607,10 +649,11 @@ private fun MediaProgress() {
         }
     }
     val dur = Media.duration
+    val tint = glow(Media.art)?.first ?: Color.White
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
             val f = if (dur > 0) (pos / dur.toFloat()).coerceIn(0f, 1f) else 0f
-            Box(Modifier.fillMaxWidth(f).height(5.dp).clip(CircleShape).background(Color.White))
+            Box(Modifier.fillMaxWidth(f).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint.copy(alpha = .7f), Color.White))))
         }
         if (dur > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

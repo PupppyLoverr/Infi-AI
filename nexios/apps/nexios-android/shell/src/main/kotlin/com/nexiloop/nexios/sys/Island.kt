@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import com.nexiloop.nexios.apps.call.CallService
+import com.nexiloop.nexios.apps.call.Calls
 import com.nexiloop.nexios.ui.Icons
 import com.nexiloop.nexios.ui.NexiIcon
 
@@ -90,6 +92,7 @@ object Island {
      * seconds. Ringing alarms and incoming calls stay in the island until they are handled.
      */
     fun headsUp(sbn: StatusBarNotification, importance: Int) {
+        if (sbn.notification.channelId == CallService.CHANNEL && Calls.onScreen) return
         val n = sbn.notification
         val first = seen.add(sbn.key)
         if (!first && n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) return
@@ -137,6 +140,7 @@ object Island {
         val n = sbn.notification
         val x = n.extras
         if (x.containsKey(Notification.EXTRA_MEDIA_SESSION)) return null
+        if (n.channelId == CallService.CHANNEL && Calls.onScreen) return null
         val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
         val promoted = n.flags and FLAG_PROMOTED_ONGOING != 0 || x.getBoolean("android.requestPromotedOngoing", false)
         val title = x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()

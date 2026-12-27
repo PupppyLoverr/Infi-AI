@@ -65,6 +65,24 @@ object Ai {
     val provider get() = AiProvider.entries[Prefs.int("ai_provider", 0).coerceIn(0, AiProvider.entries.lastIndex)]
     val model get() = Prefs.string("ai_model_${provider.name}", provider.model)
     val baseUrl get() = if (provider == AiProvider.Custom) Prefs.string("ai_url", "") else provider.url
+    /** The user's master switch. Off removes Nexi AI from the launcher, search, controls and the text menu. */
+    val on get() = Prefs.bool("ai_on", true)
+
+    fun enable(ctx: android.content.Context, on: Boolean) {
+        Prefs.set("ai_on", on)
+        if (!on) stop()
+        sync(ctx)
+    }
+
+    /** Android can lose the component state across a restart, so this also runs at startup. */
+    fun sync(ctx: android.content.Context) {
+        ctx.packageManager.setComponentEnabledSetting(
+            android.content.ComponentName(ctx, AiActivity::class.java),
+            if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP,
+        )
+    }
+
     val ready get() = Prefs.string("ai_key_${provider.name}", "").isNotEmpty() && baseUrl.isNotBlank() && model.isNotBlank()
 
     fun setProvider(p: AiProvider) = Prefs.set("ai_provider", p.ordinal)
@@ -187,6 +205,7 @@ object Ai {
     }
 
     private fun stream(system: String, history: List<AiMessage>, maxTokens: Int = 2048, onPiece: (String) -> Unit) {
+        check(on) { "Nexi AI is turned off" }
         val anthropic = provider == AiProvider.Anthropic
         val msgs = JSONArray()
         if (!anthropic) msgs.put(JSONObject().put("role", "system").put("content", system))

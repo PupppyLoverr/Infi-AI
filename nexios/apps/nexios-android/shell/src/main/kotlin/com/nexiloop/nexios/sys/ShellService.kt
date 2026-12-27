@@ -42,7 +42,7 @@ class ShellService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> { PanelState.close(); Island.expanded = false }
-                Intent.ACTION_BOOT_COMPLETED -> LockLauncher.onBootCompleted(context)
+                Intent.ACTION_BOOT_COMPLETED -> { LockLauncher.onBootCompleted(context); com.nexiloop.nexios.apps.call.Calls.claimRole(context) }
                 Intent.ACTION_SCREEN_OFF -> { PanelState.close(); Island.expanded = false; LockLauncher.onScreenOff(context) }
                 Intent.ACTION_POWER_CONNECTED -> Island.flash(IslandItem("charge", IslandKind.Event, com.nexiloop.nexios.ui.Icons.Bolt, "Charging", short = "${Sys.batteryLevel}%"))
             }

@@ -37,13 +37,13 @@ data class NexiColors(
 )
 
 val AccentPresets = listOf(
-    0xFF2676FA, 0xFF7853ED, 0xFF008C86, 0xFFE34B32, 0xFFD28B11, 0xFFDE3274,
+    0xFF0A7AFF, 0xFF7853ED, 0xFF008C86, 0xFFE34B32, 0xFFD28B11, 0xFFDE3274,
 ).map { Color(it) }
 
 fun nexiColors(dark: Boolean, accent: Color) = if (dark) {
     NexiColors(
         dark = true,
-        bg = Color(0xFF090A0C),
+        bg = Color(0xFF000000),
         surface = Color(0xFF1B1C20),
         surfaceHigh = Color(0xFF26272C),
         glass = Color(0x8C16181E),
@@ -61,7 +61,7 @@ fun nexiColors(dark: Boolean, accent: Color) = if (dark) {
 } else {
     NexiColors(
         dark = false,
-        bg = Color(0xFFF3F4F8),
+        bg = Color(0xFFF4F5F7),
         surface = Color(0xFFFFFFFF),
         surfaceHigh = Color(0xFFF6F7FA),
         glass = Color(0xA6FFFFFF),
@@ -100,9 +100,9 @@ data class NexiType(
 )
 
 private fun typography(weight: Int) = NexiType(
-    display = base.copy(fontSize = 34.sp, fontWeight = FontWeight(560 + weight), letterSpacing = (-0.034).em, lineHeight = 41.sp),
-    title = base.copy(fontSize = 22.sp, fontWeight = FontWeight(560 + weight), letterSpacing = (-0.022).em, lineHeight = 27.sp),
-    headline = base.copy(fontSize = 17.sp, fontWeight = FontWeight(560 + weight), letterSpacing = (-0.017).em, lineHeight = 22.sp),
+    display = base.copy(fontSize = 33.sp, fontWeight = FontWeight(640 + weight), letterSpacing = (-0.034).em, lineHeight = 41.sp),
+    title = base.copy(fontSize = 22.sp, fontWeight = FontWeight(610 + weight), letterSpacing = (-0.022).em, lineHeight = 27.sp),
+    headline = base.copy(fontSize = 17.sp, fontWeight = FontWeight(590 + weight), letterSpacing = (-0.017).em, lineHeight = 22.sp),
     body = base.copy(fontSize = 15.5.sp, fontWeight = FontWeight(460 + weight), letterSpacing = (-0.012).em, lineHeight = 21.sp),
     label = base.copy(fontSize = 13.sp, fontWeight = FontWeight(510 + weight), letterSpacing = (-0.008).em, lineHeight = 17.sp),
     caption = base.copy(fontSize = 12.sp, fontWeight = FontWeight(460 + weight), lineHeight = 15.sp),
