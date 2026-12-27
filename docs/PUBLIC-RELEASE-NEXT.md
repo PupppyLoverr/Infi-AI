@@ -55,3 +55,7 @@ CPU idle / ten-app figures were not captured by this run.
 - Windows 11 and Omarchy guests need the user's own ISO; macOS guests need an Apple host. Neither was booted here.
 - vouy ships preinstalled from [PupppyLoverr/vouy `codex-fixes` 28c9ca4](https://github.com/PupppyLoverr/vouy/commit/28c9ca44020812faa883e52439aade4e83c4c46f) (engine package 0.1.42, `/usr/bin/vouy` only, hash-pinned). Checked on Debian 13 amd64 in a container: installs, `vouy ask` runs, `VOUY_OFFLINE=1` refuses non-local models. It reports its version as 0.0.20. arm64 package not run outside the ISO. Upstream mohameodo/vouy is still at a99824596.
 - CPU use against the goals was not measured.
+
+## Known issue in the release ISOs (fixed after)
+
+nexiloop Terminal in the `341546e48` ISOs opens as a blank glass window: its side panel script stopped at start-up (`ui.each` needs a `ui.state` list). The desktop scenario test passed it because it only checked that a window appeared. Fixed in `209d76afd`, checked by running the fixed binary in the release amd64 live session (prompt, side panel, palette, vouy agent mode all render). The fix ships in the next ISO build.
