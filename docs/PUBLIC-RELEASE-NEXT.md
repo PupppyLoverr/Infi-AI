@@ -51,11 +51,28 @@ CPU idle / ten-app figures were not captured by this run.
 ## Not verified yet
 
 - No physical ARM hardware was tested.
-- Plaintext (opt-out) install was not run in CI. The firewall is checked as enabled on the installed disk, but its live rules after a reboot were not inspected.
 - Windows 11 and Omarchy guests need the user's own ISO; macOS guests need an Apple host. Neither was booted here.
 - vouy ships preinstalled from [PupppyLoverr/vouy `codex-fixes` 28c9ca4](https://github.com/PupppyLoverr/vouy/commit/28c9ca44020812faa883e52439aade4e83c4c46f) (engine package 0.1.42, `/usr/bin/vouy` only, hash-pinned). Checked on Debian 13 amd64 in a container: installs, `vouy ask` runs, `VOUY_OFFLINE=1` refuses non-local models. It reports its version as 0.0.20. arm64 package not run outside the ISO. Upstream mohameodo/vouy is still at a99824596.
 - CPU use against the goals was not measured.
 
 ## Known issue in the release ISOs (fixed after)
 
-nexiloop Terminal in the `341546e48` ISOs opens as a blank glass window: its side panel script stopped at start-up (`ui.each` needs a `ui.state` list). The desktop scenario test passed it because it only checked that a window appeared. Fixed in `209d76afd`, checked by running the fixed binary in the release amd64 live session (prompt, side panel, palette, vouy agent mode all render). The fix ships in the next ISO build.
+nexiloop Terminal in the `341546e48` ISOs opens as a blank glass window: its side panel script stopped at start-up (`ui.each` needs a `ui.state` list). The desktop scenario test passed it because it only checked that a window appeared. Fixed in `209d76afd`, checked by running the fixed binary in the release amd64 live session (prompt, side panel, palette, vouy agent mode all render). The fix ships in the `c1944649c` ISOs below.
+
+## Release with the Terminal fix
+
+Built from `c1944649c` in [CI run 52058321818](https://github.com/PupppyLoverr/Infi-AI/actions/runs/52058321818) (packages: run 52058287546); both ISOs re-checked against their `.sha256` after download.
+
+| ISO | Size | SHA-256 |
+|---|---|---|
+| amd64 | 982 MiB | `71c5ddc3c7c9cdff274eda294a2aa4c1554cd8b7a7b4347f09342abf289590cd` |
+| arm64 | 1,000 MiB | `f340915f23908de4645cb6977cc26c9af988797831e2343a695088ddb1647303` |
+
+- Encrypted install (default): PASS in 52.3 s; root LUKS2; installed boot reaches the login screen.
+- Unencrypted install (advanced option, `nexiloop.encrypt=0`): PASS in 38.1 s; root not encrypted.
+- Firewall after reboot, both installs: the installed system's first boot wrote the loaded `inet nexiloop_firewall`
+  table (with `policy drop` inbound) to `/var/lib/nexiloop/firewall-loaded.nft`; the test read it back from the disk.
+- arm64 (QEMU `virt`, AAVMF, TCG, `-cpu cortex-a72 -smp 4`): live desktop and installer reached. Emulation only.
+- The Terminal desktop scenario now fails on a Terminal script error instead of passing on an empty window.
+- Desktop scenarios (amd64, KVM, software rendering): every set passed, including the stricter Terminal check.
+- RAM (same run): idle session 404 MB PSS, ten apps 1,265 MB PSS; both above the 200 MB / 1 GB goals.
