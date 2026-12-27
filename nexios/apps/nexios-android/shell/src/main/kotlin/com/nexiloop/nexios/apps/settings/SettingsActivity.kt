@@ -439,7 +439,7 @@ private fun LookPage(back: () -> Unit) {
                         else scope.launch { scroll.animateScrollToItem(4) }
                     }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(100.dp, 186.dp).clip(Squircle(18.dp)).background(c.textDim)) {
-                            Apps.wallpapers.getOrNull(wall)?.let { WallpaperPreview(it.second, name, Modifier.fillMaxSize()) }
+                            Apps.wallpapers.getOrNull(if (index == 0) com.nexiloop.nexios.lock.LockStyle.wall else wall)?.let { WallpaperPreview(it.second, name, Modifier.fillMaxSize()) }
                             T(android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm", Sys.now).toString(),
                                 if (index == 0) Nexi.type.display.copy(fontFamily = com.nexiloop.nexios.ui.Arc, fontSize = 40.sp)
                                 else Nexi.type.headline, Color.White, Modifier.align(Alignment.TopCenter).padding(top = 20.dp), maxLines = 1)
@@ -454,7 +454,7 @@ private fun LookPage(back: () -> Unit) {
                     }
                 }
             }
-            Label("Wallpaper")
+            Label("Home screen wallpaper")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Apps.wallpapers.indices.sortedByDescending { it >= 5 }.forEach { i ->
                     val (name, res) = Apps.wallpapers[i]
@@ -466,7 +466,7 @@ private fun LookPage(back: () -> Unit) {
                     }
                 }
             }
-            Hint("Any photo can be a wallpaper: open it in Gallery and choose Set as wallpaper.")
+            Hint("Any photo can be a wallpaper: open it in Photos and choose Wallpaper. Lock screen photos are in the lock screen editor.")
         }
         group("Glass") {
             val glass = com.nexiloop.nexios.ui.GlassStyle.on
@@ -474,7 +474,7 @@ private fun LookPage(back: () -> Unit) {
             if (glass) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(116.dp).clip(Squircle(22.dp)), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        com.nexiloop.nexios.ui.Backdrop.bitmap?.let { WallpaperPreview(Apps.wallpapers.getOrNull(wall)?.second ?: com.nexiloop.nexios.R.drawable.wall_drift, "", Modifier.fillMaxSize()) }
+                        run { WallpaperPreview(Apps.wallpapers.getOrNull(wall)?.second ?: com.nexiloop.nexios.R.drawable.wall_drift, "", Modifier.fillMaxSize()) }
                         Row(Modifier.liquid(24.dp).padding(horizontal = 22.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             Icon(Icons.Sun, Color.White, 22.dp)
                             T("How panels look", Nexi.type.headline, Color.White)

@@ -268,27 +268,27 @@ class CameraActivity : ComponentActivity() {
         val zooms = @Composable {
             val limits = camera?.cameraInfo?.zoomState?.value
             val steps = listOf(.6f, 1f, 2f, 3f).filter { limits != null && it in limits.minZoomRatio..limits.maxZoomRatio }
-            if (steps.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (steps.size > 1) Row(Modifier.film(23.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 steps.forEach { step ->
                     val on = zoom == step
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) white else Color.Black.copy(.45f))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) white.copy(.24f) else Color.Transparent)
                         .pressable(haptic = true) { camera?.cameraControl?.setZoomRatio(step); zoom = step }, Alignment.Center) {
-                        T(step.toString().removeSuffix(".0") + if (on) "×" else "", Nexi.type.label, if (on) Color.Black else white)
+                        T(step.toString().removeSuffix(".0") + if (on) "×" else "", Nexi.type.label, if (on) yellow else white)
                     }
                 }
             }
         }
         val modes = @Composable {
-            Row(Modifier.height(44.dp).alpha(if (recording != null) 0f else 1f), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+            Row(Modifier.height(42.dp).alpha(if (recording != null) 0f else 1f).film(21.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 listOf("Video", "Photo").forEach { name ->
                     val on = movie == (name == "Video")
-                    T(name, if (on) Nexi.type.headline else Nexi.type.body, white.copy(if (on) 1f else .7f), Modifier.pressable { if (!locked) movie = name == "Video" }.padding(8.dp))
+                    T(name, if (on) Nexi.type.headline else Nexi.type.body, if (on) yellow else white.copy(.85f), Modifier.pressable { if (!locked) movie = name == "Video" }.padding(8.dp))
                 }
             }
         }
         val gallery = @Composable {
-            Box(Modifier.size(54.dp).clip(CircleShape).background(white.copy(.14f)).pressable { if (!locked) startActivity(Intent(this, GalleryActivity::class.java)) }, Alignment.Center) {
-                thumb?.let { Image(it, "Open Gallery", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Icon(Icons.Image, white, 22.dp)
+            Box(Modifier.size(54.dp).clip(Squircle(15.dp)).background(white.copy(.14f)).pressable { if (!locked) startActivity(Intent(this, GalleryActivity::class.java)) }, Alignment.Center) {
+                thumb?.let { Image(it, "Open Photos", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Icon(Icons.Image, white, 22.dp)
             }
         }
         val shutter = @Composable {

@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.clock
 
+import androidx.compose.foundation.layout.widthIn
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -88,7 +89,7 @@ class ClockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
         tab = intent.getIntExtra("tab", savedInstanceState?.getInt("tab") ?: 0)
-        setContent { NexiTheme { ClockApp(tab) { tab = it } } }
+        setContent { NexiTheme(dark = true, accent = androidx.compose.ui.graphics.Color(0xFFFF9F1C)) { ClockApp(tab) { tab = it } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -141,8 +142,8 @@ private fun ClockApp(tab: Int, onTab: (Int) -> Unit) {
                 }
             }
         }
-        com.nexiloop.nexios.ui.TabBar(listOf(Icons.Alarm to "Alarm", Icons.Globe to "World", Icons.Stopwatch to "Stopwatch", Icons.Timer to "Timer"),
-            tab, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), onTab)
+        com.nexiloop.nexios.ui.TabBar(listOf(Icons.Alarm to "Alarms", Icons.Globe to "World", Icons.Stopwatch to "Stopwatch", Icons.Timer to "Timer"),
+            tab, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), onSelect = onTab)
         editing?.let { a -> AlarmEditor(a) { editing = null } }
         if (addingCity) CityPicker { addingCity = false }
     }
@@ -402,12 +403,12 @@ private fun TimerTab() {
                     Wheel(60, s, { s = it }, Modifier.weight(1f), "s")
                 }
             }
-            Row(Modifier.padding(top = 30.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(1, 3, 10, 25).forEach { min ->
-                    Box(
-                        Modifier.height(44.dp).clip(CircleShape).background(c.surface).pressable(scaleTo = 0.93f) { h = 0; m = min; s = 0; preset++ }.padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { T("$min min", Nexi.type.label, c.text) }
+            Row(Modifier.padding(horizontal = 18.dp).padding(top = 30.dp).widthIn(max = 520.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                listOf(5 to "Eggs", 10 to "Stretch", 25 to "Focus").forEach { (min, name) ->
+                    Column(Modifier.weight(1f).clip(Squircle(24.dp)).background(c.surface).pressable(scaleTo = 0.95f) { h = 0; m = min; s = 0; preset++ }.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        T("$min min", Nexi.type.headline, c.text)
+                        T(name, Nexi.type.label.copy(fontSize = 14.sp), c.textDim, Modifier.padding(top = 2.dp))
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -436,7 +437,7 @@ private fun TimerTab() {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(
                     ClockEngine.format(left),
-                    Nexi.type.display.copy(fontSize = 60.sp, lineHeight = 64.sp, fontWeight = FontWeight(540), letterSpacing = (-0.04).em).digits(),
+                    Nexi.type.display.copy(fontSize = 68.sp, lineHeight = 74.sp, fontWeight = FontWeight(300), letterSpacing = (-0.04).em).digits(),
                 )
                 T(
                     if (running) "Ends at ${ClockEngine.format24(ClockEngine.timerEnd)}" else "Paused",
@@ -449,10 +450,9 @@ private fun TimerTab() {
             contentAlignment = Alignment.Center,
         ) { T("+1:00", Nexi.type.label.digits(), c.text) }
         Spacer(Modifier.weight(1f))
-        Row(Modifier.padding(bottom = 108.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.Close, c.surfaceHigh, c.text, 60.dp) { ClockEngine.cancelTimer() }
-            RoundButton(if (running) Icons.Pause else Icons.Play, if (running) c.surfaceHigh else c.accent, if (running) c.text else c.onAccent, 84.dp) { ClockEngine.toggleTimer() }
-            Spacer(Modifier.size(60.dp))
+        Row(Modifier.fillMaxWidth().widthIn(max = 420.dp).padding(horizontal = 40.dp).padding(bottom = 108.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Box(Modifier.size(84.dp).clip(CircleShape).background(c.surfaceHigh).pressable(haptic = true) { ClockEngine.cancelTimer() }, Alignment.Center) { T("Cancel", Nexi.type.headline.copy(fontSize = 16.sp), c.text) }
+            Box(Modifier.size(84.dp).clip(CircleShape).background(c.accent.copy(alpha = .3f)).pressable(haptic = true) { ClockEngine.toggleTimer() }, Alignment.Center) { T(if (running) "Pause" else "Resume", Nexi.type.headline.copy(fontSize = 16.sp), Color(0xFFFFB347)) }
         }
     }
 }

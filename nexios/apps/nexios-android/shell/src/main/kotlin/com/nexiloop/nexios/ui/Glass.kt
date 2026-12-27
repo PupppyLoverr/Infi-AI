@@ -16,7 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,29 +56,35 @@ object GlassStyle {
     val Solid = Color(0xFF242832)
 }
 
-/** A small, softened copy of the wallpaper that glass refracts. About 40,000 pixels, held once. */
+/** Which wallpaper sits behind this part of the interface. Unset means the home screen's. */
+val LocalWall = compositionLocalOf<Int?> { null }
+
+@Composable
+fun wallIndex(): Int = LocalWall.current ?: Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER)
+
+/** Small, softened copies of the home and lock wallpapers for glass to refract. About 40,000 pixels each. */
 object Backdrop {
-    var bitmap by mutableStateOf<Bitmap?>(null)
-        private set
-    /** A much softer copy for full-screen panels, blurred once here instead of on every frame. */
-    var haze by mutableStateOf<Bitmap?>(null)
-        private set
-    private var loaded = Int.MIN_VALUE
+    /** [sharp] is what glass bends; [haze] is much softer, for full-screen panels. Both are blurred once, not per frame. */
+    class Wall(val sharp: Bitmap?, val haze: Bitmap?)
+
+    private val walls = mutableStateMapOf<Int, Wall>()
+
+    fun of(index: Int): Wall? = walls[index]
 
     suspend fun load(index: Int) {
-        if (index == loaded && index >= 0) return
-        loaded = index
+        if (index >= 0 && index in walls) return
         val (sharp, soft) = withContext(Dispatchers.IO) {
             Hidden.tryOr(null) {
                 val ctx = NexiApp.instance
-                val res = Apps.wallpapers.getOrNull(index)?.second
+                val res = Apps.wallpaperRes(index)
                 val full = if (res != null) BitmapFactory.decodeResource(ctx.resources, res, BitmapFactory.Options().apply { inScaled = false; inSampleSize = 4 })
                 else (WallpaperManager.getInstance(ctx).drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
                 full?.let { src -> soften(src, 140f, 2).let { it to soften(it, 70f, 7) } }
             } ?: (null to null)
         }
-        bitmap = sharp
-        haze = soft
+        val keep = setOf(index, Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER), Prefs.int("lock_wallpaper", Apps.LOCK_WALLPAPER), Apps.LOCK_WIDE)
+        walls.keys.filter { it !in keep }.forEach { walls.remove(it) }
+        walls[index] = Wall(sharp, soft)
     }
 
     private fun soften(src: Bitmap, side: Float, passes: Int): Bitmap {
@@ -141,16 +149,16 @@ half4 main(float2 c) {
     float3 col = wall.eval((q + origin) * map.x + map.yz).rgb;
     float lum = dot(col, float3(0.3, 0.59, 0.11));
     col = mix(float3(lum), col, 1.18);
-    col = mix(col, tint.rgb, tint.a);
+    col = mix(col, tint.rgb, tint.a) + 0.055;
     float l = dot(n, float2(-0.5, -0.866));
     float rim = 1.0 - smoothstep(0.0, 1.1 * px, abs(d - 0.6 * px));
-    float lit = 0.10 + 0.52 * pow(max(l, 0.0), 1.5) + 0.24 * pow(max(-l, 0.0), 2.0);
+    float lit = 0.13 + 0.42 * pow(max(l, 0.0), 1.5) + 0.24 * pow(max(-l, 0.0), 2.0);
     col += rim * lit * shine + t * t * t * 0.07 * max(l, 0.0) * shine;
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
 """
 
-private val Deep = Color(0xFF0B2136)
+private val Smoke = Color(0xFF1C1E24)
 
 /**
  * The NexiOS surface: liquid glass, or a solid panel when glass is turned off in Settings.
@@ -160,12 +168,12 @@ private val Deep = Color(0xFF0B2136)
 fun Modifier.liquid(corner: Dp = 28.dp, light: Boolean = false): Modifier {
     val shape: CornerBasedShape = RoundedCornerShape(corner)
     if (!GlassStyle.on) return clip(shape).background(if (light) Color(0xFFF2F4F8) else GlassStyle.Solid)
-    val index = Prefs.int("wallpaper", Apps.DEFAULT_WALLPAPER)
+    val index = wallIndex()
     LaunchedEffect(index) { Backdrop.load(index) }
-    val wall = Backdrop.bitmap
+    val wall = Backdrop.of(index)?.sharp
     val strength = GlassStyle.tint / 100f
-    val tone = if (light) Color.White else Deep
-    val alpha = if (light) 0.56f + 0.4f * strength else 0.14f + 0.62f * strength
+    val tone = if (light) Color.White else Smoke
+    val alpha = if (light) 0.56f + 0.4f * strength else 0.10f + 0.8f * strength
     if (wall == null) return backdropBlur(26.dp, corner).clip(shape).background(tone.copy(alpha = alpha + 0.1f)).border(0.7.dp, HairLine, shape)
     val style = GlassStyle.style
     val metrics = screenBounds()
@@ -196,13 +204,13 @@ fun Modifier.liquid(corner: Dp = 28.dp, light: Boolean = false): Modifier {
 
 private val HairLine = Brush.linearGradient(listOf(Color.White.copy(alpha = .5f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .24f)))
 
-/** Glass for windows that float over apps, where the content behind is live rather than wallpaper. */
+/** Ink that clears to glass at its lower edge, for the island: it floats over live content rather than the wallpaper. */
 @Composable
 fun Modifier.liveGlass(corner: Dp): Modifier {
     val shape = RoundedCornerShape(corner)
-    if (!GlassStyle.on) return clip(shape).background(Color(0xFF14161C))
+    if (!GlassStyle.on) return clip(shape).background(Color(0xFF0A0B0E))
     return backdropBlur(24.dp, corner).clip(shape)
-        .background(Color(0xFF0A111C).copy(alpha = 0.46f + 0.4f * GlassStyle.tint / 100f))
+        .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .97f), .45f to Color.Black.copy(alpha = .8f), 1f to Color.Black.copy(alpha = .4f + .5f * GlassStyle.tint / 100f)))
         .border(0.7.dp, HairLine, shape)
 }
 

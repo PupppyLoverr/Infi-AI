@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.calendar
 
+import androidx.compose.ui.unit.sp
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.os.Bundle
@@ -80,6 +81,7 @@ class CalendarActivity : ComponentActivity() {
         var editing by rememberSaveable { mutableStateOf<String?>(null) }
         val timeFormat = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a")
         val shortDate = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+        var list by rememberSaveable { mutableStateOf(false) }
         fun add() { editing = UUID.randomUUID().toString() }
         BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).systemBarsPadding(), Alignment.TopCenter) {
             val wide = maxWidth >= 690.dp
@@ -98,11 +100,11 @@ class CalendarActivity : ComponentActivity() {
                                 week.forEach { date ->
                                     Box(Modifier.weight(1f).height(44.dp), Alignment.Center) {
                                         if (date != null) {
-                                            Box(Modifier.size(36.dp).clip(CircleShape)
-                                                .background(if (day == date) c.accent else Color.Transparent)
+                                            Box(Modifier.size(34.dp).clip(CircleShape)
+                                                .background(if (day == date) (if (date == today) Color(0xFFE5342B) else c.text) else Color.Transparent)
                                                 .pressable { day = date }, Alignment.Center) {
-                                                T(date.dayOfMonth.toString(), Nexi.type.body,
-                                                    when (date) { day -> c.onAccent; today -> c.accent; else -> c.text })
+                                                T(date.dayOfMonth.toString(), Nexi.type.body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(540)),
+                                                    when (date) { day -> if (date == today) Color.White else c.bg; today -> Color(0xFFE5342B); else -> if (date.dayOfWeek.value > 5) c.textDim else c.text })
                                             }
                                             Row(Modifier.align(Alignment.BottomCenter), Arrangement.spacedBy(3.dp)) {
                                                 events.filter { it.date == date }.sortedBy { it.time }.take(3).forEach {
@@ -117,46 +119,57 @@ class CalendarActivity : ComponentActivity() {
                     }
                 }
             }
+            @Composable
+            fun Entry(event: Event) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).height(IntrinsicSize.Min).clip(Squircle(22.dp)).background(c.surface).pressable(scaleTo = .98f) { editing = event.id }.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(3.5.dp).fillMaxHeight().clip(CircleShape).background(hue(event)))
+                    Column(Modifier.weight(1f).padding(horizontal = 13.dp)) {
+                        T(event.title, Nexi.type.headline.copy(fontSize = 16.5.sp), maxLines = 2)
+                        if (event.place.isNotBlank()) T(event.place, Nexi.type.label.copy(fontSize = 13.5.sp), c.textDim, maxLines = 1)
+                    }
+                    T(event.time.format(timeFormat), Nexi.type.body, c.textDim)
+                }
+            }
+            val upcoming = @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val days = events.filter { it.date >= today }.sortedWith(compareBy({ it.date }, { it.time })).groupBy { it.date }
+                    if (days.isEmpty()) Group { Item("Nothing coming up", "Add an event with the + button", Icons.Calendar) }
+                    days.forEach { (date, entries) ->
+                        T(if (date == today) "Today" else date.format(shortDate), Nexi.type.headline, modifier = Modifier.padding(top = 8.dp))
+                        entries.forEach { Entry(it) }
+                    }
+                }
+            }
             val agenda = @Composable {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.fillMaxWidth().height(.6.dp).background(c.stroke))
                     T(if (day == today) "Today" else day.format(shortDate), Nexi.type.headline)
-                    val list = events.filter { it.date == day }.sortedBy { it.time }
-                    if (list.isEmpty()) Group { Item("Add an event", "Saved on this phone", Icons.Plus, onClick = ::add) }
-                    list.forEach { event ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                            T(event.time.format(timeFormat), Nexi.type.label, c.textDim, Modifier.width(66.dp).padding(top = 4.dp))
-                            Row(Modifier.weight(1f).heightIn(min = 58.dp).fillMaxHeight().clip(Squircle(14.dp)).background(hue(event).copy(if (c.dark) .24f else .13f))
-                                .pressable(scaleTo = .98f) { editing = event.id }) {
-                                Box(Modifier.width(4.dp).fillMaxHeight().background(hue(event)))
-                                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    T(event.title, Nexi.type.headline, maxLines = 2)
-                                    if (event.place.isNotBlank()) T(event.place, Nexi.type.label, c.textDim, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
+                    val entries = events.filter { it.date == day }.sortedBy { it.time }
+                    if (entries.isEmpty()) Group { Item("Add an event", "Saved on this phone", Icons.Plus, onClick = ::add) }
+                    entries.forEach { Entry(it) }
                 }
             }
             Column(Modifier.widthIn(max = if (wide) 1080.dp else 540.dp).fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.padding(top = if (wide) 8.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        T(day.month.getDisplayName(TextStyle.FULL, locale), Nexi.type.display, maxLines = 1)
-                        if (day.year != today.year) T("${day.year}", Nexi.type.label, c.textDim)
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            T(if (list) "Agenda" else day.month.getDisplayName(TextStyle.FULL, locale), Nexi.type.display, maxLines = 1)
+                            if (!list) T("${day.year}", Nexi.type.display.copy(fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(400)), c.textDim, maxLines = 1)
+                        }
                     }
                     if (day != today) T("Today", Nexi.type.headline, c.accent, Modifier.pressable { day = today }.padding(12.dp))
                     Row(Modifier.clip(CircleShape).background(c.surface)) {
                         RoundButton(Icons.ChevronLeft, c.surface, c.text, 44.dp) { day = day.minusMonths(1) }
                         RoundButton(Icons.ChevronRight, c.surface, c.text, 44.dp) { day = day.plusMonths(1) }
-                        RoundButton(Icons.Plus, c.surface, c.text, 44.dp, ::add)
                     }
                 }
-                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (wide && !list) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.weight(1f)) { grid() }
                     Box(Modifier.weight(1f)) { agenda() }
-                } else { grid(); agenda() }
+                } else if (list) upcoming() else { grid(); agenda() }
+                Spacer(Modifier.height(78.dp))
             }
+            com.nexiloop.nexios.ui.TabBar(listOf(Icons.Calendar to "Month", Icons.Queue to "Agenda"), if (list) 1 else 0, Modifier.align(Alignment.BottomCenter), Icons.Plus to ::add) { list = it == 1 }
             editing?.let { id ->
                 val event = events.find { it.id == id }
                 var title by rememberSaveable(id) { mutableStateOf(event?.title.orEmpty()) }

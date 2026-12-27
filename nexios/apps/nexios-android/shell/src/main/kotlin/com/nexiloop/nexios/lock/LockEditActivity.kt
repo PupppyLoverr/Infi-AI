@@ -1,5 +1,9 @@
 package com.nexiloop.nexios.lock
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.offset
@@ -49,26 +53,38 @@ class LockEditActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
-        setContent { NexiTheme() { Editor(::finish) } }
+        setContent { NexiTheme(dark = true) { androidx.compose.runtime.CompositionLocalProvider(com.nexiloop.nexios.ui.LocalWall provides LockStyle.shown()) { Editor(::finish) } } }
     }
 }
 
-private val tabs = listOf("Clock", "Size", "Colour", "Effects", "Widgets", "Buttons", "Alerts")
+private val tabs = listOf(Icons.Clock to "Clock", Icons.Image to "Photo", Icons.Layers to "Effects", Icons.Grid to "Widgets", Icons.Torch to "Buttons", Icons.Bell to "Alerts")
+
+/** Every setting the editor can change, so Cancel can put them back. */
+private val keys = listOf("lock_clock" to 0, "lock_color" to 1, "lock_info" to 3, "lock_motion" to 1, "lock_width" to 50, "lock_height" to 40, "lock_x" to 0, "lock_y" to 0,
+    "lock_notifs" to 0, "lock_left" to 1, "lock_right" to 2, "lock_wallpaper" to com.nexiloop.nexios.home.Apps.LOCK_WALLPAPER)
 
 @Composable
 private fun Editor(onDone: () -> Unit) {
     val c = Nexi.colors
     var tab by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("Edit lock screen", Nexi.type.title, Color.White, Modifier.weight(1f))
-            PillButton("Done", c.accent, c.onAccent, Modifier.height(42.dp), onDone)
+    val before = remember { keys.map { (k, d) -> Prefs.int(k, d) } to listOf("lock_glass", "depth").map { Prefs.bool(it, true) } }
+    fun cancel() {
+        keys.forEachIndexed { i, (k, _) -> Prefs.set(k, before.first[i]) }
+        listOf("lock_glass", "depth").forEachIndexed { i, k -> Prefs.set(k, before.second[i]) }
+        onDone()
+    }
+    LockWall()
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), Alignment.Center) {
+            T("Lock screen", Nexi.type.headline, LockStyle.ink)
+            Box(Modifier.align(Alignment.CenterStart).height(38.dp).liquid(19.dp).pressable(onClick = ::cancel).padding(horizontal = 16.dp), Alignment.Center) { T("Cancel", Nexi.type.label.copy(fontSize = 15.sp), Color.White) }
+            Box(Modifier.align(Alignment.CenterEnd).height(38.dp).clip(CircleShape).background(Color.White).pressable(onClick = onDone).padding(horizontal = 18.dp), Alignment.Center) { T("Done", Nexi.type.label.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(640)), Color.Black) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             val density = androidx.compose.ui.platform.LocalDensity.current.density
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 LockClock(
-                    Modifier.padding(top = 12.dp).pointerInput(Unit) {
+                    Modifier.padding(top = 12.dp, start = 12.dp, end = 12.dp).border(1.5.dp, LockStyle.ink.copy(alpha = if (tab == 0) .8f else 0f), RoundedCornerShape(24.dp)).padding(vertical = 10.dp).pointerInput(Unit) {
                         var x = 0f
                         var y = 0f
                         detectDragGestures(onDragStart = { x = LockStyle.x.toFloat(); y = LockStyle.y.toFloat() }) { ch, d ->
@@ -82,9 +98,9 @@ private fun Editor(onDone: () -> Unit) {
                     },
                     preview = true,
                 )
-                if (LockStyle.info != 0) LockInfo(Modifier.offset(y = LockStyle.y.coerceAtLeast(0).dp))
+                if (tab == 3 && LockStyle.info != 0) LockInfo(Modifier.padding(top = 14.dp).offset(y = LockStyle.y.coerceAtLeast(0).dp))
             }
-            if (LockStyle.notif != 2 && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp > 740) {
+            if (tab == 5 && LockStyle.notif != 2 && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp > 740) {
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp, start = 20.dp, end = 20.dp).fillMaxWidth().then(
                         if (LockStyle.notif == 0) Modifier.liquid(24.dp).padding(16.dp) else Modifier,
@@ -103,46 +119,67 @@ private fun Editor(onDone: () -> Unit) {
                     }
                 }
             }
-            LockShortcuts(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {}
+            if (tab == 4) LockShortcuts(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {}
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(c.surface.copy(alpha = 0.94f)).padding(top = 14.dp, bottom = 18.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                tabs.forEachIndexed { i, t -> Chip(t, tab == i) { tab = i } }
-            }
-            Spacer(Modifier.height(14.dp))
+        Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 620.dp).padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth().liquid(38.dp).background(Color.Black.copy(alpha = .42f)).padding(top = 18.dp, bottom = 8.dp)) {
+            T(tabs[tab].second, Nexi.type.title.copy(fontSize = 19.sp), Color.White, Modifier.padding(start = 22.dp, bottom = 13.dp))
             when (tab) {
                 0 -> {
-                    Options(LockStyle.clocks, LockStyle.clock) { Prefs.set("lock_clock", it) }
-                    T("Drag the clock to move it", Nexi.type.caption, c.textDim, Modifier.padding(start = 20.dp, top = 12.dp))
-                }
-                1 -> Column(Modifier.padding(horizontal = 6.dp)) {
-                    com.nexiloop.nexios.apps.settings.Slide(Icons.Text, "Width", LockStyle.width) { Prefs.set("lock_width", (it * 100).toInt()) }
-                    com.nexiloop.nexios.apps.settings.Slide(Icons.Text, "Height", LockStyle.height) { Prefs.set("lock_height", (it * 100).toInt()) }
-                    Row(Modifier.padding(start = 10.dp, top = 6.dp)) { Chip("Reset size and place", false) { Prefs.set("lock_width", 50); Prefs.set("lock_height", 40); Prefs.set("lock_x", 0); Prefs.set("lock_y", 0) } }
-                }
-                2 -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    LockStyle.colors.forEachIndexed { i, col ->
-                        Box(
-                            Modifier.size(46.dp).clip(CircleShape).background(col)
-                                .border(if (i == LockStyle.color) 3.dp else 1.dp, if (i == LockStyle.color) c.accent else Color.White.copy(alpha = 0.3f), CircleShape)
-                                .pressable(scaleTo = 0.9f) { Prefs.set("lock_color", i) },
-                        )
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        LockStyle.clocks.forEachIndexed { i, name ->
+                            Column(Modifier.weight(1f).pressable { Prefs.set("lock_clock", i) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(19.dp)).background(Color(0x24FFFFFF)).border(2.dp, if (i == LockStyle.clock) Color.White else Color.Transparent, RoundedCornerShape(19.dp)), Alignment.Center) {
+                                    val (w, h) = when (i) { 0 -> 44 to 42; 1 -> 30 to 42; 2 -> 40 to 17; else -> 44 to 22 }
+                                    ClockFace("09:41", i, Color.White, false, 0, 0, false, Modifier.size(w.dp, h.dp))
+                                }
+                                T(name, Nexi.type.caption.copy(fontSize = 12.sp), Color.White, Modifier.padding(top = 6.dp))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        LockStyle.colors.forEachIndexed { i, col ->
+                            Box(Modifier.size(34.dp).clip(CircleShape).border(2.dp, if (i == LockStyle.color) Color.White else Color.Transparent, CircleShape).padding(4.dp).clip(CircleShape).background(col)
+                                .border(1.dp, Color.White.copy(alpha = .3f), CircleShape).pressable(scaleTo = .9f) { Prefs.set("lock_color", i) })
+                        }
+                    }
+                    Row(Modifier.padding(horizontal = 10.dp)) {
+                        Box(Modifier.weight(1f)) { com.nexiloop.nexios.apps.settings.Slide(Icons.Text, "Width", LockStyle.width) { Prefs.set("lock_width", (it * 100).toInt()) } }
+                        Box(Modifier.weight(1f)) { com.nexiloop.nexios.apps.settings.Slide(Icons.Text, "Height", LockStyle.height) { Prefs.set("lock_height", (it * 100).toInt()) } }
                     }
                 }
-                3 -> Column {
-                    Options(LockStyle.motions, LockStyle.motion) { Prefs.set("lock_motion", it) }
-                    Effect("Glass clock", "Lets the wallpaper show through", Prefs.bool("lock_glass", true)) { Prefs.set("lock_glass", it) }
-                    if (LockStyle.depthReady) Effect("Depth", "Mountains stand in front of the clock", LockStyle.depth) { Prefs.set("depth", it) }
-                    else T("Depth works with the Summit wallpaper", Nexi.type.caption, c.textDim, Modifier.padding(start = 24.dp, top = 6.dp))
+                1 -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val walls = com.nexiloop.nexios.home.Apps.wallpapers
+                    listOf(6, 8, 7).plus(walls.indices.filter { it < 6 }).forEach { i ->
+                        Column(Modifier.width(74.dp).pressable { com.nexiloop.nexios.home.Apps.applyLockWallpaper(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(18.dp)).background(if (i == LockStyle.wall) Color.White else Color.Transparent).padding(2.5.dp)) {
+                                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(walls[i].second), walls[i].first, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            }
+                            T(walls[i].first, Nexi.type.caption, Color.White, Modifier.padding(top = 6.dp), maxLines = 1)
+                        }
+                    }
                 }
-                4 -> Options(LockStyle.infos, LockStyle.info) { Prefs.set("lock_info", it) }
-                5 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                2 -> Column {
+                    Options(LockStyle.motions, LockStyle.motion) { Prefs.set("lock_motion", it) }
+                    Effect("Glass clock", "Bends the photo behind it", Prefs.bool("lock_glass", true)) { Prefs.set("lock_glass", it) }
+                    if (LockStyle.depthReady) Effect("Depth", "The subject stands in front of the clock", LockStyle.depth) { Prefs.set("depth", it) }
+                    else T("Depth works with the Summit and Pet Pals photos", Nexi.type.caption, c.textDim, Modifier.padding(start = 24.dp, top = 10.dp))
+                }
+                3 -> Options(LockStyle.infos, LockStyle.info) { Prefs.set("lock_info", it) }
+                4 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     T("Left corner", Nexi.type.caption, c.textDim, Modifier.padding(start = 20.dp))
                     Options(LockStyle.shortcuts.map { it.label }, LockStyle.left) { Prefs.set("lock_left", it) }
                     T("Right corner", Nexi.type.caption, c.textDim, Modifier.padding(start = 20.dp))
                     Options(LockStyle.shortcuts.map { it.label }, LockStyle.right) { Prefs.set("lock_right", it) }
                 }
                 else -> Options(LockStyle.notifs, LockStyle.notif) { Prefs.set("lock_notifs", it) }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
+                tabs.forEachIndexed { i, (icon, name) ->
+                    Column(Modifier.weight(1f).graphicsLayer { alpha = if (i == tab) 1f else .6f }.pressable { tab = i }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(icon, Color.White, 21.dp)
+                        T(name, Nexi.type.caption.copy(fontSize = 11.sp), Color.White, Modifier.padding(top = 4.dp), maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -170,7 +207,7 @@ private fun Options(labels: List<String>, selected: Int, onPick: (Int) -> Unit) 
 private fun Chip(text: String, on: Boolean, tall: Boolean = false, onClick: () -> Unit) {
     val c = Nexi.colors
     Box(
-        Modifier.height(if (tall) 46.dp else 36.dp).clip(CircleShape).background(if (on) c.accent else c.glassHigh).pressable(onClick = onClick).padding(horizontal = if (tall) 20.dp else 16.dp),
+        Modifier.height(if (tall) 46.dp else 36.dp).clip(CircleShape).background(if (on) Color.White else Color(0x24FFFFFF)).pressable(onClick = onClick).padding(horizontal = if (tall) 20.dp else 16.dp),
         contentAlignment = Alignment.Center,
-    ) { T(text, Nexi.type.label, if (on) c.onAccent else c.text) }
+    ) { T(text, Nexi.type.label, if (on) Color.Black else Color.White) }
 }

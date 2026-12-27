@@ -42,7 +42,7 @@ private fun getJson(url: String): JSONObject {
     finally { conn.disconnect() }
 }
 
-private fun condition(code: Int) = when (code) {
+fun condition(code: Int) = when (code) {
     0 -> "Clear"
     1, 2 -> "Partly cloudy"
     3 -> "Overcast"
@@ -53,7 +53,7 @@ private fun condition(code: Int) = when (code) {
     else -> "Rain"
 }
 
-private fun symbol(code: Int) = when (code) {
+fun symbol(code: Int) = when (code) {
     0, 1 -> Icons.Sun
     in 95..99 -> Icons.Bolt
     else -> Icons.Cloud
@@ -121,6 +121,10 @@ class WeatherActivity : ComponentActivity() {
                 response.getJSONObject("hourly")
                 saved.edit().putString("city", location.toString()).putString("forecast", response.toString()).apply()
                 Prefs.set("weather_temp", temp)
+                val today = response.getJSONObject("daily")
+                Prefs.set("weather_city", location.optString("name"))
+                Prefs.set("weather_code", response.getJSONObject("current").getInt("weather_code"))
+                Prefs.set("weather_range", "H ${today.getJSONArray("temperature_2m_max").getDouble(0).degrees()}  L ${today.getJSONArray("temperature_2m_min").getDouble(0).degrees()}")
                 Prefs.set("weather_hour", (System.currentTimeMillis() / 3600000).toInt())
                 data = response
                 status = ""

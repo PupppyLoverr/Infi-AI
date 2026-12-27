@@ -1,5 +1,10 @@
 package com.nexiloop.nexios.home
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import android.text.format.DateUtils
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -42,7 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private class Found(val icon: NexiIcon, val title: String, val sub: String, val open: (Context) -> Unit)
+private class Found(val icon: NexiIcon, val title: String, val sub: String, val app: String = "", val open: (Context) -> Unit)
 
 private fun Context.go(i: Intent) = Hidden.tryOr(Unit) { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
@@ -53,7 +58,7 @@ private fun people(ctx: Context, q: String): List<Found> {
         buildList {
             while (c.moveToNext() && size < 3) {
                 val id = c.getLong(0)
-                add(Found(Icons.Phone, c.getString(1).orEmpty(), "Contact") {
+                add(Found(Icons.Phone, c.getString(1).orEmpty(), "Contact", "ContactsActivity") {
                     it.go(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)))
                 })
             }
@@ -71,7 +76,7 @@ private fun files(ctx: Context, q: String): List<Found> {
                 val uri = ContentUris.withAppendedId(base, c.getLong(0))
                 val type = c.getString(2)
                 val song = type.startsWith("audio")
-                add(Found(if (type.startsWith("image")) Icons.Image else if (song) Icons.Music else Icons.File, (if (song) c.getString(4) else null) ?: c.getString(1).orEmpty(), c.getString(3).orEmpty().trimEnd('/')) {
+                add(Found(if (type.startsWith("image")) Icons.Image else if (song) Icons.Music else Icons.File, (if (song) c.getString(4) else null) ?: c.getString(1).orEmpty(), c.getString(3).orEmpty().trimEnd('/'), if (type.startsWith("image")) "GalleryActivity" else if (song) "MusicActivity" else "FilesActivity") {
                     it.go(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 })
             }
@@ -112,25 +117,26 @@ internal fun SearchSheet(onDismiss: () -> Unit, icon: @Composable (AppEntry, Mod
     fun launch(app: AppEntry) { onDismiss(); Apps.launch(app, null as Rect?) }
 
     val p = appear.floatValue
+    val leads = remember { leads(ctx) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
-        Frost(p * .85f)
+        Frost(p)
         Column(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().imePadding().padding(horizontal = 14.dp, vertical = 12.dp).widthIn(max = 520.dp)
+            Modifier.align(Alignment.TopCenter).imePadding().widthIn(max = 620.dp).fillMaxWidth()
                 .graphicsLayer {
-                    alpha = p.coerceIn(0f, 1f)
-                    translationY = (1f - p) * -46.dp.toPx()
-                    scaleX = .92f + .08f * p; scaleY = scaleX
+                    alpha = (p * 1.6f).coerceIn(0f, 1f)
+                    translationY = (1f - p) * -size.height * .55f
+                    scaleX = .7f + .3f * p
                     transformOrigin = TransformOrigin(.5f, 0f)
                 }
-                .fillMaxWidth().liquid(32.dp).pointerInput(Unit) { detectTapGestures { } }.padding(vertical = 8.dp),
+                .ink(p).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().padding(top = 12.dp, bottom = 22.dp),
         ) {
-            Row(Modifier.height(50.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (Ai.on) Icons.Sparkle else Icons.Search, Color.White, 21.dp)
-                Box(Modifier.weight(1f).padding(horizontal = 12.dp), Alignment.CenterStart) {
-                    if (query.isEmpty()) T(if (Ai.on) "Search or ask" else "Search", Nexi.type.headline, Color.White.copy(alpha = .72f))
+            Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(54.dp).inkField().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Search, Color.White, 20.dp)
+                Box(Modifier.weight(1f).padding(horizontal = 11.dp), Alignment.CenterStart) {
+                    if (query.isEmpty()) T(if (Ai.on) "Search or ask" else "Search", Nexi.type.body.copy(fontSize = 17.sp), Color.White.copy(alpha = .7f))
                     BasicTextField(
                         query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                        textStyle = Nexi.type.headline.copy(color = Color.White), cursorBrush = SolidColor(Color.White),
+                        textStyle = Nexi.type.body.copy(fontSize = 17.sp, color = Color.White), cursorBrush = SolidColor(Color(0xFF4DA0FF)),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = {
                             val first = apps.firstOrNull()
@@ -138,42 +144,83 @@ internal fun SearchSheet(onDismiss: () -> Unit, icon: @Composable (AppEntry, Mod
                                 q.isEmpty() -> Unit
                                 first != null -> launch(first)
                                 found.isNotEmpty() -> { onDismiss(); found.first().open(ctx) }
+                                Ai.on && Ai.ready && q.contains(' ') -> ask()
                                 else -> web()
                             }
                         }),
                     )
                 }
-                Box(Modifier.size(32.dp).pressable { if (query.isEmpty()) onDismiss() else query = "" }, Alignment.Center) { Icon(Icons.Close, Color.White, 18.dp) }
+                Box(Modifier.size(38.dp).pressable { if (query.isEmpty()) onDismiss() else query = "" }, Alignment.Center) { Icon(Icons.Close, Color.White, 18.dp) }
             }
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
                 if (apps.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
+                    Label(if (q.isEmpty()) "Suggested" else "Apps")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
                         apps.forEach { app ->
                             Column(Modifier.weight(1f).pressable { launch(app) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                icon(app, Modifier.size(54.dp))
-                                T(app.label, Nexi.type.caption, Color.White, Modifier.padding(top = 6.dp), maxLines = 1)
+                                icon(app, Modifier.size(58.dp))
+                                T(app.label, Nexi.type.caption.copy(fontSize = 12.sp, fontWeight = FontWeight(570)), Color.White, Modifier.padding(top = 7.dp), maxLines = 1)
                             }
                         }
                         repeat(4 - apps.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                found.forEach { f -> Result(f.icon, f.title, f.sub) { onDismiss(); f.open(ctx) } }
-                if (q.isNotEmpty()) {
-                    if (Ai.on) Result(Icons.Sparkle, "Ask Nexi AI", q, ::ask)
-                    Result(Icons.Globe, "Search the web", q, ::web)
+                if (q.isEmpty()) {
+                    if (leads.isNotEmpty()) Label("Pick up where you left off", Modifier.padding(top = 10.dp, bottom = 4.dp))
+                    leads.forEach { f -> Result(f, icon) { onDismiss(); f.open(ctx) } }
+                } else {
+                    if (Ai.on) Result(Found(Icons.Sparkle, "Ask Nexi AI", q, "AiActivity") {}, icon, ::ask)
+                    found.forEach { f -> Result(f, icon) { onDismiss(); f.open(ctx) } }
+                    Result(Found(Icons.Globe, "Search the web", q, "BrowserActivity") {}, icon, ::web)
                 }
             }
         }
     }
 }
 
+/** Things already in progress on the phone: the latest note, the next event, and a question for Nexi AI. */
+private fun leads(ctx: Context): List<Found> = buildList {
+    Hidden.tryOr(Unit) {
+        com.nexiloop.nexios.apps.notes.Notes.load()
+        com.nexiloop.nexios.apps.notes.Notes.all.filter { !it.blank }.maxByOrNull { it.modified }?.let { n ->
+            add(Found(Icons.Note, n.title.ifBlank { n.plain.lineSequence().first() }, "Note edited " + DateUtils.getRelativeTimeSpanString(n.modified), "NotesActivity") { openWidget(it, WidgetKind.Notes) })
+        }
+    }
+    val now = System.currentTimeMillis()
+    NextUp.find(ctx, now)?.let { e -> add(Found(e.icon, e.title, e.detail, if (e.widget == WidgetKind.Calendar) "CalendarActivity" else "ClockActivity") { openWidget(it, e.widget) }) }
+    if (Ai.on) add(Found(Icons.Sparkle, "Plan the rest of my day", "Ask Nexi AI", "AiActivity") { it.go(Intent(it, AiActivity::class.java).putExtra(AiActivity.EXTRA_ASK, "Plan the rest of my day in three short steps")) })
+}
+
+/** Black that pours from the island and clears at its lower edge. Solid when glass is off. */
 @Composable
-private fun Result(icon: NexiIcon, title: String, sub: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f, onClick = onClick).padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(Color.White.copy(alpha = .18f), androidx.compose.foundation.shape.CircleShape), Alignment.Center) { Icon(icon, Color.White, 19.dp) }
-        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-            T(title, Nexi.type.body.copy(fontWeight = FontWeight(600)), Color.White, maxLines = 1)
-            if (sub.isNotBlank()) T(sub, Nexi.type.caption, Color.White.copy(alpha = .75f), maxLines = 1)
+internal fun Modifier.ink(p: Float = 1f): Modifier {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 46.dp, bottomEnd = 46.dp)
+    if (!com.nexiloop.nexios.ui.GlassStyle.on) return clip(shape).background(Color(0xFF0B0C0F))
+    return clip(shape).background(Brush.verticalGradient(0f to Color.Black, .62f to Color.Black.copy(alpha = .96f), .84f to Color.Black.copy(alpha = .8f), 1f to Color.Black.copy(alpha = .42f)))
+        .border(.8.dp, Brush.verticalGradient(.7f to Color.Transparent, 1f to Color.White.copy(alpha = .32f)), shape)
+}
+
+/** The text field that sits on [ink]. */
+@Composable
+internal fun Modifier.inkField(): Modifier {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(27.dp)
+    return clip(shape).background(if (com.nexiloop.nexios.ui.GlassStyle.on) Color(0x24FFFFFF) else com.nexiloop.nexios.ui.GlassStyle.Solid)
+        .border(.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .34f), Color.White.copy(alpha = .12f))), shape)
+}
+
+@Composable
+private fun Label(text: String, modifier: Modifier = Modifier) =
+    T(text, Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(600)), Color.White.copy(alpha = .58f), modifier.padding(horizontal = 26.dp))
+
+@Composable
+private fun Result(f: Found, icon: @Composable (AppEntry, Modifier) -> Unit, onClick: () -> Unit) {
+    val app = Apps.all.firstOrNull { it.activity == f.app && it.pkg.startsWith("com.nexiloop.") }
+    Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f, onClick = onClick).padding(horizontal = 26.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (app != null) icon(app, Modifier.size(44.dp))
+        else Box(Modifier.size(44.dp).background(Color.White.copy(alpha = .16f), androidx.compose.foundation.shape.CircleShape), Alignment.Center) { Icon(f.icon, Color.White, 20.dp) }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            T(f.title, Nexi.type.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight(570)), Color.White, maxLines = 1)
+            if (f.sub.isNotBlank()) T(f.sub, Nexi.type.caption.copy(fontSize = 13.5.sp), Color.White.copy(alpha = .6f), maxLines = 1)
         }
     }
 }

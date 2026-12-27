@@ -1,5 +1,8 @@
 package com.nexiloop.nexios.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,25 +45,36 @@ fun RoundButton(icon: NexiIcon, bg: Color, fg: Color, size: Dp = 72.dp, onClick:
     }
 }
 
-/** The floating bar that switches between an app's main pages. */
+/** The raised, slightly see-through surface that floating bars and round buttons share. */
 @Composable
-fun TabBar(tabs: List<Pair<NexiIcon, String>>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun Modifier.floating(shape: androidx.compose.ui.graphics.Shape = CircleShape): Modifier {
     val c = Nexi.colors
-    Row(
-        modifier.padding(horizontal = 18.dp).padding(bottom = 12.dp).widthIn(max = 96.dp * tabs.size + 60.dp).fillMaxWidth()
-            .shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .14f), spotColor = Color.Black.copy(alpha = .14f))
-            .clip(CircleShape).background(if (c.dark) c.surfaceHigh else c.surface).padding(5.dp),
-    ) {
-        tabs.forEachIndexed { i, (icon, label) ->
-            val color = if (i == selected) c.accent else c.text
-            Column(
-                Modifier.weight(1f).clip(CircleShape).background(if (i == selected) c.text.copy(alpha = .08f) else Color.Transparent)
-                    .pressable(haptic = true) { onSelect(i) }.padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(icon, color, 21.dp)
-                T(label, Nexi.type.caption, color, Modifier.padding(top = 2.dp), maxLines = 1)
+    val clear = GlassStyle.on
+    return shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = Color.Black.copy(alpha = .16f), spotColor = Color.Black.copy(alpha = .16f)).clip(shape)
+        .background(if (c.dark) (if (clear) Color(0xF01A1B1F) else Color(0xFF242832)) else if (clear) Color(0xF5FFFFFF) else Color.White)
+        .then(if (c.dark) Modifier.border(.8.dp, Color.White.copy(alpha = .16f), shape) else Modifier)
+}
+
+/** The floating bar that switches between an app's main pages, with the app's main action detached beside it. */
+@Composable
+fun TabBar(tabs: List<Pair<NexiIcon, String>>, selected: Int, modifier: Modifier = Modifier, action: Pair<NexiIcon, () -> Unit>? = null, tint: Color = Nexi.colors.accent, onSelect: (Int) -> Unit) {
+    val c = Nexi.colors
+    Row(modifier.padding(horizontal = 18.dp).padding(bottom = 10.dp).widthIn(max = 96.dp * tabs.size + 130.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).height(62.dp).floating().padding(5.dp)) {
+            tabs.forEachIndexed { i, (icon, label) ->
+                val color = if (i == selected) tint else c.text
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(if (i == selected) c.text.copy(alpha = .09f) else Color.Transparent)
+                        .pressable(haptic = true) { onSelect(i) },
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(icon, color, 21.dp)
+                    T(label, Nexi.type.caption.copy(fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(620)), color, Modifier.padding(top = 2.dp), maxLines = 1)
+                }
             }
+        }
+        action?.let { (icon, run) ->
+            Box(Modifier.size(62.dp).floating().pressable(scaleTo = .9f, haptic = true, onClick = run), Alignment.Center) { Icon(icon, c.text, 24.dp) }
         }
     }
 }

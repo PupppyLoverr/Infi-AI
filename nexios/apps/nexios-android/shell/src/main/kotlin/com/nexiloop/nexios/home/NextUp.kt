@@ -14,25 +14,27 @@ import java.time.ZoneId
 import java.util.Date
 
 /** The next thing in the user's day: a calendar event within a day, otherwise the next alarm. */
-class NextUp(val icon: NexiIcon, val title: String, val detail: String, val wait: String, val widget: WidgetKind) {
+class NextUp(val icon: NexiIcon, val title: String, val detail: String, val wait: String, val widget: WidgetKind, val at: Long, val time: String) {
     companion object {
-        fun find(ctx: Context, now: Long): NextUp? {
+        /** Everything in the calendar over the next day, soonest first. */
+        fun upcoming(ctx: Context, now: Long): List<NextUp> {
             val zone = ZoneId.systemDefault()
             // Calendar data stays encrypted until the first unlock after a restart.
-            val saved = if (ctx.getSystemService(UserManager::class.java).isUserUnlocked) ctx.getSharedPreferences("apps.calendar.CalendarActivity", Context.MODE_PRIVATE).all.values else emptyList()
-            val event = saved.mapNotNull { raw ->
+            if (!ctx.getSystemService(UserManager::class.java).isUserUnlocked) return emptyList()
+            return ctx.getSharedPreferences("apps.calendar.CalendarActivity", Context.MODE_PRIVATE).all.values.mapNotNull { raw ->
                 runCatching {
                     val o = JSONObject(raw as String)
                     val at = LocalDateTime.of(LocalDate.parse(o.getString("day")), LocalTime.parse(o.getString("time"))).atZone(zone).toInstant().toEpochMilli()
-                    Triple(at, o.getString("title"), o.getString("place"))
+                    NextUp(Icons.Calendar, o.getString("title"), listOf(clock(ctx, at), o.getString("place")).filter { it.isNotBlank() }.joinToString(" · "), until(at - now), WidgetKind.Calendar, at, clock(ctx, at))
                 }.getOrNull()
-            }.filter { it.first in now..now + 86_400_000 }.minByOrNull { it.first }
-            if (event != null) {
-                return NextUp(Icons.Calendar, event.second, listOf(clock(ctx, event.first), event.third).filter { it.isNotBlank() }.joinToString(" · "), until(event.first - now), WidgetKind.Calendar)
-            }
+            }.filter { it.at in now..now + 86_400_000 }.sortedBy { it.at }
+        }
+
+        fun find(ctx: Context, now: Long): NextUp? {
+            upcoming(ctx, now).firstOrNull()?.let { return it }
             val alarm = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock ?: return null
             if (alarm.triggerTime - now > 86_400_000) return null
-            return NextUp(Icons.Alarm, "Alarm", clock(ctx, alarm.triggerTime), until(alarm.triggerTime - now), WidgetKind.Clock)
+            return NextUp(Icons.Alarm, "Alarm", clock(ctx, alarm.triggerTime), until(alarm.triggerTime - now), WidgetKind.Clock, alarm.triggerTime, clock(ctx, alarm.triggerTime))
         }
 
         private fun clock(ctx: Context, at: Long) = DateFormat.getTimeFormat(ctx).format(Date(at))

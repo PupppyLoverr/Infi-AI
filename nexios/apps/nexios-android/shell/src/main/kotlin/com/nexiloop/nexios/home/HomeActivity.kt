@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -313,9 +314,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
         } else if (grid.contains(pos)) {
             val page = pager.currentPage
             val col = ((pos.x - grid.left - 14 * density.density) / cellW).toInt().coerceIn(0, cols - 1)
-            val shift = if (short || page != 0) 0 else Layout.topGap(page)
-            val row = ((pos.y - grid.top) / cellH).toInt() - shift
-            if (row < 0) { drag.target = null; drag.hover = null; return }
+            val row = ((pos.y - grid.top) / cellH).toInt()
             if (c is AppCell && c.key in Apps.dock) { Layout.insert(c, page); Apps.undock(c.key) }
             val occupant = Layout.at(page, col, row)
             val spot = Triple(page, col, row)
@@ -326,7 +325,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
             } else if (occupant.id == c.id) {
                 drag.target = null; drag.hover = null
             } else {
-                val centre = Offset(grid.left + 14 * density.density + (col + 0.5f) * cellW, grid.top + (row + shift) * cellH + 36 * density.density)
+                val centre = Offset(grid.left + 14 * density.density + (col + 0.5f) * cellW, grid.top + row * cellH + 36 * density.density)
                 if (c is AppCell && occupant !is WidgetCell && (pos - centre).getDistance() < cellW * 0.3f) {
                     drag.target = occupant.id; drag.hover = null
                 } else {
@@ -364,7 +363,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0x17481730), Color.Transparent, Color(0x140A1028), Color(0x26230018))))
+            .background(Brush.verticalGradient(0f to Color(0x59000000), .18f to Color.Transparent, .8f to Color.Transparent, 1f to Color(0x33000000)))
             .pointerInput(cols, short) {
                 // Watches every gesture ahead of the items; once an item arms a drag, this owns the finger.
                 awaitEachGesture {
@@ -413,32 +412,28 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                 .navigationBarsPadding(),
         ) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val rows = ((maxHeight - 48.dp) / 100.dp).toInt().coerceAtLeast(2)
+                val rows = ((maxHeight - 62.dp) / 94.dp).toInt().coerceAtLeast(2)
                 val cw = (maxWidth - 28.dp) / cols
-                val chh = (maxHeight - 48.dp) / rows
+                val chh = (maxHeight - if (short) 48.dp else 62.dp) / rows
                 val apps = Apps.homeApps()
                 LaunchedEffect(cols, rows, apps) { Layout.sync(apps, cols, rows) }
                 with(density) { cellW = cw.toPx(); cellH = chh.toPx() }
                 Column {
                     HorizontalPager(
                         pager,
-                        Modifier.weight(1f).onGloballyPositioned { grid = it.boundsInWindow() },
+                        Modifier.padding(top = if (short) 0.dp else 14.dp).weight(1f).onGloballyPositioned { grid = it.boundsInWindow() },
                         beyondViewportPageCount = 0,
                         userScrollEnabled = drag.cell == null,
                     ) { page ->
                         val cells = Layout.pages.getOrNull(page).orEmpty()
                         val slots = remember(cells, cols, rows) { Layout.pack(cells, cols, rows).first }
-                        val gap = if (short || page != 0) 0 else Layout.topGap(page, cols, rows)
                         Box(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                            if (gap >= 2 && chh * rows >= 420.dp) {
-                                Glance(Modifier.align(Alignment.TopCenter).padding(start = 8.dp, end = 8.dp, top = 10.dp).widthIn(max = 520.dp))
-                            }
                             cells.forEach { cell ->
                                 key(cell.id) {
                                     val s = slots[cell.id]
                                     if (s != null) {
                                         val at by animateIntOffsetAsState(
-                                            with(density) { IntOffset((cw * s.col).roundToPx(), (chh * (s.row + gap)).roundToPx()) },
+                                            with(density) { IntOffset((cw * s.col).roundToPx(), (chh * s.row).roundToPx()) },
                                             Motion.smooth(), label = "slot",
                                         )
                                         val carried = drag.moved && drag.cell?.id == cell.id
@@ -471,7 +466,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                                                     var b by remember { mutableStateOf(Rect()) }
                                                     WidgetFace(
                                                         cell.kind,
-                                                        Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 6.dp)
+                                                        Modifier.fillMaxSize().padding(horizontal = 9.dp).padding(top = 6.dp, bottom = 24.dp)
                                                             .onGloballyPositioned {
                                                                 val w = it.boundsInWindow()
                                                                 b = Rect(w.left.toInt(), w.top.toInt(), w.right.toInt(), w.bottom.toInt())
@@ -481,6 +476,7 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
                                                                 menu = Menu(b, listOf(MenuItem(Icons.Trash, "Remove widget", danger = true) { Layout.remove(cell.id) }))
                                                             }) { openWidget(context, cell.kind) },
                                                     )
+                                                    T(cell.kind.title, LabelStyle, Color.White, Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), maxLines = 1)
                                                 }
                                             }
                                         }
@@ -544,46 +540,17 @@ private fun Home(drawer: DrawerState, homeSignal: Int, setBlur: (Int) -> Unit) {
 }
 
 @Composable
-private fun Glance(modifier: Modifier) {
-    val now = Sys.now
-    val context = LocalContext.current
-    val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", now).toString()
-    val temp = com.nexiloop.nexios.apps.weather.currentTemperature(now)
-    val next = remember(now / 60_000) { NextUp.find(context, now) }
-    val dim = Color.White.copy(alpha = .86f)
-    Column(modifier.fillMaxWidth().liquid(32.dp).padding(horizontal = 19.dp, vertical = 15.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).pressable { openWidget(context, WidgetKind.Clock) }) {
-                T(DateFormat.format("EEEE d MMMM", now).toString(), Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(580)), Color.White, maxLines = 1)
-                T(time, Nexi.type.display.copy(fontFamily = com.nexiloop.nexios.ui.Arc, fontWeight = FontWeight.Normal, fontSize = 70.sp, lineHeight = 76.sp, letterSpacing = 0.em), Color.White, maxLines = 1)
-            }
-            Column(Modifier.pressable {
-                context.startActivity(Intent(context, com.nexiloop.nexios.apps.weather.WeatherActivity::class.java))
-            }, horizontalAlignment = Alignment.End) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Cloud, Color.White, 24.dp)
-                    if (temp.isNotBlank()) T(temp, Nexi.type.title.copy(fontSize = 27.sp, fontWeight = FontWeight(520)), Color.White)
-                }
-                T(if (temp.isBlank()) "Set up weather" else "Weather", Nexi.type.caption.copy(fontSize = 12.5.sp), dim, Modifier.padding(top = 3.dp))
-            }
-        }
-        Box(Modifier.padding(top = 9.dp, bottom = 10.dp).fillMaxWidth().height(.7.dp).background(Color.White.copy(alpha = .26f)))
-        Row(Modifier.fillMaxWidth().pressable(scaleTo = .98f) { openWidget(context, next?.widget ?: WidgetKind.Calendar) }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .18f)), Alignment.Center) { Icon(next?.icon ?: Icons.Calendar, Color.White, 18.dp) }
-            Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                T(next?.title ?: "Nothing coming up", Nexi.type.body.copy(fontSize = 15.sp, fontWeight = FontWeight(620)), Color.White, maxLines = 1)
-                T(next?.detail ?: "Your next event or alarm shows here", Nexi.type.caption.copy(fontSize = 12.5.sp), dim, maxLines = 1)
-            }
-            if (next != null) T(next.wait, Nexi.type.label.copy(fontWeight = FontWeight(640)), Color.White)
-        }
-    }
-}
-
-@Composable
 private fun rememberAppIcon(app: AppEntry): ImageBitmap? {
     var bmp by remember(app.key) { mutableStateOf<ImageBitmap?>(null) }
     val date = if (app.activity.contains("Calendar") || app.pkg == "com.android.calendar") DateFormat.format("d", Sys.now).toString() else ""
-    LaunchedEffect(app.key, date) { bmp = withContext(Dispatchers.Default) { Images.app(app.pkg, app.component.className) } }
+    LaunchedEffect(app.key, date) {
+        // Just after a start the package manager may not be able to hand out an icon yet.
+        repeat(8) {
+            bmp = withContext(Dispatchers.Default) { Images.app(app.pkg, app.component.className) }
+            if (bmp != null) return@LaunchedEffect
+            delay(1500)
+        }
+    }
     return bmp
 }
 
@@ -593,7 +560,7 @@ private fun IconGlyph(app: AppEntry, modifier: Modifier = Modifier) {
     val shape = when (Prefs.int("icon_shape", 0)) {
         1 -> CircleShape
         2 -> RoundedCornerShape(16)
-        else -> Squircle(14.dp, .42f)
+        else -> Squircle(16.dp, .42f)
     }
     Box(modifier.clip(shape).background(Color.White.copy(alpha = 0.10f))) {
         if (bmp != null) Image(bmp, app.label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -606,7 +573,8 @@ private fun FolderGlyph(folder: FolderCell, modifier: Modifier = Modifier) {
         modifier.liquid(16.dp).background(Color.White.copy(alpha = 0.16f)).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        folder.keys.take(9).chunked(3).forEach { row ->
+        val side = if (folder.keys.size <= 4) 2 else 3
+        folder.keys.take(side * side).chunked(side).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 row.forEach { k ->
                     val bmp = Apps.byKey(k)?.let { rememberAppIcon(it) }
@@ -614,10 +582,10 @@ private fun FolderGlyph(folder: FolderCell, modifier: Modifier = Modifier) {
                         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(side - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        repeat(3 - (folder.keys.take(9).size + 2) / 3) { Spacer(Modifier.weight(1f)) }
+        repeat(side - (folder.keys.take(side * side).size + side - 1) / side) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -640,7 +608,7 @@ private fun Tile(
         modifier.pressable(scaleTo = 0.88f, onLongClick = { onMenu(bounds) }) { onClick(bounds) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconSize = (Prefs.int("icon_size", 58).coerceIn(46, 64) - when { LocalConfiguration.current.screenWidthDp >= 600 && LocalConfiguration.current.screenHeightDp >= 480 -> -10; Prefs.int("columns", 4) == 5 -> 4; else -> 0 }).dp
+        val iconSize = (Prefs.int("icon_size", 60).coerceIn(46, 66) - when { LocalConfiguration.current.screenWidthDp >= 600 && LocalConfiguration.current.screenHeightDp >= 480 -> -6; Prefs.int("columns", 4) == 5 -> 4; else -> 0 }).dp
         Box(Modifier.padding(top = 6.dp).size(iconSize), contentAlignment = Alignment.Center) {
             if (glow > 0f) Box(
                 Modifier.size(60.dp).graphicsLayer { scaleX = 1f + 0.3f * glow; scaleY = 1f + 0.3f * glow; alpha = glow }
@@ -653,7 +621,7 @@ private fun Tile(
                 },
             )
         }
-        if (label != null) T(label, LabelStyle, Color.White, Modifier.padding(top = 7.dp, start = 4.dp, end = 4.dp), maxLines = 1, align = TextAlign.Center)
+        if (label != null) T(label, LabelStyle, Color.White, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), maxLines = 1, align = TextAlign.Center)
     }
 }
 
@@ -717,13 +685,12 @@ private fun FolderView(folder: FolderCell, cols: Int, rename: Boolean, onDismiss
 
 @Composable
 private fun SearchPill(modifier: Modifier, onClick: () -> Unit) {
-    val ai = com.nexiloop.nexios.apps.ai.Ai.on
     Row(
         modifier.height(34.dp).liquid(17.dp).pressable(scaleTo = 0.95f, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Icon(if (ai) Icons.Sparkle else Icons.Search, Color.White, 15.dp)
-        T(if (ai) "Search or ask" else "Search", Nexi.type.label.copy(fontSize = 13.sp, fontWeight = FontWeight(600)), Color.White)
+        Icon(Icons.Search, Color.White, 15.dp)
+        T("Search", Nexi.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight(600)), Color.White)
     }
 }
 
@@ -734,9 +701,9 @@ private fun Dock(cols: Int, modifier: Modifier, carried: String?, onMenu: (AppEn
         modifier
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
             .fillMaxWidth()
-            .height(88.dp)
-            .liquid(34.dp)
-            .padding(horizontal = 6.dp),
+            .height(92.dp)
+            .liquid(36.dp)
+            .padding(horizontal = 0.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -753,13 +720,65 @@ private fun Dock(cols: Int, modifier: Modifier, carried: String?, onMenu: (AppEn
     }
 }
 
+/** Apps sorted into groups: the first three open straight away, the last square opens the rest. */
+@Composable
+private fun Library(cols: Int, modifier: Modifier, onMenu: (AppEntry, Rect) -> Unit) {
+    var open by remember { mutableStateOf<String?>(null) }
+    BackHandler(open != null) { open = null }
+    val every = Apps.all.toList()
+    val groups = remember(every) {
+        val start = listOf("CameraActivity", "MessagesActivity", "WeatherActivity", "PhoneActivity", "GalleryActivity", "NotesActivity").mapNotNull { a -> every.firstOrNull { it.activity == a } }
+        listOf("Suggested" to (Apps.recent() + start).distinct().take(7)) + every.groupBy { it.category }.toSortedMap().toList()
+    }
+    val per = if (cols > 5) (cols / 2).coerceIn(3, 5) else 2
+    LazyVerticalGrid(GridCells.Fixed(per), modifier.widthIn(max = 1000.dp).fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 26.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        groups.forEach { (name, apps) ->
+            if (open == name) item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.fillMaxWidth().liquid(32.dp).padding(horizontal = 8.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth().pressable { open = null }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T(name, Nexi.type.headline, Color.White, Modifier.weight(1f))
+                        Icon(Icons.ChevronUp, Color.White, 18.dp)
+                    }
+                    apps.chunked(cols).forEach { row -> Row(Modifier.fillMaxWidth().height(98.dp)) {
+                        row.forEach { app -> AppIcon(app, Modifier.weight(1f), onMenu = { onMenu(app, it) }) }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    } }
+                }
+            } else item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().aspectRatio(1f).liquid(32.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            for (k in 0..1) {
+                                val i = r * 2 + k
+                                Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) {
+                                    if (i == 3 && apps.size > 4) Column(Modifier.fillMaxSize().pressable { open = name }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        apps.drop(3).take(4).let { it + List(4 - it.size) { null } }.chunked(2).forEach { pair -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            pair.forEach { a -> Box(Modifier.weight(1f).fillMaxHeight()) { if (a != null) IconGlyph(a, Modifier.fillMaxSize()) } }
+                                        } }
+                                    } else apps.getOrNull(i)?.let { app ->
+                                        var box by remember { mutableStateOf(Rect()) }
+                                        IconGlyph(app, Modifier.fillMaxSize().onGloballyPositioned { val b = it.boundsInWindow(); box = Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()) }
+                                            .pressable(scaleTo = .9f, onLongClick = { onMenu(app, box) }) { Apps.launch(app, box) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    T(name, LabelStyle.copy(fontSize = 13.sp), Color.White, Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> Unit, onClose: () -> Unit) {
     val p = drawer.progress
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var view by remember { mutableIntStateOf(Prefs.int("drawer_view", 0)) }
-    val grouped = view == 1
+    var view by remember { mutableIntStateOf(Prefs.int("drawer_view", 1)) }
+    val grouped = false
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val matches = remember(drawer.query, Apps.all.toList()) {
@@ -799,24 +818,30 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
                 alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
                 translationY = (1f - p) * 120.dp.toPx()
             }
-            .background(Color(0xFF100D1D).copy(alpha = 0.23f * p))
+            .background(Color(0xFF08090C).copy(alpha = 0.42f * p))
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 14.dp)) {
-            T("App Library", Nexi.type.title.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight(660), letterSpacing = (-0.03).em), Color.White)
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("A–Z", "Categories", "Recent").forEachIndexed { index, text ->
-                    val active = view == index
-                    Box(Modifier.height(36.dp).then(if (active) Modifier.clip(CircleShape).background(Color.White) else Modifier.liquid(18.dp))
-                        .pressable(haptic = true) { view = index; Prefs.set("drawer_view", index) }.padding(horizontal = 16.dp), Alignment.Center) {
-                        T(text, Nexi.type.label, if (active) Color(0xFF14202E) else Color.White)
-                    }
-                }
+        val library = view == 1 && drawer.query.isBlank()
+        Row(Modifier.widthIn(max = 640.dp).padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth().height(50.dp).liquid(25.dp).padding(start = 18.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Search, Color.White, 19.dp)
+            Box(Modifier.weight(1f).padding(horizontal = 11.dp), Alignment.CenterStart) {
+                if (drawer.query.isEmpty()) T("App Library", Nexi.type.body.copy(fontSize = 17.sp), Color.White.copy(alpha = .72f))
+                BasicTextField(drawer.query, { drawer.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                    textStyle = Nexi.type.body.copy(fontSize = 17.sp, color = Color.White), cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { matches.firstOrNull()?.let { Apps.launch(it, null) } }))
+            }
+            Box(Modifier.height(36.dp).pressable(haptic = true) {
+                if (drawer.query.isNotEmpty()) drawer.query = "" else { view = if (view == 1) 0 else 1; Prefs.set("drawer_view", view) }
+            }.padding(horizontal = 12.dp), Alignment.Center) {
+                if (drawer.query.isNotEmpty()) Icon(Icons.Close, Color.White, 17.dp)
+                else if (view == 1) T("A–Z", Nexi.type.label.copy(fontSize = 15.sp, fontWeight = FontWeight(640)), Color.White)
+                else Icon(Icons.Grid, Color.White, 18.dp)
             }
         }
+        if (library) Library(cols, Modifier.weight(1f), onMenu) else
         Row(Modifier.weight(1f).fillMaxWidth()) {
             if (list.isEmpty()) {
                 T("No apps match “${drawer.query.trim()}”", Nexi.type.body, Color.White, Modifier.fillMaxWidth().padding(top = 42.dp), align = TextAlign.Center)
@@ -849,31 +874,6 @@ private fun Drawer(drawer: DrawerState, cols: Int, onMenu: (AppEntry, Rect) -> U
                     }
                 }
             }
-        }
-        Row(
-            Modifier.widthIn(max = 540.dp).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp).fillMaxWidth().height(48.dp)
-                .liquid(25.dp).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Search, Color.White.copy(alpha = 0.9f), 19.dp)
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f)) {
-                if (drawer.query.isEmpty()) T("Search apps", Nexi.type.body, Color.White.copy(alpha = 0.6f))
-                BasicTextField(
-                    drawer.query, { drawer.query = it },
-                    Modifier.fillMaxWidth().focusRequester(focus),
-                    textStyle = Nexi.type.body.copy(color = Color.White),
-                    singleLine = true,
-                    cursorBrush = SolidColor(Nexi.colors.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { list.firstOrNull()?.let { Apps.launch(it, null) } }),
-                )
-            }
-            if (drawer.query.isNotEmpty()) {
-                Box(Modifier.size(28.dp).pressable { drawer.query = "" }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Close, Color.White.copy(alpha = 0.8f), 16.dp)
-                }
-            } else Icon(Icons.ChevronDown, Color.White, 22.dp, Modifier.pressable(onClick = onClose))
         }
     }
 }

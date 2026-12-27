@@ -55,6 +55,13 @@ class TextReceiver : BroadcastReceiver() {
     }
 }
 
+/** The photo saved for [number], full size, if there is one. */
+internal fun contactPhoto(ctx: Context, number: String): android.graphics.Bitmap? = runCatching {
+    ctx.contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup.PHOTO_URI), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        ?.let { uri -> ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { android.graphics.BitmapFactory.decodeStream(it) } }
+}.getOrNull()
+
 internal fun contactName(ctx: Context, number: String): String = runCatching {
     ctx.contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
         arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)

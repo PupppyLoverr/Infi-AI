@@ -518,7 +518,7 @@ private fun Viewer(list: List<Shot>, start: Int, canDelete: Boolean, onClose: ()
                                     Log.w("NexiGallery", "wallpaper: $e"); false
                                 }
                             }
-                            if (ok) com.nexiloop.nexios.ui.Prefs.set("wallpaper", -2)
+                            if (ok) { com.nexiloop.nexios.ui.Prefs.set("wallpaper", -2); com.nexiloop.nexios.ui.Prefs.set("lock_wallpaper", -2) }
                             note = if (ok) "Wallpaper set" else "Couldn't set wallpaper"
                         }
                     }

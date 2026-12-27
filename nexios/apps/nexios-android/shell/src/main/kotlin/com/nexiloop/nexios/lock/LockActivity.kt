@@ -77,7 +77,7 @@ class LockActivity : ComponentActivity() {
         setContent {
             androidx.activity.compose.BackHandler { }
             NexiTheme(dark = true) {
-                LockScreen({ unlock() }, { unlock(it) }, { unlock { startActivity(android.content.Intent(this, LockEditActivity::class.java)) } })
+                androidx.compose.runtime.CompositionLocalProvider(com.nexiloop.nexios.ui.LocalWall provides LockStyle.shown()) { LockScreen({ unlock() }, { unlock(it) }, { unlock { startActivity(android.content.Intent(this, LockEditActivity::class.java)) } }) }
             }
         }
     }
@@ -146,6 +146,7 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
             .nestedScroll(nested)
             .draggable(drag, Orientation.Vertical, onDragStopped = { v -> release(v) }),
     ) {
+        LockWall(Modifier.graphicsLayer { alpha = 1f - (-offset.value / 1500f).coerceIn(0f, 0.6f) })
         Column(
             Modifier
                 .fillMaxSize()
@@ -157,10 +158,8 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.height(if (short) 6.dp else 20.dp))
-            if (!short) Icon(Icons.Lock, Color.White, 17.dp, Modifier.padding(bottom = 10.dp))
-            LockClock(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onEdit() }) })
-            if (!short) LockInfo(Modifier.offset(y = LockStyle.y.coerceAtLeast(0).dp))
+            Box(Modifier.height(if (short) 0.dp else 20.dp))
+            if (!short) Icon(Icons.LockFill, LockStyle.ink, 17.dp, Modifier.padding(bottom = 10.dp))
             val show = android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_show_notifications", 1) != 0
             val secure = ctx.getSystemService(KeyguardManager::class.java).isDeviceSecure ||
                 android.provider.Settings.Secure.getInt(ctx.contentResolver, "lock_screen_allow_private_notifications", 1) == 0
@@ -168,31 +167,57 @@ private fun LockScreen(onUnlock: () -> Unit, onUnlockThen: (() -> Unit) -> Unit,
                 show && it.isClearable && it.notification.visibility != android.app.Notification.VISIBILITY_SECRET &&
                     it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE) != null
             }
-            if (LockStyle.notif == 0 && !secure) LazyColumn(
-                Modifier.weight(1f).widthIn(max = 480.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = if (short || Media.active) 8.dp else 40.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.Bottom),
-            ) {
-                if (Media.active) item(key = "music") { LockMusic(Modifier) }
-                items(list.take(6), key = { it.key }) { sbn -> NotificationCard(sbn, onOpen = onUnlock) }
-            } else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.BottomCenter) {
-                // Icons only: which apps have something waiting, without showing what it says.
-                if (LockStyle.notif != 2) androidx.compose.foundation.layout.Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    list.distinctBy { it.packageName }.take(7).forEach { sbn ->
-                        Box(Modifier.size(38.dp).liquid(19.dp), Alignment.Center) {
-                            val bmp = com.nexiloop.nexios.ui.Images.app(sbn.packageName)
-                            if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(22.dp).clip(CircleShape)) else Icon(Icons.Bell, Color.White, 16.dp)
+            val clock: @Composable () -> Unit = {
+                LockClock(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onEdit() }) })
+            }
+            val alerts: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+                if (LockStyle.notif == 0 && !secure) LazyColumn(
+                    Modifier.weight(1f).widthIn(max = 480.dp).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = if (short) 8.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.Bottom),
+                ) {
+                    items(list.take(6), key = { it.key }) { sbn -> NotificationCard(sbn, onOpen = onUnlock) }
+                } else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.BottomCenter) {
+                    // Icons only: which apps have something waiting, without showing what it says.
+                    if (LockStyle.notif != 2) androidx.compose.foundation.layout.Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        list.distinctBy { it.packageName }.take(7).forEach { sbn ->
+                            Box(Modifier.size(38.dp).liquid(19.dp), Alignment.Center) {
+                                val bmp = com.nexiloop.nexios.ui.Images.app(sbn.packageName)
+                                if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(22.dp).clip(CircleShape)) else Icon(Icons.Bell, Color.White, 16.dp)
+                            }
                         }
                     }
                 }
             }
-            if (Media.active && !short && (LockStyle.notif != 0 || secure)) LockMusic(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).widthIn(max = 480.dp))
-            Box(Modifier.padding(bottom = 16.dp), Alignment.Center) {
+            // On its side a phone has no height to spare, so the clock takes one half and everything else the other.
+            if (short) androidx.compose.foundation.layout.Row(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 34.dp), Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { clock() }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    alerts()
+                    if (Media.active) LockMusic(Modifier)
+                }
+            } else { clock(); alerts() }
+            if (config.screenWidthDp >= 700 && !short) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp).padding(bottom = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Box(Modifier.widthIn(max = 380.dp).weight(1f)) { if (Media.active) LockMusic(Modifier) }
+                LockInfo(Modifier.widthIn(max = 400.dp))
+            } else if (!short) {
+                LockInfo(Modifier.padding(bottom = if (Media.active) 18.dp else 34.dp))
+                if (Media.active) LockMusic(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).widthIn(max = 480.dp))
+            }
+            Box(Modifier.padding(bottom = 22.dp), Alignment.Center) {
+                if (short) LockInfo(Modifier.widthIn(max = 380.dp))
                 LockShortcuts { s -> if (s.needsUnlock) onUnlockThen { s.run?.invoke(ctx) } else s.run?.invoke(ctx) }
-                T("Swipe up to unlock", Nexi.type.label, Color.White.copy(alpha = 0.92f))
             }
         }
     }
+}
+
+/** The lock screen's own photo. A picture chosen from Photos is already the system wallpaper, so nothing is drawn over it. */
+@Composable
+internal fun LockWall(modifier: Modifier = Modifier) {
+    val res = com.nexiloop.nexios.home.Apps.wallpaperRes(LockStyle.shown()) ?: return
+    Image(androidx.compose.ui.res.painterResource(res), null, modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(.6f to Color.Transparent, 1f to Color.Black.copy(alpha = if (LockStyle.ink == Color.White) .4f else 0f))))
 }
 
 /** Compact player for whatever is playing. */

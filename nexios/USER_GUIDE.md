@@ -18,10 +18,11 @@
 
 - Hold an icon and drag it to move it. Drop one app on another to make a folder.
 - Hold an empty part of the home screen to add widgets.
-- **Search or ask** on the home screen finds apps, contacts, songs and files, then offers the web and Nexi AI.
+- **Search** on the home screen finds apps, contacts, songs and files, then offers the web and Nexi AI.
 - Hold the clock on the lock screen to edit it. Drag the clock to move it. The tabs change its style,
-  size, colour, effects, widgets, buttons and alerts.
-- **Depth**, under Effects, puts the scenery in front of the clock. It works on the Summit wallpaper.
+  photo, effects, widgets, buttons and alerts.
+- **Depth**, under Effects, puts the scenery in front of the clock. It works on the Summit and Pet Pals
+  photos.
 - Settings, Personalisation, **Glass** turns glass off everywhere, or changes its style and tint.
 - Settings, Personalisation has wallpapers, accent colours, and light and dark themes.
 

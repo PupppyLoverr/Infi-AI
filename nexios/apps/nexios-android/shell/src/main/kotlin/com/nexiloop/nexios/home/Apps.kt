@@ -26,8 +26,8 @@ data class AppEntry(val label: String, val component: ComponentName) {
     val activity get() = component.className.substringAfterLast('.')
     val category get() = if (pkg == "com.android.dialer") "Connect" else when (activity) {
         "PhoneActivity", "MessagesActivity", "ContactsActivity", "PeopleActivity", "ConversationListActivity", "LinkActivity", "BrowserActivity" -> "Connect"
-        "MusicActivity", "GalleryActivity", "CameraActivity", "CameraLauncher", "RecorderActivity" -> "Media"
-        "NotesActivity", "AiActivity", "FilesActivity", "CalendarActivity", "AllInOneActivity", "SpaceActivity" -> "Productivity"
+        "GalleryActivity", "CameraActivity", "CameraLauncher", "RecorderActivity" -> "Create"
+        "NotesActivity", "AiActivity", "FilesActivity", "CalendarActivity", "AllInOneActivity", "SpaceActivity", "WeatherActivity", "ClockActivity", "MusicActivity" -> "Every day"
         else -> "Tools"
     }
 }
@@ -162,19 +162,28 @@ object Apps {
         return listOfNotNull(
             find("PhoneActivity") ?: resolve(Intent(Intent.ACTION_DIAL)),
             find("MessagesActivity") ?: resolve(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
-            find("BrowserActivity") ?: find("AiActivity"),
-            find("CameraActivity") ?: resolve(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
+            find("BrowserActivity") ?: resolve(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
+            find("MusicActivity") ?: find("CameraActivity"),
         ).distinct()
     }
 
     /** Index of the wallpaper a new phone starts with. */
     const val DEFAULT_WALLPAPER = 7
+    /** The lock screen has its own wallpaper, so its photo can stand in front of the clock. */
+    const val LOCK_WALLPAPER = 6
+    const val PALS_WALLPAPER = 8
+    /** The lock mountain framed for screens wider than they are tall. Not offered as a choice of its own. */
+    const val LOCK_WIDE = 106
+
+    fun wallpaperRes(index: Int): Int? = if (index == LOCK_WIDE) R.drawable.wall_peak_wide else wallpapers.getOrNull(index)?.second
 
     val wallpapers = listOf(
         "Aurora" to R.drawable.wall_aurora, "Ember" to R.drawable.wall_ember, "Tide" to R.drawable.wall_tide,
         "Mist" to R.drawable.wall_mist, "Graphite" to R.drawable.wall_graphite,
-        "Rose" to R.drawable.wall_rose, "Summit" to R.drawable.wall_peak, "Drift" to R.drawable.wall_drift,
+        "Rose" to R.drawable.wall_rose, "Summit" to R.drawable.wall_peak, "Ribbon" to R.drawable.wall_drift, "Pet Pals" to R.drawable.wall_pals,
     )
+
+    fun applyLockWallpaper(index: Int) = Prefs.set("lock_wallpaper", index)
 
     fun applyWallpaper(index: Int) {
         Prefs.set("wallpaper", index)

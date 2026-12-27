@@ -560,8 +560,8 @@ private fun NowPlaying(open: Boolean, onClose: () -> Unit) {
                         Box(Modifier.size(64.dp).clip(CircleShape).pressable(scaleTo = 0.85f, haptic = true) { Music.previous() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Prev, Color.White, 32.dp)
                         }
-                        Box(Modifier.size(84.dp).clip(CircleShape).background(Color.White).pressable(scaleTo = 0.9f, haptic = true) { Music.toggle() }, contentAlignment = Alignment.Center) {
-                            Icon(if (Music.playing) Icons.Pause else Icons.Play, Color.Black, 34.dp)
+                        Box(Modifier.size(84.dp).clip(CircleShape).pressable(scaleTo = 0.9f, haptic = true) { Music.toggle() }, contentAlignment = Alignment.Center) {
+                            Icon(if (Music.playing) Icons.Pause else Icons.Play, Color.White, 54.dp)
                         }
                         Box(Modifier.size(64.dp).clip(CircleShape).pressable(scaleTo = 0.85f, haptic = true) { Music.next() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Next, Color.White, 32.dp)

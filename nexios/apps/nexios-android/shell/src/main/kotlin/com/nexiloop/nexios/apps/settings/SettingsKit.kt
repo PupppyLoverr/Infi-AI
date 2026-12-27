@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.settings
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +79,7 @@ fun Hint(text: String) = T(text, Nexi.type.caption, Nexi.colors.textFaint, Modif
 
 @Composable
 fun Group(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(Squircle(26.dp)).background(Nexi.colors.surface).padding(vertical = 6.dp)) { content() }
+    Column(Modifier.fillMaxWidth().clip(Squircle(28.dp)).background(Nexi.colors.surface).padding(vertical = 4.dp)) { content() }
 }
 
 fun LazyListScope.group(label: String? = null, content: @Composable () -> Unit) = item {
@@ -88,7 +89,7 @@ fun LazyListScope.group(label: String? = null, content: @Composable () -> Unit) 
 
 @Composable
 fun Tile(icon: NexiIcon, tint: Color) {
-    Box(Modifier.size(34.dp).clip(Squircle(11.dp)).background(tint), contentAlignment = Alignment.Center) { Icon(icon, Color.White, 18.dp) }
+    Box(Modifier.size(32.dp).clip(Squircle(10.dp)).background(tint), contentAlignment = Alignment.Center) { Icon(icon, Color.White, 18.dp) }
 }
 
 @Composable
@@ -118,7 +119,7 @@ fun Item(
         if (image != null) { Image(image, null, Modifier.size(38.dp)); Spacer(Modifier.width(14.dp)) }
         else if (icon != null) { Tile(icon, tint); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            T(title, Nexi.type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(550)), if (danger) c.danger else c.text, maxLines = 1)
+            T(title, Nexi.type.body.copy(fontSize = 16.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550)), if (danger) c.danger else c.text, maxLines = 1)
             if (!sub.isNullOrEmpty()) T(sub, Nexi.type.label, c.textDim, Modifier.padding(top = 2.dp), maxLines = 2)
         }
         if (value != null) T(value, Nexi.type.body, c.textDim, Modifier.padding(start = 12.dp), maxLines = 1)
@@ -148,10 +149,10 @@ fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().clip(Squircle(16.dp)).background(c.surfaceHigh).padding(4.dp)) {
         options.forEachIndexed { i, o ->
             Box(
-                Modifier.weight(1f).height(38.dp).clip(Squircle(13.dp)).background(if (i == selected) c.accent else Color.Transparent)
+                Modifier.weight(1f).height(38.dp).clip(Squircle(13.dp)).background(if (i == selected) (if (c.dark) c.glassHigh else c.surface) else Color.Transparent)
                     .pressable(scaleTo = 0.96f, haptic = true) { onSelect(i) },
                 contentAlignment = Alignment.Center,
-            ) { T(o, Nexi.type.label, if (i == selected) c.onAccent else c.textDim) }
+            ) { T(o, Nexi.type.label, if (i == selected) c.text else c.textDim) }
         }
     }
 }

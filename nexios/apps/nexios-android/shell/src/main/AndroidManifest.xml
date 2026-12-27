@@ -338,7 +338,7 @@
         <activity
             android:name=".apps.gallery.GalleryActivity"
             android:exported="true"
-            android:label="Gallery"
+            android:label="Photos"
             android:icon="@drawable/nexi_gallery"
             android:launchMode="singleTask"
             android:taskAffinity="com.nexiloop.nexios.gallery"

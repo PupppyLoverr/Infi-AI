@@ -1,5 +1,6 @@
 package com.nexiloop.nexios.apps.call
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -88,10 +89,19 @@ class CallActivity : ComponentActivity() {
         val name = Calls.name(call)
         val status = if (live == null) "Call ended" else status(call, now)
         BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7B5150), Color(0xFF46386B), Color(0xFF1E2A5C))))) {
+            val poster by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, Calls.number(call)) {
+                val number = Calls.number(call)
+                if (number.isNotBlank()) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.nexiloop.nexios.apps.connect.contactPhoto(this@CallActivity, number) }
+            }
+            poster?.let { p ->
+                androidx.compose.foundation.Image(p.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(.35f), .3f to Color.Transparent, .55f to Color.Transparent, 1f to Color.Black.copy(.6f))))
+            }
             val wide = maxWidth > maxHeight
             val tall = maxHeight > 560.dp
             val initial = @Composable { size: Float ->
-                if (name.first().isLetter()) T(name.take(1).uppercase(), Nexi.type.display.copy(fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight(700)), Color.White.copy(.16f))
+                if (poster != null) Unit
+                else if (name.first().isLetter()) T(name.take(1).uppercase(), Nexi.type.display.copy(fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight(700)), Color.White.copy(.16f))
                 else Icon(Icons.User, Color.White.copy(.16f), (size * .62f).dp)
             }
             val heading = @Composable {

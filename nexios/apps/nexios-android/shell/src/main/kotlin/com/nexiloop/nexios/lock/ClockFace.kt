@@ -39,58 +39,149 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.math.sqrt
 
-/** One digit's outline and its centre, in the clock's own coordinates. */
-private class Glyph(val path: Path, val cx: Float, val cy: Float, val line: Int)
-
-/** Lays [lines] out as outlines and stretches them to fill exactly [w] by [h]. */
-private fun glyphs(lines: List<String>, face: Typeface, weight: Int?, w: Float, h: Float): List<Glyph> {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = face
-        textSize = 200f
-        if (weight != null) { fontVariationSettings = "'wght' $weight"; letterSpacing = -0.045f }
-        fontFeatureSettings = "'tnum'"
-    }
-    val raw = ArrayList<Pair<Path, Int>>()
-    var top = 0f
-    lines.forEachIndexed { row, text ->
-        val line = ArrayList<Path>()
-        var x = 0f
-        text.forEach { ch ->
-            line += Path().also { paint.getTextPath(ch.toString(), 0, 1, x, 0f, it) }
-            x += paint.measureText(ch.toString())
+/** One digit as centre lines to be drawn with a round pen: [points] holds x, y pairs, one array per stroke. */
+private class Glyph(val points: List<FloatArray>, val left: Float, val top: Float, val w: Float, val h: Float) {
+    val cx get() = left + w / 2
+    val cy get() = top + h / 2
+    val path = Path().apply {
+        points.forEach { p ->
+            moveTo(p[0], p[1])
+            if (p.size == 2) lineTo(p[0] + .01f, p[1])
+            for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1])
         }
-        val box = RectF()
-        val one = RectF()
-        line.forEach { it.computeBounds(one, true); if (!one.isEmpty) if (box.isEmpty) box.set(one) else box.union(one) }
-        line.forEach { it.offset(-box.centerX(), top - box.top); raw += it to row }
-        top += box.height() + 16f
     }
-    val all = RectF()
-    val one = RectF()
-    raw.forEach { (p, _) -> p.computeBounds(one, true); if (!one.isEmpty) if (all.isEmpty) all.set(one) else all.union(one) }
-    val fit = Matrix().apply { setRectToRect(all, RectF(0f, 0f, w, h), Matrix.ScaleToFit.FILL) }
-    return raw.map { (p, row) -> p.transform(fit); p.computeBounds(one, true); Glyph(p, one.centerX(), one.centerY(), row) }
 }
 
-/** Width to height of [lines] before any stretching, so each style starts at its natural shape. */
-internal fun naturalAspect(style: Int): Float = when (style) { 0 -> 1.72f; 1 -> 0.80f; else -> 3.05f }
+private class Line {
+    val out = ArrayList<Float>()
+    fun to(x: Float, y: Float) = apply { out += x; out += y }
+    fun arc(cx: Float, cy: Float, rx: Float, ry: Float, from: Float, until: Float) = apply {
+        for (i in 0..20) { val t = (from + (until - from) * i / 20) * PI.toFloat() / 180; to(cx + rx * cos(t), cy + ry * sin(t)) }
+    }
+}
+
+/** The NexiOS numerals: one even round stroke, drawn to fit any width and height so they never look stretched. */
+private fun strokes(c: Char, w: Float, h: Float): List<Line> {
+    val r = w / 2
+    fun loop(top: Float, bottom: Float): Line {
+        val y = minOf(r, (bottom - top) / 2)
+        return Line().arc(r, top + y, r, y, 180f, 360f).arc(r, bottom - y, r, y, 0f, 180f).to(0f, top + y)
+    }
+    fun ry(space: Float) = minOf(r, space / 2)
+    return when (c) {
+        '0' -> listOf(loop(0f, h))
+        '1' -> listOf(Line().to(w * .14f, h * .13f).to(w * .62f, 0f).to(w * .62f, h))
+        '2' -> { val y = ry(h * .5f); listOf(Line().arc(r, y, r, y, 180f, 372f).to(0f, h).to(w, h)) }
+        '3' -> { val m = h * .47f; val a = ry(m); val b = ry(h - m)
+            listOf(Line().arc(r, a, r, a, 195f, 360f).arc(r, m - a, r, a, 0f, 90f).to(w * .36f, m), Line().to(r, m).arc(r, m + b, r, b, 270f, 360f).arc(r, h - b, r, b, 0f, 165f)) }
+        '4' -> listOf(Line().to(w * .56f, 0f).to(0f, h * .66f).to(w, h * .66f), Line().to(w * .76f, h * .38f).to(w * .76f, h))
+        '5' -> { val m = h * .38f; val b = ry(h - m)
+            listOf(Line().to(w * .92f, 0f).to(w * .08f, 0f).to(w * .03f, m + b * .55f).arc(r, m + b, r, b, 215f, 360f).arc(r, h - b, r, b, 0f, 165f)) }
+        '6' -> { val y = ry(h * .5f); listOf(loop(h * .48f, h), Line().to(0f, h - y).arc(r, y, r, y, 180f, 345f)) }
+        '7' -> listOf(Line().to(0f, 0f).to(w, 0f).to(w * .34f, h))
+        '8' -> listOf(loop(0f, h * .47f), loop(h * .47f, h))
+        else -> { val y = ry(h * .5f); listOf(loop(0f, h * .52f), Line().to(w, y).arc(r, h - y, r, y, 0f, 165f)) }
+    }
+}
+
+/** Lays the time out inside [w] by [h] and returns the digits with the pen width that suits them. */
+private fun glyphs(lines: List<String>, pen: Float, w: Float, h: Float): Pair<List<Glyph>, Float> {
+    val widest = lines.maxOf { l -> l.sumOf { if (it == ':') .42 else 1.0 } }.toFloat()
+    val cell = w / widest
+    val sw = cell * pen
+    val row = (h - sw * 1.1f * (lines.size - 1)) / lines.size
+    val out = ArrayList<Glyph>()
+    lines.forEachIndexed { i, text ->
+        val top = i * (row + sw * 1.1f)
+        var x = (w - text.sumOf { if (it == ':') .42 else 1.0 }.toFloat() * cell) / 2
+        text.forEach { ch ->
+            if (ch == ':') {
+                for (y in listOf(.36f, .64f)) out += Glyph(listOf(floatArrayOf(x + cell * .21f, top + row * y)), x, top, cell * .42f, row)
+                x += cell * .42f
+            } else {
+                val gap = (sw * 1.28f)
+                val dw = cell - gap
+                val pts = strokes(ch, dw, row - sw).map { l -> FloatArray(l.out.size) { k -> l.out[k] + if (k % 2 == 0) x + gap / 2 else top + sw / 2 } }
+                out += Glyph(pts, x, top, cell, row)
+                x += cell
+            }
+        }
+    }
+    return out to sw
+}
 
 /**
- * The lock screen clock. Glass numerals let the wallpaper through with a lit rim; with [glass] off they
- * are a flat colour. [depth] cuts away whatever stands in front of the clock in the wallpaper.
+ * Glass numerals, worked out once a minute rather than per frame: every pixel finds the nearest point on its
+ * stroke, which gives the slope of a round glass rod there, then bends the wallpaper and lights it by that slope.
+ * [step] is how many screen pixels one pixel of the result covers.
+ */
+private fun rod(digits: List<Glyph>, sw: Float, w: Float, h: Float, step: Float, wall: Bitmap, k: Float, ox: Float, oy: Float, tint: Int, clear: Float): Bitmap {
+    val bw = (w / step).toInt().coerceAtLeast(1)
+    val bh = (h / step).toInt().coerceAtLeast(1)
+    val out = IntArray(bw * bh)
+    val src = IntArray(wall.width * wall.height).also { wall.getPixels(it, 0, wall.width, 0, 0, wall.width, wall.height) }
+    val near = sw / 2 + step * 1.5f
+    val tr = tint shr 16 and 255; val tg = tint shr 8 and 255; val tb = tint and 255
+    for (g in digits) {
+        val x0 = ((g.left - sw) / step).toInt().coerceIn(0, bw); val x1 = ((g.left + g.w + sw) / step).toInt().coerceIn(0, bw)
+        val y0 = (g.top / step).toInt().coerceIn(0, bh); val y1 = ((g.top + g.h) / step).toInt().plus(1).coerceIn(0, bh)
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val px = (x + .5f) * step; val py = (y + .5f) * step
+            var best = near * near; var dx = 0f; var dy = 0f; var hit = false
+            for (p in g.points) {
+                var i = 0
+                while (i == 0 || i + 3 < p.size) {
+                    val ax = p[i]; val ay = p[i + 1]
+                    val bx = if (p.size > 2) p[i + 2] else ax; val by = if (p.size > 2) p[i + 3] else ay
+                    val vx = bx - ax; val vy = by - ay
+                    val len = vx * vx + vy * vy
+                    val t = if (len == 0f) 0f else (((px - ax) * vx + (py - ay) * vy) / len).coerceIn(0f, 1f)
+                    val ex = px - ax - vx * t; val ey = py - ay - vy * t
+                    val d = ex * ex + ey * ey
+                    if (d < best) { best = d; dx = ex; dy = ey; hit = true }
+                    i += 2
+                }
+            }
+            if (!hit) continue
+            val nx = (dx / (sw / 2)).coerceIn(-1f, 1f); val ny = (dy / (sw / 2)).coerceIn(-1f, 1f)
+            val u = minOf(1f, sqrt(nx * nx + ny * ny)); val nz = sqrt(1f - u * u * .98f)
+            val bend = u * u * sw * .9f
+            val sx = (((ox + px - nx * bend) / k).toInt()).coerceIn(0, wall.width - 1); val sy = (((oy + py - ny * bend) / k).toInt()).coerceIn(0, wall.height - 1)
+            val c = src[sy * wall.width + sx]
+            // Lit from the upper left, with a fainter echo leaving the far side of the rod.
+            val key = -nx * .5f - ny * .78f
+            val rim = ((u - .8f) / .2f).coerceIn(0f, 1f)
+            val lit = (maxOf(key, 0f) * u * .26f + rim * (.16f + .42f * maxOf(key, 0f) + .22f * maxOf(-key, 0f))).coerceAtMost(.9f)
+            val dark = 1f - .12f * maxOf(-key, 0f) * (1f - rim)
+            val body = clear + (1f - nz) * .06f
+            fun mix(v: Int, t: Int): Int { val m = v * dark * (1f - body) + t * body; return (m + (255 - m) * lit).toInt().coerceIn(0, 255) }
+            out[y * bw + x] = (255 shl 24) or (mix(c shr 16 and 255, tr) shl 16) or (mix(c shr 8 and 255, tg) shl 8) or mix(c and 255, tb)
+        }
+    }
+    return Bitmap.createBitmap(out, bw, bh, Bitmap.Config.ARGB_8888)
+}
+
+/**
+ * The lock screen clock. Glass numerals refract the wallpaper like bent rods; with [glass] off they are a flat
+ * colour. [mask] cuts away whatever stands in front of the clock in the photo.
  */
 @Composable
-internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, depth: Boolean, motion: Int, loop: Boolean, modifier: Modifier) {
+internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, mask: Int, motion: Int, loop: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
-    val face = remember(style) { ctx.resources.getFont(if (style == 0 || style == 1) R.font.nexi_arc else R.font.inter) }
-    val weight = when (style) { 2 -> 640; 3 -> 260; 4 -> 860; else -> null }
+    val pen = when (style) { 3 -> .12f; 4 -> .32f; 1 -> .27f; else -> .245f }
     val lines = remember(time, style) { if (style == 1) time.split(":") else listOf(time) }
-    val mask by produceState<Bitmap?>(null, depth) {
-        value = if (depth) withContext(Dispatchers.IO) { BitmapFactory.decodeResource(ctx.resources, R.drawable.wall_peak_mask, BitmapFactory.Options().apply { inScaled = false }) } else null
+    val cutout by produceState<Bitmap?>(null, mask) {
+        value = if (mask != 0) withContext(Dispatchers.IO) { BitmapFactory.decodeResource(ctx.resources, mask, BitmapFactory.Options().apply { inScaled = false }) } else null
     }
+    val index = com.nexiloop.nexios.ui.wallIndex()
+    LaunchedEffect(index) { com.nexiloop.nexios.ui.Backdrop.load(index) }
+    val wall = com.nexiloop.nexios.ui.Backdrop.of(index)?.sharp
+    var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val screen = com.nexiloop.nexios.ui.screenBounds()
     var origin by remember { mutableStateOf(Offset.Zero) }
     // Motion plays once each time the screen wakes, then the clock rests and costs nothing.
@@ -106,21 +197,28 @@ internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, de
             } while (loop)
         }
     }
-    val cache = remember { arrayOfNulls<Any>(2) }
-    Canvas(modifier.onGloballyPositioned { origin = it.positionOnScreen() }) {
+    val drawn = remember(lines, pen, area) { if (area.width == 0) null else glyphs(lines, pen, area.width.toFloat(), area.height.toFloat()) }
+    val rods by produceState<Bitmap?>(null, drawn, wall, glass, tint, origin, screen) {
+        val (digits, sw) = drawn ?: return@produceState
+        if (!glass || wall == null) { value = null; return@produceState }
+        if (value != null) delay(60)
+        value = withContext(Dispatchers.Default) {
+            val k = maxOf(screen.width() / wall.width.toFloat(), screen.height() / wall.height.toFloat())
+            rod(digits, sw, area.width.toFloat(), area.height.toFloat(), 2f, wall, k, origin.x + (wall.width * k - screen.width()) / 2, origin.y + (wall.height * k - screen.height()) / 2,
+                tint.toArgb(), .22f + .5f * com.nexiloop.nexios.ui.GlassStyle.tint / 100f)
+        }
+    }
+    Canvas(modifier.onGloballyPositioned { origin = it.positionOnScreen(); area = it.size }) {
         val w = size.width
         val h = size.height
-        val key = listOf(lines, style, w, h)
-        if (cache[0] != key) { cache[0] = key; cache[1] = glyphs(lines, face, weight, w, h) }
-        @Suppress("UNCHECKED_CAST") val digits = cache[1] as List<Glyph>
+        val (digits, sw) = drawn ?: return@Canvas
         val t = play.value
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = 1.3.dp.toPx() }
-        if (glass) {
-            fun a(k: Float) = tint.copy(alpha = k).toArgb()
-            fill.shader = LinearGradient(0f, 0f, w * .25f, h, intArrayOf(a(.84f), a(.60f), a(.72f)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
-            rim.shader = LinearGradient(0f, 0f, w * .4f, h, intArrayOf(Color.White.copy(.95f).toArgb(), Color.White.copy(.25f).toArgb(), Color.White.copy(.65f).toArgb()), null, Shader.TileMode.CLAMP)
-        } else fill.color = tint.toArgb()
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        val lens = rods
+        if (glass && lens != null) fill.shader = android.graphics.BitmapShader(lens, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+            setLocalMatrix(Matrix().apply { setScale(w / lens.width, h / lens.height) })
+        } else fill.color = (if (glass) tint.copy(alpha = .5f) else tint).toArgb()
         val pad = 60.dp.toPx()
         drawIntoCanvas { canvas ->
             val c = canvas.nativeCanvas
@@ -134,18 +232,17 @@ internal fun ClockFace(time: String, style: Int, tint: Color, glass: Boolean, de
                     c.translate(0f, -h * .035f * swing)
                 }
                 c.drawPath(g.path, fill)
-                if (glass) c.drawPath(g.path, rim)
                 if (motion == 1 && t < 1f) {
                     val x = -w * .5f + w * 2f * t
-                    c.drawPath(g.path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    c.drawPath(g.path, Paint(fill).apply {
                         shader = LinearGradient(x - w * .22f, 0f, x + w * .22f, h * .25f, intArrayOf(0x00FFFFFF, 0xCCFFFFFF.toInt(), 0x00FFFFFF), null, Shader.TileMode.CLAMP)
                         blendMode = BlendMode.SRC_ATOP
                     })
                 }
                 c.restore()
             }
-            if (motion == 3) cat(c, w * .80f, h * .035f, 54.dp.toPx(), t)
-            mask?.let { m ->
+            if (motion == 3) cat(c, w * .80f, sw * .12f, 54.dp.toPx(), t)
+            cutout?.let { m ->
                 val k = maxOf(screen.width() / m.width.toFloat(), screen.height() / m.height.toFloat())
                 val left = (screen.width() - m.width * k) / 2 - origin.x
                 val top = (screen.height() - m.height * k) / 2 - origin.y

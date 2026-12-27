@@ -101,20 +101,20 @@ fun Modifier.pressable(
 @Composable
 fun NexiSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val c = Nexi.colors
-    val track by animateColorAsState(if (checked) c.accent else c.glassHigh, Motion.snappy(), label = "track")
+    val track by animateColorAsState(if (checked) Color(0xFF32C759) else if (c.dark) Color(0xFF3A3B40) else Color(0xFFDDDEE3), Motion.snappy(), label = "track")
     val x by animateFloatAsState(if (checked) 1f else 0f, Motion.bouncy(), label = "thumb")
     Box(
         modifier
-            .size(50.dp, 30.dp)
+            .size(52.dp, 31.dp)
             .clip(CircleShape)
             .background(track)
             .pressable(scaleTo = 0.96f, haptic = true) { onChange(!checked) }
-            .padding(3.dp),
+            .padding(2.5.dp),
     ) {
         Box(
             Modifier
-                .offset(x = 20.dp * x)
-                .size(24.dp)
+                .offset(x = 21.dp * x)
+                .size(26.dp)
                 .clip(CircleShape)
                 .background(Color.White),
         )

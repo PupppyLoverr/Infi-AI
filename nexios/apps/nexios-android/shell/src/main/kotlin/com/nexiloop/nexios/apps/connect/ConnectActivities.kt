@@ -241,7 +241,7 @@ abstract class ConnectActivity : ComponentActivity() {
                         Access(READ_CALL_LOG, "Recent calls", "Allow Phone to show your call history here.") {
                             val calls = rows(Calls.CONTENT_URI, arrayOf(Calls.NUMBER, Calls.CACHED_NAME, Calls.TYPE, Calls.DATE),
                                 "${Calls.DATE} DESC", 100) { Call(it.getString(0).orEmpty(), it.getString(1).orEmpty(), it.getInt(2), it.getLong(3)) }
-                            LazyColumn(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
+                            LazyColumn(Modifier.fillMaxWidth()) {
                                 if (calls.isEmpty()) item { Item("No recent calls", "Use the keypad to dial a number", Icons.Phone) }
                                 items(calls) { call ->
                                     val kind = when (call.kind) { Calls.MISSED_TYPE -> "Missed"; Calls.OUTGOING_TYPE -> "Outgoing"; else -> "Incoming" }
@@ -271,7 +271,7 @@ abstract class ConnectActivity : ComponentActivity() {
                         }
                         val list = contacts.filter { (page != Page.Favourites || it.favourite) &&
                             (it.name.contains(search, true) || it.number.contains(search)) }
-                        LazyColumn(Modifier.fillMaxWidth().clip(Squircle(24.dp)).background(c.surface)) {
+                        LazyColumn(Modifier.fillMaxWidth()) {
                             if (list.isEmpty()) item { Item(if (page == Page.Favourites) "No favourites" else "No contacts found",
                                 if (page == Page.Favourites) "Star contacts in their details" else "Tap + to add a contact", Icons.User) }
                             items(list) { contact ->
@@ -399,11 +399,11 @@ abstract class ConnectActivity : ComponentActivity() {
                         }
                         RoundButton(Icons.Phone, c.surface, c.accent, 44.dp) { dial(first.address) }
                     }
-                    LazyColumn(Modifier.weight(1f), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyColumn(Modifier.weight(1f), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(selected, key = { it.id }) { m ->
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.sent) Alignment.End else Alignment.Start) {
                                 T(m.body, Nexi.type.body, if (m.sent) c.onAccent else c.text,
-                                    Modifier.widthIn(max = 290.dp).clip(Squircle(22.dp)).background(if (m.sent) c.accent else c.surface).padding(15.dp))
+                                    Modifier.widthIn(max = 290.dp).clip(Squircle(21.dp)).background(if (m.sent) c.accent else c.text.copy(alpha = .09f)).padding(horizontal = 15.dp, vertical = 10.dp))
                                 T(stamp(m.date), Nexi.type.caption, c.textDim, Modifier.padding(4.dp))
                             }
                         }
