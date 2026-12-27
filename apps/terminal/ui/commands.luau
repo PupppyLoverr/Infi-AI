@@ -109,7 +109,7 @@ function M.declare()
 	command("toggle_sidebar", "Toggle Agents Sidebar", "View", "ctrl+shift+s", function()
 		state.sidebar:set(not state.sidebar:peek())
 	end)
-	command("toggle_side_panel", "Toggle Side Panel", "View", "ctrl+shift+b", function()
+	command("toggle_side_panel", "Toggle Side Panel", "View", "ctrl+shift+d", function()
 		state.side_panel:set(not state.side_panel:peek())
 	end)
 	-- Terminal settings (src/term_settings.rs): each command saves the change.

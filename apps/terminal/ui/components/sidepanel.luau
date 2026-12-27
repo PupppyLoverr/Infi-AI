@@ -129,10 +129,10 @@ local function changes(): Node
 			h = 180,
 			shrink = 0,
 			items = "stretch",
-			ui.each(function()
+			ui.each(ui.computed(function()
 				local ws = state.workspace:get()
 				return if ws then ws.changes or {} else {}
-			end, function(change)
+			end), function(change)
 				return ui.button {
 					px = 12,
 					py = 4,
@@ -157,7 +157,7 @@ local function changes(): Node
 			px = 12,
 			py = 8,
 			bg = "$terminal.pane",
-			ui.each(function()
+			ui.each(ui.computed(function()
 				local text = state.workspace_diff:get() or ""
 				local lines = {}
 				for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -167,7 +167,7 @@ local function changes(): Node
 					end
 				end
 				return lines
-			end, function(line: string)
+			end), function(line: string)
 				local first = line:sub(1, 1)
 				return ui.text {
 					if line == "" then " " else line,
@@ -188,10 +188,10 @@ local function files(): Node
 		hidden = function()
 			return state.side_tab:get() ~= "files"
 		end,
-		ui.each(function()
+		ui.each(ui.computed(function()
 			local ws = state.workspace:get()
 			return if ws then ws.files or {} else {}
-		end, function(entry)
+		end), function(entry)
 			return ui.button {
 				px = 12,
 				py = 4,
@@ -220,7 +220,7 @@ function M.Panel(): Node
 		w = WIDTH,
 		shrink = 0,
 		items = "stretch",
-		border_l = 1,
+		border = 1,
 		border_color = "$border.subtle",
 		hidden = function()
 			return not state.side_panel:get()
@@ -231,9 +231,9 @@ function M.Panel(): Node
 			px = 8,
 			gap = 4,
 			items = "center",
-			ui.each(function()
+			ui.each(ui.computed(function()
 				return TABS
-			end, tab_button),
+			end), tab_button),
 		},
 		-- Built the first time the panel opens, then kept.
 		ui.show(function()
